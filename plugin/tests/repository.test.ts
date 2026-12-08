@@ -1,0 +1,422 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import { registerHooks } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import test, { type TestContext } from "node:test";
+import type { EditInput, RenderInput, Result, SurfaceEvent, SurfaceView } from "../shared/surface";
+
+// Node's native TS runner requires an extension. The production plugin uses
+// extensionless local imports for bundler resolution, so resolve those only.
+const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    try {
+      return nextResolve(specifier, context);
+    } catch (error) {
+      const code = (error as { code?: string }).code;
+      if (code !== "ERR_MODULE_NOT_FOUND" || !specifier.startsWith(".") ||
+          !context.parentURL?.startsWith("file:") ||
+          !fileURLToPath(context.parentURL).startsWith(pluginRoot)) {
+        throw error;
+      }
+      return nextResolve(specifier + ".ts", context);
+    }
+  },
+});
+const { SurfaceRepository } = await import("../server/repository");
+
+const agentId = "agent-alpha";
+const surfaceId = "tasks";
+const todoSource = [
+  '$tasks = [{id:"t1",text:"Research",done:false},{id:"t2",text:"Draft",done:false}]',
+  '$schedule = [{id:"m1",text:"Release",date:"2026-12-15",status:"pending"}]',
+  'todo = Todo("Tasks", $tasks)',
+  'plan = Plan("Schedule", $schedule)',
+  'root = Column([todo, plan])',
+].join("\n");
+const formSource = [
+  '$selected = "Basic"',
+  '$quantity = 2',
+  'choice = ChoiceForm("Plan", ["Basic","Pro","Team"], $selected)',
+  'calc = Calculator("Estimate", $quantity, 12)',
+  'root = Column([choice,calc])',
+].join("\n");
+
+async function fixture(t: TestContext) {
+  const root = await mkdtemp(join(tmpdir(), "generative-a2ui-repository-"));
+  t.after(async () => {
+    // Only remove this test's uniquely allocated fixture directory.
+    assert.ok(dirname(resolve(root)) === resolve(tmpdir()));
+    await rm(root, { recursive: true, force: true });
+  });
+  return { root, repo: new SurfaceRepository(root) };
+}
+
+function success(result: Result): SurfaceView {
+  assert.equal(result.ok, true, result.error);
+  assert.ok(result.surface, "successful operation must return a Surface");
+  return result.surface;
+}
+
+function failure(result: Result): void {
+  assert.equal(result.ok, false, "invalid operation unexpectedly succeeded");
+  assert.ok(result.error, "failure must explain the error");
+}
+
+function component(surface: SurfaceView, id: string) {
+  const view = surface.components.find(item => item.id === id);
+  assert.ok(view, "missing stable component ID: " + id);
+  return view;
+}
+
+function create(source: string, options: Partial<RenderInput> = {}): RenderInput {
+  return {
+    operation: "create", operationId: "create-1", surfaceId, source,
+    title: "Work", presentation: "inline", ...options,
+  };
+}
+
+function update(source: string, revision: number, operationId: string): RenderInput {
+  return { operation: "update", surfaceId, expectedRevision: revision, operationId, source };
+}
+
+function edit(revision: number, operationId: string, fields: Partial<EditInput>): EditInput {
+  return {
+    agentId, surfaceId, expectedRevision: revision, operationId,
+    componentId: "todo", prop: "items", value: true, ...fields,
+  };
+}
+
+test("partial updates keep identities, user edits, and unaffected data; rejected updates are atomic", async t => {
+  const { repo, root } = await fixture(t);
+  const initial = success(await repo.mutate(agentId, create(todoSource)));
+  assert.equal(initial.agentId, agentId);
+  assert.equal(initial.surfaceId, surfaceId);
+  assert.equal(initial.revision, 1);
+  assert.deepEqual(component(initial, "todo").props.items, [
+    { id: "t1", text: "Research", done: false },
+    { id: "t2", text: "Draft", done: false },
+  ]);
+
+  const checked = success(await repo.edit(edit(initial.revision, "check-t1", {
+    itemId: "t1", field: "done", value: true,
+  })));
+  assert.ok(checked.revision > initial.revision);
+  assert.deepEqual(component(checked, "todo").props.items, [
+    { id: "t1", text: "Research", done: true },
+    { id: "t2", text: "Draft", done: false },
+  ]);
+
+  // An agent changes only the schedule declaration, not root or Todo.
+  const patched = success(await repo.mutate(agentId, update(
+    '$schedule = [{id:"m1",text:"Release",date:"2026-12-18",status:"pending"}]',
+    checked.revision, "date",
+  )));
+  assert.deepEqual(component(patched, "todo").props, component(checked, "todo").props);
+  assert.deepEqual(component(patched, "plan").props.items, [
+    { id: "m1", text: "Release", date: "2026-12-18", status: "pending" },
+  ]);
+  assert.deepEqual(patched.components.map(item => item.id), checked.components.map(item => item.id));
+
+  failure(await repo.mutate(agentId, update('$tasks = []', initial.revision, "stale")));
+  assert.deepEqual(success(await repo.get(agentId, surfaceId)), patched);
+
+  // One bad statement must reject an otherwise valid data patch atomically.
+  failure(await repo.mutate(agentId, update(
+    '$schedule = []\ntodo = UnsupportedPreset("Unknown")', patched.revision, "bad-patch",
+  )));
+  assert.deepEqual(success(await repo.get(agentId, surfaceId)), patched);
+  failure(await repo.mutate(agentId, update(
+    'todo = Todo("Tasks", [{id:"t1",text:"Research",done:true}])',
+    patched.revision, "unbind",
+  )));
+  assert.deepEqual(success(await repo.get(agentId, surfaceId)), patched);
+
+  const reordered = success(await repo.mutate(agentId, update(
+    '$tasks = [{id:"t2",text:"Draft",done:false},{id:"t1",text:"Research",done:true}]',
+    patched.revision, "reorder",
+  )));
+  const checkedAgain = success(await repo.edit(edit(reordered.revision, "check-t2", {
+    itemId: "t2", field: "done", value: true,
+  })));
+  assert.deepEqual(component(checkedAgain, "todo").props.items, [
+    { id: "t2", text: "Draft", done: true },
+    { id: "t1", text: "Research", done: true },
+  ]);
+
+  // Reconstruct the repository from the real persisted file, without replaying chat.
+  const restored = new SurfaceRepository(root);
+  assert.deepEqual(success(await restored.get(agentId, surfaceId)), checkedAgain);
+  const read = await restored.read(agentId, surfaceId);
+  assert.ok(read);
+  assert.ok(JSON.stringify(read).includes("2026-12-18"));
+});
+
+test("agent ownership, operation idempotency, deletion and live pane requests survive the public repository boundary", async t => {
+  const { repo, root } = await fixture(t);
+  const events: SurfaceEvent[] = [];
+  const otherEvents: SurfaceEvent[] = [];
+  const unsubscribe = repo.subscribe(agentId, event => events.push(event));
+  const unsubscribeOther = repo.subscribe("agent-beta", event => otherEvents.push(event));
+  t.after(unsubscribe);
+  t.after(unsubscribeOther);
+
+  const original = success(await repo.mutate(agentId, create(todoSource, { presentation: "pane" })));
+  const originalEventCount = events.length;
+  const open = events.filter(event => event.type === "open");
+  assert.equal(open.length, 1, "fresh Pane creation requests open once");
+  assert.equal(open[0].surface.surfaceId, surfaceId);
+  assert.equal(otherEvents.length, 0);
+
+  const duplicate = success(await repo.mutate(agentId, create(todoSource, { presentation: "pane" })));
+  assert.equal(duplicate.revision, original.revision);
+  assert.equal(events.length, originalEventCount, "duplicate operation must not emit another event");
+
+  failure(await repo.mutate(agentId, create(todoSource, { operationId: "duplicate-other-id" })));
+  assert.equal(events.length, originalEventCount);
+
+  const other = success(await repo.mutate("agent-beta", create(todoSource, { title: "Other owner" })));
+  assert.equal(other.agentId, "agent-beta");
+  assert.equal(other.title, "Other owner");
+  assert.equal((await repo.list(agentId)).filter(item => !item.deleted).length, 1);
+  assert.equal((await repo.list("agent-beta")).filter(item => !item.deleted).length, 1);
+  assert.equal(success(await repo.get(agentId, surfaceId)).title, "Work");
+
+  const reopened = new SurfaceRepository(root);
+  const replay: SurfaceEvent[] = [];
+  const stop = reopened.subscribe(agentId, event => replay.push(event));
+  t.after(stop);
+  assert.equal(replay.filter(event => event.type === "open").length, 0, "restart must not reopen old panes");
+
+  const edited = success(await reopened.edit(edit(original.revision, "edit-after-reload", { itemId: "t1", field: "done" })));
+  const repeatEdit = success(await reopened.edit(edit(original.revision, "edit-after-reload", { itemId: "t1", field: "done" })));
+  assert.equal(repeatEdit.revision, edited.revision);
+  assert.equal(replay.filter(event => event.type === "open").length, 0);
+  assert.ok(replay.some(event => event.type === "changed" && event.surface.revision === edited.revision));
+
+  const beforeDelete = replay.length;
+  stop();
+  const deleted = success(await reopened.mutate(agentId, {
+    operation: "delete", surfaceId, operationId: "delete-1", expectedRevision: edited.revision,
+  }));
+  assert.equal(deleted.deleted, true);
+  assert.equal(replay.length, beforeDelete, "unsubscribe must stop notifications");
+  assert.equal((await reopened.list(agentId)).filter(item => !item.deleted).length, 0);
+  failure(await reopened.mutate(agentId, create(todoSource, { operationId: "recreate" })));
+  failure(await reopened.mutate(agentId, update('$tasks=[]', deleted.revision, "dead-update")));
+  assert.equal(success(await reopened.get("agent-beta", surfaceId)).deleted, false);
+
+  const preset = success(await reopened.createPreset(agentId, "Todo", "New work", "preset-1"));
+  assert.equal(preset.title, "New work");
+  assert.notEqual(preset.surfaceId, surfaceId);
+  assert.equal(preset.components.some(item => item.type === "Todo"), true);
+});
+
+test("draft edits survive unrelated changes, expose overlaps, and cannot be submitted until resolved", async t => {
+  const { repo } = await fixture(t);
+  const initial = success(await repo.mutate(agentId, create(formSource)));
+  const draft = success(await repo.edit(edit(initial.revision, "select-pro", {
+    componentId: "choice", prop: "selected", value: "Pro",
+  })));
+  assert.equal(component(draft, "choice").props.selected, "Pro");
+
+  const independent = success(await repo.mutate(agentId, update('$quantity=3', draft.revision, "qty")));
+  assert.equal(component(independent, "choice").props.selected, "Pro");
+  assert.equal(component(independent, "calc").props.total, 36);
+
+  const overlapping = success(await repo.mutate(agentId, update('$selected="Team"', independent.revision, "agent-plan")));
+  assert.deepEqual(overlapping.conflicts, [{
+    componentId: "choice", prop: "selected", value: "Pro", serverValue: "Team",
+  }]);
+  let sent = 0;
+  failure(await repo.submit({
+    agentId, surfaceId, expectedRevision: overlapping.revision, operationId: "blocked-submit", componentId: "choice",
+  }, async () => { sent++; }));
+  assert.equal(sent, 0, "unresolved conflict must not send to agent");
+
+  const resolved = success(await repo.edit(edit(overlapping.revision, "accept-server", {
+    componentId: "choice", prop: "selected", resolve: "server", value: "Team",
+  })));
+  assert.deepEqual(resolved.conflicts, []);
+  assert.equal(component(resolved, "choice").props.selected, "Team");
+});
+
+test("failed submission preserves input and in-flight acknowledgement cannot clear a later edit", async t => {
+  const { repo } = await fixture(t);
+  const initial = success(await repo.mutate(agentId, create(formSource)));
+  const first = success(await repo.edit(edit(initial.revision, "select-pro", {
+    componentId: "choice", prop: "selected", value: "Pro",
+  })));
+  const messages: string[] = [];
+
+  failure(await repo.submit({
+    agentId, surfaceId, expectedRevision: first.revision, operationId: "failed-send", componentId: "choice",
+  }, async message => {
+    messages.push(message);
+    throw new Error("transport failure");
+  }));
+  const afterFailure = success(await repo.get(agentId, surfaceId));
+  assert.equal(component(afterFailure, "choice").props.selected, "Pro");
+
+  let release!: () => void;
+  const sendGate = new Promise<void>(resolve => { release = resolve; });
+  let sendEntered!: () => void;
+  const entered = new Promise<void>(resolve => { sendEntered = resolve; });
+  const pending = repo.submit({
+    agentId, surfaceId, expectedRevision: afterFailure.revision, operationId: "send-pro", componentId: "choice",
+  }, async message => {
+    messages.push(message);
+    sendEntered();
+    await sendGate;
+  });
+  try {
+    await Promise.race([
+      entered,
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("submit did not begin sending")), 3000)),
+    ]);
+    assert.match(messages.at(-1) ?? "", /Pro/);
+
+    // An edit during a blocked network send must complete without waiting for acknowledgement.
+    const current = success(await repo.get(agentId, surfaceId));
+    const newer = await Promise.race([
+      repo.edit(edit(current.revision, "select-team", { componentId: "choice", prop: "selected", value: "Team" })),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("submit blocked an unrelated UI edit")), 3000)),
+    ]);
+    assert.equal(component(success(newer), "choice").props.selected, "Team");
+  } finally {
+    release();
+  }
+  success(await pending);
+  const afterAck = success(await repo.get(agentId, surfaceId));
+  assert.equal(component(afterAck, "choice").props.selected, "Team", "ack must not clear a more recent input");
+
+  success(await repo.submit({
+    agentId, surfaceId, expectedRevision: afterAck.revision, operationId: "send-team", componentId: "choice",
+  }, async message => { messages.push(message); }));
+  assert.match(messages.at(-1) ?? "", /Team/);
+  const afterTeam = success(await repo.get(agentId, surfaceId));
+  const count = messages.length;
+  success(await repo.submit({
+    agentId, surfaceId, expectedRevision: afterAck.revision, operationId: "send-team", componentId: "choice",
+  }, async message => { messages.push(message); }));
+  assert.equal(messages.length, count, "successful operation replay must not resend");
+  assert.equal(success(await repo.get(agentId, surfaceId)).revision, afterTeam.revision);
+});
+
+test("chart and comparison projection preserve data; oversized persisted surfaces are rejected", async t => {
+  const { repo } = await fixture(t);
+  const source = [
+    'chart = Chart("Revenue", ["Jan","Feb"], [12,24])',
+    'comparison = Comparison("Costs", [{name:"Local",value:9},{name:"Remote",value:17}])',
+    '$units = 3',
+    'calc = Calculator("Estimate", $units, 12)',
+    'root = Column([chart,comparison,calc])',
+  ].join("\n");
+  const created = success(await repo.mutate(agentId, create(source)));
+  assert.deepEqual(component(created, "chart").props.labels, ["Jan", "Feb"]);
+  assert.deepEqual(component(created, "chart").props.values, [12, 24]);
+  assert.deepEqual(component(created, "comparison").props.rows, [
+    { name: "Local", value: 9 },
+    { name: "Remote", value: 17 },
+  ]);
+  assert.equal(component(created, "calc").props.total, 36);
+  const adjusted = success(await repo.edit(edit(created.revision, "adjust-quantity", {
+    componentId: "calc", prop: "quantity", value: 5,
+  })));
+  assert.equal(component(adjusted, "calc").props.total, 60);
+  assert.deepEqual(component(adjusted, "chart").props, component(created, "chart").props);
+
+  failure(await repo.mutate(agentId, update('chart = Chart("Revenue", ["Jan"], [12,24])', adjusted.revision, "bad-chart")));
+  assert.deepEqual(success(await repo.get(agentId, surfaceId)), adjusted);
+
+  // The source itself is below 60 KiB. The source plus initialized reactive data
+  // exceeds the persisted Surface limit; no oversized record may be committed.
+  const rows = Array.from({ length: 45 }, (_, index) => ({
+    id: "large-" + index, text: "x".repeat(1000), done: false,
+  }));
+  const oversized = '$tasks = ' + JSON.stringify(rows) + '\nroot = Todo("Large", $tasks)';
+  assert.ok(Buffer.byteLength(oversized, "utf8") < 60 * 1024);
+  failure(await repo.mutate(agentId, create(oversized, { surfaceId: "large", operationId: "oversize" })));
+  failure(await repo.get(agentId, "large"));
+  assert.deepEqual(success(await repo.get(agentId, surfaceId)), adjusted);
+});
+
+test("all gallery programs parse and project through the production OpenUI engine", async () => {
+  const { gallery } = await import("../shared/gallery");
+  const { applyProgram, project, catalogHelp } = await import("../server/engine");
+  const rendered = new Set<string>();
+  for(const example of gallery) {
+    const {components} = project(applyProgram(undefined,example.source));
+    assert.ok(components.length>0, example.id);
+    assert.equal(new Set(components.map(c=>c.id)).size,components.length, example.id);
+    components.forEach(component=>rendered.add(component.type));
+  }
+  for(const type of ["Metric","Badge","Callout","Progress","Table","Timeline","Board","Calendar","Kanban","Schedule","Diagram","Todo","Plan","Chart","Comparison","ChoiceForm","Calculator","Card","Text"]) assert.ok(rendered.has(type),type);
+  assert.match(catalogHelp("data"),/Table\(/);
+  assert.doesNotMatch(catalogHelp("data"),/Calendar\(/);
+  assert.throws(()=>applyProgram(undefined,'root = Table("Invalid",["A","B"],[[1]])'),/column count/);
+});
+
+test("Kanban and Schedule preserve edits, reject invalid items, and restore after restart", async t => {
+  const {repo,root}=await fixture(t);
+  const source=[
+    '$cards = [{id:"a",text:"Review",status:"To do"},{id:"b",text:"Build",status:"Doing"}]',
+    '$events = [{id:"e",text:"Release",date:"2026-12-18"}]',
+    'board = Kanban("Board",["To do","Doing","Done"],$cards)',
+    'schedule = Schedule("Schedule","2026-12",$events)',
+    'root = Column([board,schedule])',
+  ].join("\n");
+  const initial=success(await repo.mutate(agentId,create(source)));
+  const moved=success(await repo.edit(edit(initial.revision,"move",{componentId:"board",itemId:"a",field:"status",value:"Done"})));
+  assert.deepEqual(component(moved,"board").props.items,[{id:"a",text:"Review",status:"Done"},{id:"b",text:"Build",status:"Doing"}]);
+  const rescheduled=success(await repo.edit(edit(moved.revision,"reschedule",{componentId:"schedule",itemId:"e",field:"date",value:"2026-12-20"})));
+  assert.deepEqual(component(rescheduled,"schedule").props.items,[{id:"e",text:"Release",date:"2026-12-20"}]);
+  failure(await repo.edit(edit(rescheduled.revision,"invalid-date",{componentId:"schedule",itemId:"e",field:"date",value:"2026-02-30"})));
+  failure(await repo.edit(edit(rescheduled.revision,"invalid-status",{componentId:"board",itemId:"a",field:"status",value:"Unknown"})));
+  const added=success(await repo.edit(edit(rescheduled.revision,"add-card",{componentId:"board",value:[...component(rescheduled,"board").props.items as [],{id:"c",text:"Test",status:"To do"}]})));
+  const patched=success(await repo.mutate(agentId,update('schedule = Schedule("Updated","2027-01",$events)',added.revision,"change-month")));
+  assert.deepEqual(component(patched,"board").props,component(added,"board").props);
+  assert.deepEqual(component(patched,"schedule").props.items,component(rescheduled,"schedule").props.items);
+  assert.deepEqual(success(await new SurfaceRepository(root).get(agentId,surfaceId)),patched);
+  for(const preset of ["Kanban","Schedule"] as const){
+    const created=success(await repo.createPreset(agentId,preset,preset,"preset-"+preset));
+    assert.equal(created.components[0].type,preset);
+    assert.deepEqual(created.components[0].props.items,[]);
+  }
+});
+
+test("diagram projection checks endpoints and layout preserves every node including cycles",async()=>{
+  const {applyProgram}=await import("../server/engine");
+  const {layoutDiagram,edgeGeometry}=await import("../client/diagram-layout");
+  const nodes=[{id:"a",text:"Start"},{id:"b",text:"Review"},{id:"c",text:"Done"}];
+  const edges=[{from:"a",to:"b"},{from:"b",to:"a"},{from:"b",to:"c"}];
+  assert.doesNotThrow(()=>applyProgram(undefined,"root = Diagram(\"Flow\","+JSON.stringify(nodes)+","+JSON.stringify(edges)+")"));
+  assert.throws(()=>applyProgram(undefined,'root = Diagram("Invalid",[{id:"a",text:"A"}],[{from:"a",to:"missing"}])'),/endpoints/);
+  const layout=layoutDiagram(nodes,edges);
+  assert.equal(layout.nodes.length,nodes.length);
+  assert.equal(new Set(layout.nodes.map(node=>node.x+":"+node.y)).size,nodes.length);
+  for(const edge of edges){
+    const line=edgeGeometry(layout.nodes.find(node=>node.id===edge.from)!,layout.nodes.find(node=>node.id===edge.to)!);
+    assert.ok(line.length>0);
+    assert.ok(Number.isFinite(line.angle));
+  }
+});
+
+test("signed bar charts share a zero baseline and a finite scale",async()=>{
+  const {barDomain}=await import("../client/chart-domain");
+  const mixed=barDomain([-4,0,12]);
+  assert.equal(mixed.zero,25);
+  assert.equal(mixed.bar(-4).left,0);
+  assert.equal(mixed.bar(-4).width,25);
+  assert.equal(mixed.bar(12).left,25);
+  assert.equal(mixed.bar(12).width,75);
+  assert.equal(mixed.bar(0).width,0);
+  assert.equal(barDomain([5,10]).bar(5).width,50);
+  assert.equal(barDomain([-10,-5]).bar(-5).left,50);
+  assert.equal(barDomain([0,0]).bar(0).width,0);
+  const large=barDomain([-Number.MAX_VALUE,Number.MAX_VALUE]);
+  assert.equal(large.zero,50);
+  assert.equal(large.bar(Number.MAX_VALUE).width,50);
+});

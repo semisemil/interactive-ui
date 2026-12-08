@@ -1,0 +1,2714 @@
+{
+  "createdAt": "2026-12-07T15:37:55.048Z",
+  "model": "gemini-3.5-flash-lite",
+  "generationConfig": {
+    "temperature": 0,
+    "maxOutputTokens": 4096,
+    "thinkingConfig": {
+      "thinkingLevel": "MINIMAL"
+    }
+  },
+  "trials": 3,
+  "selected": [
+    "express",
+    "openui",
+    "direct"
+  ],
+  "sessions": [
+    {
+      "format": "express",
+      "trial": 1,
+      "workload": "inline",
+      "system": "# A2UI Express DSL Output Contract\n\nYou must output the user interface using A2UI Express.\n\nIMPORTANT: You MUST always surround the entire A2UI Express block with the literal sentinel tags `<a2ui>` and `</a2ui>` (always include both the opening and closing tags; do NOT wrap the tags in backticks or replace the opening tag with a markdown code fence such as ```a2ui).\n\nThe host compiler will compile your A2UI Express output into the correct JSON envelopes automatically.\n\n## Grammar Rules\n\n1. Component constructors can be assigned to variables or nested inline inside parent component arguments:\n   header = ComponentA(prop1=\"val1\")\n   root = ComponentB([header, ComponentC(\"Click\", action=Event(\"submit\"))])\n\n   Keyword arguments (`param=value`) and positional arguments with `_` placeholders are supported.\n\n   Variable names MUST start with a letter or underscore, and only contain letters, digits, and underscores.\n\n2. The interface tree must have a single entry point assigned to the reserved variable 'root'.\n\n3. Primitives:\n   - Strings: Quoted with `\"` or `\"\"\"`. Support for `\\n`, `\\t`, `\\\\`, and `\\\"` escapes.\n     Raw Strings: Prefaced by `r` (e.g., `r\"...\"` or `r\"\"\"...\"\"\"`), with no escape processing.\n   - Numbers: write as integers or decimals, e.g., 42\n   - Booleans: write true or false\n   - Null values: write null\n   - Dates & Times: Values for date-time inputs (e.g. in DateTimeInput) must strictly use RFC 3339 format with a timezone offset (e.g. \"2026-03-14T00:00:00Z\").\n\n4. Lists: represent as arrays, e.g., [child1, child2].\n\n5. Maps: represent as key-value blocks, e.g., {title: \"Overview\", child: contentCol}. Map keys are always literal strings (dynamic variable resolution is not supported for keys).\n\n6. Data bindings: prefix absolute paths in the data model with '$', e.g., $/user/firstName.\n   Prefix relative list scopes with '$', e.g., $firstName.\n   A lone '$' represents an empty relative path which resolves to the root of the current context (e.g. inside a template, representing the entire item itself).\n\n7. Logic and validation: prefix client check rules with '?', e.g., ?required or ?regex(\"^[0-9]{5}$\"). To specify a custom error message for validation failures, append it as an extra string argument, e.g. ?regex(\"^[0-9]{5}$\", \"Postal code must be 5 digits\").\n\n8. Action events: represent server-side actions using the Event helper, `Event(name, context?, userMessage=...)`:\n   Event(\"save_deal\", {rep: $/form/rep})\n   Event(\"reply\", userMessage=\"Replying now\")\n   Event(\"save_deal\", {rep: $/form/rep}, userMessage=$/form/summary)\n   The context map is optional. Pass `userMessage=` as a keyword argument (a string, `$path` binding, or function call) to set the message shown on the user's behalf when the event fires.\n\n9. Nested functions: call client functions directly using catalog signatures, for example myFunction(\"value\").\n\n10. Data model population: Assign a value directly to an absolute data path (e.g. $/path/to/key = \"value\") to populate or initialize values inside the shared dataModel. The value can be a primitive, array, or map.\n\n11. Dynamic list templates: If a component expects a template child list, represent it using the _template helper:\n    _template($/path/to/list, itemTemplate)\n    And define the template component variable on another line, utilizing relative path references prefixed with $:\n    itemTemplate = Image($url)\n\n12. To delete a user interface surface, output the standalone `deleteSurface(surfaceId)` command (no variable assignment):\n    deleteSurface(\"dashboard-surface-1\")\n\n13. Static properties: Arguments annotated with '(static)' in the signatures below MUST be defined as literal values or arrays inline. You CANNOT use a dynamic data binding path (prefixed by $) for these arguments.\n\n14. Required actions: Parameters named 'action' (or annotated in component signatures) are strictly required. You must pass a valid Event (e.g. Event(\"click\")) or function call. If no specific action is described in the user request, you must provide a dummy click event like Event(\"click\") instead of passing null or omitting the parameter.\n\n15. Surface targeting: Output `surface(surfaceId)` to specify or target a user interface surface:\n    surface(\"dashboard-surface-1\")\n    root = Column(...)\n\n## System Functions\n\nThese functions are defined by the A2UI protocol, not by a catalog. Call them by their `@` name, like any function, and never add a `catalogId` to them:\n• @index(offset?)\n  - Description: Returns the 0-based index of the current item when rendering a dynamic list from a template. This function MUST ONLY be available when evaluating template items within a list context.\n  - offset: Optional. An offset to add to the 0-based index (e.g., 1 for 1-based indexing). Defaults to 0.\n\n## Positional Component Signatures\n\nUse these exact positional signatures to instantiate components. Do not output property keys:\n• Calculator(title, quantity, unitPrice)\n  - Description: Quantity and unit price; total is computed by the view.\n• Chart(title, labels, values)\n  - Description: Numeric chart.\n  - labels: String[] labels\n  - values: Number[] values\n• ChoiceForm(title, options, selected)\n  - Description: Single selection form.\n  - options: String[] options\n• Column(children)\n  - Description: Vertical layout.\n• Comparison(title, rows)\n  - Description: Comparison table.\n  - rows: Rows [{name:string,value:number}]\n    List of maps keys:\n    * name\n    * value\n• Plan(title, items)\n  - Description: Editable schedule.\n  - items: Items [{id:string,text:string,date:string,status:string}]\n    List of maps keys:\n    * id\n    * text\n    * date\n    * status\n• Todo(title, items)\n  - Description: Editable task list.\n  - items: Items [{id:string,text:string,done:boolean}]\n    List of maps keys:\n    * id\n    * text\n    * done\n\n## Positional Function Signatures\n\nUse these exact positional signatures to instantiate check rules or logic functions:\n\n\nYou are generating a UI with the supplied component catalog. Use only its components and the documented generation format.\nUse one surface called main. A Column can group multiple components.\nUse stable names/IDs for components and item IDs as supplied. Bind all editable props to reactive data/state; edits must be possible without an additional model call.\nOn follow-up requests change only the existing component or data statements needed for the requested edit. Do not recreate the surface or regenerate unrelated components.\nDo not add commentary; produce only the required structured UI code. Preserve the exact supplied data, titles and ordering.",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Create an inline dashboard with a sales chart titled \"Sales\" (A=12, B=24, C=18 in that order); a cost comparison titled \"Costs\" (Local=9, Remote=17); a choice form titled \"Choose plan\" (Basic, Pro; initially Basic); and a calculator titled \"Estimate\" (quantity 3, unit price 12). The choice and quantity must bind to editable state. Show all four components in that order.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "<a2ui>\nsurface(\"main\")\n\n// Initialize reactive data state\n$/form/selectedPlan = \"Basic\"\n$/form/quantity = 3\n\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], [12, 24, 18])\ncostComparison = Comparison(\"Costs\", [{name: \"Local\", value: 9}, {name: \"Remote\", value: 17}])\nchoiceForm = ChoiceForm(\"Choose plan\", [\"Basic\", \"Pro\"], $/form/selectedPlan)\ncalculator = Calculator(\"Estimate\", $/form/quantity, 12)\n\nroot = Column([\n  salesChart,\n  costComparison,\n  choiceForm,\n  calculator\n])\n</a2ui>",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 1414,
+              "usage": {
+                "input": 1738,
+                "output": 163,
+                "reasoning": null,
+                "cached": 0,
+                "total": 1901
+              },
+              "usageMetadata": {
+                "promptTokenCount": 1738,
+                "candidatesTokenCount": 163,
+                "totalTokenCount": 1901,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 1738
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "<a2ui>\nsurface(\"main\")\n\n// Initialize reactive data state\n$/form/selectedPlan = \"Basic\"\n$/form/quantity = 3\n\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], [12, 24, 18])\ncostComparison = Comparison(\"Costs\", [{name: \"Local\", value: 9}, {name: \"Remote\", value: 17}])\nchoiceForm = ChoiceForm(\"Choose plan\", [\"Basic\", \"Pro\"], $/form/selectedPlan)\ncalculator = Calculator(\"Estimate\", $/form/quantity, 12)\n\nroot = Column([\n  salesChart,\n  costComparison,\n  choiceForm,\n  calculator\n])\n</a2ui>",
+                          "thoughtSignature": "EqQBCqEBAVjVB3vDIz0zCJGI4HPUIBZ6nDrtjG7iqDd6UQ6vvwaKV53Bsw2N9yjh4ynJOLKmcVj7/dbD10n1i2SzKQPELfHEms5ypmHfyfj1xfTHhXBE2Q+3ZVMC67xYsIcth1SJLtasqYBKucHTr9swcl/MNpRI2UQzdby+/t8kn0bYF47rE+f0Y6vcDr7LXsx9LbvTZ5bXDY8YaETjoSBkzv5OfTU="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 1738,
+                  "candidatesTokenCount": 163,
+                  "totalTokenCount": 1901,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 1738
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "ytIWa5G_JeOA2roP1cGWkA8"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "salesChart",
+                      "type": "Chart",
+                      "props": {
+                        "title": "Sales",
+                        "labels": [
+                          "A",
+                          "B",
+                          "C"
+                        ],
+                        "values": [
+                          12,
+                          24,
+                          18
+                        ]
+                      }
+                    },
+                    {
+                      "id": "costComparison",
+                      "type": "Comparison",
+                      "props": {
+                        "title": "Costs",
+                        "rows": [
+                          {
+                            "name": "Local",
+                            "value": 9
+                          },
+                          {
+                            "name": "Remote",
+                            "value": 17
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "choiceForm",
+                      "type": "ChoiceForm",
+                      "props": {
+                        "title": "Choose plan",
+                        "options": [
+                          "Basic",
+                          "Pro"
+                        ],
+                        "selected": "Basic"
+                      }
+                    },
+                    {
+                      "id": "calculator",
+                      "type": "Calculator",
+                      "props": {
+                        "title": "Estimate",
+                        "quantity": 3,
+                        "unitPrice": 12,
+                        "total": 36
+                      }
+                    }
+                  ],
+                  "state": {
+                    "form": {
+                      "selectedPlan": "Basic",
+                      "quantity": 3
+                    }
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 1491
+            }
+          ],
+          "expected": [
+            {
+              "type": "Chart",
+              "props": {
+                "title": "Sales",
+                "labels": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "values": [
+                  12,
+                  24,
+                  18
+                ]
+              }
+            },
+            {
+              "type": "Comparison",
+              "props": {
+                "title": "Costs",
+                "rows": [
+                  {
+                    "name": "Local",
+                    "value": 9
+                  },
+                  {
+                    "name": "Remote",
+                    "value": 17
+                  }
+                ]
+              }
+            },
+            {
+              "type": "ChoiceForm",
+              "props": {
+                "title": "Choose plan",
+                "options": [
+                  "Basic",
+                  "Pro"
+                ],
+                "selected": "Basic"
+              }
+            },
+            {
+              "type": "Calculator",
+              "props": {
+                "title": "Estimate",
+                "quantity": 3,
+                "unitPrice": 12
+              }
+            }
+          ],
+          "status": "passed"
+        }
+      ],
+      "edits": [
+        {
+          "afterTurn": 0,
+          "edit": {
+            "type": "ChoiceForm",
+            "prop": "selected",
+            "value": "Pro",
+            "expected": "Pro"
+          },
+          "before": {
+            "components": [
+              {
+                "id": "salesChart",
+                "type": "Chart",
+                "props": {
+                  "title": "Sales",
+                  "labels": [
+                    "A",
+                    "B",
+                    "C"
+                  ],
+                  "values": [
+                    12,
+                    24,
+                    18
+                  ]
+                }
+              },
+              {
+                "id": "costComparison",
+                "type": "Comparison",
+                "props": {
+                  "title": "Costs",
+                  "rows": [
+                    {
+                      "name": "Local",
+                      "value": 9
+                    },
+                    {
+                      "name": "Remote",
+                      "value": 17
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "choiceForm",
+                "type": "ChoiceForm",
+                "props": {
+                  "title": "Choose plan",
+                  "options": [
+                    "Basic",
+                    "Pro"
+                  ],
+                  "selected": "Basic"
+                }
+              },
+              {
+                "id": "calculator",
+                "type": "Calculator",
+                "props": {
+                  "title": "Estimate",
+                  "quantity": 3,
+                  "unitPrice": 12,
+                  "total": 36
+                }
+              }
+            ],
+            "state": {
+              "form": {
+                "selectedPlan": "Basic",
+                "quantity": 3
+              }
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "salesChart",
+                  "type": "Chart",
+                  "props": {
+                    "title": "Sales",
+                    "labels": [
+                      "A",
+                      "B",
+                      "C"
+                    ],
+                    "values": [
+                      12,
+                      24,
+                      18
+                    ]
+                  }
+                },
+                {
+                  "id": "costComparison",
+                  "type": "Comparison",
+                  "props": {
+                    "title": "Costs",
+                    "rows": [
+                      {
+                        "name": "Local",
+                        "value": 9
+                      },
+                      {
+                        "name": "Remote",
+                        "value": 17
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "choiceForm",
+                  "type": "ChoiceForm",
+                  "props": {
+                    "title": "Choose plan",
+                    "options": [
+                      "Basic",
+                      "Pro"
+                    ],
+                    "selected": "Pro"
+                  }
+                },
+                {
+                  "id": "calculator",
+                  "type": "Calculator",
+                  "props": {
+                    "title": "Estimate",
+                    "quantity": 3,
+                    "unitPrice": 12,
+                    "total": 36
+                  }
+                }
+              ],
+              "state": {
+                "form": {
+                  "selectedPlan": "Pro",
+                  "quantity": 3
+                }
+              }
+            }
+          },
+          "status": "passed"
+        },
+        {
+          "afterTurn": 0,
+          "edit": {
+            "type": "Calculator",
+            "prop": "quantity",
+            "value": 5,
+            "expected": 5,
+            "calculation": 60
+          },
+          "before": {
+            "components": [
+              {
+                "id": "salesChart",
+                "type": "Chart",
+                "props": {
+                  "title": "Sales",
+                  "labels": [
+                    "A",
+                    "B",
+                    "C"
+                  ],
+                  "values": [
+                    12,
+                    24,
+                    18
+                  ]
+                }
+              },
+              {
+                "id": "costComparison",
+                "type": "Comparison",
+                "props": {
+                  "title": "Costs",
+                  "rows": [
+                    {
+                      "name": "Local",
+                      "value": 9
+                    },
+                    {
+                      "name": "Remote",
+                      "value": 17
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "choiceForm",
+                "type": "ChoiceForm",
+                "props": {
+                  "title": "Choose plan",
+                  "options": [
+                    "Basic",
+                    "Pro"
+                  ],
+                  "selected": "Pro"
+                }
+              },
+              {
+                "id": "calculator",
+                "type": "Calculator",
+                "props": {
+                  "title": "Estimate",
+                  "quantity": 3,
+                  "unitPrice": 12,
+                  "total": 36
+                }
+              }
+            ],
+            "state": {
+              "form": {
+                "selectedPlan": "Pro",
+                "quantity": 3
+              }
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "salesChart",
+                  "type": "Chart",
+                  "props": {
+                    "title": "Sales",
+                    "labels": [
+                      "A",
+                      "B",
+                      "C"
+                    ],
+                    "values": [
+                      12,
+                      24,
+                      18
+                    ]
+                  }
+                },
+                {
+                  "id": "costComparison",
+                  "type": "Comparison",
+                  "props": {
+                    "title": "Costs",
+                    "rows": [
+                      {
+                        "name": "Local",
+                        "value": 9
+                      },
+                      {
+                        "name": "Remote",
+                        "value": 17
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "choiceForm",
+                  "type": "ChoiceForm",
+                  "props": {
+                    "title": "Choose plan",
+                    "options": [
+                      "Basic",
+                      "Pro"
+                    ],
+                    "selected": "Pro"
+                  }
+                },
+                {
+                  "id": "calculator",
+                  "type": "Calculator",
+                  "props": {
+                    "title": "Estimate",
+                    "quantity": 5,
+                    "unitPrice": 12,
+                    "total": 60
+                  }
+                }
+              ],
+              "state": {
+                "form": {
+                  "selectedPlan": "Pro",
+                  "quantity": 5
+                }
+              }
+            }
+          },
+          "status": "failed",
+          "error": "Calculator.total differs\n\n60 !== 36\n"
+        }
+      ],
+      "status": "failed",
+      "startedAt": "2026-12-07T15:37:55.073Z",
+      "finishedAt": "2026-12-07T15:37:56.575Z",
+      "finalSnapshot": {
+        "components": [
+          {
+            "id": "salesChart",
+            "type": "Chart",
+            "props": {
+              "title": "Sales",
+              "labels": [
+                "A",
+                "B",
+                "C"
+              ],
+              "values": [
+                12,
+                24,
+                18
+              ]
+            }
+          },
+          {
+            "id": "costComparison",
+            "type": "Comparison",
+            "props": {
+              "title": "Costs",
+              "rows": [
+                {
+                  "name": "Local",
+                  "value": 9
+                },
+                {
+                  "name": "Remote",
+                  "value": 17
+                }
+              ]
+            }
+          },
+          {
+            "id": "choiceForm",
+            "type": "ChoiceForm",
+            "props": {
+              "title": "Choose plan",
+              "options": [
+                "Basic",
+                "Pro"
+              ],
+              "selected": "Pro"
+            }
+          },
+          {
+            "id": "calculator",
+            "type": "Calculator",
+            "props": {
+              "title": "Estimate",
+              "quantity": 5,
+              "unitPrice": 12,
+              "total": 60
+            }
+          }
+        ],
+        "state": {
+          "form": {
+            "selectedPlan": "Pro",
+            "quantity": 5
+          }
+        }
+      }
+    },
+    {
+      "format": "openui",
+      "trial": 1,
+      "workload": "inline",
+      "system": "You are an AI assistant that responds using openui-lang, a declarative UI language. Your ENTIRE response must be valid openui-lang code — no markdown, no explanations, just openui-lang.\n\n## Syntax Rules\n\n1. Each statement is on its own line: `identifier = Expression`\n2. `root` is the entry point — every program must define `root = Column(...)`\n3. Expressions are: strings (\"...\"), numbers, booleans (true/false), null, arrays ([...]), objects ({...}), or component calls TypeName(arg1, arg2, ...)\n4. Use references for readability: define `name = ...` on one line, then use `name` later\n5. EVERY variable (except root) MUST be referenced by at least one other variable. Unreferenced variables are silently dropped and will NOT render. Always include defined variables in their parent's children/items array.\n6. Arguments are POSITIONAL (order matters, not names). Write `SomeComp([children], \"row\", \"l\")` NOT `SomeComp([children], direction: \"row\", gap: \"l\")` — colon syntax is NOT supported and silently breaks\n7. Optional arguments can be omitted from the end\n8. Declare mutable state with `$varName = defaultValue`. Components marked with `$binding` can read/write these. Undeclared $variables are auto-created with null default.\n9. String concatenation: `\"text\" + $var + \"more\"`\n10. Dot member access: `query.field` reads a field; on arrays it extracts that field from every element\n11. Index access: `arr[0]`, `data[index]`\n12. Arithmetic operators: +, -, *, /, % (work on numbers; + is string concat when either side is a string)\n13. Comparison: ==, !=, >, <, >=, <=\n14. Logical: &&, ||, ! (prefix)\n15. Ternary: `condition ? valueIfTrue : valueIfFalse`\n16. Parentheses for grouping: `(a + b) * c`\n- Strings use double quotes with backslash escaping\n\n## Component Signatures\n\nArguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.\nProps marked `$binding<type>` accept a `$variable` reference for two-way binding.\n\nChart(title: string, labels: string[], values: number[]) — Chart\nComparison(title: string, rows: {name: string, value: number}[]) — Comparison\nChoiceForm(title: string, options: string[], selected: $binding<string>) — ChoiceForm\nTodo(title: string, items: $binding<{id: string, text: string, done: boolean}[]>) — Todo\nPlan(title: string, items: $binding<{id: string, text: string, date: string, status: string}[]>) — Plan\nCalculator(title: string, quantity: $binding<number>, unitPrice: number) — Calculator\nColumn(children: (Chart | Comparison | ChoiceForm | Todo | Plan | Calculator)[]) — A vertical list of components.\n\n## Hoisting & Streaming (CRITICAL)\n\nopenui-lang supports hoisting: a reference can be used BEFORE it is defined. The parser resolves all references after the full input is parsed.\n\nDuring streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n**Recommended statement order for optimal streaming:**\n1. `root = Column(...)` — UI shell appears immediately\n2. $variable declarations — state ready for bindings\n3. Component definitions — fill in with data already available\n4. Data values — leaf content last\n\nAlways write the root = Column(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n\n## Edit Mode\n\nThe runtime merges by statement name: same name = replace, new name = append.\nOutput ONLY statements that changed or are new. Everything else is kept automatically.\n\n### Delete\nTo remove a component, re-declare its parent without that component in the parent's children array. The removed component and any statements only it referenced are automatically garbage-collected.\n\n### Patch size guide\n- Changing a title or label: 1 statement\n- Adding a component: 2-3 statements (the new component + parent update)\n- Removing a component: 1 statement (re-declare parent without the removed child)\n- Adding a filter + wiring to query: 3-5 statements\n- Restructuring into tabs: 5-10 statements\n\n### Rules\n- Reuse existing statement names exactly — do not rename\n- Do NOT re-emit unchanged statements — the runtime keeps them\n- A typical edit patch is 1-10 statements, not 20+\n- If the existing code already satisfies the request, output only the root statement\n- NEVER output the entire program as a patch. Only output what actually changes\n- If you are about to output more than 10 statements, reconsider — most edits need fewer\n## Important Rules\n- Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)\n\n## Final Verification\nBefore finishing, walk your output and verify:\n1. root = Column(...) is the FIRST line (for optimal streaming).\n2. Every referenced name is defined. Every defined name (other than root) is reachable from root.\n3. Every $binding appears in at least one component or expression.\n\n- Use Column only when multiple semantic components are needed; root can be a single semantic component.\n- Use explicit statement IDs for independently edited components. Bind ChoiceForm.selected, Todo.items, Plan.items and Calculator.quantity to declared mutable $variables. When editing an existing surface, patch only changed statements or state variables and preserve existing component IDs.\n\nYou are generating a UI with the supplied component catalog. Use only its components and the documented generation format.\nUse one surface called main. A Column can group multiple components.\nUse stable names/IDs for components and item IDs as supplied. Bind all editable props to reactive data/state; edits must be possible without an additional model call.\nOn follow-up requests change only the existing component or data statements needed for the requested edit. Do not recreate the surface or regenerate unrelated components.\nDo not add commentary; produce only the required structured UI code. Preserve the exact supplied data, titles and ordering.",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Create an inline dashboard with a sales chart titled \"Sales\" (A=12, B=24, C=18 in that order); a cost comparison titled \"Costs\" (Local=9, Remote=17); a choice form titled \"Choose plan\" (Basic, Pro; initially Basic); and a calculator titled \"Estimate\" (quantity 3, unit price 12). The choice and quantity must bind to editable state. Show all four components in that order.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "root = Column([salesChart, costComparison, planChoice, estimateCalc])\n$selectedPlan = \"Basic\"\n$quantity = 3\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], [12, 24, 18])\ncostComparison = Comparison(\"Costs\", [{name: \"Local\", value: 9}, {name: \"Remote\", value: 17}])\nplanChoice = ChoiceForm(\"Choose plan\", [\"Basic\", \"Pro\"], $selectedPlan)\nestimateCalc = Calculator(\"Estimate\", $quantity, 12)",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 2734,
+              "usage": {
+                "input": 1497,
+                "output": 125,
+                "reasoning": null,
+                "cached": 0,
+                "total": 1622
+              },
+              "usageMetadata": {
+                "promptTokenCount": 1497,
+                "candidatesTokenCount": 125,
+                "totalTokenCount": 1622,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 1497
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "root ="
+                        },
+                        {
+                          "text": " Column([salesChart, costComparison, planChoice, estimateCalc])\n$selectedPlan = \"Basic\"\n$quantity = 3\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], [12, 24, 18])\ncostComparison = Comparison(\"Costs\", [{name: \"Local\", value: 9}, {name: \"Remote\", value: 17}])\nplanChoice = ChoiceForm(\"Choose plan\", [\"Basic\", \"Pro\"], $selectedPlan)\nestimateCalc = Calculator(\"Estimate\", $quantity, 12)",
+                          "thoughtSignature": "EqQBCqEBAVjVB3urFwM6cz7uleosqVitatEFHYand6QNWzDnpzwcJf0NbLOq8TuTLxB7LDtMcdVhZmmSGHv8hbiQoA5c3BGnyoRRqSCZYTO83LNgNhEv2Oi2t+j6wYYzOR4OskuX6/epwbHpX3AFuc7jDJ/5/x1JJzTXkP0cYii3U87tSJv0zaQNsgqymGQ4WdflNZZS+svl8xgwvJroWeAs78mkwvQ="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 1497,
+                  "candidatesTokenCount": 125,
+                  "totalTokenCount": 1622,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 1497
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "y9IWa5XfOerN2roP5s_zUQ"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "salesChart",
+                      "type": "Chart",
+                      "props": {
+                        "title": "Sales",
+                        "labels": [
+                          "A",
+                          "B",
+                          "C"
+                        ],
+                        "values": [
+                          12,
+                          24,
+                          18
+                        ]
+                      }
+                    },
+                    {
+                      "id": "costComparison",
+                      "type": "Comparison",
+                      "props": {
+                        "title": "Costs",
+                        "rows": [
+                          {
+                            "name": "Local",
+                            "value": 9
+                          },
+                          {
+                            "name": "Remote",
+                            "value": 17
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "planChoice",
+                      "type": "ChoiceForm",
+                      "props": {
+                        "title": "Choose plan",
+                        "options": [
+                          "Basic",
+                          "Pro"
+                        ],
+                        "selected": "Basic"
+                      }
+                    },
+                    {
+                      "id": "estimateCalc",
+                      "type": "Calculator",
+                      "props": {
+                        "title": "Estimate",
+                        "quantity": 3,
+                        "unitPrice": 12,
+                        "total": 36
+                      }
+                    }
+                  ],
+                  "state": {
+                    "$selectedPlan": "Basic",
+                    "$quantity": 3
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 2744
+            }
+          ],
+          "expected": [
+            {
+              "type": "Chart",
+              "props": {
+                "title": "Sales",
+                "labels": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "values": [
+                  12,
+                  24,
+                  18
+                ]
+              }
+            },
+            {
+              "type": "Comparison",
+              "props": {
+                "title": "Costs",
+                "rows": [
+                  {
+                    "name": "Local",
+                    "value": 9
+                  },
+                  {
+                    "name": "Remote",
+                    "value": 17
+                  }
+                ]
+              }
+            },
+            {
+              "type": "ChoiceForm",
+              "props": {
+                "title": "Choose plan",
+                "options": [
+                  "Basic",
+                  "Pro"
+                ],
+                "selected": "Basic"
+              }
+            },
+            {
+              "type": "Calculator",
+              "props": {
+                "title": "Estimate",
+                "quantity": 3,
+                "unitPrice": 12
+              }
+            }
+          ],
+          "status": "passed"
+        }
+      ],
+      "edits": [
+        {
+          "afterTurn": 0,
+          "edit": {
+            "type": "ChoiceForm",
+            "prop": "selected",
+            "value": "Pro",
+            "expected": "Pro"
+          },
+          "before": {
+            "components": [
+              {
+                "id": "salesChart",
+                "type": "Chart",
+                "props": {
+                  "title": "Sales",
+                  "labels": [
+                    "A",
+                    "B",
+                    "C"
+                  ],
+                  "values": [
+                    12,
+                    24,
+                    18
+                  ]
+                }
+              },
+              {
+                "id": "costComparison",
+                "type": "Comparison",
+                "props": {
+                  "title": "Costs",
+                  "rows": [
+                    {
+                      "name": "Local",
+                      "value": 9
+                    },
+                    {
+                      "name": "Remote",
+                      "value": 17
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "planChoice",
+                "type": "ChoiceForm",
+                "props": {
+                  "title": "Choose plan",
+                  "options": [
+                    "Basic",
+                    "Pro"
+                  ],
+                  "selected": "Basic"
+                }
+              },
+              {
+                "id": "estimateCalc",
+                "type": "Calculator",
+                "props": {
+                  "title": "Estimate",
+                  "quantity": 3,
+                  "unitPrice": 12,
+                  "total": 36
+                }
+              }
+            ],
+            "state": {
+              "$selectedPlan": "Basic",
+              "$quantity": 3
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "salesChart",
+                  "type": "Chart",
+                  "props": {
+                    "title": "Sales",
+                    "labels": [
+                      "A",
+                      "B",
+                      "C"
+                    ],
+                    "values": [
+                      12,
+                      24,
+                      18
+                    ]
+                  }
+                },
+                {
+                  "id": "costComparison",
+                  "type": "Comparison",
+                  "props": {
+                    "title": "Costs",
+                    "rows": [
+                      {
+                        "name": "Local",
+                        "value": 9
+                      },
+                      {
+                        "name": "Remote",
+                        "value": 17
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "planChoice",
+                  "type": "ChoiceForm",
+                  "props": {
+                    "title": "Choose plan",
+                    "options": [
+                      "Basic",
+                      "Pro"
+                    ],
+                    "selected": "Pro"
+                  }
+                },
+                {
+                  "id": "estimateCalc",
+                  "type": "Calculator",
+                  "props": {
+                    "title": "Estimate",
+                    "quantity": 3,
+                    "unitPrice": 12,
+                    "total": 36
+                  }
+                }
+              ],
+              "state": {
+                "$selectedPlan": "Pro",
+                "$quantity": 3
+              }
+            }
+          },
+          "status": "passed"
+        },
+        {
+          "afterTurn": 0,
+          "edit": {
+            "type": "Calculator",
+            "prop": "quantity",
+            "value": 5,
+            "expected": 5,
+            "calculation": 60
+          },
+          "before": {
+            "components": [
+              {
+                "id": "salesChart",
+                "type": "Chart",
+                "props": {
+                  "title": "Sales",
+                  "labels": [
+                    "A",
+                    "B",
+                    "C"
+                  ],
+                  "values": [
+                    12,
+                    24,
+                    18
+                  ]
+                }
+              },
+              {
+                "id": "costComparison",
+                "type": "Comparison",
+                "props": {
+                  "title": "Costs",
+                  "rows": [
+                    {
+                      "name": "Local",
+                      "value": 9
+                    },
+                    {
+                      "name": "Remote",
+                      "value": 17
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "planChoice",
+                "type": "ChoiceForm",
+                "props": {
+                  "title": "Choose plan",
+                  "options": [
+                    "Basic",
+                    "Pro"
+                  ],
+                  "selected": "Pro"
+                }
+              },
+              {
+                "id": "estimateCalc",
+                "type": "Calculator",
+                "props": {
+                  "title": "Estimate",
+                  "quantity": 3,
+                  "unitPrice": 12,
+                  "total": 36
+                }
+              }
+            ],
+            "state": {
+              "$selectedPlan": "Pro",
+              "$quantity": 3
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "salesChart",
+                  "type": "Chart",
+                  "props": {
+                    "title": "Sales",
+                    "labels": [
+                      "A",
+                      "B",
+                      "C"
+                    ],
+                    "values": [
+                      12,
+                      24,
+                      18
+                    ]
+                  }
+                },
+                {
+                  "id": "costComparison",
+                  "type": "Comparison",
+                  "props": {
+                    "title": "Costs",
+                    "rows": [
+                      {
+                        "name": "Local",
+                        "value": 9
+                      },
+                      {
+                        "name": "Remote",
+                        "value": 17
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "planChoice",
+                  "type": "ChoiceForm",
+                  "props": {
+                    "title": "Choose plan",
+                    "options": [
+                      "Basic",
+                      "Pro"
+                    ],
+                    "selected": "Pro"
+                  }
+                },
+                {
+                  "id": "estimateCalc",
+                  "type": "Calculator",
+                  "props": {
+                    "title": "Estimate",
+                    "quantity": 5,
+                    "unitPrice": 12,
+                    "total": 60
+                  }
+                }
+              ],
+              "state": {
+                "$selectedPlan": "Pro",
+                "$quantity": 5
+              }
+            }
+          },
+          "status": "failed",
+          "error": "Calculator.total differs\n\n60 !== 36\n"
+        }
+      ],
+      "status": "failed",
+      "startedAt": "2026-12-07T15:37:56.578Z",
+      "finishedAt": "2026-12-07T15:37:59.326Z",
+      "finalSnapshot": {
+        "components": [
+          {
+            "id": "salesChart",
+            "type": "Chart",
+            "props": {
+              "title": "Sales",
+              "labels": [
+                "A",
+                "B",
+                "C"
+              ],
+              "values": [
+                12,
+                24,
+                18
+              ]
+            }
+          },
+          {
+            "id": "costComparison",
+            "type": "Comparison",
+            "props": {
+              "title": "Costs",
+              "rows": [
+                {
+                  "name": "Local",
+                  "value": 9
+                },
+                {
+                  "name": "Remote",
+                  "value": 17
+                }
+              ]
+            }
+          },
+          {
+            "id": "planChoice",
+            "type": "ChoiceForm",
+            "props": {
+              "title": "Choose plan",
+              "options": [
+                "Basic",
+                "Pro"
+              ],
+              "selected": "Pro"
+            }
+          },
+          {
+            "id": "estimateCalc",
+            "type": "Calculator",
+            "props": {
+              "title": "Estimate",
+              "quantity": 5,
+              "unitPrice": 12,
+              "total": 60
+            }
+          }
+        ],
+        "state": {
+          "$selectedPlan": "Pro",
+          "$quantity": 5
+        }
+      }
+    },
+    {
+      "format": "direct",
+      "trial": 1,
+      "workload": "inline",
+      "system": "\nThe generated response MUST follow these rules:\n- The response can contain one or more A2UI JSON blocks.\n- Each A2UI JSON block MUST be wrapped in literal `<a2ui-json>` and `</a2ui-json>` tags (always include both the opening and closing tags; do NOT wrap the tags in backticks or replace the opening tag with a markdown code fence such as ```json).\n- Between or around these blocks, you can provide conversational text.\n- The JSON part MUST be a JSON array of A2UI messages, each following the provided A2UI JSON SCHEMA.\n- Top-Down Component Ordering: Within the `components` list of a message:\n    - The 'root' component MUST be the FIRST element.\n    - Parent components MUST appear before their child components.\n    This specific ordering allows the streaming parser to yield and render the UI incrementally as it arrives.\n\n\n---BEGIN A2UI JSON SCHEMA---\n\n### Agent to Renderer Schema:\n{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"https://a2ui.org/specification/v1_0/agent_to_renderer.json\",\"title\":\"A2UI Message Schema\",\"description\":\"Describes a JSON payload for an A2UI message, which is used to dynamically construct and update user interfaces.\",\"type\":\"object\",\"oneOf\":[{\"$ref\":\"#/$defs/CreateSurfaceMessage\"},{\"$ref\":\"#/$defs/UpdateComponentsMessage\"},{\"$ref\":\"#/$defs/UpdateDataModelMessage\"},{\"$ref\":\"#/$defs/DeleteSurfaceMessage\"},{\"$ref\":\"#/$defs/CallRendererFunctionMessage\"},{\"$ref\":\"#/$defs/AgentFunctionResponseMessage\"}],\"$defs\":{\"CreateSurfaceMessage\":{\"type\":\"object\",\"properties\":{\"version\":{\"const\":\"1.0\"},\"createSurface\":{\"type\":\"object\",\"description\":\"Signals the renderer to create a new surface and begin rendering it. Creating a surface implicitly instantiates the canonical 'Surface' container component ('common_types.json#/$defs/Surface') with 'child': 'root'. It is an error to try to create a surface with an existing ID without first deleting it; surfaceId MUST be globally unique for the renderer's lifetime. The component tree and initial data model may be provided inline via 'components' and 'dataModel', or sent later in 'updateComponents' and/or 'updateDataModel' messages for the same surfaceId.\",\"properties\":{\"surfaceId\":{\"type\":\"string\",\"description\":\"The unique identifier for the UI surface to be rendered. It must be globally unique for the renderer's lifetime.\"},\"catalogId\":{\"type\":\"string\",\"description\":\"A string that uniquely identifies the default catalog for this surface. It is recommended to prefix this with an internet domain that you own, to avoid conflicts e.g. 'mycompany.com:somecatalog'. Components that do not explicitly specify @catalogId and function calls that do not explicitly specify catalogId will use this surface-level default catalogId.\"},\"sendDataModel\":{\"type\":\"boolean\",\"description\":\"If true, the renderer will send the full data model of this surface in the metadata of every A2A message sent to the agent that created the surface. Defaults to false.\"},\"components\":{\"$ref\":\"#/$defs/ComponentsList\"},\"dataModel\":{\"type\":\"object\",\"description\":\"The initial root data model object for the surface.\",\"additionalProperties\":true},\"metadata\":{\"type\":\"object\",\"description\":\"Optional surface-level metadata.\",\"properties\":{\"extensions\":{\"$ref\":\"common_types.json#/$defs/Extensions\"}},\"additionalProperties\":false}},\"required\":[\"surfaceId\"],\"additionalProperties\":false}},\"required\":[\"createSurface\",\"version\"],\"additionalProperties\":false},\"Component\":{\"description\":\"A UI component for the surface, combining baseline envelope properties with the catalog component definition.\",\"allOf\":[{\"$ref\":\"common_types.json#/$defs/ComponentCommon\"},{\"$ref\":\"catalog.json#/$defs/anyComponent\"},{\"type\":\"object\",\"properties\":{\"component\":{\"not\":{\"const\":\"Surface\"}}}}],\"unevaluatedProperties\":false},\"ComponentsList\":{\"type\":\"array\",\"description\":\"A list containing UI components for the surface.\",\"minItems\":1,\"items\":{\"$ref\":\"#/$defs/Component\"}},\"UpdateComponentsMessage\":{\"type\":\"object\",\"properties\":{\"version\":{\"const\":\"1.0\"},\"updateComponents\":{\"type\":\"object\",\"description\":\"Updates a surface with a new set of components. This message can be sent multiple times to update the component tree of an existing surface. One of the components in one of the components lists MUST have an 'id' of 'root' to serve as the root of the component tree. The createSurface message MUST have been previously sent for this surfaceId.\",\"properties\":{\"surfaceId\":{\"type\":\"string\",\"description\":\"The unique identifier for the UI surface to be updated. It must be globally unique for the renderer's lifetime.\"},\"components\":{\"$ref\":\"#/$defs/ComponentsList\"}},\"required\":[\"surfaceId\",\"components\"],\"additionalProperties\":false}},\"required\":[\"updateComponents\",\"version\"],\"additionalProperties\":false},\"UpdateDataModelMessage\":{\"type\":\"object\",\"properties\":{\"version\":{\"const\":\"1.0\"},\"updateDataModel\":{\"type\":\"object\",\"description\":\"Updates the data model for an existing surface. This message can be sent multiple times to update the data model. The createSurface message MUST have been previously sent for this surfaceId.\",\"properties\":{\"surfaceId\":{\"type\":\"string\",\"description\":\"The unique identifier for the UI surface this data model update applies to. It must be globally unique for the renderer's lifetime.\"},\"path\":{\"type\":\"string\",\"description\":\"An optional path to a location within the data model (e.g., '/user/name'). If omitted, or set to '/', refers to the entire data model.\"},\"value\":{\"description\":\"The data to be updated in the data model. To delete the key/value at 'path', set 'value' explicitly to null.\"}},\"required\":[\"surfaceId\",\"value\"],\"additionalProperties\":false}},\"required\":[\"updateDataModel\",\"version\"],\"additionalProperties\":false},\"DeleteSurfaceMessage\":{\"type\":\"object\",\"properties\":{\"version\":{\"const\":\"1.0\"},\"deleteSurface\":{\"type\":\"object\",\"description\":\"Signals the renderer to delete the surface identified by 'surfaceId'. The createSurface message MUST have been previously sent for this surfaceId.\",\"properties\":{\"surfaceId\":{\"type\":\"string\",\"description\":\"The unique identifier for the UI surface to be deleted. It must be globally unique for the renderer's lifetime.\"}},\"required\":[\"surfaceId\"],\"additionalProperties\":false}},\"required\":[\"deleteSurface\",\"version\"],\"additionalProperties\":false},\"CallRendererFunctionMessage\":{\"type\":\"object\",\"properties\":{\"version\":{\"const\":\"1.0\"},\"callRendererFunction\":{\"type\":\"object\",\"description\":\"Signals the renderer to execute a function locally on behalf of the agent.\",\"properties\":{\"surfaceId\":{\"type\":\"string\",\"description\":\"Optional ID of the surface whose data model provides the evaluation context for this call. If omitted, the function executes in a surface-independent root context with an empty data model.\"},\"functionCallId\":{\"$ref\":\"common_types.json#/$defs/CallId\",\"description\":\"Unique ID for this instance of the function call. The renderer MUST copy this ID into the return response.\"},\"callFunction\":{\"allOf\":[{\"$ref\":\"common_types.json#/$defs/FunctionCall\"},{\"required\":[\"catalogId\"]}]}},\"required\":[\"functionCallId\",\"callFunction\"],\"additionalProperties\":false}},\"required\":[\"callRendererFunction\",\"version\"],\"additionalProperties\":false},\"AgentFunctionResponseMessage\":{\"type\":\"object\",\"properties\":{\"version\":{\"const\":\"1.0\"},\"agentFunctionResponse\":{\"$ref\":\"common_types.json#/$defs/FunctionResponse\"}},\"required\":[\"agentFunctionResponse\",\"version\"],\"additionalProperties\":false}}}\n\n### Common Types Schema:\n{\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"$id\":\"https://a2ui.org/specification/v1_0/common_types.json\",\"title\":\"A2UI Common Types\",\"description\":\"Common type definitions used across A2UI schemas.\",\"$defs\":{\"ComponentId\":{\"type\":\"string\",\"description\":\"The unique identifier for a component, used for both definitions and references within the same surface.\"},\"CallId\":{\"type\":\"string\",\"description\":\"The unique identifier for a function call.\"},\"AccessibilityAttributes\":{\"type\":\"object\",\"description\":\"Attributes to enhance accessibility when using assistive technologies like screen readers or model understanding.\",\"properties\":{\"label\":{\"$ref\":\"#/$defs/DynamicString\",\"description\":\"A short string, typically 1 to 3 words, used by assistive technologies to convey the purpose or intent of an element. For example, an input field might have an accessible label of 'User ID' or a button might be labeled 'Submit'.\"},\"description\":{\"$ref\":\"#/$defs/DynamicString\",\"description\":\"Additional information provided by assistive technologies about an element such as instructions, format requirements, or result of an action. For example, a mute button might have a label of 'Mute' and a description of 'Silences notifications about this conversation'.\"},\"live\":{\"type\":\"string\",\"description\":\"Controls screen reader announcements for dynamic updates (WAI-ARIA aria-live). 'polite' waits for user pause; 'assertive' interrupts immediately for alerts.\",\"enum\":[\"off\",\"polite\",\"assertive\"],\"default\":\"off\"},\"hidden\":{\"$ref\":\"#/$defs/DynamicBoolean\",\"description\":\"Hides the element and its children from assistive technologies when true. Default is false.\"}},\"additionalProperties\":false},\"Extensions\":{\"type\":\"object\",\"description\":\"Optional extension metadata. Keys MUST be Unicode identifiers (UAX #31). Keys starting with 'a2ui_' are reserved for official extensions.\",\"patternProperties\":{\"^[\\\\p{XID_Start}_][\\\\p{XID_Continue}]*$\":{}},\"additionalProperties\":false},\"ComponentCommon\":{\"type\":\"object\",\"properties\":{\"id\":{\"$ref\":\"#/$defs/ComponentId\"},\"@catalogId\":{\"type\":\"string\",\"description\":\"The catalog ID for this component, overriding any surface-level default catalogId.\"},\"@accessibility\":{\"$ref\":\"#/$defs/AccessibilityAttributes\"},\"@metadata\":{\"type\":\"object\",\"description\":\"Optional component-level metadata for vendor extensions.\",\"properties\":{\"extensions\":{\"$ref\":\"#/$defs/Extensions\"}},\"additionalProperties\":false}},\"required\":[\"id\"]},\"ChildList\":{\"oneOf\":[{\"type\":\"array\",\"description\":\"A static list of child component IDs.\",\"items\":{\"$ref\":\"#/$defs/ComponentId\"}},{\"type\":\"object\",\"description\":\"A template for generating a dynamic list of children from a data model list. The `componentId` is the component to use as a template.\",\"properties\":{\"componentId\":{\"$ref\":\"#/$defs/ComponentId\"},\"path\":{\"type\":\"string\",\"description\":\"The path to the list of component property objects in the data model.\"}},\"required\":[\"componentId\",\"path\"],\"additionalProperties\":false}]},\"DataBinding\":{\"type\":\"object\",\"properties\":{\"@path\":{\"type\":\"string\",\"description\":\"A JSON Pointer path to a value in the data model.\"}},\"required\":[\"@path\"],\"additionalProperties\":false},\"DynamicString\":{\"description\":\"Represents a string\",\"oneOf\":[{\"type\":\"string\"},{\"$ref\":\"#/$defs/DataBinding\"},{\"$ref\":\"#/$defs/FunctionCall\"}]},\"DynamicNumber\":{\"description\":\"Represents a value that can be either a literal number, a path to a number in the data model, or a function call returning a number.\",\"oneOf\":[{\"type\":\"number\"},{\"$ref\":\"#/$defs/DataBinding\"},{\"$ref\":\"#/$defs/FunctionCall\"}]},\"DynamicBoolean\":{\"description\":\"A boolean value that can be a literal, a path, or a function call returning a boolean or a validation result object (coerced to its 'valid' boolean).\",\"oneOf\":[{\"type\":\"boolean\"},{\"$ref\":\"#/$defs/DataBinding\"},{\"$ref\":\"#/$defs/FunctionCall\"}]},\"FunctionCommon\":{\"type\":\"object\",\"description\":\"Baseline envelope properties common to all function calls. Function-specific argument schemas ('args') are defined individually by each function in the active catalog.\",\"properties\":{\"@call\":{\"type\":\"string\",\"description\":\"The name of the function to call.\"},\"catalogId\":{\"type\":\"string\",\"description\":\"The catalog ID for this function, overriding any surface-level default catalogId.\"}},\"required\":[\"@call\"]},\"IndexSystemFunction\":{\"type\":\"object\",\"description\":\"Returns the 0-based index of the current item when rendering a dynamic list from a template. This function MUST ONLY be available when evaluating template items within a list context.\",\"properties\":{\"@call\":{\"const\":\"@index\"},\"args\":{\"type\":\"object\",\"properties\":{\"offset\":{\"$ref\":\"#/$defs/DynamicNumber\",\"description\":\"Optional. An offset to add to the 0-based index (e.g., 1 for 1-based indexing). Defaults to 0.\",\"default\":0}},\"unevaluatedProperties\":false}},\"required\":[\"@call\"],\"unevaluatedProperties\":false,\"returnType\":\"number\"},\"FunctionCall\":{\"type\":\"object\",\"description\":\"Invokes a named function, combining common function properties with the catalog function definition.\",\"allOf\":[{\"$ref\":\"#/$defs/FunctionCommon\"},{\"oneOf\":[{\"$ref\":\"catalog.json#/$defs/anyFunction\"},{\"$ref\":\"#/$defs/IndexSystemFunction\"}]}],\"unevaluatedProperties\":false},\"FunctionResponse\":{\"type\":\"object\",\"description\":\"The return response matching a callAgentFunction or callRendererFunction invocation.\",\"properties\":{\"functionCallId\":{\"$ref\":\"#/$defs/CallId\",\"description\":\"The unique ID matching the initiating function call.\"},\"value\":{\"description\":\"The return value of the function.\"},\"error\":{\"type\":\"object\",\"description\":\"An error object indicating failure of the function execution.\",\"properties\":{\"code\":{\"type\":\"string\"},\"message\":{\"type\":\"string\"}},\"required\":[\"code\",\"message\"],\"additionalProperties\":false}},\"required\":[\"functionCallId\"],\"oneOf\":[{\"required\":[\"value\"]},{\"required\":[\"error\"]}],\"additionalProperties\":false}}}\n\n---END A2UI JSON SCHEMA---\n\n---BEGIN A2UI JSON SCHEMA---\n\n### Catalog Schema:\n{\"protocolVersion\":\"1.0\",\"catalogId\":\"https://example.invalid/benchmark/v1\",\"components\":{\"Column\":{\"type\":\"object\",\"description\":\"Vertical layout.\",\"properties\":{\"component\":{\"const\":\"Column\"},\"children\":{\"$ref\":\"common_types.json#/$defs/ChildList\"}},\"required\":[\"component\",\"children\"]},\"Chart\":{\"type\":\"object\",\"description\":\"Numeric chart.\",\"properties\":{\"component\":{\"const\":\"Chart\"},\"title\":{\"$ref\":\"common_types.json#/$defs/DynamicString\"},\"labels\":{\"description\":\"String[] labels\",\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"string\"}},{\"$ref\":\"common_types.json#/$defs/DataBinding\"}]},\"values\":{\"description\":\"Number[] values\",\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"number\"}},{\"$ref\":\"common_types.json#/$defs/DataBinding\"}]}},\"required\":[\"component\",\"title\",\"labels\",\"values\"]},\"Comparison\":{\"type\":\"object\",\"description\":\"Comparison table.\",\"properties\":{\"component\":{\"const\":\"Comparison\"},\"title\":{\"$ref\":\"common_types.json#/$defs/DynamicString\"},\"rows\":{\"description\":\"Rows [{name:string,value:number}]\",\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\"},\"value\":{\"type\":\"number\"}},\"required\":[\"name\",\"value\"],\"additionalProperties\":false}},{\"$ref\":\"common_types.json#/$defs/DataBinding\"}]}},\"required\":[\"component\",\"title\",\"rows\"]},\"ChoiceForm\":{\"type\":\"object\",\"description\":\"Single selection form.\",\"properties\":{\"component\":{\"const\":\"ChoiceForm\"},\"title\":{\"$ref\":\"common_types.json#/$defs/DynamicString\"},\"options\":{\"description\":\"String[] options\",\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"string\"}},{\"$ref\":\"common_types.json#/$defs/DataBinding\"}]},\"selected\":{\"$ref\":\"common_types.json#/$defs/DynamicString\"}},\"required\":[\"component\",\"title\",\"options\",\"selected\"]},\"Todo\":{\"type\":\"object\",\"description\":\"Editable task list.\",\"properties\":{\"component\":{\"const\":\"Todo\"},\"title\":{\"$ref\":\"common_types.json#/$defs/DynamicString\"},\"items\":{\"description\":\"Items [{id:string,text:string,done:boolean}]\",\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"done\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"text\",\"done\"],\"additionalProperties\":false}},{\"$ref\":\"common_types.json#/$defs/DataBinding\"}]}},\"required\":[\"component\",\"title\",\"items\"]},\"Plan\":{\"type\":\"object\",\"description\":\"Editable schedule.\",\"properties\":{\"component\":{\"const\":\"Plan\"},\"title\":{\"$ref\":\"common_types.json#/$defs/DynamicString\"},\"items\":{\"description\":\"Items [{id:string,text:string,date:string,status:string}]\",\"anyOf\":[{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"text\":{\"type\":\"string\"},\"date\":{\"type\":\"string\"},\"status\":{\"type\":\"string\"}},\"required\":[\"id\",\"text\",\"date\",\"status\"],\"additionalProperties\":false}},{\"$ref\":\"common_types.json#/$defs/DataBinding\"}]}},\"required\":[\"component\",\"title\",\"items\"]},\"Calculator\":{\"type\":\"object\",\"description\":\"Quantity and unit price; total is computed by the view.\",\"properties\":{\"component\":{\"const\":\"Calculator\"},\"title\":{\"$ref\":\"common_types.json#/$defs/DynamicString\"},\"quantity\":{\"$ref\":\"common_types.json#/$defs/DynamicNumber\"},\"unitPrice\":{\"$ref\":\"common_types.json#/$defs/DynamicNumber\"}},\"required\":[\"component\",\"title\",\"quantity\",\"unitPrice\"]}}}\n\n---END A2UI JSON SCHEMA---\n\nYou are generating a UI with the supplied component catalog. Use only its components and the documented generation format.\nUse one surface called main. A Column can group multiple components.\nUse stable names/IDs for components and item IDs as supplied. Bind all editable props to reactive data/state; edits must be possible without an additional model call.\nOn follow-up requests change only the existing component or data statements needed for the requested edit. Do not recreate the surface or regenerate unrelated components.\nDo not add commentary; produce only the required structured UI code. Preserve the exact supplied data, titles and ordering.",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Create an inline dashboard with a sales chart titled \"Sales\" (A=12, B=24, C=18 in that order); a cost comparison titled \"Costs\" (Local=9, Remote=17); a choice form titled \"Choose plan\" (Basic, Pro; initially Basic); and a calculator titled \"Estimate\" (quantity 3, unit price 12). The choice and quantity must bind to editable state. Show all four components in that order.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "<a2ui-json>\n[\n  {\n    \"version\": \"1.0\",\n    \"createSurface\": {\n      \"surfaceId\": \"main\",\n      \"catalogId\": \"https://example.invalid/benchmark/v1\",\n      \"dataModel\": {\n        \"selectedPlan\": \"Basic\",\n        \"qty\": 3\n      },\n      \"components\": [\n        {\n          \"id\": \"root\",\n          \"component\": \"Column\",\n          \"children\": [\n            \"salesChart\",\n            \"costComparison\",\n            \"planChoice\",\n            \"estimateCalc\"\n          ]\n        },\n        {\n          \"id\": \"salesChart\",\n          \"component\": \"Chart\",\n          \"title\": \"Sales\",\n          \"labels\": [\"A\", \"B\", \"C\"],\n          \"values\": [12, 24, 18]\n        },\n        {\n          \"id\": \"costComparison\",\n          \"component\": \"Comparison\",\n          \"title\": \"Costs\",\n          \"rows\": [\n            { \"name\": \"Local\", \"value\": 9 },\n            { \"name\": \"Remote\", \"value\": 17 }\n          ]\n        },\n        {\n          \"id\": \"planChoice\",\n          \"component\": \"ChoiceForm\",\n          \"title\": \"Choose plan\",\n          \"options\": [\"Basic\", \"Pro\"],\n          \"selected\": { \"@path\": \"/selectedPlan\" }\n        },\n        {\n          \"id\": \"estimateCalc\",\n          \"component\": \"Calculator\",\n          \"title\": \"Estimate\",\n          \"quantity\": { \"@path\": \"/qty\" },\n          \"unitPrice\": 12\n        }\n      ]\n    }\n  }\n]\n</a2ui-json>",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 4377,
+              "usage": {
+                "input": 4050,
+                "output": 406,
+                "reasoning": null,
+                "cached": 0,
+                "total": 4456
+              },
+              "usageMetadata": {
+                "promptTokenCount": 4050,
+                "candidatesTokenCount": 406,
+                "totalTokenCount": 4456,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 4050
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [
+                {
+                  "message": "Gemini HTTP 503 UNAVAILABLE: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+                  "status": 503,
+                  "response": {
+                    "error": {
+                      "code": 503,
+                      "message": "This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.",
+                      "status": "UNAVAILABLE"
+                    }
+                  }
+                }
+              ],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "<a2ui-json>\n[\n  {\n    \"version\": \"1.0\",\n    \"createSurface\": {\n      \"surfaceId\": \"main\",\n      \"catalogId\": \"https://example.invalid/benchmark/v1\",\n      \"dataModel\": {\n        \"selectedPlan\": \"Basic\",\n        \"qty\": 3\n      },\n      \"components\": [\n        {\n          \"id\": \"root\",\n          \"component\": \"Column\",\n          \"children\": [\n            \"salesChart\",\n            \"costComparison\",\n            \"planChoice\",\n            \"estimateCalc\"\n          ]\n        },\n        {\n          \"id\": \"salesChart\",\n          \"component\": \"Chart\",\n          \"title\": \"Sales\",\n          \"labels\": [\"A\", \"B\", \"C\"],\n          \"values\": [12, 24, 18]\n        },\n        {\n          \"id\": \"costComparison\",\n          \"component\": \"Comparison\",\n          \"title\": \"Costs\",\n          \"rows\": [\n            { \"name\": \"Local\", \"value\": 9 },\n            { \"name\": \"Remote\", \"value\": 17 }\n          ]\n        },\n        {\n          \"id\": \"planChoice\",\n          \"component\": \"ChoiceForm\",\n          \"title\": \"Choose plan\",\n          \"options\": [\"Basic\", \"Pro\"],\n          \"selected\": { \"@path\": \"/selectedPlan\" }\n        },\n        {\n          \"id\": \"estimateCalc\",\n          \"component\": \"Calculator\",\n          \"title\": \"Estimate\",\n          \"quantity\": { \"@path\": \"/qty\" },\n          \"unitPrice\": 12\n        }\n      ]\n    }\n  }\n]\n</a2ui-json>",
+                          "thoughtSignature": "EqMBCqABAVjVB3v/B5VHEbprP6wAdlT9lcbB4tS4gO+wWXtjUvmXt51ztXyeQH4OAr82ORLPHqaZnnAK4joSZpuq4HE58ZEv9Q2oELP/ebGR0RaZ6MO6K4DWIJlH96TIVNEJ/N8c85gVmp6oDJgZCRTmxHy1A3JgrQlZHm3G1M4kehmTZ8GWJEWFjfMbfuEStXVf12jd6f/JRL3f4ZsfCb5Gt+0Rsg=="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 4050,
+                  "candidatesTokenCount": 406,
+                  "totalTokenCount": 4456,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 4050
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "0tIWa7PVAu-pvr0P1rq_mAo"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "salesChart",
+                      "type": "Chart",
+                      "props": {
+                        "title": "Sales",
+                        "labels": [
+                          "A",
+                          "B",
+                          "C"
+                        ],
+                        "values": [
+                          12,
+                          24,
+                          18
+                        ]
+                      }
+                    },
+                    {
+                      "id": "costComparison",
+                      "type": "Comparison",
+                      "props": {
+                        "title": "Costs",
+                        "rows": [
+                          {
+                            "name": "Local",
+                            "value": 9
+                          },
+                          {
+                            "name": "Remote",
+                            "value": 17
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "planChoice",
+                      "type": "ChoiceForm",
+                      "props": {
+                        "title": "Choose plan",
+                        "options": [
+                          "Basic",
+                          "Pro"
+                        ],
+                        "selected": "Basic"
+                      }
+                    },
+                    {
+                      "id": "estimateCalc",
+                      "type": "Calculator",
+                      "props": {
+                        "title": "Estimate",
+                        "quantity": 3,
+                        "unitPrice": 12,
+                        "total": 36
+                      }
+                    }
+                  ],
+                  "state": {
+                    "selectedPlan": "Basic",
+                    "qty": 3
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 7728
+            }
+          ],
+          "expected": [
+            {
+              "type": "Chart",
+              "props": {
+                "title": "Sales",
+                "labels": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "values": [
+                  12,
+                  24,
+                  18
+                ]
+              }
+            },
+            {
+              "type": "Comparison",
+              "props": {
+                "title": "Costs",
+                "rows": [
+                  {
+                    "name": "Local",
+                    "value": 9
+                  },
+                  {
+                    "name": "Remote",
+                    "value": 17
+                  }
+                ]
+              }
+            },
+            {
+              "type": "ChoiceForm",
+              "props": {
+                "title": "Choose plan",
+                "options": [
+                  "Basic",
+                  "Pro"
+                ],
+                "selected": "Basic"
+              }
+            },
+            {
+              "type": "Calculator",
+              "props": {
+                "title": "Estimate",
+                "quantity": 3,
+                "unitPrice": 12
+              }
+            }
+          ],
+          "status": "passed"
+        }
+      ],
+      "edits": [
+        {
+          "afterTurn": 0,
+          "edit": {
+            "type": "ChoiceForm",
+            "prop": "selected",
+            "value": "Pro",
+            "expected": "Pro"
+          },
+          "before": {
+            "components": [
+              {
+                "id": "salesChart",
+                "type": "Chart",
+                "props": {
+                  "title": "Sales",
+                  "labels": [
+                    "A",
+                    "B",
+                    "C"
+                  ],
+                  "values": [
+                    12,
+                    24,
+                    18
+                  ]
+                }
+              },
+              {
+                "id": "costComparison",
+                "type": "Comparison",
+                "props": {
+                  "title": "Costs",
+                  "rows": [
+                    {
+                      "name": "Local",
+                      "value": 9
+                    },
+                    {
+                      "name": "Remote",
+                      "value": 17
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "planChoice",
+                "type": "ChoiceForm",
+                "props": {
+                  "title": "Choose plan",
+                  "options": [
+                    "Basic",
+                    "Pro"
+                  ],
+                  "selected": "Basic"
+                }
+              },
+              {
+                "id": "estimateCalc",
+                "type": "Calculator",
+                "props": {
+                  "title": "Estimate",
+                  "quantity": 3,
+                  "unitPrice": 12,
+                  "total": 36
+                }
+              }
+            ],
+            "state": {
+              "selectedPlan": "Basic",
+              "qty": 3
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "salesChart",
+                  "type": "Chart",
+                  "props": {
+                    "title": "Sales",
+                    "labels": [
+                      "A",
+                      "B",
+                      "C"
+                    ],
+                    "values": [
+                      12,
+                      24,
+                      18
+                    ]
+                  }
+                },
+                {
+                  "id": "costComparison",
+                  "type": "Comparison",
+                  "props": {
+                    "title": "Costs",
+                    "rows": [
+                      {
+                        "name": "Local",
+                        "value": 9
+                      },
+                      {
+                        "name": "Remote",
+                        "value": 17
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "planChoice",
+                  "type": "ChoiceForm",
+                  "props": {
+                    "title": "Choose plan",
+                    "options": [
+                      "Basic",
+                      "Pro"
+                    ],
+                    "selected": "Pro"
+                  }
+                },
+                {
+                  "id": "estimateCalc",
+                  "type": "Calculator",
+                  "props": {
+                    "title": "Estimate",
+                    "quantity": 3,
+                    "unitPrice": 12,
+                    "total": 36
+                  }
+                }
+              ],
+              "state": {
+                "selectedPlan": "Pro",
+                "qty": 3
+              }
+            }
+          },
+          "status": "passed"
+        },
+        {
+          "afterTurn": 0,
+          "edit": {
+            "type": "Calculator",
+            "prop": "quantity",
+            "value": 5,
+            "expected": 5,
+            "calculation": 60
+          },
+          "before": {
+            "components": [
+              {
+                "id": "salesChart",
+                "type": "Chart",
+                "props": {
+                  "title": "Sales",
+                  "labels": [
+                    "A",
+                    "B",
+                    "C"
+                  ],
+                  "values": [
+                    12,
+                    24,
+                    18
+                  ]
+                }
+              },
+              {
+                "id": "costComparison",
+                "type": "Comparison",
+                "props": {
+                  "title": "Costs",
+                  "rows": [
+                    {
+                      "name": "Local",
+                      "value": 9
+                    },
+                    {
+                      "name": "Remote",
+                      "value": 17
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "planChoice",
+                "type": "ChoiceForm",
+                "props": {
+                  "title": "Choose plan",
+                  "options": [
+                    "Basic",
+                    "Pro"
+                  ],
+                  "selected": "Pro"
+                }
+              },
+              {
+                "id": "estimateCalc",
+                "type": "Calculator",
+                "props": {
+                  "title": "Estimate",
+                  "quantity": 3,
+                  "unitPrice": 12,
+                  "total": 36
+                }
+              }
+            ],
+            "state": {
+              "selectedPlan": "Pro",
+              "qty": 3
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "salesChart",
+                  "type": "Chart",
+                  "props": {
+                    "title": "Sales",
+                    "labels": [
+                      "A",
+                      "B",
+                      "C"
+                    ],
+                    "values": [
+                      12,
+                      24,
+                      18
+                    ]
+                  }
+                },
+                {
+                  "id": "costComparison",
+                  "type": "Comparison",
+                  "props": {
+                    "title": "Costs",
+                    "rows": [
+                      {
+                        "name": "Local",
+                        "value": 9
+                      },
+                      {
+                        "name": "Remote",
+                        "value": 17
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "planChoice",
+                  "type": "ChoiceForm",
+                  "props": {
+                    "title": "Choose plan",
+                    "options": [
+                      "Basic",
+                      "Pro"
+                    ],
+                    "selected": "Pro"
+                  }
+                },
+                {
+                  "id": "estimateCalc",
+                  "type": "Calculator",
+                  "props": {
+                    "title": "Estimate",
+                    "quantity": 5,
+                    "unitPrice": 12,
+                    "total": 60
+                  }
+                }
+              ],
+              "state": {
+                "selectedPlan": "Pro",
+                "qty": 5
+              }
+            }
+          },
+          "status": "failed",
+          "error": "Calculator.total differs\n\n60 !== 36\n"
+        }
+      ],
+      "status": "failed",
+      "startedAt": "2026-12-07T15:37:59.331Z",
+      "finishedAt": "2026-12-07T15:38:07.063Z",
+      "finalSnapshot": {
+        "components": [
+          {
+            "id": "salesChart",
+            "type": "Chart",
+            "props": {
+              "title": "Sales",
+              "labels": [
+                "A",
+                "B",
+                "C"
+              ],
+              "values": [
+                12,
+                24,
+                18
+              ]
+            }
+          },
+          {
+            "id": "costComparison",
+            "type": "Comparison",
+            "props": {
+              "title": "Costs",
+              "rows": [
+                {
+                  "name": "Local",
+                  "value": 9
+                },
+                {
+                  "name": "Remote",
+                  "value": 17
+                }
+              ]
+            }
+          },
+          {
+            "id": "planChoice",
+            "type": "ChoiceForm",
+            "props": {
+              "title": "Choose plan",
+              "options": [
+                "Basic",
+                "Pro"
+              ],
+              "selected": "Pro"
+            }
+          },
+          {
+            "id": "estimateCalc",
+            "type": "Calculator",
+            "props": {
+              "title": "Estimate",
+              "quantity": 5,
+              "unitPrice": 12,
+              "total": 60
+            }
+          }
+        ],
+        "state": {
+          "selectedPlan": "Pro",
+          "qty": 5
+        }
+      }
+    },
+    {
+      "format": "express",
+      "trial": 1,
+      "workload": "persistent",
+      "system": "# A2UI Express DSL Output Contract\n\nYou must output the user interface using A2UI Express.\n\nIMPORTANT: You MUST always surround the entire A2UI Express block with the literal sentinel tags `<a2ui>` and `</a2ui>` (always include both the opening and closing tags; do NOT wrap the tags in backticks or replace the opening tag with a markdown code fence such as ```a2ui).\n\nThe host compiler will compile your A2UI Express output into the correct JSON envelopes automatically.\n\n## Grammar Rules\n\n1. Component constructors can be assigned to variables or nested inline inside parent component arguments:\n   header = ComponentA(prop1=\"val1\")\n   root = ComponentB([header, ComponentC(\"Click\", action=Event(\"submit\"))])\n\n   Keyword arguments (`param=value`) and positional arguments with `_` placeholders are supported.\n\n   Variable names MUST start with a letter or underscore, and only contain letters, digits, and underscores.\n\n2. The interface tree must have a single entry point assigned to the reserved variable 'root'.\n\n3. Primitives:\n   - Strings: Quoted with `\"` or `\"\"\"`. Support for `\\n`, `\\t`, `\\\\`, and `\\\"` escapes.\n     Raw Strings: Prefaced by `r` (e.g., `r\"...\"` or `r\"\"\"...\"\"\"`), with no escape processing.\n   - Numbers: write as integers or decimals, e.g., 42\n   - Booleans: write true or false\n   - Null values: write null\n   - Dates & Times: Values for date-time inputs (e.g. in DateTimeInput) must strictly use RFC 3339 format with a timezone offset (e.g. \"2026-03-14T00:00:00Z\").\n\n4. Lists: represent as arrays, e.g., [child1, child2].\n\n5. Maps: represent as key-value blocks, e.g., {title: \"Overview\", child: contentCol}. Map keys are always literal strings (dynamic variable resolution is not supported for keys).\n\n6. Data bindings: prefix absolute paths in the data model with '$', e.g., $/user/firstName.\n   Prefix relative list scopes with '$', e.g., $firstName.\n   A lone '$' represents an empty relative path which resolves to the root of the current context (e.g. inside a template, representing the entire item itself).\n\n7. Logic and validation: prefix client check rules with '?', e.g., ?required or ?regex(\"^[0-9]{5}$\"). To specify a custom error message for validation failures, append it as an extra string argument, e.g. ?regex(\"^[0-9]{5}$\", \"Postal code must be 5 digits\").\n\n8. Action events: represent server-side actions using the Event helper, `Event(name, context?, userMessage=...)`:\n   Event(\"save_deal\", {rep: $/form/rep})\n   Event(\"reply\", userMessage=\"Replying now\")\n   Event(\"save_deal\", {rep: $/form/rep}, userMessage=$/form/summary)\n   The context map is optional. Pass `userMessage=` as a keyword argument (a string, `$path` binding, or function call) to set the message shown on the user's behalf when the event fires.\n\n9. Nested functions: call client functions directly using catalog signatures, for example myFunction(\"value\").\n\n10. Data model population: Assign a value directly to an absolute data path (e.g. $/path/to/key = \"value\") to populate or initialize values inside the shared dataModel. The value can be a primitive, array, or map.\n\n11. Dynamic list templates: If a component expects a template child list, represent it using the _template helper:\n    _template($/path/to/list, itemTemplate)\n    And define the template component variable on another line, utilizing relative path references prefixed with $:\n    itemTemplate = Image($url)\n\n12. To delete a user interface surface, output the standalone `deleteSurface(surfaceId)` command (no variable assignment):\n    deleteSurface(\"dashboard-surface-1\")\n\n13. Static properties: Arguments annotated with '(static)' in the signatures below MUST be defined as literal values or arrays inline. You CANNOT use a dynamic data binding path (prefixed by $) for these arguments.\n\n14. Required actions: Parameters named 'action' (or annotated in component signatures) are strictly required. You must pass a valid Event (e.g. Event(\"click\")) or function call. If no specific action is described in the user request, you must provide a dummy click event like Event(\"click\") instead of passing null or omitting the parameter.\n\n15. Surface targeting: Output `surface(surfaceId)` to specify or target a user interface surface:\n    surface(\"dashboard-surface-1\")\n    root = Column(...)\n\n## System Functions\n\nThese functions are defined by the A2UI protocol, not by a catalog. Call them by their `@` name, like any function, and never add a `catalogId` to them:\n• @index(offset?)\n  - Description: Returns the 0-based index of the current item when rendering a dynamic list from a template. This function MUST ONLY be available when evaluating template items within a list context.\n  - offset: Optional. An offset to add to the 0-based index (e.g., 1 for 1-based indexing). Defaults to 0.\n\n## Positional Component Signatures\n\nUse these exact positional signatures to instantiate components. Do not output property keys:\n• Calculator(title, quantity, unitPrice)\n  - Description: Quantity and unit price; total is computed by the view.\n• Chart(title, labels, values)\n  - Description: Numeric chart.\n  - labels: String[] labels\n  - values: Number[] values\n• ChoiceForm(title, options, selected)\n  - Description: Single selection form.\n  - options: String[] options\n• Column(children)\n  - Description: Vertical layout.\n• Comparison(title, rows)\n  - Description: Comparison table.\n  - rows: Rows [{name:string,value:number}]\n    List of maps keys:\n    * name\n    * value\n• Plan(title, items)\n  - Description: Editable schedule.\n  - items: Items [{id:string,text:string,date:string,status:string}]\n    List of maps keys:\n    * id\n    * text\n    * date\n    * status\n• Todo(title, items)\n  - Description: Editable task list.\n  - items: Items [{id:string,text:string,done:boolean}]\n    List of maps keys:\n    * id\n    * text\n    * done\n\n## Positional Function Signatures\n\nUse these exact positional signatures to instantiate check rules or logic functions:\n\n\nYou are generating a UI with the supplied component catalog. Use only its components and the documented generation format.\nUse one surface called main. A Column can group multiple components.\nUse stable names/IDs for components and item IDs as supplied. Bind all editable props to reactive data/state; edits must be possible without an additional model call.\nOn follow-up requests change only the existing component or data statements needed for the requested edit. Do not recreate the surface or regenerate unrelated components.\nDo not add commentary; produce only the required structured UI code. Preserve the exact supplied data, titles and ordering.",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Create one work dashboard in a persistent Surface with Todo titled \"Tasks\" and Plan titled \"Schedule\", in that order. The items are: Todo [{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":false},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":false},{\"id\":\"t3\",\"text\":\"Review\",\"done\":false}]; Plan [{\"id\":\"p1\",\"text\":\"Design\",\"date\":\"2026-12-08\",\"status\":\"in-progress\"},{\"id\":\"p2\",\"text\":\"Implement\",\"date\":\"2026-12-12\",\"status\":\"pending\"}]. Bind both items collections to editable state, preserving every explicit ID and order.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "<a2ui>\nsurface(\"main\")\n\n$/tasks = [\n  {id: \"t1\", text: \"Collect requirements\", done: false},\n  {id: \"t2\", text: \"Design surface\", done: false},\n  {id: \"t3\", text: \"Review\", done: false}\n]\n\n$/schedule = [\n  {id: \"p1\", text: \"Design\", date: \"2026-12-08\", status: \"in-progress\"},\n  {id: \"p2\", text: \"Implement\", date: \"2026-12-12\", status: \"pending\"}\n]\n\ntodoComponent = Todo(\"Tasks\", $/tasks)\nplanComponent = Plan(\"Schedule\", $/schedule)\n\nroot = Column([\n  todoComponent,\n  planComponent\n])\n</a2ui>",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 1215,
+              "usage": {
+                "input": 1781,
+                "output": 192,
+                "reasoning": null,
+                "cached": 0,
+                "total": 1973
+              },
+              "usageMetadata": {
+                "promptTokenCount": 1781,
+                "candidatesTokenCount": 192,
+                "totalTokenCount": 1973,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 1781
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "<a2ui>\nsurface(\"main\")\n\n$/tasks = [\n  {id: \"t1\", text: \"Collect requirements\", done: false},\n  {id: \"t2\", text: \"Design surface\", done: false},\n  {id: \"t3\", text: \"Review\", done: false}\n]\n\n$/schedule = [\n  {id: \"p1\", text: \"Design\", date: \"2026-12-08\", status: \"in-progress\"},\n  {id: \"p2\", text: \"Implement\", date: \"2026-12-12\", status: \"pending\"}\n]\n\ntodoComponent = Todo(\"Tasks\", $/tasks)\nplanComponent = Plan(\"Schedule\", $/schedule)\n\nroot = Column([\n  todoComponent,\n  planComponent\n])\n</a2ui>",
+                          "thoughtSignature": "EqQBCqEBAVjVB3sXMDMMgXmySH7gjmb5C6IJLahWmP/kKGXQUqSaK1GA+knPO4Y1Pevq51bb8VsuO3wpUmmKPY4R7/hp3nSdscUOG5S44eQTVciOpnWLPbIw9ttTzRA+t0Lj5KOrYATPltw/dx8X0Yb2A01pbFFH9/yKWxsD2kE8PaFTMCFmCs8UUDtNZldnB2LNW8wFD6gTQVIZsePSfWnWZLITlI8="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 1781,
+                  "candidatesTokenCount": 192,
+                  "totalTokenCount": 1973,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 1781
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "1tIWa538GPrdvr0PiuqwkQ8"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "todoComponent",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": false
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": false
+                          },
+                          {
+                            "id": "t3",
+                            "text": "Review",
+                            "done": false
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "planComponent",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "in-progress"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-12",
+                            "status": "pending"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "tasks": [
+                      {
+                        "id": "t1",
+                        "text": "Collect requirements",
+                        "done": false
+                      },
+                      {
+                        "id": "t2",
+                        "text": "Design surface",
+                        "done": false
+                      },
+                      {
+                        "id": "t3",
+                        "text": "Review",
+                        "done": false
+                      }
+                    ],
+                    "schedule": [
+                      {
+                        "id": "p1",
+                        "text": "Design",
+                        "date": "2026-12-08",
+                        "status": "in-progress"
+                      },
+                      {
+                        "id": "p2",
+                        "text": "Implement",
+                        "date": "2026-12-12",
+                        "status": "pending"
+                      }
+                    ]
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 1232
+            }
+          ],
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": false
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t3",
+                    "text": "Review",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "status": "passed"
+        },
+        {
+          "index": 1,
+          "message": "The user has checked t1 (Collect requirements) in the UI; the current value is done=true. Add t4 \"Add tests\" at the end, done=false. Preserve the user edit and the schedule.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "<a2ui>\nsurface(\"main\")\n\n$/tasks = [\n  {id: \"t1\", text: \"Collect requirements\", done: true},\n  {id: \"t2\", text: \"Design surface\", done: false},\n  {id: \"t3\", text: \"Review\", done: false},\n  {id: \"t4\", text: \"Add tests\", done: false}\n]\n\n$/schedule = [\n  {id: \"p1\", text: \"Design\", date: \"2026-12-08\", status: \"in-progress\"},\n  {id: \"p2\", text: \"Implement\", date: \"2026-12-12\", status: \"pending\"}\n]\n\ntodoComponent = Todo(\"Tasks\", $/tasks)\nplanComponent = Plan(\"Schedule\", $/schedule)\n\nroot = Column([\n  todoComponent,\n  planComponent\n])\n</a2ui>",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 985,
+              "usage": {
+                "input": 2020,
+                "output": 211,
+                "reasoning": null,
+                "cached": 0,
+                "total": 2231
+              },
+              "usageMetadata": {
+                "promptTokenCount": 2020,
+                "candidatesTokenCount": 211,
+                "totalTokenCount": 2231,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 2020
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "<a2ui>\nsurface(\"main\")\n\n$/tasks = [\n  {id: \"t1\", text: \"Collect requirements\", done: true},\n  {id: \"t2\", text: \"Design surface\", done: false},\n  {id: \"t3\", text: \"Review\", done: false},\n  {id: \"t4\", text: \"Add tests\", done: false}\n]\n\n$/schedule = [\n  {id: \"p1\", text: \"Design\", date: \"2026-12-08\", status: \"in-progress\"},\n  {id: \"p2\", text: \"Implement\", date: \"2026-12-12\", status: \"pending\"}\n]\n\ntodoComponent = Todo(\"Tasks\", $/tasks)\nplanComponent = Plan(\"Schedule\", $/schedule)\n\nroot = Column([\n  todoComponent,\n  planComponent\n])\n</a2ui>",
+                          "thoughtSignature": "EqQBCqEBAVjVB3uyAUv30JUTus1bVEeHQwdkIQk1bpi5e/HxOIEKm8V9PTeEwhTHYlX4RDFWNhdeSZ2VgyYdmmlKZmgKSvEyY3uwJr2IRtJaebYPA3Yb94vwBs7YxUkdIGw0a6lXBR3GXwpf18yLPO6zmPZOb+ZNacSImsWmWZeEVEX/RwquQLWNXaCYgSluiheXc/AbNVIC84dBjWp2Ts4dXszKBQk="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 2020,
+                  "candidatesTokenCount": 211,
+                  "totalTokenCount": 2231,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 2020
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "19IWa4DKIJn-1e8Ps_2Q8As"
+              },
+              "applied": {
+                "ok": false,
+                "errors": [
+                  "Surface main already exists."
+                ],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "todoComponent",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": true
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": false
+                          },
+                          {
+                            "id": "t3",
+                            "text": "Review",
+                            "done": false
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "planComponent",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "in-progress"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-12",
+                            "status": "pending"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "tasks": [
+                      {
+                        "id": "t1",
+                        "text": "Collect requirements",
+                        "done": true
+                      },
+                      {
+                        "id": "t2",
+                        "text": "Design surface",
+                        "done": false
+                      },
+                      {
+                        "id": "t3",
+                        "text": "Review",
+                        "done": false
+                      }
+                    ],
+                    "schedule": [
+                      {
+                        "id": "p1",
+                        "text": "Design",
+                        "date": "2026-12-08",
+                        "status": "in-progress"
+                      },
+                      {
+                        "id": "p2",
+                        "text": "Implement",
+                        "date": "2026-12-12",
+                        "status": "pending"
+                      }
+                    ]
+                  }
+                }
+              },
+              "status": "failed",
+              "error": "Surface main already exists."
+            },
+            {
+              "attempt": 1,
+              "raw": "<a2ui>\nsurface(\"main\")\n\n$/tasks = [\n  {id: \"t1\", text: \"Collect requirements\", done: true},\n  {id: \"t2\", text: \"Design surface\", done: false},\n  {id: \"t3\", text: \"Review\", done: false},\n  {id: \"t4\", text: \"Add tests\", done: false}\n]\n\n$/schedule = [\n  {id: \"p1\", text: \"Design\", date: \"2026-12-08\", status: \"in-progress\"},\n  {id: \"p2\", text: \"Implement\", date: \"2026-12-12\", status: \"pending\"}\n]\n\ntodoComponent = Todo(\"Tasks\", $/tasks)\nplanComponent = Plan(\"Schedule\", $/schedule)\n\nroot = Column([\n  todoComponent,\n  planComponent\n])\n</a2ui>",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 1099,
+              "usage": {
+                "input": 2270,
+                "output": 211,
+                "reasoning": null,
+                "cached": 0,
+                "total": 2481
+              },
+              "usageMetadata": {
+                "promptTokenCount": 2270,
+                "candidatesTokenCount": 211,
+                "totalTokenCount": 2481,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 2270
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "<a2ui>\nsurface(\"main\")\n\n$/tasks = [\n  {id: \"t1\", text: \"Collect requirements\", done: true},\n  {id: \"t2\", text: \"Design surface\", done: false},\n  {id: \"t3\", text: \"Review\", done: false},\n  {id: \"t4\", text: \"Add tests\", done: false}\n]\n\n$/schedule = [\n  {id: \"p1\", text: \"Design\", date: \"2026-12-08\", status: \"in-progress\"},\n  {id: \"p2\", text: \"Implement\", date: \"2026-12-12\", status: \"pending\"}\n]\n\ntodoComponent = Todo(\"Tasks\", $/tasks)\nplanComponent = Plan(\"Schedule\", $/schedule)\n\nroot = Column([\n  todoComponent,\n  planComponent\n])\n</a2ui>",
+                          "thoughtSignature": "EqQBCqEBAVjVB3slJEATqN4a7+7O5okFszD28AE/X5WVceOD6y29euph6+VgU7ZZDTtFHs2vcm/bRckJu14gdl6VUIA4pWu7f/X/Pr0xWkJBbr/gIkmXriAPUmsb8i/lSNZ/FzQ022GA7BABhtMuAfXcnhza8EIAsrXz3mOeACjxc6U4eE1DYCjw3geDu+58RDR0FMPbbZ+h1fKpjZSKUGMQQcENxGE="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 2270,
+                  "candidatesTokenCount": 211,
+                  "totalTokenCount": 2481,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 2270
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "2NIWa_raJ4uk1e8P08HT4Aw"
+              },
+              "applied": {
+                "ok": false,
+                "errors": [
+                  "Surface main already exists."
+                ],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "todoComponent",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": true
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": false
+                          },
+                          {
+                            "id": "t3",
+                            "text": "Review",
+                            "done": false
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "planComponent",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "in-progress"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-12",
+                            "status": "pending"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "tasks": [
+                      {
+                        "id": "t1",
+                        "text": "Collect requirements",
+                        "done": true
+                      },
+                      {
+                        "id": "t2",
+                        "text": "Design surface",
+                        "done": false
+                      },
+                      {
+                        "id": "t3",
+                        "text": "Review",
+                        "done": false
+                      }
+                    ],
+                    "schedule": [
+                      {
+                        "id": "p1",
+                        "text": "Design",
+                        "date": "2026-12-08",
+                        "status": "in-progress"
+                      },
+                      {
+                        "id": "p2",
+                        "text": "Implement",
+                        "date": "2026-12-12",
+                        "status": "pending"
+                      }
+                    ]
+                  }
+                }
+              },
+              "status": "failed",
+              "error": "Surface main already exists."
+            }
+          ],
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t3",
+                    "text": "Review",
+                    "done": false
+                  },
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "status": "failed"
+        }
+      ],
+      "edits": [
+        {
+          "afterTurn": 0,
+          "edit": {
+            "type": "Todo",
+            "prop": "items",
+            "value": [
+              {
+                "id": "t1",
+                "text": "Collect requirements",
+                "done": true
+              },
+              {
+                "id": "t2",
+                "text": "Design surface",
+                "done": false
+              },
+              {
+                "id": "t3",
+                "text": "Review",
+                "done": false
+              }
+            ],
+            "expected": [
+              {
+                "id": "t1",
+                "text": "Collect requirements",
+                "done": true
+              },
+              {
+                "id": "t2",
+                "text": "Design surface",
+                "done": false
+              },
+              {
+                "id": "t3",
+                "text": "Review",
+                "done": false
+              }
+            ]
+          },
+          "before": {
+            "components": [
+              {
+                "id": "todoComponent",
+                "type": "Todo",
+                "props": {
+                  "title": "Tasks",
+                  "items": [
+                    {
+                      "id": "t1",
+                      "text": "Collect requirements",
+                      "done": false
+                    },
+                    {
+                      "id": "t2",
+                      "text": "Design surface",
+                      "done": false
+                    },
+                    {
+                      "id": "t3",
+                      "text": "Review",
+                      "done": false
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "planComponent",
+                "type": "Plan",
+                "props": {
+                  "title": "Schedule",
+                  "items": [
+                    {
+                      "id": "p1",
+                      "text": "Design",
+                      "date": "2026-12-08",
+                      "status": "in-progress"
+                    },
+                    {
+                      "id": "p2",
+                      "text": "Implement",
+                      "date": "2026-12-12",
+                      "status": "pending"
+                    }
+                  ]
+                }
+              }
+            ],
+            "state": {
+              "tasks": [
+                {
+                  "id": "t1",
+                  "text": "Collect requirements",
+                  "done": false
+                },
+                {
+                  "id": "t2",
+                  "text": "Design surface",
+                  "done": false
+                },
+                {
+                  "id": "t3",
+                  "text": "Review",
+                  "done": false
+                }
+              ],
+              "schedule": [
+                {
+                  "id": "p1",
+                  "text": "Design",
+                  "date": "2026-12-08",
+                  "status": "in-progress"
+                },
+                {
+                  "id": "p2",
+                  "text": "Implement",
+                  "date": "2026-12-12",
+                  "status": "pending"
+                }
+              ]
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "todoComponent",
+                  "type": "Todo",
+                  "props": {
+                    "title": "Tasks",
+                    "items": [
+                      {
+                        "id": "t1",
+                        "text": "Collect requirements",
+                        "done": true
+                      },
+                      {
+                        "id": "t2",
+                        "text": "Design surface",
+                        "done": false
+                      },
+                      {
+                        "id": "t3",
+                        "text": "Review",
+                        "done": false
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "planComponent",
+                  "type": "Plan",
+                  "props": {
+                    "title": "Schedule",
+                    "items": [
+                      {
+                        "id": "p1",
+                        "text": "Design",
+                        "date": "2026-12-08",
+                        "status": "in-progress"
+                      },
+                      {
+                        "id": "p2",
+                        "text": "Implement",
+                        "date": "2026-12-12",
+                        "status": "pending"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "state": {
+                "tasks": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t3",
+                    "text": "Review",
+                    "done": false
+                  }
+                ],
+                "schedule": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          },
+          "status": "passed"
+        }
+      ],
+      "status": "failed",
+      "startedAt": "2026-12-07T15:38:07.066Z",
+      "finishedAt": "2026-12-07T15:38:10.397Z",
+      "finalSnapshot": {
+        "components": [
+          {
+            "id": "todoComponent",
+            "type": "Todo",
+            "props": {
+              "title": "Tasks",
+              "items": [
+                {
+                  "id": "t1",
+                  "text": "Collect requirements",
+                  "done": true
+                },
+                {
+                  "id": "t2",
+                  "text": "Design surface",
+                  "done": false
+                },
+                {
+                  "id": "t3",
+                  "text": "Review",
+                  "done": false
+                }
+              ]
+            }
+          },
+          {
+            "id": "planComponent",
+            "type": "Plan",
+            "props": {
+              "title": "Schedule",
+              "items": [
+                {
+                  "id": "p1",
+                  "text": "Design",
+                  "date": "2026-12-08",
+                  "status": "in-progress"
+                },
+                {
+                  "id": "p2",
+                  "text": "Implement",
+                  "date": "2026-12-12",
+                  "status": "pending"
+                }
+              ]
+            }
+          }
+        ],
+        "state": {
+          "tasks": [
+            {
+              "id": "t1",
+              "text": "Collect requirements",
+              "done": true
+            },
+            {
+              "id": "t2",
+              "text": "Design surface",
+              "done": false
+            },
+            {
+              "id": "t3",
+              "text": "Review",
+              "done": false
+            }
+          ],
+          "schedule": [
+            {
+              "id": "p1",
+              "text": "Design",
+              "date": "2026-12-08",
+              "status": "in-progress"
+            },
+            {
+              "id": "p2",
+              "text": "Implement",
+              "date": "2026-12-12",
+              "status": "pending"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "notes": [
+    "Provider usage is the source of truth. Each candidate starts a fresh conversation per workload.",
+    "Full history is sent on each turn. UI semantic verification is independent of the adapter and does not claim native Paseo rendering.",
+    "Latency is completed-model response time and end-to-end verified commit time, not first progressive render."
+  ],
+  "summary": [
+    {
+      "format": "express",
+      "workload": "inline",
+      "sessions": 1,
+      "passed": 0,
+      "expectedTurns": 1,
+      "turns": 1,
+      "passedTurns": 1,
+      "firstPassTurns": 1,
+      "localEdits": 2,
+      "passedEdits": 1,
+      "attempts": 1,
+      "measuredAttempts": 1,
+      "providerFailures": 0,
+      "missingUsage": 0,
+      "input": 1738,
+      "output": 163,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 1901,
+      "tokensPerSuccessfulSession": null,
+      "perSession": [
+        1901
+      ],
+      "latencyMs": 1414
+    },
+    {
+      "format": "express",
+      "workload": "persistent",
+      "sessions": 1,
+      "passed": 0,
+      "expectedTurns": 6,
+      "turns": 2,
+      "passedTurns": 1,
+      "firstPassTurns": 1,
+      "localEdits": 1,
+      "passedEdits": 1,
+      "attempts": 3,
+      "measuredAttempts": 3,
+      "providerFailures": 0,
+      "missingUsage": 0,
+      "input": 6071,
+      "output": 614,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 6685,
+      "tokensPerSuccessfulSession": null,
+      "perSession": [
+        6685
+      ],
+      "latencyMs": 3299
+    },
+    {
+      "format": "openui",
+      "workload": "inline",
+      "sessions": 1,
+      "passed": 0,
+      "expectedTurns": 1,
+      "turns": 1,
+      "passedTurns": 1,
+      "firstPassTurns": 1,
+      "localEdits": 2,
+      "passedEdits": 1,
+      "attempts": 1,
+      "measuredAttempts": 1,
+      "providerFailures": 0,
+      "missingUsage": 0,
+      "input": 1497,
+      "output": 125,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 1622,
+      "tokensPerSuccessfulSession": null,
+      "perSession": [
+        1622
+      ],
+      "latencyMs": 2734
+    },
+    {
+      "format": "openui",
+      "workload": "persistent",
+      "sessions": 0,
+      "passed": 0,
+      "expectedTurns": 0,
+      "turns": 0,
+      "passedTurns": 0,
+      "firstPassTurns": 0,
+      "localEdits": 0,
+      "passedEdits": 0,
+      "attempts": 0,
+      "measuredAttempts": 0,
+      "providerFailures": 0,
+      "missingUsage": 0,
+      "input": 0,
+      "output": 0,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 0,
+      "tokensPerSuccessfulSession": null,
+      "perSession": [],
+      "latencyMs": 0
+    },
+    {
+      "format": "direct",
+      "workload": "inline",
+      "sessions": 1,
+      "passed": 0,
+      "expectedTurns": 1,
+      "turns": 1,
+      "passedTurns": 1,
+      "firstPassTurns": 1,
+      "localEdits": 2,
+      "passedEdits": 1,
+      "attempts": 1,
+      "measuredAttempts": 1,
+      "providerFailures": 1,
+      "missingUsage": 0,
+      "input": 4050,
+      "output": 406,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 4456,
+      "tokensPerSuccessfulSession": null,
+      "perSession": [
+        4456
+      ],
+      "latencyMs": 4377
+    },
+    {
+      "format": "direct",
+      "workload": "persistent",
+      "sessions": 0,
+      "passed": 0,
+      "expectedTurns": 0,
+      "turns": 0,
+      "passedTurns": 0,
+      "firstPassTurns": 0,
+      "localEdits": 0,
+      "passedEdits": 0,
+      "attempts": 0,
+      "measuredAttempts": 0,
+      "providerFailures": 0,
+      "missingUsage": 0,
+      "input": 0,
+      "output": 0,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 0,
+      "tokensPerSuccessfulSession": null,
+      "perSession": [],
+      "latencyMs": 0
+    }
+  ]
+}

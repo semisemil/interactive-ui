@@ -1,0 +1,27 @@
+﻿import type { PluginTheme } from "@getpaseo/plugin";
+import type { TextStyle, ViewStyle } from "react-native";
+
+export type Colors = PluginTheme["colors"];
+export const space = { xs:4, sm:8, md:12, lg:16, xl:24 };
+export const radius = { control:8, card:12 };
+export const stack:ViewStyle = {gap:space.md};
+export const row:ViewStyle = {flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:space.sm};
+export const border = (colors:Colors):ViewStyle => ({borderWidth:1,borderColor:colors.border,borderRadius:radius.control});
+export const card = (colors:Colors):ViewStyle => ({...border(colors),borderRadius:radius.card,padding:space.lg,backgroundColor:colors.surface1});
+export const heading = (colors:Colors):TextStyle => ({color:colors.foreground,fontWeight:"600",fontSize:15,lineHeight:21});
+export const body = (colors:Colors):TextStyle => ({color:colors.foreground,fontSize:13,lineHeight:20});
+export const caption = (colors:Colors):TextStyle => ({color:colors.foregroundMuted,fontSize:12,lineHeight:17});
+export const numeric:TextStyle = {fontVariant:["tabular-nums"]};
+export const displayNumber = (colors:Colors):TextStyle => ({...numeric,color:colors.foreground,fontSize:30,lineHeight:38,fontWeight:"700"});
+export const inset = (colors:Colors):ViewStyle => ({backgroundColor:colors.surface2,borderRadius:radius.control,padding:space.md});
+export const input = (colors:Colors):ViewStyle & TextStyle => ({...border(colors),backgroundColor:colors.surface0,color:colors.foreground,minHeight:38,paddingHorizontal:10,paddingVertical:8,fontSize:13});
+export const divider = (colors:Colors):ViewStyle => ({borderTopWidth:1,borderTopColor:colors.border});
+export function toneColor(colors:Colors,tone:unknown) {
+  switch(tone) {
+    case "good": return colors.statusSuccess;
+    case "warn": return colors.statusWarning;
+    case "bad": return colors.statusDanger;
+    case "info": return colors.accent;
+    default: return colors.foregroundMuted;
+  }
+}

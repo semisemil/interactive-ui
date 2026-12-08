@@ -1,0 +1,258 @@
+﻿import { z } from "zod";
+import {
+  autoClose, createLibrary, createParser, createStore, defineComponent,
+  evaluateRoot, generateSystemPrompt, isElementNode, isReactiveAssign,
+  mergeStatements, resolveStateField, split, tokenize,
+  type ElementNode, type StateField, type Store, type OpenUIError,
+} from "@openuidev/lang-core";
+import { reactive } from "@openuidev/lang-core/runtime";
+import { componentSchema, jsonValue, type Json } from "../shared/surface";
+import { isIsoDate } from "../shared/date";
+
+type Component = z.infer<typeof componentSchema>;
+export type State = Record<string, Json>;
+
+const title = z.string().max(200);
+const itemId = z.string().min(1).max(128);
+const text = z.string().max(3000);
+const todoItem = z.object({ id: itemId, text, done: z.boolean() }).strict();
+const planItem = z.object({ id: itemId, text, date: z.string(), status: z.string() }).strict();
+const kanbanItem = z.object({id:itemId,text,status:z.string()}).strict();
+const scheduleItem = z.object({id:itemId,text,date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)}).strict();
+function uniqueItems(items: {id:string}[]) {
+  return new Set(items.map(item => item.id)).size === items.length;
+}
+const choice = () => z.object({ title, options: z.array(z.string()).min(1), selected: reactive(z.string()) }).strict();
+const tone = z.enum(["neutral","info","good","warn","bad"]);
+const cell = z.union([z.string(),z.number(),z.boolean(),z.null()]);
+const schemas = {
+  Text: z.object({ text }).strict(),
+  Metric: z.object({title,value:cell,note:z.string()}).strict(),
+  Badge: z.object({text,tone}).strict(),
+  Callout: z.object({title,text,tone}).strict(),
+  Progress: z.object({title,value:z.number().min(0),max:z.number().positive()}).strict(),
+  Table: z.object({title,columns:z.array(z.string()).min(1).max(20),rows:z.array(z.array(cell)).max(200)}).strict(),
+  Timeline: z.object({title,items:z.array(z.object({time:z.string(),title,text}).strict())}).strict(),
+  Board: z.object({title,columns:z.array(z.object({title,items:z.array(z.string())}).strict()).min(1).max(12)}).strict(),
+  Calendar: z.object({title,month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),events:z.array(z.object({date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),title}).strict())}).strict(),
+  Kanban: z.object({title,columns:z.array(z.string().min(1)).min(1).max(12),items:reactive(z.array(kanbanItem).max(200))}).strict(),
+  Schedule: z.object({title,month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),items:reactive(z.array(scheduleItem).max(200))}).strict(),
+  Diagram: z.object({title,nodes:z.array(z.object({id:itemId,text}).strict()).min(1).max(32),edges:z.array(z.object({from:itemId,to:itemId}).strict()).max(80)}).strict(),
+  Chart: z.object({ title, labels: z.array(z.string()), values: z.array(z.number()) }).strict(),
+  Comparison: z.object({ title, rows: z.array(z.object({ name: z.string(), value: z.number() }).strict()) }).strict(),
+  ChoiceForm: choice(),
+  Form: choice(),
+  Todo: z.object({ title, items: reactive(z.array(todoItem)) }).strict(),
+  Plan: z.object({ title, items: reactive(z.array(planItem)) }).strict(),
+  Calculator: z.object({ title, quantity: reactive(z.number()), unitPrice: z.number() }).strict(),
+};
+type SemanticName = keyof typeof schemas;
+const editableProps: Partial<Record<SemanticName,string>> = {
+  ChoiceForm: "selected", Form: "selected", Todo: "items", Plan: "items", Calculator: "quantity",
+  Kanban: "items", Schedule: "items",
+};
+
+const components = Object.entries(schemas).map(([name, props]) =>
+  defineComponent({ name, props, description: name, component: null }));
+const semanticChildren = z.array(z.union(components.map(component => component.ref)));
+const card = defineComponent({
+  name: "Card", props: z.object({title, children: semanticChildren}).strict(), description: "A titled group", component: null,
+});
+const row = defineComponent({name:"Row",props:z.object({children:z.array(z.union([...components.map(component=>component.ref),card.ref]))}).strict(),description:"Responsive horizontal group",component:null});
+const column = defineComponent({
+  name: "Column", props: z.object({children: z.array(z.union([...components.map(component => component.ref),card.ref,row.ref]))}).strict(),
+  description: "Vertical group", component: null,
+});
+const library = createLibrary({components:[...components,card,row,column],root:"Column"});
+const parser = createParser(library.toJSONSchema());
+const fullInstructions = generateSystemPrompt({
+  library:library.toSpec(),
+  promptOptions:{bindings:true,toolCalls:false,editMode:true,inlineMode:false,builtinFunctions:false,
+    additionalRules:["Root may be one component or a Column.", "Bind editable properties to mutable $variables. Keep explicit ids and update only changed declarations."]},
+});
+
+const signatures = [
+  ["layout","Column(children[]), Row(children[]), Card(title, children[]), Text(text)"],
+  ["work",'Todo(title,$items), Plan(title,$items); Todo items: [{id,text,done:boolean}], Plan items: [{id,text,date,status}]'],
+  ["charts",'Chart(title,labels:string[],values:number[]), Comparison(title,rows:[{name,value:number}])'],
+  ["forms",'ChoiceForm(title,options:string[],$selected), Form(title,options:string[],$selected), Calculator(title,$quantity,unitPrice:number)'],
+  ["summary",'Metric(title,value,note), Badge(text,tone), Callout(title,text,tone), Progress(title,value,max); tone: neutral|info|good|warn|bad'],
+  ["data",'Table(title,columns:string[],rows:scalar[][]), Timeline(title,items:[{time,title,text}])'],
+  ["organize",'Board(title,columns:[{title,items:string[]}]), Calendar(title,month:"YYYY-MM",events:[{date:"YYYY-MM-DD",title}])'],
+  ["planning",'Kanban(title,columns:string[],$items), Schedule(title,month:"YYYY-MM",$items); Kanban items: [{id,text,status}] (status must match a column); Schedule items: [{id,text,date:"YYYY-MM-DD"}]'],
+  ["diagram",'Diagram(title,nodes:[{id,text}],edges:[{from,to}])'],
+];
+
+export function catalogHelp(group?: string): string {
+  if (group?.toLowerCase()==="full") return fullInstructions;
+  const names=group?.toLowerCase().split(",").map(name=>name.trim());
+  const selected = names ? signatures.filter(([key]) => names.includes(key)) : signatures;
+  return [
+    "OpenUI Lang: stable named declarations, root = Component(...), mutable state $name = JSON; refer as $name. No JS or tool calls.",
+    ...(selected.length ? selected : signatures).map(([, description])=>description),
+    'Create: $tasks = [{id:"t1",text:"Review",done:false}]\nroot = Todo("Tasks",$tasks)',
+    'Patch: $tasks = [{id:"t1",text:"Review",done:true}] (omit unchanged declarations and keep IDs)',
+    "For complete SDK syntax request group=full.",
+  ].join("\n");
+}
+
+export type Program = {source: string; dataModel: State};
+type Binding = {field:StateField; target:string};
+type Evaluated = {components:Component[]; dataModel:State; bindings:Map<string,Binding>;store:Store};
+
+function bindingKey(componentId:string, prop:string): string {
+  return JSON.stringify([componentId,prop]);
+}
+function asState(value:unknown): State {
+  return z.record(z.string(),jsonValue).parse(value);
+}
+function cleanSource(raw:string):string {
+  const source=raw.trim();
+  const fenced=source.match(/^```(?:openui-lang)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/);
+  return fenced ? fenced[1] : source;
+}
+function statementIds(source:string): string[] {
+  return split(tokenize(source)).map(statement=>statement.id);
+}
+
+function evaluate(program:Program): Evaluated {
+  const parsed=parser.parse(program.source);
+  const {incomplete,unresolved,orphaned,errors}=parsed.meta;
+  const problems=errors.map(error=>error.message);
+  if(incomplete) problems.push("Incomplete OpenUI source");
+  if(unresolved.length) problems.push("Unresolved references: "+unresolved.join(", "));
+  if(orphaned.length) problems.push("Unreachable statements: "+orphaned.join(", "));
+  if(parsed.queryStatements.length || parsed.mutationStatements.length) problems.push("Tool calls are not supported");
+  if(problems.length) throw new Error(problems.join("; "));
+  const store=createStore();
+  const bindings=new Map<string,Binding>();
+  const projection:Component[]=[];
+  const visited=new Set<string>();
+  store.initialize(parsed.stateDeclarations,program.dataModel);
+  const ctx={
+    getState:(name:string)=>store.get(name),resolveRef:()=>undefined,
+    reportError:(message:string)=>problems.push(message),
+  };
+  try {
+    const runtimeErrors:OpenUIError[]=[];
+    const evaluated=evaluateRoot(parsed,{ctx,library,store,errors:runtimeErrors});
+    function visit(node:ElementNode):string {
+      if(!isElementNode(node)) throw new Error("Invalid reachable component");
+      const id=node.componentId??node.statementId;
+      if(!id || visited.has(id)) throw new Error("Missing or duplicate component ID");
+      visited.add(id);
+      if(node.typeName==="Column" || node.typeName==="Card" || node.typeName==="Row"){
+        if(!Array.isArray(node.props.children)||!node.props.children.length) throw new Error("Container must have children");
+        const entry:Component={id,type:node.typeName,props:node.typeName==="Card"?{title:title.parse(node.props.title)}:{},children:[]};
+        projection.push(entry);
+        entry.children=node.props.children.map(child=>visit(child as ElementNode));
+        return id;
+      }
+      const type=node.typeName as SemanticName;
+      const schema=schemas[type];
+      if(!schema) throw new Error("Unsupported component "+node.typeName);
+      const props:Record<string,unknown>={};
+      for(const [key,value] of Object.entries(node.props)){
+        if(isReactiveAssign(value)){
+          const field=resolveStateField(key,value,store,ctx,()=>undefined,()=>{});
+          if(!field.isReactive) throw new Error("Invalid binding for "+key);
+          props[key]=field.value;
+          bindings.set(bindingKey(id,key),{field,target:value.target});
+        }else props[key]=value;
+      }
+      const mutable=editableProps[type];
+      if(mutable && !bindings.has(bindingKey(id,mutable))) throw new Error(type+"."+mutable+" must bind a mutable variable");
+      const checked=schema.parse(props);
+      const plain=z.record(z.string(),jsonValue).parse(checked);
+      if(type==="Todo" || type==="Plan" || type==="Kanban" || type==="Schedule"){
+        const rows=plain.items as {id:string}[];
+        if(!uniqueItems(rows)) throw new Error("Duplicate item ID in "+type);
+      }
+      if(type==="Kanban"){
+        const columns=plain.columns as string[];
+        if(new Set(columns).size!==columns.length)throw Error("Duplicate Kanban column");
+        if((plain.items as {status:string}[]).some(item=>!columns.includes(item.status)))throw Error("Kanban item status must match a column");
+      }
+      if(type==="Schedule"){
+        if((plain.items as {date:string}[]).some(item=>!isIsoDate(item.date)))throw Error("Invalid schedule date");
+      }
+      if(type==="Diagram"){
+        const nodes=plain.nodes as {id:string}[], edges=plain.edges as {from:string;to:string}[];
+        const ids=new Set(nodes.map(node=>node.id));
+        if(ids.size!==nodes.length||edges.some(edge=>!ids.has(edge.from)||!ids.has(edge.to)||edge.from===edge.to))throw Error("Diagram requires unique nodes and valid distinct edge endpoints");
+        if(new Set(edges.map(edge=>JSON.stringify([edge.from,edge.to]))).size!==edges.length)throw Error("Duplicate diagram edge");
+      }
+      if(type==="ChoiceForm"||type==="Form"){
+        if(!(plain.options as string[]).includes(plain.selected as string)) throw new Error("Selected choice must be an option");
+      }
+      if(type==="Chart" && (plain.labels as string[]).length!==(plain.values as number[]).length) throw new Error("Chart labels and values must have equal lengths");
+      if(type==="Table" && (plain.rows as Json[][]).some(row=>row.length!==(plain.columns as string[]).length)) throw new Error("Table rows must match the column count");
+      if(type==="Calculator") plain.total=jsonValue.parse(Number(plain.quantity)*Number(plain.unitPrice));
+      projection.push({id,type,props:plain,editable:mutable?[mutable]:[]});
+      return id;
+    }
+    if(!evaluated) throw new Error("No evaluated root");
+    visit(evaluated);
+    problems.push(...runtimeErrors.map(error=>error.message));
+    if(problems.length) throw new Error(problems.join("; "));
+    return {components:projection,dataModel:asState(store.getSnapshot()),bindings,store};
+  }catch(error){store.dispose();throw error;}
+}
+
+export function project(program:Program): {components:Component[];dataModel:State} {
+  const {components,dataModel,store}=evaluate(program);
+  store.dispose();
+  return {components,dataModel};
+}
+
+export function applyProgram(previous:Program|undefined,raw:string):Program {
+  const patch=cleanSource(raw);
+  if(!patch || autoClose(patch).wasIncomplete) throw new Error("Empty or incomplete OpenUI source");
+  const statements=split(tokenize(patch));
+  let end=0;
+  for(const statement of statements){
+    if(statement.start===undefined||statement.end===undefined) throw new Error("Missing statement source offsets");
+    if(patch.slice(end,statement.start).trim()) throw new Error("Unparsed text outside OpenUI statements");
+    end=statement.end;
+  }
+  if(patch.slice(end).trim() || !statements.length) throw new Error("No valid OpenUI statements in source");
+  const source=mergeStatements(previous?.source??"",patch);
+  if(!source) throw new Error("Empty OpenUI program");
+  const nextIds=new Set(statementIds(source));
+  const oldIds=new Set(statementIds(previous?.source??""));
+  const dataModel=structuredClone(previous?.dataModel??{});
+  for(const {id} of statements){
+    if(!nextIds.has(id) && !oldIds.has(id)) throw new Error("Unreachable new statement: "+id);
+    if(id.startsWith("$")) delete dataModel[id];
+  }
+  const normalized=project({source,dataModel});
+  return {source,dataModel:normalized.dataModel};
+}
+
+export function boundValue(program:Program,componentId:string,prop:string) {
+  const evaluated=evaluate(program);
+  const binding=evaluated.bindings.get(bindingKey(componentId,prop));
+  const component=evaluated.components.find(item=>item.id===componentId);
+  try {
+    if(!binding || !component?.editable?.includes(prop)) throw new Error("Property is not writable");
+    return {value:jsonValue.parse(binding.field.value),target:binding.target};
+  }finally{evaluated.store.dispose();}
+}
+
+export function changeValue(program:Program,componentId:string,prop:string,value:Json):Program {
+  const evaluated=evaluate(program);
+  const binding=evaluated.bindings.get(bindingKey(componentId,prop));
+  const component=evaluated.components.find(item=>item.id===componentId);
+  try {
+    if(!binding || !component?.editable?.includes(prop)) throw new Error("Property is not writable");
+    binding.field.setValue(value);
+    const dataModel=asState(evaluated.store.getSnapshot());
+    const target=project({source:program.source,dataModel});
+    return {source:program.source,dataModel:target.dataModel};
+  }finally{evaluated.store.dispose();}
+}
+
+
+
+
+

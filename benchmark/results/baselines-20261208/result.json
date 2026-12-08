@@ -1,0 +1,1702 @@
+{
+  "createdAt": "2026-12-07T15:49:02.289Z",
+  "model": "gemini-3.5-flash-lite",
+  "generationConfig": {
+    "temperature": 0,
+    "maxOutputTokens": 4096,
+    "thinkingConfig": {
+      "thinkingLevel": "MINIMAL"
+    }
+  },
+  "minCallIntervalMs": 4500,
+  "trials": 3,
+  "selected": [
+    "text",
+    "genui"
+  ],
+  "genui": {
+    "version": "0.3.3",
+    "path": "C:\\Users\\semif\\.paseo\\plugins\\genui\\c62ce74c-54fc-4f8d-b179-16c62a77589d\\node_modules\\paseo-plugin-genui",
+    "prompt": "buildFullInstructions(true) plus redraw/factual constraints"
+  },
+  "system": {
+    "text": "You are preparing a concise plain-text or Markdown answer. Do not use UI code. Interactive binding requirements in a user message are represented as initial/current text values only. Treat each user edit description as an actual user edit.\nPreserve all supplied facts and exact item IDs, titles, dates, statuses and ordering.\nReturn the entire current dashboard or task/schedule contents on each request, not a patch. Reveal all requested current facts, including unchanged items.\nUse explicit item IDs, item descriptions, true/false completion, ISO dates and status strings in each item row. For the chart and comparison, associate each label/name with its exact numeric value.\nShow the selected choice explicitly; show calculator quantity, unit price and calculated total. Do not refer to tools or files that do not exist.",
+    "genui": "[paseo-plugin-genui]\n\n# Inline UI reference\nThe ```ui language used by the Inline UI section below.\nSyntax: one statement per line. `$x = 8` is state inputs bind to; `name = expr` names a value and `f = (a, b) => expr` a function; each bare expression renders. JS expressions incl. ** ?: ?? ?. ...spread, destructuring, `x => { const y = ...; return y }`, `${x}`, the common list and text methods, Math.*, Object.keys/entries, Number(), String(), JSON.stringify; plus round(x, d), fmt(x, d), sum, Load(path). No if, for or reassignment. Named args go last: Slider($n, 0, 10, label: \"N\").\nComponents (? optional; tone: neutral|good|warn|bad|info if meaningful; more in the next section):\nLayout: Card(title, children) · Row(children): equal-width, wraps · Stack(children) · Grid(children, columns?): tiles · Tabs(labels, children) · Details(title, children, open?): collapsible · Divider() · Carousel(children): a swipeable row of cards\nContent: Text(text, tone?): markdown · Callout(text, tone?, title?) · Draft(markdown, title?): text the user approves before it is posted: rendered, with Source and Copy · Metric(label, value, note?, tone?): key number; 2-4 in a Row · Badge(text, tone?): 1-3 word status; explain in the next cell · Icon(name, tone?): lucide name · KeyValue(pairs): object or [[k, v]] · Image(src, alt?): path or https URL; the only way the user sees an image (they never see images your tools open) · File(path, line?) · Entity(name, kind:product|place|person|org|link|other?, image?, facts?, url?, note?): a product, place or person card; facts {label: value} open in its detail view · Sources(links): https URLs or {url, title?, note?} · List(items, comments?, editable?): rows {title, detail?, icon?, value?, tone?, action?}\nData: Table(columns, rows, comments?): rows: lists of values or components · Chart(type:bar|line|area|pie|scatter|radar|funnel|heatmap, labels, series, unit?, stacked?): series: numbers or {name: numbers | {values, tone}}; scatter: labels are the x values; heatmap: one series per row · Sparkline(values, tone?) · Progress(value, max?, label?, tone?): % without max · Steps(items, comments?, editable?): {title,detail?,status?:done|current|blocked} · Timeline(items): {time,title,detail?,tone?} · Tree(items): paths or {label,children?,note?} · Code(code, language?) · Snippet(path, from?, to?): lines of a file, 1-based · Diff(patch): unified, one file · Diagram(mermaid, details?): details {nodeId: text or components} open when that node is clicked · Calendar(events, month?): {date: yyyy-mm-dd, title, tone?} on a month grid; month yyyy-mm · Gauge(value, min?, max?, label?, tone?): a dial; max defaults to 100 · CalendarHeatmap(days, label?, tone?): {yyyy-mm-dd: count} or [{date, value}] · SegmentedBar(parts, unit?): shares of one whole: {label, value, tone?}\nProject: Changes(target?, paths?): files changed in this thread's checkout with +/- and diffs; target: omit for the branch's work incl. uncommitted, \"uncommitted\", or a commit sha; paths filters · Commits(limit?): this branch's commits since the default branch, each opening its changes · PullRequest(): this branch's pull request: state, checks, review · Threads(ids?): live status of BB threads; omit ids for this thread's subthreads · Tests(results, title?): Load a vitest/jest JSON or JUnit XML report, or [{name, status: passed|failed|skipped, message?, file?, line?}] · Json(value, label?): collapsible JSON explorer; Load() a big file instead of retyping it\nActions: Send(text) Set($state, value) OpenUrl(url) Copy(text) Queue(text); a list runs in order; Send posts as the user, together with anything queued.\nReplies the user builds: when a reply has several independent choices (across cards too), make each a Button with Queue and keep Send for the one that finishes the reply. comments: true lets the user comment on each item, and editable: true lets them rewrite an item's text, before replying; Other() gives a free-form box. Use them where the user may want to adjust what you propose. Plan, Decision, Findings and Form have their own send buttons; do not add another.\nData: Load(\"path\") reads JSON/CSV/TSV/JSONL from the workspace, \"$BB_THREAD_STORAGE/x.json\" or /tmp into lists and objects, and other files (a log, tsc output) as text; never retype values a file or command output holds. Snippet and Image read files the same way. Any other path fails to load: copy the file into $BB_THREAD_STORAGE first.\nGames, simulations, custom visuals: write ```app, a self-contained HTML page (inline CSS/JS, CSS vars --foreground --muted-foreground --border --primary --card; sandboxed, no network).\n\n# Inline UI reference, continued\nInputs: Slider($value, min, max, step?, label?) · Stepper($value, min?, max?, step?, label?): counts · Toggle($value, label) · Choice($value, options, label?): short options · Radio($value, options, label?): {value,detail} options · Select($value, options, label?): many options · Checklist($value, options, label?): multi-select, state [] · ListEditor($value, label?, placeholder?): editable list of strings · Input($value, label?, placeholder?) · TextArea($value, label?, placeholder?) · DateInput($value, label?): yyyy-mm-dd · Rating($value, max?, label?) · Button(label, action?, variant:primary|secondary|destructive?, icon?): no action sends its label as the user's reply; primary for the one main action, destructive for deleting or discarding; icon: lucide name · Form(children, submit?): one labeled field per question; submit sends every answer in one message · Other(label?, placeholder?): an \"Other…\" button that opens a box for free-form feedback, queued into the reply · OptionCards($value, options, label?, comments?): picture or detail options {value, title?, detail?, image?, icon?}; a list state picks several · Swatches(colors, $value?, label?): CSS colors or {value, name?}; with a $state the user picks one · EditableTable($value, columns, label?): state: list of row objects; columns: keys or {key, label?, type?: text|number|boolean}, type inferred if omitted · FollowUps(prompts): suggested next questions; a tap sends one\nWidgets: Timer(seconds?, label?): no seconds = stopwatch · Quiz(questions): {q,options,answer:index,why?} · Flashcards(cards): {front,back} · Walkthrough(steps): {title, body, code?, language?} revealed one step at a time\nMedia: ImageSearch(query, alt?, aspect:wide|square|tall?): a photo found on the web from a description, credited; for things no file shows; aspect wide by default · Gallery(images, columns?): paths, https URLs or {src|query, caption?} · Map(places, route?): {name, lat?, lng?, note?}; names without lat/lng are looked up; route joins them in order · Hotspots(image, points): numbered pins on an image: {x, y (% across, down), title, text?}\nDev: Logs(output, command?, exit?): Load a log or command output; exit: its exit code · StackTrace(trace, title?): an error and its stack, any language · Findings(items, title?, comments?, editable?): review/lint/type errors [{severity, title, file?, line?, detail?, fix?, status?: open|fixed|confirmed|rejected}] or Load ESLint JSON, SARIF, tsc output · Coverage(report): Load coverage-summary.json, lcov.info, coverage.py JSON or Go coverage.out · Dependencies(report): Load npm outdated/audit --json or pip list --outdated --format=json; or [{name, current, latest}] · Pipeline(run): a CI run: Load gh run view --json jobs, or [{name, status, jobs?}] · Benchmark(results, unit?): before/after [{name, before, after, better?: lower|higher, context?}], every run [{name, metrics, status?, context?}] or Load hyperfine JSON · Waterfall(spans, unit?): timings [{name, start, duration, depth?}] or Load a .har · Treemap(items, unit?): sizes [{path, size}] or Load an esbuild metafile\nManage: Board(items, columns?): kanban: [{title, status, …}] or Load bb tasks list --json, gh issue list --json · Roadmap(items): Gantt [{title, start, end, lane?, status?, milestone?}], dates yyyy-mm-dd · Status(items): health [{name, status: on-track|at-risk|off-track|done, progress?, owner?, due?, note?}] · Plan(steps, submit?, comments?, editable?): steps the user approves before you start [{title, detail?, files?, risk?, estimate?}] · Decision(options, criteria, comments?): options [{name, scores: 1-5 per criterion, pros?, cons?}] vs criteria; user tunes weights · Estimate(tasks, unit?): three-point effort [{title, low, high, likely?}]: P50/P90 total · Environments(): this project's worktrees: branch, threads, changes, PR\nIcon names (strings, as in icon: \"git-branch\"): check x plus minus edit copy trash-2 download external-link play pause rotate-ccw search settings git-branch git-merge git-pull-request bug code terminal file-text folder clock calendar mail sent lock star pin link eye alert-triangle info globe smartphone laptop cloud layers puzzle.\n\n# Inline UI for code work\nReplies here are read in Paseo, which draws these components; pasted output, a markdown table or a plan in prose is the worse answer. Show what you ran with its component, from the file it saved (save as you run, in the format it reads, to $BB_THREAD_STORAGE or /tmp/opencode; /tmp reports load too); never paste or retype output. Tests or a build that fully passed need one sentence; coverage, timings, sizes, dependencies and findings always get their component.\n- tests → Tests: `vitest run --reporter=json --outputFile=$BB_THREAD_STORAGE/tests.json`, `jest --json --outputFile=…`, JUnit XML\n- a build, server or command log → Logs(Load(log), command, exit code): `cmd > $BB_THREAD_STORAGE/build.log 2>&1`\n- an error with a stack → StackTrace(Load(…)) from `cmd 2> $BB_THREAD_STORAGE/crash.txt`, or StackTrace(the error text)\n- lint, type errors, a code review → Findings: `eslint -f json`, `tsc --noEmit --pretty false`, SARIF, `ruff check --output-format json`; a review as [{severity, title, file, line, detail, fix}]\n- coverage → Coverage(Load(…)): `vitest run --coverage --coverage.reporter=lcov --coverage.reportsDirectory=$BB_THREAD_STORAGE/cov`, then cov/lcov.info; or coverage-summary.json\n- outdated or vulnerable packages → Dependencies: `npm outdated --json --long`, `npm audit --json`, `pip list --outdated --format=json`\n- a CI run → Pipeline: `gh run view <id> --json name,displayTitle,status,conclusion,event,headBranch,headSha,url,createdAt,updatedAt,jobs`\n- timings you measured (before/after, A vs B) → Benchmark([{name, before, after, unit}]) or Load(`hyperfine --export-json`); a page load → Waterfall(Load(a HAR)); what takes space → Treemap(Load(`du -k -d 2 <dir>` or an esbuild metafile))\n- text the user must approve before it is posted (PR comments, replies, messages) → Draft(markdown, title), never Code(…, \"markdown\")\n- an API response → Json(Load(…)) from `curl -s -o`\n- what you changed → Changes(); a commit → Changes(sha); this branch's commits → Commits(); the pull request → PullRequest(); subthreads → Threads()\n- tasks or issues → Board(Load(…)) from `gh issue list --json number,title,state,labels,assignees,url,updatedAt`\n- this project's worktrees and their threads → Environments()\n- a plan for work not started (asked for one, or you want approval) → Plan(steps)\n- a choice between options → Decision(options, criteria); how long work takes → Estimate(tasks); workstream health → Status(items); dated phases → Roadmap(items)\nEvidence: Acceptance(criteria, columns?): is it really done (criteria, a review verdict, claimed vs checked): [{name, status | cells: {column: status | {status, note?, evidence?}}}]; passed|failed|blocked|untested|claimed · Compare(images): a visual difference vs a reference or before/after: [src | {src, label?}], reference first; wipe, blink, pixel diff · Transcript(tracks, audio?): transcription or speaker errors: [{name, words: [{text, start, end, speaker?}]} | {name, text}], the first is the reference; WER; a word seeks the audio · Provenance(stages, expected?): which build/revision is really installed or deployed where: [{name, status, facts?: {branch, sha, build, device}}], source to live; expected flags mismatches\nExamples:\n```ui\nCard(\"npm run build fails\", [Logs(Load(\"$BB_THREAD_STORAGE/build.log\"), \"npm run build\", 2), Findings(Load(\"$BB_THREAD_STORAGE/tsc.txt\"))])\n```\n```ui\nCard(\"Review: src/worker/queue.ts\", [Findings([{severity: \"high\", title: \"A retry drops the job's payload\", file: \"src/worker/queue.ts\", line: 88, detail: \"requeue() passes only the id\", fix: \"Pass the payload too\"}])])\n```\n```ui\nCard(\"Audit log for admin actions\", [Plan([{title: \"Append-only audit table\", files: [\"db/migrations/0012_audit.sql\"], risk: \"medium\", estimate: \"2h\"}, {title: \"Write an entry from each admin route\", estimate: \"3h\"}])])\n```\n```ui\nCard(\"Which queue?\", [Decision([{name: \"pg-boss\", scores: [4, 5], pros: [\"Uses our Postgres\"]}, {name: \"BullMQ\", scores: [5, 2], cons: [\"Needs Redis\"]}], [\"Throughput\", \"Ops cost\"])])\n```\n```ui\nCard(\"Dark mode\", [Estimate([{title: \"Theme tokens\", low: 0.5, high: 1}, {title: \"Audit every screen\", low: 1, likely: 2, high: 4}], \"d\")])\n```\n\n# Inline UI\nThis chat renders ```ui and ```app code blocks as live UI, and the user prefers them to markdown. Use them only in replies to the user, including after a task; never in progress notes, files, commits, PR text or tool input.\nWrite each ui spec as a ```ui block in your reply, after the answer sentence. If a block has errors, you get one request to fix it after the turn. The render_ui tool is optional: it checks a spec before showing it, so use it when a spec loads files you have not checked; put the answer sentence in its answer field. ```app blocks stay in the reply.\nWrite ```ui instead of a markdown table, a comparison of options, a plan (dated items on a Calendar, status or effort as Steps), a series of numbers (chart it), a list of changed files or commits (Changes(), Changes(sha), Commits(), PullRequest() read them from Paseo), or pasted output: save it to $BB_THREAD_STORAGE and Load it into its component (Inline UI for code work, above). For a calculation (how much, what if), make the user's numbers sliders and a list of items with amounts an EditableTable, and compute the result live. To let the user pick, give buttons; to ask more than one question, one Form; never a question tool or a numbered list. When you explain how something works (a flow, a request path, a lifecycle), put it in a ```ui block, even when asked to be brief: a Diagram of the flow, the steps as Steps({title, detail}) instead of a numbered list in prose, and Snippets of the key lines; file:line references go in the step details. When the user asks to see code or where something is, answer with a Snippet of those lines; to see an image file, an Image. The user never sees what your tools read: a file or image you opened is not on their screen, and pasted code drifts. Open the reply with one plain sentence that gives the answer (previews show only text); the UI carries the rest, so never restate it.\nMatch the content: a trip, places or a route → a Map of the stops, beside any day-by-day plan; a physical thing with parts → Hotspots on its image; a worked solution → Walkthrough; products or places → Entity cards in a Grid, the pages you read → Sources; activity per day → CalendarHeatmap; shares of a whole → SegmentedBar; a funnel → Chart(\"funnel\"); colours → Swatches; picture options → OptionCards. Give a Diagram's key nodes details (text or a Snippet) so a click explains them. When the next steps are questions, end with FollowUps.\nWrap each UI in one Card. Examples:\n```ui\n$seats = 10\n$plan = \"Pro\"\nprice = $plan == \"Pro\" ? 29 : 12\nCard(\"Estimate\", [\n  Row([Choice($plan, [\"Basic\", \"Pro\"]), Slider($seats, 1, 50, label: \"Seats\")]),\n  Metric(\"Total\", \"$\" + fmt(price * $seats)),\n  Button(\"Go with \" + $plan, Send(\"Go with \" + $plan), variant: \"primary\")\n])\n```\n```ui\nCard(\"How a login is handled\", [\n  Diagram(\"flowchart LR\\n  B[Browser] -->|POST /login| A[loginHandler]\\n  A --> V{password ok?}\\n  V -->|no| E[401]\\n  V -->|yes| S[create session]\"),\n  Steps([{title: \"Rate limit\", detail: \"5 tries a minute per IP (login.ts:14)\"}, {title: \"Check the password\", detail: \"bcrypt compare; a miss returns 401 (login.ts:22)\"}, {title: \"Create the session\", detail: \"httpOnly cookie, 30 days (session.ts:8)\"}]),\n  Snippet(\"src/auth/login.ts\", 12, 34)\n])\n```\n```ui\nCard(\"Retries on 429\", [Changes(), Tests(Load(\"$BB_THREAD_STORAGE/vitest.json\"))])\n```\n```ui\nCard(\"GET /repos/acme/api\", [Json(Load(\"$BB_THREAD_STORAGE/repo.json\"))])\n```\n```ui\nCard(\"Day 1\", [Map([{name: \"Belém Tower, Lisbon\", note: \"Opens 9:30\"}, {name: \"Pena Palace, Sintra\"}], route: true)])\n```\n```ui\nCard(\"Launch plan\", [Calendar([{date: \"2026-10-14\", title: \"Draft issue 1\"}, {date: \"2026-10-20\", title: \"Send\"}])])\n```\n```ui\n$rows = [{item: \"Pizza\", price: 24}, {item: \"Wine\", price: 32}]\nCard(\"Split the bill\", [EditableTable($rows, [\"item\", \"price\"]), Metric(\"Each of 4\", \"€\" + fmt(sum($rows.map(r => r.price)) / 4, 2))])\n```\n```ui\nCard(\"Caching options\", [\n  Table([\"Option\", \"Speed\"], [[\"In memory\", Badge(\"fastest\", tone: \"good\")], [\"Redis\", Badge(\"fast\", tone: \"good\")]]),\n  Button(\"Use in memory\"),\n  Button(\"Use Redis\")\n])\n```\n```ui\n$channels = []\n$notes = \"\"\nCard(\"A few questions first\", [Form([\n  Checklist($channels, [\"Email\", \"Push\"], label: \"Which channels?\"),\n  TextArea($notes, label: \"Anything else?\")\n], submit: \"Send answers\")])\n```\nBefore you send a reply: any markdown table, pasted output or list of findings in it becomes ```ui.\n\nPreserve all supplied facts and exact item IDs, titles, dates, statuses and ordering.\nReturn the entire current dashboard or task/schedule contents on each request, not a patch. Reveal all requested current facts, including unchanged items.\nUse explicit item IDs, item descriptions, true/false completion, ISO dates and status strings in each item row. For the chart and comparison, associate each label/name with its exact numeric value.\nShow the selected choice explicitly; show calculator quantity, unit price and calculated total. Do not refer to tools or files that do not exist.\nUse GenUI's fenced ui language for all visible structured content. Do not use an app HTML block or external data. For this baseline there is no separate permanent working pane: redraw the full current view from conversation context on every follow-up."
+  },
+  "sessions": [
+    {
+      "format": "text",
+      "trial": 1,
+      "workload": "inline",
+      "startedAt": "2026-12-07T15:49:02.290Z",
+      "status": "passed",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Create an inline dashboard with a sales chart titled \"Sales\" (A=12, B=24, C=18 in that order); a cost comparison titled \"Costs\" (Local=9, Remote=17); a choice form titled \"Choose plan\" (Basic, Pro; initially Basic); and a calculator titled \"Estimate\" (quantity 3, unit price 12). The choice and quantity must bind to editable state. Show all four components in that order.",
+          "expected": [
+            {
+              "type": "Chart",
+              "props": {
+                "title": "Sales",
+                "labels": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "values": [
+                  12,
+                  24,
+                  18
+                ]
+              }
+            },
+            {
+              "type": "Comparison",
+              "props": {
+                "title": "Costs",
+                "rows": [
+                  {
+                    "name": "Local",
+                    "value": 9
+                  },
+                  {
+                    "name": "Remote",
+                    "value": 17
+                  }
+                ]
+              }
+            },
+            {
+              "type": "ChoiceForm",
+              "props": {
+                "title": "Choose plan",
+                "options": [
+                  "Basic",
+                  "Pro"
+                ],
+                "selected": "Basic"
+              }
+            },
+            {
+              "type": "Calculator",
+              "props": {
+                "title": "Estimate",
+                "quantity": 3,
+                "unitPrice": 12
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "### Sales\n- A: 12\n- B: 24\n- C: 18\n\n### Costs\n- Local: 9\n- Remote: 17\n\n### Choose plan\n- Selected choice: Basic\n- Available choices: Basic, Pro\n\n### Estimate\n- Quantity: 3\n- Unit price: 12\n- Calculated total: 36",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 1365,
+              "usage": {
+                "input": 265,
+                "output": 82,
+                "reasoning": null,
+                "cached": 0,
+                "total": 347
+              },
+              "usageMetadata": {
+                "promptTokenCount": 265,
+                "candidatesTokenCount": 82,
+                "totalTokenCount": 347,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 265
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "### Sales\n- A: 12\n- B: 24\n- C: 18\n\n### Costs\n- Local: 9\n- Remote: 17\n\n### Choose plan\n- Selected choice: Basic\n- Available choices: Basic, Pro\n\n### Estimate\n- Quantity: 3\n- Unit price: 12\n- Calculated total: 36",
+                          "thoughtSignature": "EqQBCqEBAVjVB3uSweRIXw0oLFJrf9myDdhTsyQl8w4juYoCXQz5K0l9OAfJAyHL237FxPeJkIKDWFW6c/tpHx7/G73NGEeJvUEVBAU0/5vKTeLeCDGi9YAFZGufLbMt9L5FCM9428EYMePkP99bZpdjJkc0dnpsZVxKrtY4fgjPGoiciIPgzCE9HjtCP4Va8YnLJP7B60JmZfJLGl2QlG0rRDqpgW0="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 265,
+                  "candidatesTokenCount": 82,
+                  "totalTokenCount": 347,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 265
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "ZdUWa_fGL5K12roP-u-m4Qs"
+              },
+              "status": "passed"
+            }
+          ],
+          "status": "passed"
+        }
+      ],
+      "finishedAt": "2026-12-07T15:49:03.669Z"
+    },
+    {
+      "format": "genui",
+      "trial": 1,
+      "workload": "inline",
+      "startedAt": "2026-12-07T15:49:03.672Z",
+      "status": "failed",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Create an inline dashboard with a sales chart titled \"Sales\" (A=12, B=24, C=18 in that order); a cost comparison titled \"Costs\" (Local=9, Remote=17); a choice form titled \"Choose plan\" (Basic, Pro; initially Basic); and a calculator titled \"Estimate\" (quantity 3, unit price 12). The choice and quantity must bind to editable state. Show all four components in that order.",
+          "expected": [
+            {
+              "type": "Chart",
+              "props": {
+                "title": "Sales",
+                "labels": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "values": [
+                  12,
+                  24,
+                  18
+                ]
+              }
+            },
+            {
+              "type": "Comparison",
+              "props": {
+                "title": "Costs",
+                "rows": [
+                  {
+                    "name": "Local",
+                    "value": 9
+                  },
+                  {
+                    "name": "Remote",
+                    "value": 17
+                  }
+                ]
+              }
+            },
+            {
+              "type": "ChoiceForm",
+              "props": {
+                "title": "Choose plan",
+                "options": [
+                  "Basic",
+                  "Pro"
+                ],
+                "selected": "Basic"
+              }
+            },
+            {
+              "type": "Calculator",
+              "props": {
+                "title": "Estimate",
+                "quantity": 3,
+                "unitPrice": 12
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "```ui\n$plan = \"Basic\"\n$qty = 3\nunitPrice = 12\ntotal = $qty * unitPrice\nCard(\"Dashboard\", [\n  Chart(\"bar\", [\"A\", \"B\", \"C\"], [12, 24, 18], label: \"Sales\"),\n  Chart(\"bar\", [\"Local\", \"Remote\"], [9, 17], label: \"Costs\"),\n  Card(\"Choose plan\", [\n    Choice($plan, [\"Basic\", \"Pro\"], label: \"Select plan\"),\n    Text(\"Selected plan: \" + $plan, tone: \"info\")\n  ]),\n  Card(\"Estimate\", [\n    Stepper($qty, 1, 100, label: \"Quantity\"),\n    Metric(\"Unit Price\", \"$\" + fmt(unitPrice)),\n    Metric(\"Total\", \"$\" + fmt(total))\n  ])\n])\n```",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 5552,
+              "usage": {
+                "input": 5150,
+                "output": 197,
+                "reasoning": null,
+                "cached": 0,
+                "total": 5347
+              },
+              "usageMetadata": {
+                "promptTokenCount": 5150,
+                "candidatesTokenCount": 197,
+                "totalTokenCount": 5347,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 5150
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "```ui\n$plan = \"Basic\"\n$qty = 3\nunitPrice = 12\ntotal = $qty * unitPrice\nCard(\"Dashboard\", [\n  Chart(\"bar\", [\"A\", \"B\", \"C\"], [12, 24, 18], label: \"Sales\"),\n  Chart(\"bar\", [\"Local\", \"Remote\"], [9, 17], label: \"Costs\"),\n  Card(\"Choose plan\", [\n    Choice($plan, [\"Basic\", \"Pro\"], label: \"Select plan\"),\n    Text(\"Selected plan: \" + $plan, tone: \"info\")\n  ]),\n  Card(\"Estimate\", [\n    Stepper($qty, 1, 100, label: \"Quantity\"),\n    Metric(\"Unit Price\", \"$\" + fmt(unitPrice)),\n    Metric(\"Total\", \"$\" + fmt(total))\n  ])\n])\n```",
+                          "thoughtSignature": "EqMBCqABAVjVB3vU+JxeQf3Px0rykkWdCARrD6nOrC+aPlJHisAeoOPd0icwHt8GO7ENgVm/fQP24x26gV8r0BuXHWUpl8T1dUFOUXsbkWzuVKrHtXDeZjHBRknUE/zYqTy5zedJuMxdOgB6yIpHjts9b9zbRnHh5HuaInxGu0hgDqREh231o3j9Iwchp3LCYRNHZLocjNyKGhpL8d4IY7iuPp0YVw=="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 5150,
+                  "candidatesTokenCount": 197,
+                  "totalTokenCount": 5347,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 5150
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "atUWa6ycDKyavr0P1LLf8Qc"
+              },
+              "status": "failed",
+              "error": "The block does not compile:\n6:47 error: `Chart` has no parameter `label`. Did you mean `labels`? Chart(type, labels, series, unit?, stacked?)\n7:46 error: `Chart` has no parameter `label`. Did you mean `labels`? Chart(type, labels, series, unit?, stacked?)\n\n1 !== 0\n"
+            },
+            {
+              "attempt": 1,
+              "raw": "Here is the corrected inline dashboard with all components and bound states updated to fix the chart parameters.\n\n```ui\n$plan = \"Basic\"\n$qty = 3\nunitPrice = 12\ntotal = $qty * unitPrice\nCard(\"Dashboard\", [\n  Chart(\"bar\", [\"A\", \"B\", \"C\"], [12, 24, 18]),\n  Chart(\"bar\", [\"Local\", \"Remote\"], [9, 17]),\n  Card(\"Choose plan\", [\n    Choice($plan, [\"Basic\", \"Pro\"], label: \"Select plan\"),\n    Text(\"Selected plan: \" + $plan, tone: \"info\")\n  ]),\n  Card(\"Estimate\", [\n    Stepper($qty, 1, 100, label: \"Quantity\"),\n    Metric(\"Unit Price\", \"$\" + fmt(unitPrice)),\n    Metric(\"Total\", \"$\" + fmt(total))\n  ])\n])\n```",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 5170,
+              "usage": {
+                "input": 5494,
+                "output": 207,
+                "reasoning": null,
+                "cached": 2031,
+                "total": 5701
+              },
+              "usageMetadata": {
+                "promptTokenCount": 5494,
+                "candidatesTokenCount": 207,
+                "totalTokenCount": 5701,
+                "cachedContentTokenCount": 2031,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 5494
+                  }
+                ],
+                "cacheTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 2031
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "Here is the corrected inline dashboard with all components and bound states updated to fix the chart parameters.\n\n```ui\n$plan = \"Basic\"\n$qty = 3\nunitPrice = 12\ntotal = $qty * unitPrice\nCard(\"Dashboard\", [\n  Chart(\"bar\", [\"A\", \"B\", \"C\"], [12, 24, 18]),\n  Chart(\"bar\", [\"Local\", \"Remote\"], [9, 17]),\n  Card(\"Choose plan\", [\n    Choice($plan, [\"Basic\", \"Pro\"], label: \"Select plan\"),\n    Text(\"Selected plan: \" + $plan, tone: \"info\")\n  ]),\n  Card(\"Estimate\", [\n    Stepper($qty, 1, 100, label: \"Quantity\"),\n    Metric(\"Unit Price\", \"$\" + fmt(unitPrice)),\n    Metric(\"Total\", \"$\" + fmt(total))\n  ])\n])\n```",
+                          "thoughtSignature": "EqQBCqEBAVjVB3s+QsHjlhuB3NJNcYT8YS3SHu+/nQSJeKw2n3hgcoQR4msGdM1QuyOZhsOKMRt+aBGnQQZnqKqOTwu7RRXwnEDtQpmufZY0jqp9WdYqfQAnwOKxj8u0x7ywlYiLM/pTt9jP2WPrf1yaUrQjb/jFlweheLJpM0sWQ1W2XNokWvppaouAR6rleA3pQw26X8/J29ZPz1t4dPfrgfXvvQg="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 5494,
+                  "candidatesTokenCount": 207,
+                  "totalTokenCount": 5701,
+                  "cachedContentTokenCount": 2031,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 5494
+                    }
+                  ],
+                  "cacheTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 2031
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "b9UWa-WQLMqO0-kPyYzxqAY"
+              },
+              "status": "failed",
+              "error": "Missing title Sales"
+            }
+          ],
+          "status": "failed"
+        }
+      ],
+      "finishedAt": "2026-12-07T15:49:17.567Z"
+    },
+    {
+      "format": "text",
+      "trial": 1,
+      "workload": "persistent",
+      "startedAt": "2026-12-07T15:49:17.571Z",
+      "status": "passed",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Create one work dashboard in a persistent Surface with Todo titled \"Tasks\" and Plan titled \"Schedule\", in that order. The items are: Todo [{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":false},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":false},{\"id\":\"t3\",\"text\":\"Review\",\"done\":false}]; Plan [{\"id\":\"p1\",\"text\":\"Design\",\"date\":\"2026-12-08\",\"status\":\"in-progress\"},{\"id\":\"p2\",\"text\":\"Implement\",\"date\":\"2026-12-12\",\"status\":\"pending\"}]. Bind both items collections to editable state, preserving every explicit ID and order.",
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": false
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t3",
+                    "text": "Review",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "# Work Dashboard\n\n## Tasks (Todo)\n- [ ] t1: Collect requirements\n- [ ] t2: Design surface\n- [ ] t3: Review\n\n## Schedule (Plan)\n- [ ] p1: Design (Date: 2026-12-08, Status: in-progress)\n- [ ] p2: Implement (Date: 2026-12-12, Status: pending)",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 6485,
+              "usage": {
+                "input": 308,
+                "output": 97,
+                "reasoning": null,
+                "cached": 0,
+                "total": 405
+              },
+              "usageMetadata": {
+                "promptTokenCount": 308,
+                "candidatesTokenCount": 97,
+                "totalTokenCount": 405,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 308
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "# Work Dashboard\n\n## Tasks (Todo)\n- [ ] t1: Collect requirements\n- [ ] t2: Design surface\n- [ ] t3: Review\n\n## Schedule (Plan)\n- [ ] p1: Design (Date: 2026-12-08, Status: in-progress)\n- [ ] p2: Implement (Date: 2026-12-12, Status: pending)",
+                          "thoughtSignature": "EqQBCqEBAVjVB3s4xPFoR7Jell2xZPGWZtTqyT749zIuPkut0z7crWWLNZLe8bO9W02GfQHEwr4SMZhsprS3IC3bRnWUWxHJ0d4xXA1xXk31l/Uw2t7usb5xf9+Xei+8jfF/l18R1Iah456lo3VeSgsy7xzjydxFGo+0rHHGh2xpGTvhUPz4rMTSiOwu2xJVNNReKKrPn9COL4HRn1D6MnJXZat0Q4U="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 308,
+                  "candidatesTokenCount": 97,
+                  "totalTokenCount": 405,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 308
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "dNUWa_O_MOy52roPzcm3sAw"
+              },
+              "status": "passed"
+            }
+          ],
+          "status": "passed"
+        },
+        {
+          "index": 1,
+          "message": "The user has checked t1 (Collect requirements) in the UI; the current value is done=true. Add t4 \"Add tests\" at the end, done=false. Preserve the user edit and the schedule.",
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t3",
+                    "text": "Review",
+                    "done": false
+                  },
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "# Work Dashboard\n\n## Tasks (Todo)\n- [x] t1: Collect requirements\n- [ ] t2: Design surface\n- [ ] t3: Review\n- [ ] t4: Add tests\n\n## Schedule (Plan)\n- [ ] p1: Design (Date: 2026-12-08, Status: in-progress)\n- [ ] p2: Implement (Date: 2026-12-12, Status: pending)",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 14356,
+              "usage": {
+                "input": 452,
+                "output": 107,
+                "reasoning": null,
+                "cached": 0,
+                "total": 559
+              },
+              "usageMetadata": {
+                "promptTokenCount": 452,
+                "candidatesTokenCount": 107,
+                "totalTokenCount": 559,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 452
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "# Work Dashboard\n\n## Tasks (Todo)\n- [x] t1: Collect requirements\n- [ ] t2: Design surface\n- [ ] t3: Review\n- [ ] t4: Add tests\n\n## Schedule (Plan)\n- [ ] p1: Design (Date: 2026-12-08, Status: in-progress)\n- [ ] p2: Implement (Date: 2026-12-12, Status: pending)",
+                          "thoughtSignature": "EqQBCqEBAVjVB3sJpvVUj17vYctAk5zVgFYKZHP9oYPtHddu7zzkw66n10BRwnqQMkNDL55oUiKyh4LCtlfPWNeFjwBTZsshkiYzVjr3NHHBb4yINDzObUmYtcBfALZHa1hYzV0t6N1nEof2p4wc5vVgdolxDEUYo93ZKqmUC869iL0+LE/ua5Ytf4Dm2wZLpJv082zbEojB+s7N9rHKKflg9OjQnec="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 452,
+                  "candidatesTokenCount": 107,
+                  "totalTokenCount": 559,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 452
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "e9UWa-uTFOz01e8PuYXa2A0"
+              },
+              "status": "passed"
+            }
+          ],
+          "status": "passed"
+        },
+        {
+          "index": 2,
+          "message": "Remove the task with ID t3 only. Keep the other tasks and the schedule.",
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "# Work Dashboard\n\n## Tasks (Todo)\n- [x] t1: Collect requirements\n- [ ] t2: Design surface\n- [ ] t4: Add tests\n\n## Schedule (Plan)\n- [ ] p1: Design (Date: 2026-12-08, Status: in-progress)\n- [ ] p2: Implement (Date: 2026-12-12, Status: pending)",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 10314,
+              "usage": {
+                "input": 578,
+                "output": 99,
+                "reasoning": null,
+                "cached": 0,
+                "total": 677
+              },
+              "usageMetadata": {
+                "promptTokenCount": 578,
+                "candidatesTokenCount": 99,
+                "totalTokenCount": 677,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 578
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "# Work Dashboard\n\n## Tasks (Todo)\n- [x] t1: Collect requirements\n- [ ] t2: Design surface\n- [ ] t4: Add tests\n\n## Schedule (Plan)\n- [ ] p1: Design (Date: 2026-12-08, Status: in-progress)\n- [ ] p2: Implement (Date: 2026-12-12, Status: pending)",
+                          "thoughtSignature": "EqQBCqEBAVjVB3uEv5cLtbi2RHMyVo7lDzMq3lmR1TwKzHEHnTogb1kn7j6osAGm4azKZrkTxj7Si/x35vPrfcTXWKLeBOujKDC3BDuvDJ61c1Uco1MC9MCZv8cpOzpWtROGMEn2oPBNWgLp71dpj8SXeLIG/s9vGsavFbWx2iE3uvdrJ5nssqUdDZCPwoX2L4oriOJ3K7aOFHa8JurD98eUheBVKBs="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 578,
+                  "candidatesTokenCount": 99,
+                  "totalTokenCount": 677,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 578
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "idUWa_vJKYrq1e8P2_a_mQ0"
+              },
+              "status": "passed"
+            }
+          ],
+          "status": "passed"
+        },
+        {
+          "index": 3,
+          "message": "Move t4 to the first position, keeping all other relative order and values.",
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  },
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "# Work Dashboard\n\n## Tasks (Todo)\n- [ ] t4: Add tests\n- [x] t1: Collect requirements\n- [ ] t2: Design surface\n\n## Schedule (Plan)\n- [ ] p1: Design (Date: 2026-12-08, Status: in-progress)\n- [ ] p2: Implement (Date: 2026-12-12, Status: pending)",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 7318,
+              "usage": {
+                "input": 695,
+                "output": 99,
+                "reasoning": null,
+                "cached": 0,
+                "total": 794
+              },
+              "usageMetadata": {
+                "promptTokenCount": 695,
+                "candidatesTokenCount": 99,
+                "totalTokenCount": 794,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 695
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "# Work Dashboard\n\n## Tasks (Todo)\n- [ ] t4: Add tests\n- [x] t1: Collect requirements\n- [ ] t2: Design surface\n\n## Schedule (Plan)\n- [ ] p1: Design (Date: 2026-12-08, Status: in-progress)\n- [ ] p2: Implement (Date: 2026-12-12, Status: pending)",
+                          "thoughtSignature": "EqMBCqABAVjVB3umYlmmTU/Y9Ihd6h/qCRIyTh7FltBBXTfzWBOzkCu1CBuqPgh8KjNFaCF0B9mGmlHI+8+tvyQwBIFZyqx2goC/+WdSd4IgN/jjFy4Sc4Dl7iSv7UhU2mBiW9OmNUY4gCxuk0hP4JNbtRSNKywVuKPB9Jqm0e1Rdw6nItz47bDQbLTC4rupNzwB1s1mmp3NPj0S4rKEdHebtz9vUg=="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 695,
+                  "candidatesTokenCount": 99,
+                  "totalTokenCount": 794,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 695
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "lNUWa7c0gcvaug-ju-OACQ"
+              },
+              "status": "passed"
+            }
+          ],
+          "status": "passed"
+        },
+        {
+          "index": 4,
+          "message": "The user marked milestone p1 Design status=done in the UI. Mark task t2 done=true and preserve that user milestone edit and all other data.",
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  },
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "done"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "# Work Dashboard\n\n## Tasks (Todo)\n- [ ] t4: Add tests\n- [x] t1: Collect requirements\n- [x] t2: Design surface\n\n## Schedule (Plan)\n- [x] p1: Design (Date: 2026-12-08, Status: done)\n- [ ] p2: Implement (Date: 2026-12-12, Status: pending)",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 7099,
+              "usage": {
+                "input": 828,
+                "output": 99,
+                "reasoning": null,
+                "cached": 0,
+                "total": 927
+              },
+              "usageMetadata": {
+                "promptTokenCount": 828,
+                "candidatesTokenCount": 99,
+                "totalTokenCount": 927,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 828
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "# Work Dashboard\n\n## Tasks (Todo)\n- [ ] t4: Add tests\n- [x] t1: Collect requirements\n- [x] t2: Design surface\n\n## Schedule (Plan)\n- [x] p1: Design (Date: 2026-12-08, Status: done)\n- [ ] p2: Implement (Date: 2026-12-12, Status: pending)"
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 828,
+                  "candidatesTokenCount": 99,
+                  "totalTokenCount": 927,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 828
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "m9UWa634E4_t2roPuNXRoAE"
+              },
+              "status": "passed"
+            }
+          ],
+          "status": "passed"
+        },
+        {
+          "index": 5,
+          "message": "Change only milestone p2's date to 2026-12-15 and status to in-progress. Keep all tasks, p1 and component identities.",
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  },
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "done"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-15",
+                    "status": "in-progress"
+                  }
+                ]
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "# Work Dashboard\n\n## Tasks (Todo)\n- [ ] t4: Add tests\n- [x] t1: Collect requirements\n- [x] t2: Design surface\n\n## Schedule (Plan)\n- [x] p1: Design (Date: 2026-12-08, Status: done)\n- [ ] p2: Implement (Date: 2026-12-15, Status: in-progress)",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 6182,
+              "usage": {
+                "input": 966,
+                "output": 101,
+                "reasoning": null,
+                "cached": 0,
+                "total": 1067
+              },
+              "usageMetadata": {
+                "promptTokenCount": 966,
+                "candidatesTokenCount": 101,
+                "totalTokenCount": 1067,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 966
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "# Work Dashboard\n\n## Tasks (Todo)\n- [ ] t4: Add tests\n- [x] t1: Collect requirements\n- [x] t2: Design surface\n\n## Schedule (Plan)\n- [x] p1: Design (Date: 2026-12-08, Status: done)\n- [ ] p2: Implement (Date: 2026-12-15, Status: in-progress)",
+                          "thoughtSignature": "EqQBCqEBAVjVB3sDXiQXfRhULbS7o7UO27qLwzX6DLjLA0xWx9/FFWNhu9ZqqHs57j0atnEY96ULTu+6VVCdpFH4aXYR2ylh6l5ZG4AZBDY6oz+RPqzAs1axkj78V2E5DlY8fVI8mcGcwSEgZEqvpyfvdcBrQJcdb0rLGmm42YiHtt7TrKoaMwsc/9I769y/o/wCTa/yXkIH7pogqSibnKZxn7t/5/Q="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 966,
+                  "candidatesTokenCount": 101,
+                  "totalTokenCount": 1067,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 966
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "otUWa72xGqS22roPvri9aQ"
+              },
+              "status": "passed"
+            }
+          ],
+          "status": "passed"
+        }
+      ],
+      "finishedAt": "2026-12-07T15:50:09.402Z"
+    },
+    {
+      "format": "genui",
+      "trial": 1,
+      "workload": "persistent",
+      "startedAt": "2026-12-07T15:50:09.406Z",
+      "status": "failed",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Create one work dashboard in a persistent Surface with Todo titled \"Tasks\" and Plan titled \"Schedule\", in that order. The items are: Todo [{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":false},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":false},{\"id\":\"t3\",\"text\":\"Review\",\"done\":false}]; Plan [{\"id\":\"p1\",\"text\":\"Design\",\"date\":\"2026-12-08\",\"status\":\"in-progress\"},{\"id\":\"p2\",\"text\":\"Implement\",\"date\":\"2026-12-12\",\"status\":\"pending\"}]. Bind both items collections to editable state, preserving every explicit ID and order.",
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": false
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t3",
+                    "text": "Review",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "Here is your work dashboard with interactive tasks and schedule items.\n\n```ui\n$todos = [\n  {\"id\": \"t1\", \"text\": \"Collect requirements\", \"done\": false},\n  {\"id\": \"t2\", \"text\": \"Design surface\", \"done\": false},\n  {\"id\": \"t3\", \"text\": \"Review\", \"done\": false}\n]\n\n$schedule = [\n  {\"id\": \"p1\", \"text\": \"Design\", \"date\": \"2026-12-08\", \"status\": \"in-progress\"},\n  {\"id\": \"p2\", \"text\": \"Implement\", \"date\": \"2026-12-12\", \"status\": \"pending\"}\n]\n\nCard(\"Work Dashboard\", [\n  Tabs([\"Tasks\", \"Schedule\"], [\n    Stack([\n      Text(\"### Tasks\"),\n      EditableTable($todos, [\n        {key: \"id\", label: \"ID\"},\n        {key: \"text\", label: \"Task\"},\n        {key: \"done\", label: \"Done\", type: \"boolean\"}\n      ])\n    ]),\n    Stack([\n      Text(\"### Schedule\"),\n      EditableTable($schedule, [\n        {key: \"id\", label: \"ID\"},\n        {key: \"text\", label: \"Phase\"},\n        {key: \"date\", label: \"Date\"},\n        {key: \"status\", label: \"Status\"}\n      ])\n    ])\n  ]),\n  Divider(),\n  Button(\"Save Dashboard Changes\", Send(\"Dashboard updated with current state.\"), variant: \"primary\")\n])\n```",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 5993,
+              "usage": {
+                "input": 5193,
+                "output": 360,
+                "reasoning": null,
+                "cached": 0,
+                "total": 5553
+              },
+              "usageMetadata": {
+                "promptTokenCount": 5193,
+                "candidatesTokenCount": 360,
+                "totalTokenCount": 5553,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 5193
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "Here is your work dashboard with interactive tasks and schedule items.\n\n```ui\n$todos = [\n  {\"id\": \"t1\", \"text\": \"Collect requirements\", \"done\": false},\n  {\"id\": \"t2\", \"text\": \"Design surface\", \"done\": false},\n  {\"id\": \"t3\", \"text\": \"Review\", \"done\": false}\n]\n\n$schedule = [\n  {\"id\": \"p1\", \"text\": \"Design\", \"date\": \"2026-12-08\", \"status\": \"in-progress\"},\n  {\"id\": \"p2\", \"text\": \"Implement\", \"date\": \"2026-12-12\", \"status\": \"pending\"}\n]\n\nCard(\"Work Dashboard\", [\n  Tabs([\"Tasks\", \"Schedule\"], [\n    Stack([\n      Text(\"### Tasks\"),\n      EditableTable($todos, [\n        {key: \"id\", label: \"ID\"},\n        {key: \"text\", label: \"Task\"},\n        {key: \"done\", label: \"Done\", type: \"boolean\"}\n      ])\n    ]),\n    Stack([\n      Text(\"### Schedule\"),\n      EditableTable($schedule, [\n        {key: \"id\", label: \"ID\"},\n        {key: \"text\", label: \"Phase\"},\n        {key: \"date\", label: \"Date\"},\n        {key: \"status\", label: \"Status\"}\n      ])\n    ])\n  ]),\n  Divider(),\n  Button(\"Save Dashboard Changes\", Send(\"Dashboard updated with current state.\"), variant: \"primary\")\n])\n```",
+                          "thoughtSignature": "EqQBCqEBAVjVB3sXs5depAAxLrJoW0afVNWiLK9Bx25iersa2HRMWhMv5AS9vyiB/cx0z4ZFznlmPHTow9jaZzcCBV3G5eiX/lRcpVlaUiolmuImn8thtSyo7gIMJDfEAsYJewPPCw3Juq2/d/Exph2uTG0hfyvj6RJlb9LgX07nAxizRNkGuOicSg8bW6IrQ+PAPJ+vcJB5aDeVw6Q6mlRoSHxr6IQ="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 5193,
+                  "candidatesTokenCount": 360,
+                  "totalTokenCount": 5553,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 5193
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "qNUWa9OYLca22roP7vWmsQQ"
+              },
+              "status": "failed",
+              "error": "Missing ordered Todo row for t1 done=false"
+            },
+            {
+              "attempt": 1,
+              "raw": "Here is the corrected work dashboard with the complete Todo list and Schedule items rendered correctly.\n\n```ui\n$todos = [\n  {\"id\": \"t1\", \"text\": \"Collect requirements\", \"done\": false},\n  {\"id\": \"t2\", \"text\": \"Design surface\", \"done\": false},\n  {\"id\": \"t3\", \"text\": \"Review\", \"done\": false}\n]\n\n$schedule = [\n  {\"id\": \"p1\", \"text\": \"Design\", \"date\": \"2026-12-08\", \"status\": \"in-progress\"},\n  {\"id\": \"p2\", \"text\": \"Implement\", \"date\": \"2026-12-12\", \"status\": \"pending\"}\n]\n\nCard(\"Work Dashboard\", [\n  Tabs([\"Tasks\", \"Schedule\"], [\n    Stack([\n      Text(\"### Tasks\"),\n      EditableTable($todos, [\n        {key: \"id\", label: \"ID\"},\n        {key: \"text\", label: \"Task\"},\n        {key: \"done\", label: \"Done\", type: \"boolean\"}\n      ])\n    ]),\n    Stack([\n      Text(\"### Schedule\"),\n      EditableTable($schedule, [\n        {key: \"id\", label: \"ID\"},\n        {key: \"text\", label: \"Phase\"},\n        {key: \"date\", label: \"Date\"},\n        {key: \"status\", label: \"Status\"}\n      ])\n    ])\n  ]),\n  Divider(),\n  Button(\"Save Dashboard Changes\", Send(\"Dashboard updated with complete state.\"), variant: \"primary\")\n])\n```",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 6562,
+              "usage": {
+                "input": 5628,
+                "output": 365,
+                "reasoning": null,
+                "cached": 2031,
+                "total": 5993
+              },
+              "usageMetadata": {
+                "promptTokenCount": 5628,
+                "candidatesTokenCount": 365,
+                "totalTokenCount": 5993,
+                "cachedContentTokenCount": 2031,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 5628
+                  }
+                ],
+                "cacheTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 2031
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "Here is the corrected work dashboard with the complete Todo list and Schedule items rendered correctly.\n\n```ui\n$todos = [\n  {\"id\": \"t1\", \"text\": \"Collect requirements\", \"done\": false},\n  {\"id\": \"t2\", \"text\": \"Design surface\", \"done\": false},\n  {\"id\": \"t3\", \"text\": \"Review\", \"done\": false}\n]\n\n$schedule = [\n  {\"id\": \"p1\", \"text\": \"Design\", \"date\": \"2026-12-08\", \"status\": \"in-progress\"},\n  {\"id\": \"p2\", \"text\": \"Implement\", \"date\": \"2026-12-12\", \"status\": \"pending\"}\n]\n\nCard(\"Work Dashboard\", [\n  Tabs([\"Tasks\", \"Schedule\"], [\n    Stack([\n      Text(\"### Tasks\"),\n      EditableTable($todos, [\n        {key: \"id\", label: \"ID\"},\n        {key: \"text\", label: \"Task\"},\n        {key: \"done\", label: \"Done\", type: \"boolean\"}\n      ])\n    ]),\n    Stack([\n      Text(\"### Schedule\"),\n      EditableTable($schedule, [\n        {key: \"id\", label: \"ID\"},\n        {key: \"text\", label: \"Phase\"},\n        {key: \"date\", label: \"Date\"},\n        {key: \"status\", label: \"Status\"}\n      ])\n    ])\n  ]),\n  Divider(),\n  Button(\"Save Dashboard Changes\", Send(\"Dashboard updated with complete state.\"), variant: \"primary\")\n])\n```",
+                          "thoughtSignature": "EqQBCqEBAVjVB3t/+lKUt9FuXd4+QKa8rZ5RMu1py/78Hcc72L2BJLo+IKRa58r0wIN0amvjAiJPAveo+P2Z74VH7w2ANrLFEqxd2PHFWUdk3KhpqPmzGsr4JUHDLmC3z7Ta1FUCz/EJPrP2NuZhRLxa4FVa/i+NWmPGYpwE+yBZ4kFcu3sIrQVFsn/jsIrP5bgEvGWe7MyoAdGf0126w/IBGwrbsIw="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 5628,
+                  "candidatesTokenCount": 365,
+                  "totalTokenCount": 5993,
+                  "cachedContentTokenCount": 2031,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 5628
+                    }
+                  ],
+                  "cacheTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 2031
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "rtUWa6iNLcupvr0PuPzvgAg"
+              },
+              "status": "failed",
+              "error": "Missing ordered Todo row for t1 done=false"
+            }
+          ],
+          "status": "failed"
+        }
+      ],
+      "finishedAt": "2026-12-07T15:50:21.975Z"
+    },
+    {
+      "format": "genui",
+      "trial": 2,
+      "workload": "inline",
+      "startedAt": "2026-12-07T15:50:21.978Z",
+      "status": "failed",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Create an inline dashboard with a sales chart titled \"Sales\" (A=12, B=24, C=18 in that order); a cost comparison titled \"Costs\" (Local=9, Remote=17); a choice form titled \"Choose plan\" (Basic, Pro; initially Basic); and a calculator titled \"Estimate\" (quantity 3, unit price 12). The choice and quantity must bind to editable state. Show all four components in that order.",
+          "expected": [
+            {
+              "type": "Chart",
+              "props": {
+                "title": "Sales",
+                "labels": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "values": [
+                  12,
+                  24,
+                  18
+                ]
+              }
+            },
+            {
+              "type": "Comparison",
+              "props": {
+                "title": "Costs",
+                "rows": [
+                  {
+                    "name": "Local",
+                    "value": 9
+                  },
+                  {
+                    "name": "Remote",
+                    "value": 17
+                  }
+                ]
+              }
+            },
+            {
+              "type": "ChoiceForm",
+              "props": {
+                "title": "Choose plan",
+                "options": [
+                  "Basic",
+                  "Pro"
+                ],
+                "selected": "Basic"
+              }
+            },
+            {
+              "type": "Calculator",
+              "props": {
+                "title": "Estimate",
+                "quantity": 3,
+                "unitPrice": 12
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "Here is your inline dashboard with all four requested components.\n\n```ui\n$plan = \"Basic\"\n$qty = 3\n$price = 12\n$total = $qty * $price\n\nCard(\"Dashboard\", [\n  Chart(\"bar\", [\"A\", \"B\", \"C\"], [12, 24, 18], unit: \"sales\"),\n  Chart(\"bar\", [\"Local\", \"Remote\"], [9, 17], unit: \"cost\"),\n  Choice($plan, [\"Basic\", \"Pro\"], label: \"Choose plan\"),\n  Row([\n    Stepper($qty, min: 1, max: 100, label: \"Quantity\"),\n    Metric(\"Unit Price\", \"$\" + fmt($price)),\n    Metric(\"Total Estimate\", \"$\" + fmt($total), tone: \"good\")\n  ]),\n  FollowUps([\"Export CSV\", \"Change currency\", \"Reset values\"])\n])\n```",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 1751,
+              "usage": {
+                "input": 5150,
+                "output": 204,
+                "reasoning": null,
+                "cached": 2033,
+                "total": 5354
+              },
+              "usageMetadata": {
+                "promptTokenCount": 5150,
+                "candidatesTokenCount": 204,
+                "totalTokenCount": 5354,
+                "cachedContentTokenCount": 2033,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 5150
+                  }
+                ],
+                "cacheTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 2033
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "Here is your inline dashboard with all four requested components.\n\n```ui\n$plan = \"Basic\"\n$qty = 3\n$price = 12\n$total = $qty * $price\n\nCard(\"Dashboard\", [\n  Chart(\"bar\", [\"A\", \"B\", \"C\"], [12, 24, 18], unit: \"sales\"),\n  Chart(\"bar\", [\"Local\", \"Remote\"], [9, 17], unit: \"cost\"),\n  Choice($plan, [\"Basic\", \"Pro\"], label: \"Choose plan\"),\n  Row([\n    Stepper($qty, min: 1, max: 100, label: \"Quantity\"),\n    Metric(\"Unit Price\", \"$\" + fmt($price)),\n    Metric(\"Total Estimate\", \"$\" + fmt($total), tone: \"good\")\n  ]),\n  FollowUps([\"Export CSV\", \"Change currency\", \"Reset values\"])\n])\n```",
+                          "thoughtSignature": "EqQBCqEBAVjVB3sv1eipiztUfQhkA3bTw54j+fnqz8zj7wwHEBxehBpEIeIKTDPVeFrc3kKlJKCqluYtzoRiQ+9YqoIGozED7LXKSTnEaFW7z2LWDffZdVjF8h8bMcSOpwUFI/KeM3a6V5WMYKLHM4wq37GBYqt1wZuFR5ckWG66JYr2x1/DDxDjsW2LLK8OsVSfhsAcfM+LNQ9GdzIM+od34Yyj1Sw="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 5150,
+                  "candidatesTokenCount": 204,
+                  "totalTokenCount": 5354,
+                  "cachedContentTokenCount": 2033,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 5150
+                    }
+                  ],
+                  "cacheTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 2033
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "tdUWa43nHZy52roP08_CaQ"
+              },
+              "status": "failed",
+              "error": "Missing title Costs"
+            },
+            {
+              "attempt": 1,
+              "raw": "Here is the corrected inline dashboard with the Costs title included and all components in the exact requested order.\n\n```ui\n$plan = \"Basic\"\n$qty = 3\n$price = 12\n$total = $qty * $price\n\nCard(\"Dashboard\", [\n  Card(\"Sales\", [\n    Chart(\"bar\", [\"A\", \"B\", \"C\"], [12, 24, 18], unit: \"sales\")\n  ]),\n  Card(\"Costs\", [\n    Chart(\"bar\", [\"Local\", \"Remote\"], [9, 17], unit: \"cost\")\n  ]),\n  Card(\"Choose plan\", [\n    Choice($plan, [\"Basic\", \"Pro\"], label: \"Plan tier\")\n  ]),\n  Card(\"Estimate\", [\n    Row([\n      Stepper($qty, min: 1, max: 100, label: \"Quantity\"),\n      Metric(\"Unit Price\", \"$\" + fmt($price)),\n      Metric(\"Total\", \"$\" + fmt($total), tone: \"good\")\n    ])\n  ]),\n  FollowUps([\"Export CSV\", \"Change currency\", \"Reset values\"])\n])\n```",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 3112,
+              "usage": {
+                "input": 5422,
+                "output": 253,
+                "reasoning": null,
+                "cached": 2031,
+                "total": 5675
+              },
+              "usageMetadata": {
+                "promptTokenCount": 5422,
+                "candidatesTokenCount": 253,
+                "totalTokenCount": 5675,
+                "cachedContentTokenCount": 2031,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 5422
+                  }
+                ],
+                "cacheTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 2031
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "Here is the corrected inline dashboard with the Costs title included and all components in the exact requested order.\n\n```ui\n$plan = \"Basic\"\n$qty = 3\n$price = 12\n$total = $qty * $price\n\nCard(\"Dashboard\", [\n  Card(\"Sales\", [\n    Chart(\"bar\","
+                        },
+                        {
+                          "text": " [\"A\", \"B\", \"C\"], [12, 24, 18], unit: \"sales\")\n  ]),\n  Card(\"Costs\", [\n    Chart(\"bar\", [\"Local\", \"Remote\"], [9, 17], unit: \"cost\")\n  ]),\n  Card(\"Choose plan\", [\n    Choice($plan, [\"Basic\", \"Pro\"], label: \"Plan tier\")\n  ]),\n  Card(\"Estimate\", [\n    Row([\n      Stepper($qty, min: 1, max: 100, label: \"Quantity\"),\n      Metric(\"Unit Price\", \"$\" + fmt($price)),\n      Metric(\"Total\", \"$\" + fmt($total), tone: \"good\")\n    ])\n  ]),\n  FollowUps([\"Export CSV\", \"Change currency\", \"Reset values\"])\n])\n```",
+                          "thoughtSignature": "EqQBCqEBAVjVB3sMknD8LJ2TwLEX0i/Q1D9XN2zvP3KW72lI380k0oz7zrpU3p7vJDu9jdkxea1OdTkoDyE14IlCqyDmOzqniyCN2j78ujl+osfPYoUy2rkRXvl1chuLsYgIehsHJl8UhHYb/JNg+/7tBTdWzH/A9pnzEleXg/y+FErL0J9/e92vYDJ7GhWoEOMvV5AqI4eTI7qiaypAzkxlRKXTbwA="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 5422,
+                  "candidatesTokenCount": 253,
+                  "totalTokenCount": 5675,
+                  "cachedContentTokenCount": 2031,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 5422
+                    }
+                  ],
+                  "cacheTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 2031
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "udUWa6TUMriw2roP5_30-Qs"
+              },
+              "status": "failed",
+              "error": "Missing explicit current choice"
+            }
+          ],
+          "status": "failed"
+        }
+      ],
+      "finishedAt": "2026-12-07T15:50:29.607Z"
+    },
+    {
+      "format": "text",
+      "trial": 2,
+      "workload": "inline",
+      "startedAt": "2026-12-07T15:50:29.610Z",
+      "status": "passed",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Create an inline dashboard with a sales chart titled \"Sales\" (A=12, B=24, C=18 in that order); a cost comparison titled \"Costs\" (Local=9, Remote=17); a choice form titled \"Choose plan\" (Basic, Pro; initially Basic); and a calculator titled \"Estimate\" (quantity 3, unit price 12). The choice and quantity must bind to editable state. Show all four components in that order.",
+          "expected": [
+            {
+              "type": "Chart",
+              "props": {
+                "title": "Sales",
+                "labels": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "values": [
+                  12,
+                  24,
+                  18
+                ]
+              }
+            },
+            {
+              "type": "Comparison",
+              "props": {
+                "title": "Costs",
+                "rows": [
+                  {
+                    "name": "Local",
+                    "value": 9
+                  },
+                  {
+                    "name": "Remote",
+                    "value": 17
+                  }
+                ]
+              }
+            },
+            {
+              "type": "ChoiceForm",
+              "props": {
+                "title": "Choose plan",
+                "options": [
+                  "Basic",
+                  "Pro"
+                ],
+                "selected": "Basic"
+              }
+            },
+            {
+              "type": "Calculator",
+              "props": {
+                "title": "Estimate",
+                "quantity": 3,
+                "unitPrice": 12
+              }
+            }
+          ],
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "### Sales\n- A: 12\n- B: 24\n- C: 18\n\n### Costs\n- Local: 9\n- Remote: 17\n\n### Choose plan\n- Selected choice: Basic (Options: Basic, Pro)\n\n### Estimate\n- Quantity: 3\n- Unit price: 12\n- Calculated total: 36",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 31228,
+              "usage": {
+                "input": 265,
+                "output": 81,
+                "reasoning": null,
+                "cached": 0,
+                "total": 346
+              },
+              "usageMetadata": {
+                "promptTokenCount": 265,
+                "candidatesTokenCount": 81,
+                "totalTokenCount": 346,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 265
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "### Sales\n- A: 12\n- B: 24\n- C: 18\n\n### Costs\n- Local: 9\n- Remote: 17\n\n### Choose plan\n- Selected choice: Basic (Options: Basic, Pro)\n\n### Estimate\n- Quantity: 3\n- Unit price: 12\n- Calculated total: 36",
+                          "thoughtSignature": "EqQBCqEBAVjVB3t69EvsTwJyy2gNAhZ2l+1rfsMMgFbEpiIAQJH1GspPkQY0k7TKitzYztQZq2jBFJyNBnzU6QzQlbgI8JASfM4Q/T6orrD6+5NrNdKoDXMJo2e3Q7BcveyrqUHD9xGleTLM2f5OfzgWSspHg5qRdmOmR6YZqlP0O659C4ZN8XRG+LF3EUye5Qj86wr4Y5QDFbqVnaFLLNSsihYY+Kc="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 265,
+                  "candidatesTokenCount": 81,
+                  "totalTokenCount": 346,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 265
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "vtUWa4aHFIuzvr0P7M-guQw"
+              },
+              "status": "passed"
+            }
+          ],
+          "status": "passed"
+        }
+      ],
+      "finishedAt": "2026-12-07T15:51:02.234Z"
+    },
+    {
+      "format": "genui",
+      "trial": 2,
+      "workload": "persistent",
+      "startedAt": "2026-12-07T15:51:02.236Z",
+      "status": "running",
+      "turns": []
+    }
+  ],
+  "notes": [
+    "Product baselines only, not competing persistent Surface protocols.",
+    "Text ignores reactive requirements; GenUI regenerates complete inline UI from history.",
+    "Factual rows and GenUI actual compiler/evaluator are checked; no native display, persistence, local interactions or visual evaluation.",
+    "Provider usage includes full history, native GenUI instruction, successful generation, model repair attempts and provider metadata."
+  ],
+  "summary": [
+    {
+      "format": "text",
+      "workload": "inline",
+      "sessions": 2,
+      "passed": 2,
+      "expectedTurns": 2,
+      "turns": 2,
+      "passedTurns": 2,
+      "firstPassTurns": 2,
+      "attempts": 2,
+      "measuredAttempts": 2,
+      "missingUsage": 0,
+      "providerFailures": 0,
+      "input": 530,
+      "output": 163,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 693,
+      "tokensPerSuccessfulSession": 347,
+      "perSession": [
+        347,
+        346
+      ],
+      "latencyMs": 32593
+    },
+    {
+      "format": "text",
+      "workload": "persistent",
+      "sessions": 1,
+      "passed": 1,
+      "expectedTurns": 6,
+      "turns": 6,
+      "passedTurns": 6,
+      "firstPassTurns": 6,
+      "attempts": 6,
+      "measuredAttempts": 6,
+      "missingUsage": 0,
+      "providerFailures": 0,
+      "input": 3827,
+      "output": 602,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 4429,
+      "tokensPerSuccessfulSession": 4429,
+      "perSession": [
+        4429
+      ],
+      "latencyMs": 51754
+    },
+    {
+      "format": "genui",
+      "workload": "inline",
+      "sessions": 2,
+      "passed": 0,
+      "expectedTurns": 2,
+      "turns": 2,
+      "passedTurns": 0,
+      "firstPassTurns": 0,
+      "attempts": 4,
+      "measuredAttempts": 4,
+      "missingUsage": 0,
+      "providerFailures": 0,
+      "input": 21216,
+      "output": 861,
+      "reasoning": 0,
+      "cached": 6095,
+      "total": 22077,
+      "tokensPerSuccessfulSession": null,
+      "perSession": [
+        11048,
+        11029
+      ],
+      "latencyMs": 15585
+    },
+    {
+      "format": "genui",
+      "workload": "persistent",
+      "sessions": 2,
+      "passed": 0,
+      "expectedTurns": 12,
+      "turns": 1,
+      "passedTurns": 0,
+      "firstPassTurns": 0,
+      "attempts": 2,
+      "measuredAttempts": 2,
+      "missingUsage": 0,
+      "providerFailures": 0,
+      "input": 10821,
+      "output": 725,
+      "reasoning": 0,
+      "cached": 2031,
+      "total": 11546,
+      "tokensPerSuccessfulSession": null,
+      "perSession": [
+        11546,
+        0
+      ],
+      "latencyMs": 12555
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+# Dependencies and build artifacts
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local secrets and configuration
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.local
+.npmrc
+
+# Local Paseo verification and user-specific runtime data
+plugin/verification/
+*.log
+
+# Local architecture tooling cache
+docs/architecture/.architecture-memory/work/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

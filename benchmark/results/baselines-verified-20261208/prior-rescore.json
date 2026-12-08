@@ -1,0 +1,137 @@
+[
+  {
+    "trial": 1,
+    "format": "text",
+    "workload": "inline",
+    "turn": 0,
+    "attempt": 0,
+    "priorStatus": "passed",
+    "correctedStatus": "passed"
+  },
+  {
+    "trial": 1,
+    "format": "genui",
+    "workload": "inline",
+    "turn": 0,
+    "attempt": 0,
+    "priorStatus": "failed",
+    "priorError": "The block does not compile:\n6:47 error: `Chart` has no parameter `label`. Did you mean `labels`? Chart(type, labels, series, unit?, stacked?)\n7:46 error: `Chart` has no parameter `label`. Did you mean `labels`? Chart(type, labels, series, unit?, stacked?)\n\n1 !== 0\n",
+    "correctedStatus": "failed",
+    "correctedError": "The block does not compile:\n6:47 error: `Chart` has no parameter `label`. Did you mean `labels`? Chart(type, labels, series, unit?, stacked?)\n7:46 error: `Chart` has no parameter `label`. Did you mean `labels`? Chart(type, labels, series, unit?, stacked?)\n\n1 !== 0\n"
+  },
+  {
+    "trial": 1,
+    "format": "genui",
+    "workload": "inline",
+    "turn": 0,
+    "attempt": 1,
+    "priorStatus": "failed",
+    "priorError": "Missing title Sales",
+    "correctedStatus": "failed",
+    "correctedError": "Missing title Sales"
+  },
+  {
+    "trial": 1,
+    "format": "text",
+    "workload": "persistent",
+    "turn": 0,
+    "attempt": 0,
+    "priorStatus": "passed",
+    "correctedStatus": "passed"
+  },
+  {
+    "trial": 1,
+    "format": "text",
+    "workload": "persistent",
+    "turn": 1,
+    "attempt": 0,
+    "priorStatus": "passed",
+    "correctedStatus": "passed"
+  },
+  {
+    "trial": 1,
+    "format": "text",
+    "workload": "persistent",
+    "turn": 2,
+    "attempt": 0,
+    "priorStatus": "passed",
+    "correctedStatus": "passed"
+  },
+  {
+    "trial": 1,
+    "format": "text",
+    "workload": "persistent",
+    "turn": 3,
+    "attempt": 0,
+    "priorStatus": "passed",
+    "correctedStatus": "passed"
+  },
+  {
+    "trial": 1,
+    "format": "text",
+    "workload": "persistent",
+    "turn": 4,
+    "attempt": 0,
+    "priorStatus": "passed",
+    "correctedStatus": "passed"
+  },
+  {
+    "trial": 1,
+    "format": "text",
+    "workload": "persistent",
+    "turn": 5,
+    "attempt": 0,
+    "priorStatus": "passed",
+    "correctedStatus": "passed"
+  },
+  {
+    "trial": 1,
+    "format": "genui",
+    "workload": "persistent",
+    "turn": 0,
+    "attempt": 0,
+    "priorStatus": "failed",
+    "priorError": "Missing ordered Todo row for t1 done=false",
+    "correctedStatus": "passed"
+  },
+  {
+    "trial": 1,
+    "format": "genui",
+    "workload": "persistent",
+    "turn": 0,
+    "attempt": 1,
+    "priorStatus": "failed",
+    "priorError": "Missing ordered Todo row for t1 done=false",
+    "correctedStatus": "passed"
+  },
+  {
+    "trial": 2,
+    "format": "genui",
+    "workload": "inline",
+    "turn": 0,
+    "attempt": 0,
+    "priorStatus": "failed",
+    "priorError": "Missing title Costs",
+    "correctedStatus": "failed",
+    "correctedError": "Missing title Costs"
+  },
+  {
+    "trial": 2,
+    "format": "genui",
+    "workload": "inline",
+    "turn": 0,
+    "attempt": 1,
+    "priorStatus": "failed",
+    "priorError": "Missing explicit current choice",
+    "correctedStatus": "passed"
+  },
+  {
+    "trial": 2,
+    "format": "text",
+    "workload": "inline",
+    "turn": 0,
+    "attempt": 0,
+    "priorStatus": "passed",
+    "correctedStatus": "passed"
+  }
+]

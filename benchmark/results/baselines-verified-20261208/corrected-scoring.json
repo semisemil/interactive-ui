@@ -1,0 +1,1004 @@
+[
+  {
+    "format": "text",
+    "trial": 1,
+    "workload": "inline",
+    "observedStatus": "passed",
+    "correctedStatus": "passed",
+    "expectedTurns": 1,
+    "turns": [
+      {
+        "index": 0,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "failed",
+            "observedError": "Missing choice Pro",
+            "usage": {
+              "input": 265,
+              "output": 73,
+              "reasoning": null,
+              "cached": 0,
+              "total": 338
+            },
+            "correctedStatus": "failed",
+            "correctedError": "Missing choice Pro"
+          },
+          {
+            "attempt": 1,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 406,
+              "output": 81,
+              "reasoning": null,
+              "cached": 0,
+              "total": 487
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 1,
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "format": "genui",
+    "trial": 1,
+    "workload": "inline",
+    "observedStatus": "failed",
+    "correctedStatus": "passed",
+    "expectedTurns": 1,
+    "turns": [
+      {
+        "index": 0,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "failed",
+            "observedError": "Missing title Costs",
+            "usage": {
+              "input": 5150,
+              "output": 181,
+              "reasoning": null,
+              "cached": 2033,
+              "total": 5331
+            },
+            "correctedStatus": "failed",
+            "correctedError": "Missing title Costs"
+          },
+          {
+            "attempt": 1,
+            "observedStatus": "failed",
+            "observedError": "Missing ordered factual row: unit price, 12",
+            "usage": {
+              "input": 5399,
+              "output": 242,
+              "reasoning": null,
+              "cached": 2031,
+              "total": 5641
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 1,
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "format": "text",
+    "trial": 1,
+    "workload": "persistent",
+    "observedStatus": "passed",
+    "correctedStatus": "passed",
+    "expectedTurns": 6,
+    "turns": [
+      {
+        "index": 0,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 308,
+              "output": 87,
+              "reasoning": null,
+              "cached": 0,
+              "total": 395
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 1,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 442,
+              "output": 97,
+              "reasoning": null,
+              "cached": 0,
+              "total": 539
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 2,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 558,
+              "output": 89,
+              "reasoning": null,
+              "cached": 0,
+              "total": 647
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 3,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 665,
+              "output": 89,
+              "reasoning": null,
+              "cached": 0,
+              "total": 754
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 4,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 788,
+              "output": 89,
+              "reasoning": null,
+              "cached": 0,
+              "total": 877
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 5,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 916,
+              "output": 91,
+              "reasoning": null,
+              "cached": 0,
+              "total": 1007
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "format": "genui",
+    "trial": 1,
+    "workload": "persistent",
+    "observedStatus": "passed",
+    "correctedStatus": "passed",
+    "expectedTurns": 6,
+    "turns": [
+      {
+        "index": 0,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "failed",
+            "observedError": "Missing ordered Todo row for t1 done=false",
+            "usage": {
+              "input": 5193,
+              "output": 401,
+              "reasoning": null,
+              "cached": 2033,
+              "total": 5594
+            },
+            "correctedStatus": "failed",
+            "correctedError": "Missing ordered Todo row for t1 done=false"
+          },
+          {
+            "attempt": 1,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 5669,
+              "output": 438,
+              "reasoning": null,
+              "cached": 2031,
+              "total": 6107
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 1,
+        "status": "passed"
+      },
+      {
+        "index": 1,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 6154,
+              "output": 465,
+              "reasoning": null,
+              "cached": 4061,
+              "total": 6619
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 2,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 6638,
+              "output": 456,
+              "reasoning": null,
+              "cached": 4058,
+              "total": 7094
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 3,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 7112,
+              "output": 445,
+              "reasoning": null,
+              "cached": 4056,
+              "total": 7557
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 4,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 7591,
+              "output": 440,
+              "reasoning": null,
+              "cached": 4054,
+              "total": 8031
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 5,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 8070,
+              "output": 455,
+              "reasoning": null,
+              "cached": 4053,
+              "total": 8525
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "format": "genui",
+    "trial": 2,
+    "workload": "inline",
+    "observedStatus": "passed",
+    "correctedStatus": "passed",
+    "expectedTurns": 1,
+    "turns": [
+      {
+        "index": 0,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "failed",
+            "observedError": "Missing ordered factual row: total, 36",
+            "usage": {
+              "input": 5150,
+              "output": 214,
+              "reasoning": null,
+              "cached": 2033,
+              "total": 5364
+            },
+            "correctedStatus": "passed"
+          },
+          {
+            "attempt": 1,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 5439,
+              "output": 262,
+              "reasoning": null,
+              "cached": 2031,
+              "total": 5701
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "format": "text",
+    "trial": 2,
+    "workload": "inline",
+    "observedStatus": "passed",
+    "correctedStatus": "passed",
+    "expectedTurns": 1,
+    "turns": [
+      {
+        "index": 0,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 265,
+              "output": 82,
+              "reasoning": null,
+              "cached": 0,
+              "total": 347
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "format": "genui",
+    "trial": 2,
+    "workload": "persistent",
+    "observedStatus": "passed",
+    "correctedStatus": "passed",
+    "expectedTurns": 6,
+    "turns": [
+      {
+        "index": 0,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 5193,
+              "output": 356,
+              "reasoning": null,
+              "cached": 2033,
+              "total": 5549
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 1,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 5596,
+              "output": 386,
+              "reasoning": null,
+              "cached": 2031,
+              "total": 5982
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 2,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 6001,
+              "output": 367,
+              "reasoning": null,
+              "cached": 2030,
+              "total": 6368
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 3,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 6386,
+              "output": 361,
+              "reasoning": null,
+              "cached": 4057,
+              "total": 6747
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 4,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 6781,
+              "output": 364,
+              "reasoning": null,
+              "cached": 4054,
+              "total": 7145
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 5,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 7184,
+              "output": 379,
+              "reasoning": null,
+              "cached": 4052,
+              "total": 7563
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "format": "text",
+    "trial": 2,
+    "workload": "persistent",
+    "observedStatus": "passed",
+    "correctedStatus": "passed",
+    "expectedTurns": 6,
+    "turns": [
+      {
+        "index": 0,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 308,
+              "output": 117,
+              "reasoning": null,
+              "cached": 0,
+              "total": 425
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 1,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 472,
+              "output": 132,
+              "reasoning": null,
+              "cached": 0,
+              "total": 604
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 2,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 623,
+              "output": 118,
+              "reasoning": null,
+              "cached": 0,
+              "total": 741
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 3,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 759,
+              "output": 118,
+              "reasoning": null,
+              "cached": 0,
+              "total": 877
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 4,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 911,
+              "output": 116,
+              "reasoning": null,
+              "cached": 0,
+              "total": 1027
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 5,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 1066,
+              "output": 118,
+              "reasoning": null,
+              "cached": 0,
+              "total": 1184
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "format": "text",
+    "trial": 3,
+    "workload": "inline",
+    "observedStatus": "passed",
+    "correctedStatus": "passed",
+    "expectedTurns": 1,
+    "turns": [
+      {
+        "index": 0,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 265,
+              "output": 90,
+              "reasoning": null,
+              "cached": 0,
+              "total": 355
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "format": "genui",
+    "trial": 3,
+    "workload": "inline",
+    "observedStatus": "failed",
+    "correctedStatus": "passed",
+    "expectedTurns": 1,
+    "turns": [
+      {
+        "index": 0,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "failed",
+            "observedError": "Missing ordered factual row: unit price, 12",
+            "usage": {
+              "input": 5150,
+              "output": 243,
+              "reasoning": null,
+              "cached": 2033,
+              "total": 5393
+            },
+            "correctedStatus": "passed"
+          },
+          {
+            "attempt": 1,
+            "observedStatus": "failed",
+            "observedError": "Missing ordered factual row: unit price, 12",
+            "usage": {
+              "input": 5469,
+              "output": 257,
+              "reasoning": null,
+              "cached": 2031,
+              "total": 5726
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "format": "text",
+    "trial": 3,
+    "workload": "persistent",
+    "observedStatus": "passed",
+    "correctedStatus": "passed",
+    "expectedTurns": 6,
+    "turns": [
+      {
+        "index": 0,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 308,
+              "output": 123,
+              "reasoning": null,
+              "cached": 0,
+              "total": 431
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 1,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 478,
+              "output": 141,
+              "reasoning": null,
+              "cached": 0,
+              "total": 619
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 2,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 638,
+              "output": 125,
+              "reasoning": null,
+              "cached": 0,
+              "total": 763
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 3,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 781,
+              "output": 125,
+              "reasoning": null,
+              "cached": 0,
+              "total": 906
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 4,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 940,
+              "output": 124,
+              "reasoning": null,
+              "cached": 0,
+              "total": 1064
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 5,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 1103,
+              "output": 126,
+              "reasoning": null,
+              "cached": 0,
+              "total": 1229
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      }
+    ]
+  },
+  {
+    "format": "genui",
+    "trial": 3,
+    "workload": "persistent",
+    "observedStatus": "passed",
+    "correctedStatus": "passed",
+    "expectedTurns": 6,
+    "turns": [
+      {
+        "index": 0,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "failed",
+            "observedError": "Missing ordered Todo row for t1 done=false",
+            "usage": {
+              "input": 5193,
+              "output": 337,
+              "reasoning": null,
+              "cached": 2033,
+              "total": 5530
+            },
+            "correctedStatus": "failed",
+            "correctedError": "Missing ordered Todo row for t1 done=false"
+          },
+          {
+            "attempt": 1,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 5605,
+              "output": 454,
+              "reasoning": null,
+              "cached": 2031,
+              "total": 6059
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 1,
+        "status": "passed"
+      },
+      {
+        "index": 1,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 6106,
+              "output": 496,
+              "reasoning": null,
+              "cached": 4060,
+              "total": 6602
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 2,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 6621,
+              "output": 468,
+              "reasoning": null,
+              "cached": 0,
+              "total": 7089
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 3,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 7107,
+              "output": 462,
+              "reasoning": null,
+              "cached": 0,
+              "total": 7569
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 4,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 7603,
+              "output": 499,
+              "reasoning": null,
+              "cached": 4054,
+              "total": 8102
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      },
+      {
+        "index": 5,
+        "attempts": [
+          {
+            "attempt": 0,
+            "observedStatus": "passed",
+            "usage": {
+              "input": 8141,
+              "output": 519,
+              "reasoning": null,
+              "cached": 6080,
+              "total": 8660
+            },
+            "correctedStatus": "passed"
+          }
+        ],
+        "firstValid": 0,
+        "status": "passed"
+      }
+    ]
+  }
+]

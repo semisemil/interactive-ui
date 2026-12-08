@@ -1,0 +1,968 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "configuration": {
+    "temperature": 0,
+    "maxOutputTokens": 4096,
+    "thinkingConfig": {
+      "thinkingLevel": "MINIMAL"
+    }
+  },
+  "primary": [
+    {
+      "format": "express",
+      "workload": "inline",
+      "sessions": 3,
+      "passedSessions": 3,
+      "expectedTurns": 3,
+      "passedTurns": 3,
+      "firstPassTurns": 3,
+      "passedEdits": 6,
+      "meanInput": 1825,
+      "meanOutput": 148,
+      "meanTotal": 1973,
+      "minTotal": 1973,
+      "maxTotal": 1973,
+      "allMeasuredTotal": 5919,
+      "successfulSessionTotal": 5919,
+      "providerFailureCount": 0,
+      "providerUsageUnknown": 0,
+      "missingSuccessUsage": 0,
+      "meanModelLatencyMs": 2773,
+      "perSession": [
+        1973,
+        1973,
+        1973
+      ],
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "format": "express",
+      "workload": "persistent",
+      "sessions": 3,
+      "passedSessions": 3,
+      "expectedTurns": 18,
+      "passedTurns": 18,
+      "firstPassTurns": 18,
+      "passedEdits": 6,
+      "meanInput": 13750.666666666666,
+      "meanOutput": 762.3333333333334,
+      "meanTotal": 14513,
+      "minTotal": 14493,
+      "maxTotal": 14523,
+      "allMeasuredTotal": 43539,
+      "successfulSessionTotal": 43539,
+      "providerFailureCount": 2,
+      "providerUsageUnknown": 2,
+      "missingSuccessUsage": 0,
+      "meanModelLatencyMs": 61198.333333333336,
+      "perSession": [
+        14493,
+        14523,
+        14523
+      ],
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "format": "openui",
+      "workload": "inline",
+      "sessions": 3,
+      "passedSessions": 3,
+      "expectedTurns": 3,
+      "passedTurns": 3,
+      "firstPassTurns": 3,
+      "passedEdits": 6,
+      "meanInput": 1497,
+      "meanOutput": 126.33333333333333,
+      "meanTotal": 1623.3333333333333,
+      "minTotal": 1622,
+      "maxTotal": 1624,
+      "allMeasuredTotal": 4870,
+      "successfulSessionTotal": 4870,
+      "providerFailureCount": 0,
+      "providerUsageUnknown": 0,
+      "missingSuccessUsage": 0,
+      "meanModelLatencyMs": 3563,
+      "perSession": [
+        1624,
+        1622,
+        1624
+      ],
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "format": "openui",
+      "workload": "persistent",
+      "sessions": 3,
+      "passedSessions": 3,
+      "expectedTurns": 18,
+      "passedTurns": 18,
+      "firstPassTurns": 18,
+      "passedEdits": 6,
+      "meanInput": 11003,
+      "meanOutput": 462,
+      "meanTotal": 11465,
+      "minTotal": 11465,
+      "maxTotal": 11465,
+      "allMeasuredTotal": 34395,
+      "successfulSessionTotal": 34395,
+      "providerFailureCount": 2,
+      "providerUsageUnknown": 2,
+      "missingSuccessUsage": 0,
+      "meanModelLatencyMs": 24905.333333333332,
+      "perSession": [
+        11465,
+        11465,
+        11465
+      ],
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "format": "direct",
+      "workload": "inline",
+      "sessions": 3,
+      "passedSessions": 3,
+      "expectedTurns": 3,
+      "passedTurns": 3,
+      "firstPassTurns": 3,
+      "passedEdits": 6,
+      "meanInput": 4083,
+      "meanOutput": 417,
+      "meanTotal": 4500,
+      "minTotal": 4498,
+      "maxTotal": 4504,
+      "allMeasuredTotal": 13500,
+      "successfulSessionTotal": 13500,
+      "providerFailureCount": 0,
+      "providerUsageUnknown": 0,
+      "missingSuccessUsage": 0,
+      "meanModelLatencyMs": 5900.666666666667,
+      "perSession": [
+        4504,
+        4498,
+        4498
+      ],
+      "cached": 4060,
+      "reasoning": 0
+    },
+    {
+      "format": "direct",
+      "workload": "persistent",
+      "sessions": 3,
+      "passedSessions": 2,
+      "expectedTurns": 18,
+      "passedTurns": 12,
+      "firstPassTurns": 12,
+      "passedEdits": 4,
+      "meanInput": 29128.5,
+      "meanOutput": 1213.5,
+      "meanTotal": 30342,
+      "minTotal": 30327,
+      "maxTotal": 30357,
+      "allMeasuredTotal": 60684,
+      "successfulSessionTotal": 60684,
+      "providerFailureCount": 3,
+      "providerUsageUnknown": 3,
+      "missingSuccessUsage": 0,
+      "meanModelLatencyMs": 37538.5,
+      "perSession": [
+        30357,
+        30327
+      ],
+      "cached": 18213,
+      "reasoning": 0
+    }
+  ],
+  "comparison": [
+    {
+      "workload": "inline",
+      "express": 1973,
+      "openui": 1623.3333333333333,
+      "savingPct": 17.722588275046462
+    },
+    {
+      "workload": "persistent",
+      "express": 14513,
+      "openui": 11465,
+      "savingPct": 21.001860401019776
+    }
+  ],
+  "total": {
+    "express": 49458,
+    "openui": 39265,
+    "savingPct": 20.609405960613046
+  },
+  "confirmation": [
+    {
+      "format": "express",
+      "workload": "inline",
+      "sessions": 1,
+      "passedSessions": 1,
+      "expectedTurns": 1,
+      "passedTurns": 1,
+      "firstPassTurns": 1,
+      "passedEdits": 2,
+      "meanInput": 1825,
+      "meanOutput": 146,
+      "meanTotal": 1971,
+      "minTotal": 1971,
+      "maxTotal": 1971,
+      "allMeasuredTotal": 1971,
+      "successfulSessionTotal": 1971,
+      "providerFailureCount": 0,
+      "providerUsageUnknown": 0,
+      "missingSuccessUsage": 0,
+      "meanModelLatencyMs": 5782,
+      "perSession": [
+        1971
+      ],
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "format": "express",
+      "workload": "persistent",
+      "sessions": 1,
+      "passedSessions": 1,
+      "expectedTurns": 6,
+      "passedTurns": 6,
+      "firstPassTurns": 6,
+      "passedEdits": 2,
+      "meanInput": 13821,
+      "meanOutput": 784,
+      "meanTotal": 14605,
+      "minTotal": 14605,
+      "maxTotal": 14605,
+      "allMeasuredTotal": 14605,
+      "successfulSessionTotal": 14605,
+      "providerFailureCount": 0,
+      "providerUsageUnknown": 0,
+      "missingSuccessUsage": 0,
+      "meanModelLatencyMs": 47080,
+      "perSession": [
+        14605
+      ],
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "format": "openui",
+      "workload": "inline",
+      "sessions": 1,
+      "passedSessions": 1,
+      "expectedTurns": 1,
+      "passedTurns": 1,
+      "firstPassTurns": 1,
+      "passedEdits": 2,
+      "meanInput": 1526,
+      "meanOutput": 127,
+      "meanTotal": 1653,
+      "minTotal": 1653,
+      "maxTotal": 1653,
+      "allMeasuredTotal": 1653,
+      "successfulSessionTotal": 1653,
+      "providerFailureCount": 0,
+      "providerUsageUnknown": 0,
+      "missingSuccessUsage": 0,
+      "meanModelLatencyMs": 947,
+      "perSession": [
+        1653
+      ],
+      "cached": 0,
+      "reasoning": 0
+    },
+    {
+      "format": "openui",
+      "workload": "persistent",
+      "sessions": 1,
+      "passedSessions": 1,
+      "expectedTurns": 6,
+      "passedTurns": 6,
+      "firstPassTurns": 6,
+      "passedEdits": 2,
+      "meanInput": 11177,
+      "meanOutput": 462,
+      "meanTotal": 11639,
+      "minTotal": 11639,
+      "maxTotal": 11639,
+      "allMeasuredTotal": 11639,
+      "successfulSessionTotal": 11639,
+      "providerFailureCount": 0,
+      "providerUsageUnknown": 0,
+      "missingSuccessUsage": 0,
+      "meanModelLatencyMs": 18794,
+      "perSession": [
+        11639
+      ],
+      "cached": 0,
+      "reasoning": 0
+    }
+  ],
+  "directRecovered": [
+    {
+      "format": "direct",
+      "workload": "inline",
+      "sessions": 3,
+      "passedSessions": 3,
+      "expectedTurns": 3,
+      "passedTurns": 3,
+      "firstPassTurns": 3,
+      "passedEdits": 6,
+      "meanInput": 4083,
+      "meanOutput": 417,
+      "meanTotal": 4500,
+      "minTotal": 4498,
+      "maxTotal": 4504,
+      "allMeasuredTotal": 13500,
+      "successfulSessionTotal": 13500,
+      "providerFailureCount": 0,
+      "providerUsageUnknown": 0,
+      "missingSuccessUsage": 0,
+      "meanModelLatencyMs": 5900.666666666667,
+      "perSession": [
+        4504,
+        4498,
+        4498
+      ],
+      "cached": 4060,
+      "reasoning": 0
+    },
+    {
+      "format": "direct",
+      "workload": "persistent",
+      "sessions": 3,
+      "passedSessions": 3,
+      "expectedTurns": 18,
+      "passedTurns": 18,
+      "firstPassTurns": 18,
+      "passedEdits": 6,
+      "meanInput": 29165.666666666668,
+      "meanOutput": 1240.6666666666667,
+      "meanTotal": 30406.333333333332,
+      "minTotal": 30327,
+      "maxTotal": 30535,
+      "allMeasuredTotal": 91219,
+      "successfulSessionTotal": 91219,
+      "providerFailureCount": 0,
+      "providerUsageUnknown": 0,
+      "missingSuccessUsage": 0,
+      "meanModelLatencyMs": 50075,
+      "perSession": [
+        30357,
+        30327,
+        30535
+      ],
+      "cached": 28330,
+      "reasoning": 0
+    }
+  ],
+  "replay": [
+    {
+      "format": "express",
+      "trial": 1,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "openui",
+      "trial": 1,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "direct",
+      "trial": 1,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "express",
+      "trial": 1,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "openui",
+      "trial": 1,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "direct",
+      "trial": 1,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "direct",
+      "trial": 2,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "openui",
+      "trial": 2,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "express",
+      "trial": 2,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "direct",
+      "trial": 2,
+      "workload": "persistent",
+      "recordedStatus": "failed",
+      "replayedTurns": 0,
+      "replayedEdits": 0,
+      "strictStatus": "incomplete"
+    },
+    {
+      "format": "openui",
+      "trial": 2,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "express",
+      "trial": 2,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "express",
+      "trial": 3,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "openui",
+      "trial": 3,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "direct",
+      "trial": 3,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "express",
+      "trial": 3,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "openui",
+      "trial": 3,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "direct",
+      "trial": 3,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    }
+  ],
+  "confirmReplay": [
+    {
+      "format": "express",
+      "trial": 1,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "openui",
+      "trial": 1,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "express",
+      "trial": 1,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "openui",
+      "trial": 1,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    }
+  ],
+  "streaming": [
+    {
+      "trial": 1,
+      "format": "express",
+      "status": "passed",
+      "firstTextMs": 1058,
+      "firstValidMs": 1393,
+      "durationMs": 1461,
+      "usage": {
+        "promptTokenCount": 1825,
+        "candidatesTokenCount": 157,
+        "totalTokenCount": 1982,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 1825
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "trial": 1,
+      "format": "openui",
+      "status": "passed",
+      "firstTextMs": 921,
+      "firstValidMs": 1206,
+      "durationMs": 1254,
+      "usage": {
+        "promptTokenCount": 1526,
+        "candidatesTokenCount": 129,
+        "totalTokenCount": 1655,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 1526
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "trial": 2,
+      "format": "openui",
+      "status": "passed",
+      "firstTextMs": 7957,
+      "firstValidMs": 8242,
+      "durationMs": 8297,
+      "usage": {
+        "promptTokenCount": 1526,
+        "candidatesTokenCount": 127,
+        "totalTokenCount": 1653,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 1526
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    },
+    {
+      "trial": 2,
+      "format": "express",
+      "status": "passed",
+      "firstTextMs": 7007,
+      "firstValidMs": 7378,
+      "durationMs": 7482,
+      "usage": {
+        "promptTokenCount": 1825,
+        "candidatesTokenCount": 148,
+        "totalTokenCount": 1973,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 1825
+          }
+        ],
+        "serviceTier": "standard"
+      }
+    }
+  ],
+  "baselines": [
+    {
+      "format": "text",
+      "workload": "inline",
+      "sessions": 3,
+      "passed": 3,
+      "expectedTurns": 3,
+      "turns": 3,
+      "passedTurns": 3,
+      "firstPassTurns": 2,
+      "attempts": 4,
+      "measuredAttempts": 4,
+      "missingUsage": 0,
+      "providerFailures": 0,
+      "input": 1201,
+      "output": 326,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 1527,
+      "tokensPerSuccessfulSession": 509,
+      "perSession": [
+        825,
+        347,
+        355
+      ],
+      "latencyMs": 25173,
+      "correctedPassed": 3,
+      "correctedPassedTurns": 3,
+      "correctedFirstPassTurns": 2,
+      "graderFalseNegatives": 0,
+      "observedTokensPerCorrectedSuccessfulSession": 509,
+      "tokensThroughFirstValid": [
+        825,
+        347,
+        355
+      ],
+      "tokensThroughFirstValidPerSuccessfulSession": 509
+    },
+    {
+      "format": "text",
+      "workload": "persistent",
+      "sessions": 3,
+      "passed": 3,
+      "expectedTurns": 18,
+      "turns": 18,
+      "passedTurns": 18,
+      "firstPassTurns": 18,
+      "attempts": 18,
+      "measuredAttempts": 18,
+      "missingUsage": 0,
+      "providerFailures": 1,
+      "input": 12064,
+      "output": 2025,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 14089,
+      "tokensPerSuccessfulSession": 4696,
+      "perSession": [
+        4219,
+        4858,
+        5012
+      ],
+      "latencyMs": 89609,
+      "correctedPassed": 3,
+      "correctedPassedTurns": 18,
+      "correctedFirstPassTurns": 18,
+      "graderFalseNegatives": 0,
+      "observedTokensPerCorrectedSuccessfulSession": 4696,
+      "tokensThroughFirstValid": null,
+      "tokensThroughFirstValidPerSuccessfulSession": null
+    },
+    {
+      "format": "genui",
+      "workload": "inline",
+      "sessions": 3,
+      "passed": 1,
+      "expectedTurns": 3,
+      "turns": 3,
+      "passedTurns": 1,
+      "firstPassTurns": 0,
+      "attempts": 6,
+      "measuredAttempts": 6,
+      "missingUsage": 0,
+      "providerFailures": 0,
+      "input": 31757,
+      "output": 1399,
+      "reasoning": 0,
+      "cached": 12192,
+      "total": 33156,
+      "tokensPerSuccessfulSession": 33156,
+      "perSession": [
+        10972,
+        11065,
+        11119
+      ],
+      "latencyMs": 20518,
+      "correctedPassed": 3,
+      "correctedPassedTurns": 3,
+      "correctedFirstPassTurns": 2,
+      "graderFalseNegatives": 4,
+      "observedTokensPerCorrectedSuccessfulSession": 11052,
+      "tokensThroughFirstValid": [
+        10972,
+        5364,
+        5393
+      ],
+      "tokensThroughFirstValidPerSuccessfulSession": 7243
+    },
+    {
+      "format": "genui",
+      "workload": "persistent",
+      "sessions": 3,
+      "passed": 3,
+      "expectedTurns": 18,
+      "turns": 18,
+      "passedTurns": 18,
+      "firstPassTurns": 16,
+      "attempts": 20,
+      "measuredAttempts": 20,
+      "missingUsage": 0,
+      "providerFailures": 0,
+      "input": 129944,
+      "output": 8548,
+      "reasoning": 0,
+      "cached": 60861,
+      "total": 138492,
+      "tokensPerSuccessfulSession": 46164,
+      "perSession": [
+        49527,
+        39354,
+        49611
+      ],
+      "latencyMs": 163580,
+      "correctedPassed": 3,
+      "correctedPassedTurns": 18,
+      "correctedFirstPassTurns": 16,
+      "graderFalseNegatives": 0,
+      "observedTokensPerCorrectedSuccessfulSession": 46164,
+      "tokensThroughFirstValid": null,
+      "tokensThroughFirstValidPerSuccessfulSession": null
+    }
+  ],
+  "baselineRaw": [
+    {
+      "format": "text",
+      "workload": "inline",
+      "sessions": 3,
+      "passed": 3,
+      "expectedTurns": 3,
+      "turns": 3,
+      "passedTurns": 3,
+      "firstPassTurns": 2,
+      "attempts": 4,
+      "measuredAttempts": 4,
+      "missingUsage": 0,
+      "providerFailures": 0,
+      "input": 1201,
+      "output": 326,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 1527,
+      "tokensPerSuccessfulSession": 509,
+      "perSession": [
+        825,
+        347,
+        355
+      ],
+      "latencyMs": 25173
+    },
+    {
+      "format": "text",
+      "workload": "persistent",
+      "sessions": 3,
+      "passed": 3,
+      "expectedTurns": 18,
+      "turns": 18,
+      "passedTurns": 18,
+      "firstPassTurns": 18,
+      "attempts": 18,
+      "measuredAttempts": 18,
+      "missingUsage": 0,
+      "providerFailures": 1,
+      "input": 12064,
+      "output": 2025,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 14089,
+      "tokensPerSuccessfulSession": 4696,
+      "perSession": [
+        4219,
+        4858,
+        5012
+      ],
+      "latencyMs": 89609
+    },
+    {
+      "format": "genui",
+      "workload": "inline",
+      "sessions": 3,
+      "passed": 1,
+      "expectedTurns": 3,
+      "turns": 3,
+      "passedTurns": 1,
+      "firstPassTurns": 0,
+      "attempts": 6,
+      "measuredAttempts": 6,
+      "missingUsage": 0,
+      "providerFailures": 0,
+      "input": 31757,
+      "output": 1399,
+      "reasoning": 0,
+      "cached": 12192,
+      "total": 33156,
+      "tokensPerSuccessfulSession": 33156,
+      "perSession": [
+        10972,
+        11065,
+        11119
+      ],
+      "latencyMs": 20518
+    },
+    {
+      "format": "genui",
+      "workload": "persistent",
+      "sessions": 3,
+      "passed": 3,
+      "expectedTurns": 18,
+      "turns": 18,
+      "passedTurns": 18,
+      "firstPassTurns": 16,
+      "attempts": 20,
+      "measuredAttempts": 20,
+      "missingUsage": 0,
+      "providerFailures": 0,
+      "input": 129944,
+      "output": 8548,
+      "reasoning": 0,
+      "cached": 60861,
+      "total": 138492,
+      "tokensPerSuccessfulSession": 46164,
+      "perSession": [
+        49527,
+        39354,
+        49611
+      ],
+      "latencyMs": 163580
+    }
+  ],
+  "baselineStatus": [
+    {
+      "format": "text",
+      "trial": 1,
+      "workload": "inline",
+      "status": "passed"
+    },
+    {
+      "format": "genui",
+      "trial": 1,
+      "workload": "inline",
+      "status": "failed"
+    },
+    {
+      "format": "text",
+      "trial": 1,
+      "workload": "persistent",
+      "status": "passed"
+    },
+    {
+      "format": "genui",
+      "trial": 1,
+      "workload": "persistent",
+      "status": "passed"
+    },
+    {
+      "format": "genui",
+      "trial": 2,
+      "workload": "inline",
+      "status": "passed"
+    },
+    {
+      "format": "text",
+      "trial": 2,
+      "workload": "inline",
+      "status": "passed"
+    },
+    {
+      "format": "genui",
+      "trial": 2,
+      "workload": "persistent",
+      "status": "passed"
+    },
+    {
+      "format": "text",
+      "trial": 2,
+      "workload": "persistent",
+      "status": "passed"
+    },
+    {
+      "format": "text",
+      "trial": 3,
+      "workload": "inline",
+      "status": "passed"
+    },
+    {
+      "format": "genui",
+      "trial": 3,
+      "workload": "inline",
+      "status": "failed"
+    },
+    {
+      "format": "text",
+      "trial": 3,
+      "workload": "persistent",
+      "status": "passed"
+    },
+    {
+      "format": "genui",
+      "trial": 3,
+      "workload": "persistent",
+      "status": "passed"
+    }
+  ]
+}

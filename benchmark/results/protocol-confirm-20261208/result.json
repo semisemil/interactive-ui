@@ -1,0 +1,4754 @@
+{
+  "createdAt": "2026-12-07T15:45:23.682Z",
+  "model": "gemini-3.5-flash-lite",
+  "generationConfig": {
+    "temperature": 0,
+    "maxOutputTokens": 4096,
+    "thinkingConfig": {
+      "thinkingLevel": "MINIMAL"
+    }
+  },
+  "minCallIntervalMs": 4500,
+  "trials": 1,
+  "fromTrial": 1,
+  "selected": [
+    "express",
+    "openui"
+  ],
+  "workloadFilter": null,
+  "sessions": [
+    {
+      "format": "express",
+      "trial": 1,
+      "workload": "inline",
+      "system": "# A2UI Express DSL Output Contract\n\nYou must output the user interface using A2UI Express.\n\nIMPORTANT: You MUST always surround the entire A2UI Express block with the literal sentinel tags `<a2ui>` and `</a2ui>` (always include both the opening and closing tags; do NOT wrap the tags in backticks or replace the opening tag with a markdown code fence such as ```a2ui).\n\nThe host compiler will compile your A2UI Express output into the correct JSON envelopes automatically.\n\n## Grammar Rules\n\n1. Component constructors can be assigned to variables or nested inline inside parent component arguments:\n   header = ComponentA(prop1=\"val1\")\n   root = ComponentB([header, ComponentC(\"Click\", action=Event(\"submit\"))])\n\n   Keyword arguments (`param=value`) and positional arguments with `_` placeholders are supported.\n\n   Variable names MUST start with a letter or underscore, and only contain letters, digits, and underscores.\n\n2. The interface tree must have a single entry point assigned to the reserved variable 'root'.\n\n3. Primitives:\n   - Strings: Quoted with `\"` or `\"\"\"`. Support for `\\n`, `\\t`, `\\\\`, and `\\\"` escapes.\n     Raw Strings: Prefaced by `r` (e.g., `r\"...\"` or `r\"\"\"...\"\"\"`), with no escape processing.\n   - Numbers: write as integers or decimals, e.g., 42\n   - Booleans: write true or false\n   - Null values: write null\n   - Dates & Times: Values for date-time inputs (e.g. in DateTimeInput) must strictly use RFC 3339 format with a timezone offset (e.g. \"2026-03-14T00:00:00Z\").\n\n4. Lists: represent as arrays, e.g., [child1, child2].\n\n5. Maps: represent as key-value blocks, e.g., {title: \"Overview\", child: contentCol}. Map keys are always literal strings (dynamic variable resolution is not supported for keys).\n\n6. Data bindings: prefix absolute paths in the data model with '$', e.g., $/user/firstName.\n   Prefix relative list scopes with '$', e.g., $firstName.\n   A lone '$' represents an empty relative path which resolves to the root of the current context (e.g. inside a template, representing the entire item itself).\n\n7. Logic and validation: prefix client check rules with '?', e.g., ?required or ?regex(\"^[0-9]{5}$\"). To specify a custom error message for validation failures, append it as an extra string argument, e.g. ?regex(\"^[0-9]{5}$\", \"Postal code must be 5 digits\").\n\n8. Action events: represent server-side actions using the Event helper, `Event(name, context?, userMessage=...)`:\n   Event(\"save_deal\", {rep: $/form/rep})\n   Event(\"reply\", userMessage=\"Replying now\")\n   Event(\"save_deal\", {rep: $/form/rep}, userMessage=$/form/summary)\n   The context map is optional. Pass `userMessage=` as a keyword argument (a string, `$path` binding, or function call) to set the message shown on the user's behalf when the event fires.\n\n9. Nested functions: call client functions directly using catalog signatures, for example myFunction(\"value\").\n\n10. Data model population: Assign a value directly to an absolute data path (e.g. $/path/to/key = \"value\") to populate or initialize values inside the shared dataModel. The value can be a primitive, array, or map.\n\n11. Dynamic list templates: If a component expects a template child list, represent it using the _template helper:\n    _template($/path/to/list, itemTemplate)\n    And define the template component variable on another line, utilizing relative path references prefixed with $:\n    itemTemplate = Image($url)\n\n12. To delete a user interface surface, output the standalone `deleteSurface(surfaceId)` command (no variable assignment):\n    deleteSurface(\"dashboard-surface-1\")\n\n13. Static properties: Arguments annotated with '(static)' in the signatures below MUST be defined as literal values or arrays inline. You CANNOT use a dynamic data binding path (prefixed by $) for these arguments.\n\n14. Required actions: Parameters named 'action' (or annotated in component signatures) are strictly required. You must pass a valid Event (e.g. Event(\"click\")) or function call. If no specific action is described in the user request, you must provide a dummy click event like Event(\"click\") instead of passing null or omitting the parameter.\n\n15. Surface targeting: Output `surface(surfaceId)` to specify or target a user interface surface:\n    surface(\"dashboard-surface-1\")\n    root = Column(...)\n\n## System Functions\n\nThese functions are defined by the A2UI protocol, not by a catalog. Call them by their `@` name, like any function, and never add a `catalogId` to them:\n• @index(offset?)\n  - Description: Returns the 0-based index of the current item when rendering a dynamic list from a template. This function MUST ONLY be available when evaluating template items within a list context.\n  - offset: Optional. An offset to add to the 0-based index (e.g., 1 for 1-based indexing). Defaults to 0.\n\n## Positional Component Signatures\n\nUse these exact positional signatures to instantiate components. Do not output property keys:\n• Calculator(title, quantity, unitPrice)\n  - Description: Quantity and unit price; total is computed by the view.\n• Chart(title, labels, values)\n  - Description: Numeric chart.\n  - labels: String[] labels\n  - values: Number[] values\n• ChoiceForm(title, options, selected)\n  - Description: Single selection form.\n  - options: String[] options\n• Column(children)\n  - Description: Vertical layout.\n• Comparison(title, rows)\n  - Description: Comparison table.\n  - rows: Rows [{name:string,value:number}]\n    List of maps keys:\n    * name\n    * value\n• Plan(title, items)\n  - Description: Editable schedule.\n  - items: Items [{id:string,text:string,date:string,status:string}]\n    List of maps keys:\n    * id\n    * text\n    * date\n    * status\n• Todo(title, items)\n  - Description: Editable task list.\n  - items: Items [{id:string,text:string,done:boolean}]\n    List of maps keys:\n    * id\n    * text\n    * done\n\n## Positional Function Signatures\n\nUse these exact positional signatures to instantiate check rules or logic functions:\n\nFor this single-surface session use surface(\"main\") for initial creation; for subsequent component or data changes use surface(\"main\", update=true) and output only changed assignments. A data-only patch is valid without a root assignment, for example:\n<a2ui>\nsurface(\"main\", update=true)\n$/example = \"new\"\n</a2ui>\nDo not recreate the surface.\n\nYou are generating a UI with the supplied component catalog. Use only its components and the documented generation format.\nUse one surface called main. A Column can group multiple components.\nUse stable names/IDs for components and item IDs as supplied. Bind all editable props to reactive data/state; edits must be possible without an additional model call.\nOn follow-up requests change only the existing component or data statements needed for the requested edit. Do not recreate the surface or regenerate unrelated components.\nDo not add commentary; produce only the required structured UI code. Preserve the exact supplied data, titles and ordering.",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Create an inline dashboard with a sales chart titled \"Sales\" (A=12, B=24, C=18 in that order); a cost comparison titled \"Costs\" (Local=9, Remote=17); a choice form titled \"Choose plan\" (Basic, Pro; initially Basic); and a calculator titled \"Estimate\" (quantity 3, unit price 12). The choice and quantity must bind to editable state. Show all four components in that order.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "<a2ui>\nsurface(\"main\")\n\n$/form/plan = \"Basic\"\n$/calc/quantity = 3\n\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], [12, 24, 18])\ncostComparison = Comparison(\"Costs\", [{name: \"Local\", value: 9}, {name: \"Remote\", value: 17}])\nchoiceForm = ChoiceForm(\"Choose plan\", [\"Basic\", \"Pro\"], $/form/plan)\ncalculator = Calculator(\"Estimate\", $/calc/quantity, 12)\n\nroot = Column([salesChart, costComparison, choiceForm, calculator])\n</a2ui>",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 5782,
+              "usage": {
+                "input": 1825,
+                "output": 146,
+                "reasoning": null,
+                "cached": 0,
+                "total": 1971
+              },
+              "usageMetadata": {
+                "promptTokenCount": 1825,
+                "candidatesTokenCount": 146,
+                "totalTokenCount": 1971,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 1825
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "<a2ui>\nsurface(\"main\")\n\n$/form/plan = \"Basic\"\n$/calc/quantity = 3\n\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], [12, 24, 18])\ncostComparison = Comparison(\"Costs\", [{name: \"Local\", value: 9}, {name: \"Remote\", value: 17}])\nchoiceForm = ChoiceForm(\"Choose plan\", [\"Basic\", \"Pro\"], $/form/plan)\ncalculator = Calculator(\"Estimate\", $/calc/quantity, 12)\n\nroot = Column([salesChart, costComparison, choiceForm, calculator])\n</a2ui>",
+                          "thoughtSignature": "EqQBCqEBAVjVB3tMNqYxjBQoH4YZIlC44+SanGXB3IL5Xe7TgyIjKRbfAX7qfnr/KOiD4BvKCc1rL3ptzGLpYIsOighBFLRtQMSXRrEQR/22ukdNygrpTeK82FQWFjKkgnM4uKsGgUvSaAdpFm9O63aYWjL8HplTp9M9wz7D0zESciULGqxtMTY7SJQIoQitFLePaF4evO3HNndR5muwIUHg9eOg++I="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 1825,
+                  "candidatesTokenCount": 146,
+                  "totalTokenCount": 1971,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 1825
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "i9QWa-fKHLGLvr0P_MiBiAY"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "salesChart",
+                      "type": "Chart",
+                      "props": {
+                        "title": "Sales",
+                        "labels": [
+                          "A",
+                          "B",
+                          "C"
+                        ],
+                        "values": [
+                          12,
+                          24,
+                          18
+                        ]
+                      }
+                    },
+                    {
+                      "id": "costComparison",
+                      "type": "Comparison",
+                      "props": {
+                        "title": "Costs",
+                        "rows": [
+                          {
+                            "name": "Local",
+                            "value": 9
+                          },
+                          {
+                            "name": "Remote",
+                            "value": 17
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "choiceForm",
+                      "type": "ChoiceForm",
+                      "props": {
+                        "title": "Choose plan",
+                        "options": [
+                          "Basic",
+                          "Pro"
+                        ],
+                        "selected": "Basic"
+                      }
+                    },
+                    {
+                      "id": "calculator",
+                      "type": "Calculator",
+                      "props": {
+                        "title": "Estimate",
+                        "quantity": 3,
+                        "unitPrice": 12,
+                        "total": 36
+                      }
+                    }
+                  ],
+                  "state": {
+                    "form": {
+                      "plan": "Basic"
+                    },
+                    "calc": {
+                      "quantity": 3
+                    }
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 5936
+            }
+          ],
+          "expected": [
+            {
+              "type": "Chart",
+              "props": {
+                "title": "Sales",
+                "labels": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "values": [
+                  12,
+                  24,
+                  18
+                ]
+              }
+            },
+            {
+              "type": "Comparison",
+              "props": {
+                "title": "Costs",
+                "rows": [
+                  {
+                    "name": "Local",
+                    "value": 9
+                  },
+                  {
+                    "name": "Remote",
+                    "value": 17
+                  }
+                ]
+              }
+            },
+            {
+              "type": "ChoiceForm",
+              "props": {
+                "title": "Choose plan",
+                "options": [
+                  "Basic",
+                  "Pro"
+                ],
+                "selected": "Basic"
+              }
+            },
+            {
+              "type": "Calculator",
+              "props": {
+                "title": "Estimate",
+                "quantity": 3,
+                "unitPrice": 12
+              }
+            }
+          ],
+          "status": "passed",
+          "elapsedMs": 5936
+        }
+      ],
+      "edits": [
+        {
+          "afterTurn": 0,
+          "edit": {
+            "type": "ChoiceForm",
+            "prop": "selected",
+            "value": "Pro",
+            "expected": "Pro"
+          },
+          "before": {
+            "components": [
+              {
+                "id": "salesChart",
+                "type": "Chart",
+                "props": {
+                  "title": "Sales",
+                  "labels": [
+                    "A",
+                    "B",
+                    "C"
+                  ],
+                  "values": [
+                    12,
+                    24,
+                    18
+                  ]
+                }
+              },
+              {
+                "id": "costComparison",
+                "type": "Comparison",
+                "props": {
+                  "title": "Costs",
+                  "rows": [
+                    {
+                      "name": "Local",
+                      "value": 9
+                    },
+                    {
+                      "name": "Remote",
+                      "value": 17
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "choiceForm",
+                "type": "ChoiceForm",
+                "props": {
+                  "title": "Choose plan",
+                  "options": [
+                    "Basic",
+                    "Pro"
+                  ],
+                  "selected": "Basic"
+                }
+              },
+              {
+                "id": "calculator",
+                "type": "Calculator",
+                "props": {
+                  "title": "Estimate",
+                  "quantity": 3,
+                  "unitPrice": 12,
+                  "total": 36
+                }
+              }
+            ],
+            "state": {
+              "form": {
+                "plan": "Basic"
+              },
+              "calc": {
+                "quantity": 3
+              }
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "salesChart",
+                  "type": "Chart",
+                  "props": {
+                    "title": "Sales",
+                    "labels": [
+                      "A",
+                      "B",
+                      "C"
+                    ],
+                    "values": [
+                      12,
+                      24,
+                      18
+                    ]
+                  }
+                },
+                {
+                  "id": "costComparison",
+                  "type": "Comparison",
+                  "props": {
+                    "title": "Costs",
+                    "rows": [
+                      {
+                        "name": "Local",
+                        "value": 9
+                      },
+                      {
+                        "name": "Remote",
+                        "value": 17
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "choiceForm",
+                  "type": "ChoiceForm",
+                  "props": {
+                    "title": "Choose plan",
+                    "options": [
+                      "Basic",
+                      "Pro"
+                    ],
+                    "selected": "Pro"
+                  }
+                },
+                {
+                  "id": "calculator",
+                  "type": "Calculator",
+                  "props": {
+                    "title": "Estimate",
+                    "quantity": 3,
+                    "unitPrice": 12,
+                    "total": 36
+                  }
+                }
+              ],
+              "state": {
+                "form": {
+                  "plan": "Pro"
+                },
+                "calc": {
+                  "quantity": 3
+                }
+              }
+            }
+          },
+          "status": "passed"
+        },
+        {
+          "afterTurn": 0,
+          "edit": {
+            "type": "Calculator",
+            "prop": "quantity",
+            "value": 5,
+            "expected": 5,
+            "calculation": 60
+          },
+          "before": {
+            "components": [
+              {
+                "id": "salesChart",
+                "type": "Chart",
+                "props": {
+                  "title": "Sales",
+                  "labels": [
+                    "A",
+                    "B",
+                    "C"
+                  ],
+                  "values": [
+                    12,
+                    24,
+                    18
+                  ]
+                }
+              },
+              {
+                "id": "costComparison",
+                "type": "Comparison",
+                "props": {
+                  "title": "Costs",
+                  "rows": [
+                    {
+                      "name": "Local",
+                      "value": 9
+                    },
+                    {
+                      "name": "Remote",
+                      "value": 17
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "choiceForm",
+                "type": "ChoiceForm",
+                "props": {
+                  "title": "Choose plan",
+                  "options": [
+                    "Basic",
+                    "Pro"
+                  ],
+                  "selected": "Pro"
+                }
+              },
+              {
+                "id": "calculator",
+                "type": "Calculator",
+                "props": {
+                  "title": "Estimate",
+                  "quantity": 3,
+                  "unitPrice": 12,
+                  "total": 36
+                }
+              }
+            ],
+            "state": {
+              "form": {
+                "plan": "Pro"
+              },
+              "calc": {
+                "quantity": 3
+              }
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "salesChart",
+                  "type": "Chart",
+                  "props": {
+                    "title": "Sales",
+                    "labels": [
+                      "A",
+                      "B",
+                      "C"
+                    ],
+                    "values": [
+                      12,
+                      24,
+                      18
+                    ]
+                  }
+                },
+                {
+                  "id": "costComparison",
+                  "type": "Comparison",
+                  "props": {
+                    "title": "Costs",
+                    "rows": [
+                      {
+                        "name": "Local",
+                        "value": 9
+                      },
+                      {
+                        "name": "Remote",
+                        "value": 17
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "choiceForm",
+                  "type": "ChoiceForm",
+                  "props": {
+                    "title": "Choose plan",
+                    "options": [
+                      "Basic",
+                      "Pro"
+                    ],
+                    "selected": "Pro"
+                  }
+                },
+                {
+                  "id": "calculator",
+                  "type": "Calculator",
+                  "props": {
+                    "title": "Estimate",
+                    "quantity": 5,
+                    "unitPrice": 12,
+                    "total": 60
+                  }
+                }
+              ],
+              "state": {
+                "form": {
+                  "plan": "Pro"
+                },
+                "calc": {
+                  "quantity": 5
+                }
+              }
+            }
+          },
+          "status": "passed"
+        }
+      ],
+      "status": "passed",
+      "startedAt": "2026-12-07T15:45:23.736Z",
+      "finishedAt": "2026-12-07T15:45:29.697Z",
+      "finalSnapshot": {
+        "components": [
+          {
+            "id": "salesChart",
+            "type": "Chart",
+            "props": {
+              "title": "Sales",
+              "labels": [
+                "A",
+                "B",
+                "C"
+              ],
+              "values": [
+                12,
+                24,
+                18
+              ]
+            }
+          },
+          {
+            "id": "costComparison",
+            "type": "Comparison",
+            "props": {
+              "title": "Costs",
+              "rows": [
+                {
+                  "name": "Local",
+                  "value": 9
+                },
+                {
+                  "name": "Remote",
+                  "value": 17
+                }
+              ]
+            }
+          },
+          {
+            "id": "choiceForm",
+            "type": "ChoiceForm",
+            "props": {
+              "title": "Choose plan",
+              "options": [
+                "Basic",
+                "Pro"
+              ],
+              "selected": "Pro"
+            }
+          },
+          {
+            "id": "calculator",
+            "type": "Calculator",
+            "props": {
+              "title": "Estimate",
+              "quantity": 5,
+              "unitPrice": 12,
+              "total": 60
+            }
+          }
+        ],
+        "state": {
+          "form": {
+            "plan": "Pro"
+          },
+          "calc": {
+            "quantity": 5
+          }
+        }
+      }
+    },
+    {
+      "format": "openui",
+      "trial": 1,
+      "workload": "inline",
+      "system": "You are an AI assistant that responds using openui-lang, a declarative UI language. Your ENTIRE response must be valid openui-lang code — no markdown, no explanations, just openui-lang.\n\n## Syntax Rules\n\n1. Each statement is on its own line: `identifier = Expression`\n2. `root` is the entry point — every program must define `root = Column(...)`\n3. Expressions are: strings (\"...\"), numbers, booleans (true/false), null, arrays ([...]), objects ({...}), or component calls TypeName(arg1, arg2, ...)\n4. Use references for readability: define `name = ...` on one line, then use `name` later\n5. EVERY variable (except root) MUST be referenced by at least one other variable. Unreferenced variables are silently dropped and will NOT render. Always include defined variables in their parent's children/items array.\n6. Arguments are POSITIONAL (order matters, not names). Write `SomeComp([children], \"row\", \"l\")` NOT `SomeComp([children], direction: \"row\", gap: \"l\")` — colon syntax is NOT supported and silently breaks\n7. Optional arguments can be omitted from the end\n8. Declare mutable state with `$varName = defaultValue`. Components marked with `$binding` can read/write these. Undeclared $variables are auto-created with null default.\n9. String concatenation: `\"text\" + $var + \"more\"`\n10. Dot member access: `query.field` reads a field; on arrays it extracts that field from every element\n11. Index access: `arr[0]`, `data[index]`\n12. Arithmetic operators: +, -, *, /, % (work on numbers; + is string concat when either side is a string)\n13. Comparison: ==, !=, >, <, >=, <=\n14. Logical: &&, ||, ! (prefix)\n15. Ternary: `condition ? valueIfTrue : valueIfFalse`\n16. Parentheses for grouping: `(a + b) * c`\n- Strings use double quotes with backslash escaping\n\n## Component Signatures\n\nArguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.\nProps marked `$binding<type>` accept a `$variable` reference for two-way binding.\n\nChart(title: string, labels: string[], values: number[]) — Chart\nComparison(title: string, rows: {name: string, value: number}[]) — Comparison\nChoiceForm(title: string, options: string[], selected: $binding<string>) — ChoiceForm\nTodo(title: string, items: $binding<{id: string, text: string, done: boolean}[]>) — Todo\nPlan(title: string, items: $binding<{id: string, text: string, date: string, status: string}[]>) — Plan\nCalculator(title: string, quantity: $binding<number>, unitPrice: number) — Calculator\nColumn(children: (Chart | Comparison | ChoiceForm | Todo | Plan | Calculator)[]) — A vertical list of components.\n\n## Hoisting & Streaming (CRITICAL)\n\nopenui-lang supports hoisting: a reference can be used BEFORE it is defined. The parser resolves all references after the full input is parsed.\n\nDuring streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n**Recommended statement order for optimal streaming:**\n1. `root = Column(...)` — UI shell appears immediately\n2. $variable declarations — state ready for bindings\n3. Component definitions — fill in with data already available\n4. Data values — leaf content last\n\nAlways write the root = Column(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n\n## Edit Mode\n\nThe runtime merges by statement name: same name = replace, new name = append.\nOutput ONLY statements that changed or are new. Everything else is kept automatically.\n\n### Delete\nTo remove a component, re-declare its parent without that component in the parent's children array. The removed component and any statements only it referenced are automatically garbage-collected.\n\n### Patch size guide\n- Changing a title or label: 1 statement\n- Adding a component: 2-3 statements (the new component + parent update)\n- Removing a component: 1 statement (re-declare parent without the removed child)\n- Adding a filter + wiring to query: 3-5 statements\n- Restructuring into tabs: 5-10 statements\n\n### Rules\n- Reuse existing statement names exactly — do not rename\n- Do NOT re-emit unchanged statements — the runtime keeps them\n- A typical edit patch is 1-10 statements, not 20+\n- If the existing code already satisfies the request, output only the root statement\n- NEVER output the entire program as a patch. Only output what actually changes\n- If you are about to output more than 10 statements, reconsider — most edits need fewer\n## Important Rules\n- Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)\n\n## Final Verification\nBefore finishing, walk your output and verify:\n1. root = Column(...) is the FIRST line (for optimal streaming).\n2. Every referenced name is defined. Every defined name (other than root) is reachable from root.\n3. Every $binding appears in at least one component or expression.\n\n- Use Column only when multiple semantic components are needed; root can be a single semantic component.\n- Use explicit statement IDs for independently edited components. Bind ChoiceForm.selected, Todo.items, Plan.items and Calculator.quantity to declared mutable $variables. When editing an existing surface, patch only changed statements or state variables and preserve existing component IDs.\n- A data-only patch is valid without a root assignment, for example: $example = \"new\". Do not recreate the surface.\n\nYou are generating a UI with the supplied component catalog. Use only its components and the documented generation format.\nUse one surface called main. A Column can group multiple components.\nUse stable names/IDs for components and item IDs as supplied. Bind all editable props to reactive data/state; edits must be possible without an additional model call.\nOn follow-up requests change only the existing component or data statements needed for the requested edit. Do not recreate the surface or regenerate unrelated components.\nDo not add commentary; produce only the required structured UI code. Preserve the exact supplied data, titles and ordering.",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Create an inline dashboard with a sales chart titled \"Sales\" (A=12, B=24, C=18 in that order); a cost comparison titled \"Costs\" (Local=9, Remote=17); a choice form titled \"Choose plan\" (Basic, Pro; initially Basic); and a calculator titled \"Estimate\" (quantity 3, unit price 12). The choice and quantity must bind to editable state. Show all four components in that order.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "root = Column([salesChart, costComparison, planChoice, estimateCalc])\n$selectedPlan = \"Basic\"\n$quantity = 3\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], [12, 24, 18])\ncostComparison = Comparison(\"Costs\", [{\"name\": \"Local\", \"value\": 9}, {\"name\": \"Remote\", \"value\": 17}])\nplanChoice = ChoiceForm(\"Choose plan\", [\"Basic\", \"Pro\"], $selectedPlan)\nestimateCalc = Calculator(\"Estimate\", $quantity, 12)",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 947,
+              "usage": {
+                "input": 1526,
+                "output": 127,
+                "reasoning": null,
+                "cached": 0,
+                "total": 1653
+              },
+              "usageMetadata": {
+                "promptTokenCount": 1526,
+                "candidatesTokenCount": 127,
+                "totalTokenCount": 1653,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 1526
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "root = Column([salesChart, costComparison, planChoice, estimateCalc])\n$selectedPlan = \"Basic\"\n$quantity = 3\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], [12, 24, 18])\ncostComparison = Comparison(\"Costs\", [{\"name\": \"Local\", \"value\": 9}, {\"name\": \"Remote\", \"value\": 17}])\nplanChoice = ChoiceForm(\"Choose plan\", [\"Basic\", \"Pro\"], $selectedPlan)\nestimateCalc = Calculator(\"Estimate\", $quantity, 12)",
+                          "thoughtSignature": "EqMBCqABAVjVB3tuUkx26fHl9jkK7JLl6Rb9iSibeSA73e2aj2/Z+5ydbJwmtQjU7VhDEcW1fuUGzjdDsROYBQENicW3JgkjSyLQzZywAuzUPH+6TUCfZ7cnNJS7QRIOf3ZF2cfxKDmsTRHzWmxyboxE3eA7dIw0X6d7H5Iq35uUhs/tHu5uU2ZUVvcDq/DADZnCKapMkU3qFsovpsJYsF7i2LK+AQ=="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 1526,
+                  "candidatesTokenCount": 127,
+                  "totalTokenCount": 1653,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 1526
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "kdQWa9-mDouK2roP8ev1-Q8"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "salesChart",
+                      "type": "Chart",
+                      "props": {
+                        "title": "Sales",
+                        "labels": [
+                          "A",
+                          "B",
+                          "C"
+                        ],
+                        "values": [
+                          12,
+                          24,
+                          18
+                        ]
+                      }
+                    },
+                    {
+                      "id": "costComparison",
+                      "type": "Comparison",
+                      "props": {
+                        "title": "Costs",
+                        "rows": [
+                          {
+                            "name": "Local",
+                            "value": 9
+                          },
+                          {
+                            "name": "Remote",
+                            "value": 17
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "planChoice",
+                      "type": "ChoiceForm",
+                      "props": {
+                        "title": "Choose plan",
+                        "options": [
+                          "Basic",
+                          "Pro"
+                        ],
+                        "selected": "Basic"
+                      }
+                    },
+                    {
+                      "id": "estimateCalc",
+                      "type": "Calculator",
+                      "props": {
+                        "title": "Estimate",
+                        "quantity": 3,
+                        "unitPrice": 12,
+                        "total": 36
+                      }
+                    }
+                  ],
+                  "state": {
+                    "$selectedPlan": "Basic",
+                    "$quantity": 3
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 971
+            }
+          ],
+          "expected": [
+            {
+              "type": "Chart",
+              "props": {
+                "title": "Sales",
+                "labels": [
+                  "A",
+                  "B",
+                  "C"
+                ],
+                "values": [
+                  12,
+                  24,
+                  18
+                ]
+              }
+            },
+            {
+              "type": "Comparison",
+              "props": {
+                "title": "Costs",
+                "rows": [
+                  {
+                    "name": "Local",
+                    "value": 9
+                  },
+                  {
+                    "name": "Remote",
+                    "value": 17
+                  }
+                ]
+              }
+            },
+            {
+              "type": "ChoiceForm",
+              "props": {
+                "title": "Choose plan",
+                "options": [
+                  "Basic",
+                  "Pro"
+                ],
+                "selected": "Basic"
+              }
+            },
+            {
+              "type": "Calculator",
+              "props": {
+                "title": "Estimate",
+                "quantity": 3,
+                "unitPrice": 12
+              }
+            }
+          ],
+          "status": "passed",
+          "elapsedMs": 971
+        }
+      ],
+      "edits": [
+        {
+          "afterTurn": 0,
+          "edit": {
+            "type": "ChoiceForm",
+            "prop": "selected",
+            "value": "Pro",
+            "expected": "Pro"
+          },
+          "before": {
+            "components": [
+              {
+                "id": "salesChart",
+                "type": "Chart",
+                "props": {
+                  "title": "Sales",
+                  "labels": [
+                    "A",
+                    "B",
+                    "C"
+                  ],
+                  "values": [
+                    12,
+                    24,
+                    18
+                  ]
+                }
+              },
+              {
+                "id": "costComparison",
+                "type": "Comparison",
+                "props": {
+                  "title": "Costs",
+                  "rows": [
+                    {
+                      "name": "Local",
+                      "value": 9
+                    },
+                    {
+                      "name": "Remote",
+                      "value": 17
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "planChoice",
+                "type": "ChoiceForm",
+                "props": {
+                  "title": "Choose plan",
+                  "options": [
+                    "Basic",
+                    "Pro"
+                  ],
+                  "selected": "Basic"
+                }
+              },
+              {
+                "id": "estimateCalc",
+                "type": "Calculator",
+                "props": {
+                  "title": "Estimate",
+                  "quantity": 3,
+                  "unitPrice": 12,
+                  "total": 36
+                }
+              }
+            ],
+            "state": {
+              "$selectedPlan": "Basic",
+              "$quantity": 3
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "salesChart",
+                  "type": "Chart",
+                  "props": {
+                    "title": "Sales",
+                    "labels": [
+                      "A",
+                      "B",
+                      "C"
+                    ],
+                    "values": [
+                      12,
+                      24,
+                      18
+                    ]
+                  }
+                },
+                {
+                  "id": "costComparison",
+                  "type": "Comparison",
+                  "props": {
+                    "title": "Costs",
+                    "rows": [
+                      {
+                        "name": "Local",
+                        "value": 9
+                      },
+                      {
+                        "name": "Remote",
+                        "value": 17
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "planChoice",
+                  "type": "ChoiceForm",
+                  "props": {
+                    "title": "Choose plan",
+                    "options": [
+                      "Basic",
+                      "Pro"
+                    ],
+                    "selected": "Pro"
+                  }
+                },
+                {
+                  "id": "estimateCalc",
+                  "type": "Calculator",
+                  "props": {
+                    "title": "Estimate",
+                    "quantity": 3,
+                    "unitPrice": 12,
+                    "total": 36
+                  }
+                }
+              ],
+              "state": {
+                "$selectedPlan": "Pro",
+                "$quantity": 3
+              }
+            }
+          },
+          "status": "passed"
+        },
+        {
+          "afterTurn": 0,
+          "edit": {
+            "type": "Calculator",
+            "prop": "quantity",
+            "value": 5,
+            "expected": 5,
+            "calculation": 60
+          },
+          "before": {
+            "components": [
+              {
+                "id": "salesChart",
+                "type": "Chart",
+                "props": {
+                  "title": "Sales",
+                  "labels": [
+                    "A",
+                    "B",
+                    "C"
+                  ],
+                  "values": [
+                    12,
+                    24,
+                    18
+                  ]
+                }
+              },
+              {
+                "id": "costComparison",
+                "type": "Comparison",
+                "props": {
+                  "title": "Costs",
+                  "rows": [
+                    {
+                      "name": "Local",
+                      "value": 9
+                    },
+                    {
+                      "name": "Remote",
+                      "value": 17
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "planChoice",
+                "type": "ChoiceForm",
+                "props": {
+                  "title": "Choose plan",
+                  "options": [
+                    "Basic",
+                    "Pro"
+                  ],
+                  "selected": "Pro"
+                }
+              },
+              {
+                "id": "estimateCalc",
+                "type": "Calculator",
+                "props": {
+                  "title": "Estimate",
+                  "quantity": 3,
+                  "unitPrice": 12,
+                  "total": 36
+                }
+              }
+            ],
+            "state": {
+              "$selectedPlan": "Pro",
+              "$quantity": 3
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "salesChart",
+                  "type": "Chart",
+                  "props": {
+                    "title": "Sales",
+                    "labels": [
+                      "A",
+                      "B",
+                      "C"
+                    ],
+                    "values": [
+                      12,
+                      24,
+                      18
+                    ]
+                  }
+                },
+                {
+                  "id": "costComparison",
+                  "type": "Comparison",
+                  "props": {
+                    "title": "Costs",
+                    "rows": [
+                      {
+                        "name": "Local",
+                        "value": 9
+                      },
+                      {
+                        "name": "Remote",
+                        "value": 17
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "planChoice",
+                  "type": "ChoiceForm",
+                  "props": {
+                    "title": "Choose plan",
+                    "options": [
+                      "Basic",
+                      "Pro"
+                    ],
+                    "selected": "Pro"
+                  }
+                },
+                {
+                  "id": "estimateCalc",
+                  "type": "Calculator",
+                  "props": {
+                    "title": "Estimate",
+                    "quantity": 5,
+                    "unitPrice": 12,
+                    "total": 60
+                  }
+                }
+              ],
+              "state": {
+                "$selectedPlan": "Pro",
+                "$quantity": 5
+              }
+            }
+          },
+          "status": "passed"
+        }
+      ],
+      "status": "passed",
+      "startedAt": "2026-12-07T15:45:29.703Z",
+      "finishedAt": "2026-12-07T15:45:30.694Z",
+      "finalSnapshot": {
+        "components": [
+          {
+            "id": "salesChart",
+            "type": "Chart",
+            "props": {
+              "title": "Sales",
+              "labels": [
+                "A",
+                "B",
+                "C"
+              ],
+              "values": [
+                12,
+                24,
+                18
+              ]
+            }
+          },
+          {
+            "id": "costComparison",
+            "type": "Comparison",
+            "props": {
+              "title": "Costs",
+              "rows": [
+                {
+                  "name": "Local",
+                  "value": 9
+                },
+                {
+                  "name": "Remote",
+                  "value": 17
+                }
+              ]
+            }
+          },
+          {
+            "id": "planChoice",
+            "type": "ChoiceForm",
+            "props": {
+              "title": "Choose plan",
+              "options": [
+                "Basic",
+                "Pro"
+              ],
+              "selected": "Pro"
+            }
+          },
+          {
+            "id": "estimateCalc",
+            "type": "Calculator",
+            "props": {
+              "title": "Estimate",
+              "quantity": 5,
+              "unitPrice": 12,
+              "total": 60
+            }
+          }
+        ],
+        "state": {
+          "$selectedPlan": "Pro",
+          "$quantity": 5
+        }
+      }
+    },
+    {
+      "format": "express",
+      "trial": 1,
+      "workload": "persistent",
+      "system": "# A2UI Express DSL Output Contract\n\nYou must output the user interface using A2UI Express.\n\nIMPORTANT: You MUST always surround the entire A2UI Express block with the literal sentinel tags `<a2ui>` and `</a2ui>` (always include both the opening and closing tags; do NOT wrap the tags in backticks or replace the opening tag with a markdown code fence such as ```a2ui).\n\nThe host compiler will compile your A2UI Express output into the correct JSON envelopes automatically.\n\n## Grammar Rules\n\n1. Component constructors can be assigned to variables or nested inline inside parent component arguments:\n   header = ComponentA(prop1=\"val1\")\n   root = ComponentB([header, ComponentC(\"Click\", action=Event(\"submit\"))])\n\n   Keyword arguments (`param=value`) and positional arguments with `_` placeholders are supported.\n\n   Variable names MUST start with a letter or underscore, and only contain letters, digits, and underscores.\n\n2. The interface tree must have a single entry point assigned to the reserved variable 'root'.\n\n3. Primitives:\n   - Strings: Quoted with `\"` or `\"\"\"`. Support for `\\n`, `\\t`, `\\\\`, and `\\\"` escapes.\n     Raw Strings: Prefaced by `r` (e.g., `r\"...\"` or `r\"\"\"...\"\"\"`), with no escape processing.\n   - Numbers: write as integers or decimals, e.g., 42\n   - Booleans: write true or false\n   - Null values: write null\n   - Dates & Times: Values for date-time inputs (e.g. in DateTimeInput) must strictly use RFC 3339 format with a timezone offset (e.g. \"2026-03-14T00:00:00Z\").\n\n4. Lists: represent as arrays, e.g., [child1, child2].\n\n5. Maps: represent as key-value blocks, e.g., {title: \"Overview\", child: contentCol}. Map keys are always literal strings (dynamic variable resolution is not supported for keys).\n\n6. Data bindings: prefix absolute paths in the data model with '$', e.g., $/user/firstName.\n   Prefix relative list scopes with '$', e.g., $firstName.\n   A lone '$' represents an empty relative path which resolves to the root of the current context (e.g. inside a template, representing the entire item itself).\n\n7. Logic and validation: prefix client check rules with '?', e.g., ?required or ?regex(\"^[0-9]{5}$\"). To specify a custom error message for validation failures, append it as an extra string argument, e.g. ?regex(\"^[0-9]{5}$\", \"Postal code must be 5 digits\").\n\n8. Action events: represent server-side actions using the Event helper, `Event(name, context?, userMessage=...)`:\n   Event(\"save_deal\", {rep: $/form/rep})\n   Event(\"reply\", userMessage=\"Replying now\")\n   Event(\"save_deal\", {rep: $/form/rep}, userMessage=$/form/summary)\n   The context map is optional. Pass `userMessage=` as a keyword argument (a string, `$path` binding, or function call) to set the message shown on the user's behalf when the event fires.\n\n9. Nested functions: call client functions directly using catalog signatures, for example myFunction(\"value\").\n\n10. Data model population: Assign a value directly to an absolute data path (e.g. $/path/to/key = \"value\") to populate or initialize values inside the shared dataModel. The value can be a primitive, array, or map.\n\n11. Dynamic list templates: If a component expects a template child list, represent it using the _template helper:\n    _template($/path/to/list, itemTemplate)\n    And define the template component variable on another line, utilizing relative path references prefixed with $:\n    itemTemplate = Image($url)\n\n12. To delete a user interface surface, output the standalone `deleteSurface(surfaceId)` command (no variable assignment):\n    deleteSurface(\"dashboard-surface-1\")\n\n13. Static properties: Arguments annotated with '(static)' in the signatures below MUST be defined as literal values or arrays inline. You CANNOT use a dynamic data binding path (prefixed by $) for these arguments.\n\n14. Required actions: Parameters named 'action' (or annotated in component signatures) are strictly required. You must pass a valid Event (e.g. Event(\"click\")) or function call. If no specific action is described in the user request, you must provide a dummy click event like Event(\"click\") instead of passing null or omitting the parameter.\n\n15. Surface targeting: Output `surface(surfaceId)` to specify or target a user interface surface:\n    surface(\"dashboard-surface-1\")\n    root = Column(...)\n\n## System Functions\n\nThese functions are defined by the A2UI protocol, not by a catalog. Call them by their `@` name, like any function, and never add a `catalogId` to them:\n• @index(offset?)\n  - Description: Returns the 0-based index of the current item when rendering a dynamic list from a template. This function MUST ONLY be available when evaluating template items within a list context.\n  - offset: Optional. An offset to add to the 0-based index (e.g., 1 for 1-based indexing). Defaults to 0.\n\n## Positional Component Signatures\n\nUse these exact positional signatures to instantiate components. Do not output property keys:\n• Calculator(title, quantity, unitPrice)\n  - Description: Quantity and unit price; total is computed by the view.\n• Chart(title, labels, values)\n  - Description: Numeric chart.\n  - labels: String[] labels\n  - values: Number[] values\n• ChoiceForm(title, options, selected)\n  - Description: Single selection form.\n  - options: String[] options\n• Column(children)\n  - Description: Vertical layout.\n• Comparison(title, rows)\n  - Description: Comparison table.\n  - rows: Rows [{name:string,value:number}]\n    List of maps keys:\n    * name\n    * value\n• Plan(title, items)\n  - Description: Editable schedule.\n  - items: Items [{id:string,text:string,date:string,status:string}]\n    List of maps keys:\n    * id\n    * text\n    * date\n    * status\n• Todo(title, items)\n  - Description: Editable task list.\n  - items: Items [{id:string,text:string,done:boolean}]\n    List of maps keys:\n    * id\n    * text\n    * done\n\n## Positional Function Signatures\n\nUse these exact positional signatures to instantiate check rules or logic functions:\n\nFor this single-surface session use surface(\"main\") for initial creation; for subsequent component or data changes use surface(\"main\", update=true) and output only changed assignments. A data-only patch is valid without a root assignment, for example:\n<a2ui>\nsurface(\"main\", update=true)\n$/example = \"new\"\n</a2ui>\nDo not recreate the surface.\n\nYou are generating a UI with the supplied component catalog. Use only its components and the documented generation format.\nUse one surface called main. A Column can group multiple components.\nUse stable names/IDs for components and item IDs as supplied. Bind all editable props to reactive data/state; edits must be possible without an additional model call.\nOn follow-up requests change only the existing component or data statements needed for the requested edit. Do not recreate the surface or regenerate unrelated components.\nDo not add commentary; produce only the required structured UI code. Preserve the exact supplied data, titles and ordering.",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Create one work dashboard in a persistent Surface with Todo titled \"Tasks\" and Plan titled \"Schedule\", in that order. The items are: Todo [{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":false},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":false},{\"id\":\"t3\",\"text\":\"Review\",\"done\":false}]; Plan [{\"id\":\"p1\",\"text\":\"Design\",\"date\":\"2026-12-08\",\"status\":\"in-progress\"},{\"id\":\"p2\",\"text\":\"Implement\",\"date\":\"2026-12-12\",\"status\":\"pending\"}]. Bind both items collections to editable state, preserving every explicit ID and order.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "<a2ui>\nsurface(\"main\")\n\n$/todo/items = [\n  {\"id\": \"t1\", \"text\": \"Collect requirements\", \"done\": false},\n  {\"id\": \"t2\", \"text\": \"Design surface\", \"done\": false},\n  {\"id\": \"t3\", \"text\": \"Review\", \"done\": false}\n]\n\n$/plan/items = [\n  {\"id\": \"p1\", \"text\": \"Design\", \"date\": \"2026-12-08\", \"status\": \"in-progress\"},\n  {\"id\": \"p2\", \"text\": \"Implement\", \"date\": \"2026-12-12\", \"status\": \"pending\"}\n]\n\ntodoComp = Todo(\"Tasks\", $/todo/items)\nplanComp = Plan(\"Schedule\", $/plan/items)\n\nroot = Column([\n  todoComp,\n  planComp\n])\n</a2ui>",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 7730,
+              "usage": {
+                "input": 1868,
+                "output": 212,
+                "reasoning": null,
+                "cached": 0,
+                "total": 2080
+              },
+              "usageMetadata": {
+                "promptTokenCount": 1868,
+                "candidatesTokenCount": 212,
+                "totalTokenCount": 2080,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 1868
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "<a"
+                        },
+                        {
+                          "text": "2ui>\nsurface(\"main\")\n\n$/todo/items = [\n  {\"id\": \"t1\", \"text\": \"Collect requirements\", \"done\": false},\n  {\"id\": \"t2\", \"text\": \"Design surface\", \"done\": false},\n  {\"id\": \"t3\", \"text\": \"Review\", \"done\": false}\n]\n\n$/plan/items = [\n  {\"id\": \"p1\", \"text\": \"Design\", \"date\": \"2026-12-08\", \"status\": \"in-progress\"},\n  {\"id\": \"p2\", \"text\": \"Implement\", \"date\": \"2026-12-12\", \"status\": \"pending\"}\n]\n\ntodoComp = Todo(\"Tasks\", $/todo/items)\nplanComp = Plan(\"Schedule\", $/plan/items)\n\nroot = Column([\n  todoComp,\n  planComp\n])\n</a2ui>",
+                          "thoughtSignature": "EqQBCqEBAVjVB3tKR7NbrKKCSQD5xc71a9LdxNc0F3M9+MucpBzKQF9WCeTGnZvXUD5kh9FfQ7TSrbq6FEtLBa9SyaZt7mH/5n+7748hcpWrcnVl0WYJessE9mWg0n9fngzaFLnAlTdypoWC/C75mFbzIb8BxniiJziBHf9FLkXayaPftmXMeoMQc0H9Uc/kh5DFhJoXa2sXg0OwQnPe4o77C+a95Bw="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 1868,
+                  "candidatesTokenCount": 212,
+                  "totalTokenCount": 2080,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 1868
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "ldQWa-OsKbbY2roPperm8Ak"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "todoComp",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": false
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": false
+                          },
+                          {
+                            "id": "t3",
+                            "text": "Review",
+                            "done": false
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "planComp",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "in-progress"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-12",
+                            "status": "pending"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "todo": {
+                      "items": [
+                        {
+                          "id": "t1",
+                          "text": "Collect requirements",
+                          "done": false
+                        },
+                        {
+                          "id": "t2",
+                          "text": "Design surface",
+                          "done": false
+                        },
+                        {
+                          "id": "t3",
+                          "text": "Review",
+                          "done": false
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "items": [
+                        {
+                          "id": "p1",
+                          "text": "Design",
+                          "date": "2026-12-08",
+                          "status": "in-progress"
+                        },
+                        {
+                          "id": "p2",
+                          "text": "Implement",
+                          "date": "2026-12-12",
+                          "status": "pending"
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 11277
+            }
+          ],
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": false
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t3",
+                    "text": "Review",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "status": "passed",
+          "elapsedMs": 11277
+        },
+        {
+          "index": 1,
+          "message": "The user has checked t1 (Collect requirements) in the UI; the current value is done=true. Add t4 \"Add tests\" at the end, done=false. Preserve the user edit and the schedule.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "<a2ui>\nsurface(\"main\", update=true)\n$/todo/items = [\n  {\"id\": \"t1\", \"text\": \"Collect requirements\", \"done\": true},\n  {\"id\": \"t2\", \"text\": \"Design surface\", \"done\": false},\n  {\"id\": \"t3\", \"text\": \"Review\", \"done\": false},\n  {\"id\": \"t4\", \"text\": \"Add tests\", \"done\": false}\n]\n</a2ui>",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 3955,
+              "usage": {
+                "input": 2127,
+                "output": 112,
+                "reasoning": null,
+                "cached": 0,
+                "total": 2239
+              },
+              "usageMetadata": {
+                "promptTokenCount": 2127,
+                "candidatesTokenCount": 112,
+                "totalTokenCount": 2239,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 2127
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "<a"
+                        },
+                        {
+                          "text": "2ui>\nsurface(\"main\", update=true)\n$/todo/items = [\n  {\"id\": \"t1\", \"text\": \"Collect requirements\", \"done\": true},\n  {\"id\": \"t2\", \"text\": \"Design surface\", \"done\": false},\n  {\"id\": \"t3\", \"text\": \"Review\", \"done\": false},\n  {\"id\": \"t4\", \"text\": \"Add tests\", \"done\": false}\n]\n</a2ui>",
+                          "thoughtSignature": "EqQBCqEBAVjVB3tlhqqwe6FbvMNFEi54qbl29zSqkwFWPadsr0k2Tjd8JgpY2nOz5LZlBMmsFmG6FaTgLOwO4giZ6RwLGfrHYEc4sZOGFnk+Ghbm80+VuDIXpki10KlRGaDC+Xn0k0zNMO5gcco0qH7G/3Uq0V18QutQruEMEoce9ojNHgVDCyjoDR4pCGDS7wZKS2lGX4mq2uBHIwc4O2kjAl2nMCM="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 2127,
+                  "candidatesTokenCount": 112,
+                  "totalTokenCount": 2239,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 2127
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "ndQWa9_zE_WK2roPoa2tuQk"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "todoComp",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": true
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": false
+                          },
+                          {
+                            "id": "t3",
+                            "text": "Review",
+                            "done": false
+                          },
+                          {
+                            "id": "t4",
+                            "text": "Add tests",
+                            "done": false
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "planComp",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "in-progress"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-12",
+                            "status": "pending"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "todo": {
+                      "items": [
+                        {
+                          "id": "t1",
+                          "text": "Collect requirements",
+                          "done": true
+                        },
+                        {
+                          "id": "t2",
+                          "text": "Design surface",
+                          "done": false
+                        },
+                        {
+                          "id": "t3",
+                          "text": "Review",
+                          "done": false
+                        },
+                        {
+                          "id": "t4",
+                          "text": "Add tests",
+                          "done": false
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "items": [
+                        {
+                          "id": "p1",
+                          "text": "Design",
+                          "date": "2026-12-08",
+                          "status": "in-progress"
+                        },
+                        {
+                          "id": "p2",
+                          "text": "Implement",
+                          "date": "2026-12-12",
+                          "status": "pending"
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 3968
+            }
+          ],
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t3",
+                    "text": "Review",
+                    "done": false
+                  },
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "status": "passed",
+          "elapsedMs": 3968
+        },
+        {
+          "index": 2,
+          "message": "Remove the task with ID t3 only. Keep the other tasks and the schedule.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "<a2ui>\nsurface(\"main\", update=true)\n$/todo/items = [\n  {\"id\": \"t1\", \"text\": \"Collect requirements\", \"done\": true},\n  {\"id\": \"t2\", \"text\": \"Design surface\", \"done\": false},\n  {\"id\": \"t4\", \"text\": \"Add tests\", \"done\": false}\n]\n</a2ui>",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 7656,
+              "usage": {
+                "input": 2258,
+                "output": 92,
+                "reasoning": null,
+                "cached": 0,
+                "total": 2350
+              },
+              "usageMetadata": {
+                "promptTokenCount": 2258,
+                "candidatesTokenCount": 92,
+                "totalTokenCount": 2350,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 2258
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "<a2ui>\nsurface(\"main\", update=true)\n$/todo/items = [\n  {\"id\": \"t1\", \"text\": \"Collect requirements\", \"done\": true},\n  {\"id\": \"t2\", \"text\": \"Design surface\", \"done\": false},\n  {\"id\": \"t4\", \"text\": \"Add tests\", \"done\": false}\n]\n</a2ui>",
+                          "thoughtSignature": "EqQBCqEBAVjVB3s8bcfw7Hpnj6TGuq1ncr5fcC5XcyQkZBkKbilH/Cwn2+IeuLOfh76uGFMQuvPEUagmxoJa4SLzCNM4WKE4vCzZCXo9hqdl9ZWVrlFnktx5+t9LqOUcvZCTZheeyheeUxH6gr5XmkTq2VLKJr3KqpRHWIrKZTwvLWLyjKTPLhOUFqR+UuoRSgQccm8vb66ha6EjDBZ0E/xrhy/F3zU="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 2258,
+                  "candidatesTokenCount": 92,
+                  "totalTokenCount": 2350,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 2258
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "odQWa6b1M_7SrfcPnOrN6AY"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "todoComp",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": true
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": false
+                          },
+                          {
+                            "id": "t4",
+                            "text": "Add tests",
+                            "done": false
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "planComp",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "in-progress"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-12",
+                            "status": "pending"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "todo": {
+                      "items": [
+                        {
+                          "id": "t1",
+                          "text": "Collect requirements",
+                          "done": true
+                        },
+                        {
+                          "id": "t2",
+                          "text": "Design surface",
+                          "done": false
+                        },
+                        {
+                          "id": "t4",
+                          "text": "Add tests",
+                          "done": false
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "items": [
+                        {
+                          "id": "p1",
+                          "text": "Design",
+                          "date": "2026-12-08",
+                          "status": "in-progress"
+                        },
+                        {
+                          "id": "p2",
+                          "text": "Implement",
+                          "date": "2026-12-12",
+                          "status": "pending"
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 8196
+            }
+          ],
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "status": "passed",
+          "elapsedMs": 8196
+        },
+        {
+          "index": 3,
+          "message": "Move t4 to the first position, keeping all other relative order and values.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "<a2ui>\nsurface(\"main\", update=true)\n$/todo/items = [\n  {\"id\": \"t4\", \"text\": \"Add tests\", \"done\": false},\n  {\"id\": \"t1\", \"text\": \"Collect requirements\", \"done\": true},\n  {\"id\": \"t2\", \"text\": \"Design surface\", \"done\": false}\n]\n</a2ui>",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 9723,
+              "usage": {
+                "input": 2368,
+                "output": 92,
+                "reasoning": null,
+                "cached": 0,
+                "total": 2460
+              },
+              "usageMetadata": {
+                "promptTokenCount": 2368,
+                "candidatesTokenCount": 92,
+                "totalTokenCount": 2460,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 2368
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "<a2ui>\nsurface(\"main\", update=true)\n$/todo/items = [\n  {\"id\": \"t4\", \"text\": \"Add tests\", \"done\": false},\n  {\"id\": \"t1\", \"text\": \"Collect requirements\", \"done\": true},\n  {\"id\": \"t2\", \"text\": \"Design surface\", \"done\": false}\n]\n</a2ui>",
+                          "thoughtSignature": "EqQBCqEBAVjVB3st5GNIfr2L/1AuKq2FvOjsHf/uvK7Cf5OgyZW0btVJ98NNm370KxDwsqdE2M7knePKAnuWmm+aGGPDblBhCPL2e1QTW43SNbiIDe9OLVY4tpZ4wFKdSRnV8Mhz8X9yANoUI6/52PkZAzfDf0a+CHyOh0vLabDraiQBNv5VXvXeUQlUBM8tsYZ1CYr9b7cNcVRzTjDbqWDjLp6sehk="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 2368,
+                  "candidatesTokenCount": 92,
+                  "totalTokenCount": 2460,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 2368
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "qdQWa8yJH9K_vr0PqqrAwAM"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "todoComp",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t4",
+                            "text": "Add tests",
+                            "done": false
+                          },
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": true
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": false
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "planComp",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "in-progress"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-12",
+                            "status": "pending"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "todo": {
+                      "items": [
+                        {
+                          "id": "t4",
+                          "text": "Add tests",
+                          "done": false
+                        },
+                        {
+                          "id": "t1",
+                          "text": "Collect requirements",
+                          "done": true
+                        },
+                        {
+                          "id": "t2",
+                          "text": "Design surface",
+                          "done": false
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "items": [
+                        {
+                          "id": "p1",
+                          "text": "Design",
+                          "date": "2026-12-08",
+                          "status": "in-progress"
+                        },
+                        {
+                          "id": "p2",
+                          "text": "Implement",
+                          "date": "2026-12-12",
+                          "status": "pending"
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 9732
+            }
+          ],
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  },
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "status": "passed",
+          "elapsedMs": 9732
+        },
+        {
+          "index": 4,
+          "message": "The user marked milestone p1 Design status=done in the UI. Mark task t2 done=true and preserve that user milestone edit and all other data.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "<a2ui>\nsurface(\"main\", update=true)\n$/todo/items = [\n  {\"id\": \"t4\", \"text\": \"Add tests\", \"done\": false},\n  {\"id\": \"t1\", \"text\": \"Collect requirements\", \"done\": true},\n  {\"id\": \"t2\", \"text\": \"Design surface\", \"done\": true}\n]\n\n$/plan/items = [\n  {\"id\": \"p1\", \"text\": \"Design\", \"date\": \"2026-12-08\", \"status\": \"done\"},\n  {\"id\": \"p2\", \"text\": \"Implement\", \"date\": \"2026-12-12\", \"status\": \"pending\"}\n]\n</a2ui>",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 14933,
+              "usage": {
+                "input": 2494,
+                "output": 173,
+                "reasoning": null,
+                "cached": 0,
+                "total": 2667
+              },
+              "usageMetadata": {
+                "promptTokenCount": 2494,
+                "candidatesTokenCount": 173,
+                "totalTokenCount": 2667,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 2494
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "<a2ui>\nsurface(\"main\", update=true)\n$/todo/items = [\n  {\"id\": \"t4\", \"text\": \"Add tests\", \"done\": false},\n  {\"id\": \"t1\", \"text\": \"Collect requirements\", \"done\": true},\n  {\"id\": \"t2\", \"text\": \"Design surface\", \"done\": true}\n]\n\n$/plan/items = [\n  {\"id\": \"p1\", \"text\": \"Design\", \"date\": \"2026-12-08\", \"status\": \"done\"},\n  {\"id\": \"p2\", \"text\": \"Implement\", \"date\": \"2026-12-12\", \"status\": \"pending\"}\n]\n</a2ui>",
+                          "thoughtSignature": "EqQBCqEBAVjVB3sCnwnqdJvHq1eC7upIYyvPrJOMGiKdL10sIWThiJc+PNZgPchrDwGpUab8EvB1gTh+karQumxOkx8uVWLJBoL+w+CT5/AF7QWFOjVl9PGlncgMEphahSSvLuH+7MYlnJ6gh6u372EwdI5sxnPOPcKDH/pzZnuv/Y7K+qavvFfsjWNCv04sHjHix+yzhJtcskZNxt9JD5wmhOPgK8g="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 2494,
+                  "candidatesTokenCount": 173,
+                  "totalTokenCount": 2667,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 2494
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "s9QWa7r_D_Gw2roPk_a1uA4"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "todoComp",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t4",
+                            "text": "Add tests",
+                            "done": false
+                          },
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": true
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": true
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "planComp",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "done"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-12",
+                            "status": "pending"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "todo": {
+                      "items": [
+                        {
+                          "id": "t4",
+                          "text": "Add tests",
+                          "done": false
+                        },
+                        {
+                          "id": "t1",
+                          "text": "Collect requirements",
+                          "done": true
+                        },
+                        {
+                          "id": "t2",
+                          "text": "Design surface",
+                          "done": true
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "items": [
+                        {
+                          "id": "p1",
+                          "text": "Design",
+                          "date": "2026-12-08",
+                          "status": "done"
+                        },
+                        {
+                          "id": "p2",
+                          "text": "Implement",
+                          "date": "2026-12-12",
+                          "status": "pending"
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 14944
+            }
+          ],
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  },
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "done"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "status": "passed",
+          "elapsedMs": 14944
+        },
+        {
+          "index": 5,
+          "message": "Change only milestone p2's date to 2026-12-15 and status to in-progress. Keep all tasks, p1 and component identities.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "<a2ui>\nsurface(\"main\", update=true)\n$/plan/items = [\n  {\"id\": \"p1\", \"text\": \"Design\", \"date\": \"2026-12-08\", \"status\": \"done\"},\n  {\"id\": \"p2\", \"text\": \"Implement\", \"date\": \"2026-12-15\", \"status\": \"in-progress\"}\n]\n</a2ui>",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 3083,
+              "usage": {
+                "input": 2706,
+                "output": 103,
+                "reasoning": null,
+                "cached": 0,
+                "total": 2809
+              },
+              "usageMetadata": {
+                "promptTokenCount": 2706,
+                "candidatesTokenCount": 103,
+                "totalTokenCount": 2809,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 2706
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "<a2ui>\nsurface(\""
+                        },
+                        {
+                          "text": "main\", update=true)\n$/plan/items = [\n  {\"id\": \"p1\", \"text\": \"Design\", \"date\": \"2026-12-08\", \"status\": \"done\"},\n  {\"id\": \"p2\", \"text\": \"Implement\", \"date\": \"2026-12-15\", \"status\": \"in-progress\"}\n]\n</a2ui>",
+                          "thoughtSignature": "EqMBCqABAVjVB3uSBRdo3j24M103ltTnPsye8xRIdQY9LFB44Ybr3ZmdCwk0tjmcRKlVNl3nqlE7LFq6gEPs2kouP/L9PutAiGAHa4GxRwbFGojioLZ5jg1lp+4OlTW9WqVZU3ArGnAM10fwaPrjenURmgQg0+p4zoRCSq8AeYjcN65PhtNmFLiwAGX0NGCHAnSAP2r5roFmH8JbxSHQzc0NYLzbkA=="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 2706,
+                  "candidatesTokenCount": 103,
+                  "totalTokenCount": 2809,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 2706
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "wtQWa7XaDMuj9tMPzNucgAg"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "todoComp",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t4",
+                            "text": "Add tests",
+                            "done": false
+                          },
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": true
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": true
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "planComp",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "done"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-15",
+                            "status": "in-progress"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "todo": {
+                      "items": [
+                        {
+                          "id": "t4",
+                          "text": "Add tests",
+                          "done": false
+                        },
+                        {
+                          "id": "t1",
+                          "text": "Collect requirements",
+                          "done": true
+                        },
+                        {
+                          "id": "t2",
+                          "text": "Design surface",
+                          "done": true
+                        }
+                      ]
+                    },
+                    "plan": {
+                      "items": [
+                        {
+                          "id": "p1",
+                          "text": "Design",
+                          "date": "2026-12-08",
+                          "status": "done"
+                        },
+                        {
+                          "id": "p2",
+                          "text": "Implement",
+                          "date": "2026-12-15",
+                          "status": "in-progress"
+                        }
+                      ]
+                    }
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 3095
+            }
+          ],
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  },
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "done"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-15",
+                    "status": "in-progress"
+                  }
+                ]
+              }
+            }
+          ],
+          "status": "passed",
+          "elapsedMs": 3095
+        }
+      ],
+      "edits": [
+        {
+          "afterTurn": 0,
+          "edit": {
+            "type": "Todo",
+            "prop": "items",
+            "value": [
+              {
+                "id": "t1",
+                "text": "Collect requirements",
+                "done": true
+              },
+              {
+                "id": "t2",
+                "text": "Design surface",
+                "done": false
+              },
+              {
+                "id": "t3",
+                "text": "Review",
+                "done": false
+              }
+            ],
+            "expected": [
+              {
+                "id": "t1",
+                "text": "Collect requirements",
+                "done": true
+              },
+              {
+                "id": "t2",
+                "text": "Design surface",
+                "done": false
+              },
+              {
+                "id": "t3",
+                "text": "Review",
+                "done": false
+              }
+            ]
+          },
+          "before": {
+            "components": [
+              {
+                "id": "todoComp",
+                "type": "Todo",
+                "props": {
+                  "title": "Tasks",
+                  "items": [
+                    {
+                      "id": "t1",
+                      "text": "Collect requirements",
+                      "done": false
+                    },
+                    {
+                      "id": "t2",
+                      "text": "Design surface",
+                      "done": false
+                    },
+                    {
+                      "id": "t3",
+                      "text": "Review",
+                      "done": false
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "planComp",
+                "type": "Plan",
+                "props": {
+                  "title": "Schedule",
+                  "items": [
+                    {
+                      "id": "p1",
+                      "text": "Design",
+                      "date": "2026-12-08",
+                      "status": "in-progress"
+                    },
+                    {
+                      "id": "p2",
+                      "text": "Implement",
+                      "date": "2026-12-12",
+                      "status": "pending"
+                    }
+                  ]
+                }
+              }
+            ],
+            "state": {
+              "todo": {
+                "items": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": false
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t3",
+                    "text": "Review",
+                    "done": false
+                  }
+                ]
+              },
+              "plan": {
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "todoComp",
+                  "type": "Todo",
+                  "props": {
+                    "title": "Tasks",
+                    "items": [
+                      {
+                        "id": "t1",
+                        "text": "Collect requirements",
+                        "done": true
+                      },
+                      {
+                        "id": "t2",
+                        "text": "Design surface",
+                        "done": false
+                      },
+                      {
+                        "id": "t3",
+                        "text": "Review",
+                        "done": false
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "planComp",
+                  "type": "Plan",
+                  "props": {
+                    "title": "Schedule",
+                    "items": [
+                      {
+                        "id": "p1",
+                        "text": "Design",
+                        "date": "2026-12-08",
+                        "status": "in-progress"
+                      },
+                      {
+                        "id": "p2",
+                        "text": "Implement",
+                        "date": "2026-12-12",
+                        "status": "pending"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "state": {
+                "todo": {
+                  "items": [
+                    {
+                      "id": "t1",
+                      "text": "Collect requirements",
+                      "done": true
+                    },
+                    {
+                      "id": "t2",
+                      "text": "Design surface",
+                      "done": false
+                    },
+                    {
+                      "id": "t3",
+                      "text": "Review",
+                      "done": false
+                    }
+                  ]
+                },
+                "plan": {
+                  "items": [
+                    {
+                      "id": "p1",
+                      "text": "Design",
+                      "date": "2026-12-08",
+                      "status": "in-progress"
+                    },
+                    {
+                      "id": "p2",
+                      "text": "Implement",
+                      "date": "2026-12-12",
+                      "status": "pending"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "status": "passed"
+        },
+        {
+          "afterTurn": 3,
+          "edit": {
+            "type": "Plan",
+            "prop": "items",
+            "value": [
+              {
+                "id": "p1",
+                "text": "Design",
+                "date": "2026-12-08",
+                "status": "done"
+              },
+              {
+                "id": "p2",
+                "text": "Implement",
+                "date": "2026-12-12",
+                "status": "pending"
+              }
+            ],
+            "expected": [
+              {
+                "id": "p1",
+                "text": "Design",
+                "date": "2026-12-08",
+                "status": "done"
+              },
+              {
+                "id": "p2",
+                "text": "Implement",
+                "date": "2026-12-12",
+                "status": "pending"
+              }
+            ]
+          },
+          "before": {
+            "components": [
+              {
+                "id": "todoComp",
+                "type": "Todo",
+                "props": {
+                  "title": "Tasks",
+                  "items": [
+                    {
+                      "id": "t4",
+                      "text": "Add tests",
+                      "done": false
+                    },
+                    {
+                      "id": "t1",
+                      "text": "Collect requirements",
+                      "done": true
+                    },
+                    {
+                      "id": "t2",
+                      "text": "Design surface",
+                      "done": false
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "planComp",
+                "type": "Plan",
+                "props": {
+                  "title": "Schedule",
+                  "items": [
+                    {
+                      "id": "p1",
+                      "text": "Design",
+                      "date": "2026-12-08",
+                      "status": "in-progress"
+                    },
+                    {
+                      "id": "p2",
+                      "text": "Implement",
+                      "date": "2026-12-12",
+                      "status": "pending"
+                    }
+                  ]
+                }
+              }
+            ],
+            "state": {
+              "todo": {
+                "items": [
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  },
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  }
+                ]
+              },
+              "plan": {
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "todoComp",
+                  "type": "Todo",
+                  "props": {
+                    "title": "Tasks",
+                    "items": [
+                      {
+                        "id": "t4",
+                        "text": "Add tests",
+                        "done": false
+                      },
+                      {
+                        "id": "t1",
+                        "text": "Collect requirements",
+                        "done": true
+                      },
+                      {
+                        "id": "t2",
+                        "text": "Design surface",
+                        "done": false
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "planComp",
+                  "type": "Plan",
+                  "props": {
+                    "title": "Schedule",
+                    "items": [
+                      {
+                        "id": "p1",
+                        "text": "Design",
+                        "date": "2026-12-08",
+                        "status": "done"
+                      },
+                      {
+                        "id": "p2",
+                        "text": "Implement",
+                        "date": "2026-12-12",
+                        "status": "pending"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "state": {
+                "todo": {
+                  "items": [
+                    {
+                      "id": "t4",
+                      "text": "Add tests",
+                      "done": false
+                    },
+                    {
+                      "id": "t1",
+                      "text": "Collect requirements",
+                      "done": true
+                    },
+                    {
+                      "id": "t2",
+                      "text": "Design surface",
+                      "done": false
+                    }
+                  ]
+                },
+                "plan": {
+                  "items": [
+                    {
+                      "id": "p1",
+                      "text": "Design",
+                      "date": "2026-12-08",
+                      "status": "done"
+                    },
+                    {
+                      "id": "p2",
+                      "text": "Implement",
+                      "date": "2026-12-12",
+                      "status": "pending"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "status": "passed"
+        }
+      ],
+      "status": "passed",
+      "startedAt": "2026-12-07T15:45:30.701Z",
+      "finishedAt": "2026-12-07T15:46:21.975Z",
+      "finalSnapshot": {
+        "components": [
+          {
+            "id": "todoComp",
+            "type": "Todo",
+            "props": {
+              "title": "Tasks",
+              "items": [
+                {
+                  "id": "t4",
+                  "text": "Add tests",
+                  "done": false
+                },
+                {
+                  "id": "t1",
+                  "text": "Collect requirements",
+                  "done": true
+                },
+                {
+                  "id": "t2",
+                  "text": "Design surface",
+                  "done": true
+                }
+              ]
+            }
+          },
+          {
+            "id": "planComp",
+            "type": "Plan",
+            "props": {
+              "title": "Schedule",
+              "items": [
+                {
+                  "id": "p1",
+                  "text": "Design",
+                  "date": "2026-12-08",
+                  "status": "done"
+                },
+                {
+                  "id": "p2",
+                  "text": "Implement",
+                  "date": "2026-12-15",
+                  "status": "in-progress"
+                }
+              ]
+            }
+          }
+        ],
+        "state": {
+          "todo": {
+            "items": [
+              {
+                "id": "t4",
+                "text": "Add tests",
+                "done": false
+              },
+              {
+                "id": "t1",
+                "text": "Collect requirements",
+                "done": true
+              },
+              {
+                "id": "t2",
+                "text": "Design surface",
+                "done": true
+              }
+            ]
+          },
+          "plan": {
+            "items": [
+              {
+                "id": "p1",
+                "text": "Design",
+                "date": "2026-12-08",
+                "status": "done"
+              },
+              {
+                "id": "p2",
+                "text": "Implement",
+                "date": "2026-12-15",
+                "status": "in-progress"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "format": "openui",
+      "trial": 1,
+      "workload": "persistent",
+      "system": "You are an AI assistant that responds using openui-lang, a declarative UI language. Your ENTIRE response must be valid openui-lang code — no markdown, no explanations, just openui-lang.\n\n## Syntax Rules\n\n1. Each statement is on its own line: `identifier = Expression`\n2. `root` is the entry point — every program must define `root = Column(...)`\n3. Expressions are: strings (\"...\"), numbers, booleans (true/false), null, arrays ([...]), objects ({...}), or component calls TypeName(arg1, arg2, ...)\n4. Use references for readability: define `name = ...` on one line, then use `name` later\n5. EVERY variable (except root) MUST be referenced by at least one other variable. Unreferenced variables are silently dropped and will NOT render. Always include defined variables in their parent's children/items array.\n6. Arguments are POSITIONAL (order matters, not names). Write `SomeComp([children], \"row\", \"l\")` NOT `SomeComp([children], direction: \"row\", gap: \"l\")` — colon syntax is NOT supported and silently breaks\n7. Optional arguments can be omitted from the end\n8. Declare mutable state with `$varName = defaultValue`. Components marked with `$binding` can read/write these. Undeclared $variables are auto-created with null default.\n9. String concatenation: `\"text\" + $var + \"more\"`\n10. Dot member access: `query.field` reads a field; on arrays it extracts that field from every element\n11. Index access: `arr[0]`, `data[index]`\n12. Arithmetic operators: +, -, *, /, % (work on numbers; + is string concat when either side is a string)\n13. Comparison: ==, !=, >, <, >=, <=\n14. Logical: &&, ||, ! (prefix)\n15. Ternary: `condition ? valueIfTrue : valueIfFalse`\n16. Parentheses for grouping: `(a + b) * c`\n- Strings use double quotes with backslash escaping\n\n## Component Signatures\n\nArguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.\nProps marked `$binding<type>` accept a `$variable` reference for two-way binding.\n\nChart(title: string, labels: string[], values: number[]) — Chart\nComparison(title: string, rows: {name: string, value: number}[]) — Comparison\nChoiceForm(title: string, options: string[], selected: $binding<string>) — ChoiceForm\nTodo(title: string, items: $binding<{id: string, text: string, done: boolean}[]>) — Todo\nPlan(title: string, items: $binding<{id: string, text: string, date: string, status: string}[]>) — Plan\nCalculator(title: string, quantity: $binding<number>, unitPrice: number) — Calculator\nColumn(children: (Chart | Comparison | ChoiceForm | Todo | Plan | Calculator)[]) — A vertical list of components.\n\n## Hoisting & Streaming (CRITICAL)\n\nopenui-lang supports hoisting: a reference can be used BEFORE it is defined. The parser resolves all references after the full input is parsed.\n\nDuring streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n**Recommended statement order for optimal streaming:**\n1. `root = Column(...)` — UI shell appears immediately\n2. $variable declarations — state ready for bindings\n3. Component definitions — fill in with data already available\n4. Data values — leaf content last\n\nAlways write the root = Column(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n\n## Edit Mode\n\nThe runtime merges by statement name: same name = replace, new name = append.\nOutput ONLY statements that changed or are new. Everything else is kept automatically.\n\n### Delete\nTo remove a component, re-declare its parent without that component in the parent's children array. The removed component and any statements only it referenced are automatically garbage-collected.\n\n### Patch size guide\n- Changing a title or label: 1 statement\n- Adding a component: 2-3 statements (the new component + parent update)\n- Removing a component: 1 statement (re-declare parent without the removed child)\n- Adding a filter + wiring to query: 3-5 statements\n- Restructuring into tabs: 5-10 statements\n\n### Rules\n- Reuse existing statement names exactly — do not rename\n- Do NOT re-emit unchanged statements — the runtime keeps them\n- A typical edit patch is 1-10 statements, not 20+\n- If the existing code already satisfies the request, output only the root statement\n- NEVER output the entire program as a patch. Only output what actually changes\n- If you are about to output more than 10 statements, reconsider — most edits need fewer\n## Important Rules\n- Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)\n\n## Final Verification\nBefore finishing, walk your output and verify:\n1. root = Column(...) is the FIRST line (for optimal streaming).\n2. Every referenced name is defined. Every defined name (other than root) is reachable from root.\n3. Every $binding appears in at least one component or expression.\n\n- Use Column only when multiple semantic components are needed; root can be a single semantic component.\n- Use explicit statement IDs for independently edited components. Bind ChoiceForm.selected, Todo.items, Plan.items and Calculator.quantity to declared mutable $variables. When editing an existing surface, patch only changed statements or state variables and preserve existing component IDs.\n- A data-only patch is valid without a root assignment, for example: $example = \"new\". Do not recreate the surface.\n\nYou are generating a UI with the supplied component catalog. Use only its components and the documented generation format.\nUse one surface called main. A Column can group multiple components.\nUse stable names/IDs for components and item IDs as supplied. Bind all editable props to reactive data/state; edits must be possible without an additional model call.\nOn follow-up requests change only the existing component or data statements needed for the requested edit. Do not recreate the surface or regenerate unrelated components.\nDo not add commentary; produce only the required structured UI code. Preserve the exact supplied data, titles and ordering.",
+      "turns": [
+        {
+          "index": 0,
+          "message": "Create one work dashboard in a persistent Surface with Todo titled \"Tasks\" and Plan titled \"Schedule\", in that order. The items are: Todo [{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":false},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":false},{\"id\":\"t3\",\"text\":\"Review\",\"done\":false}]; Plan [{\"id\":\"p1\",\"text\":\"Design\",\"date\":\"2026-12-08\",\"status\":\"in-progress\"},{\"id\":\"p2\",\"text\":\"Implement\",\"date\":\"2026-12-12\",\"status\":\"pending\"}]. Bind both items collections to editable state, preserving every explicit ID and order.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "root = Column([tasksComp, scheduleComp])\n$todoItems = [{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":false},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":false},{\"id\":\"t3\",\"text\":\"Review\",\"done\":false}]\n$planItems = [{\"id\":\"p1\",\"text\":\"Design\",\"date\":\"2026-12-08\",\"status\":\"in-progress\"},{\"id\":\"p2\",\"text\":\"Implement\",\"date\":\"2026-12-12\",\"status\":\"pending\"}]\ntasksComp = Todo(\"Tasks\", $todoItems)\nscheduleComp = Plan(\"Schedule\", $planItems)",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 1730,
+              "usage": {
+                "input": 1569,
+                "output": 142,
+                "reasoning": null,
+                "cached": 0,
+                "total": 1711
+              },
+              "usageMetadata": {
+                "promptTokenCount": 1569,
+                "candidatesTokenCount": 142,
+                "totalTokenCount": 1711,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 1569
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "root ="
+                        },
+                        {
+                          "text": " Column([tasksComp, scheduleComp])\n$todoItems = [{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":false},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":false},{\"id\":\"t3\",\"text\":\"Review\",\"done\":false}]\n$planItems = [{\"id\":\"p1\",\"text\":\"Design\",\"date\":\"2026-12-08\",\"status\":\"in-progress\"},{\"id\":\"p2\",\"text\":\"Implement\",\"date\":\"2026-12-12\",\"status\":\"pending\"}]\ntasksComp = Todo(\"Tasks\", $todoItems)\nscheduleComp = Plan(\"Schedule\", $planItems)",
+                          "thoughtSignature": "EqQBCqEBAVjVB3sb7cNI26n9CRTMF7+Ynys0Zv+TZ1n6DyGHeOO4j6N4hVZwmN9+AVi0WXrke2XAdEWaLUXpbC/bLZ/B5Ir3iGXaLqHIKwVabkMoroHC2ivks+8BDA0eEjlsYVfDALfzzXeLvfi+U1FgfvDfzBpF23cZ96bjv6mAJHgipevS3+WNc0ui17EsYpp4rHLOibWPfHeg1VYH1Y/jzkNuhjw="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 1569,
+                  "candidatesTokenCount": 142,
+                  "totalTokenCount": 1711,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 1569
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "xtQWa4akL9ib1e8Pn5bYmQU"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "tasksComp",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": false
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": false
+                          },
+                          {
+                            "id": "t3",
+                            "text": "Review",
+                            "done": false
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "scheduleComp",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "in-progress"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-12",
+                            "status": "pending"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "$todoItems": [
+                      {
+                        "id": "t1",
+                        "text": "Collect requirements",
+                        "done": false
+                      },
+                      {
+                        "id": "t2",
+                        "text": "Design surface",
+                        "done": false
+                      },
+                      {
+                        "id": "t3",
+                        "text": "Review",
+                        "done": false
+                      }
+                    ],
+                    "$planItems": [
+                      {
+                        "id": "p1",
+                        "text": "Design",
+                        "date": "2026-12-08",
+                        "status": "in-progress"
+                      },
+                      {
+                        "id": "p2",
+                        "text": "Implement",
+                        "date": "2026-12-12",
+                        "status": "pending"
+                      }
+                    ]
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 3134
+            }
+          ],
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": false
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t3",
+                    "text": "Review",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "status": "passed",
+          "elapsedMs": 3134
+        },
+        {
+          "index": 1,
+          "message": "The user has checked t1 (Collect requirements) in the UI; the current value is done=true. Add t4 \"Add tests\" at the end, done=false. Preserve the user edit and the schedule.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "$todoItems = [{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":true},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":false},{\"id\":\"t3\",\"text\":\"Review\",\"done\":false},{\"id\":\"t4\",\"text\":\"Add tests\",\"done\":false}]",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 2439,
+              "usage": {
+                "input": 1758,
+                "output": 60,
+                "reasoning": null,
+                "cached": 0,
+                "total": 1818
+              },
+              "usageMetadata": {
+                "promptTokenCount": 1758,
+                "candidatesTokenCount": 60,
+                "totalTokenCount": 1818,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 1758
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "$todoItems = [{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":true},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":false},{\"id\":\"t3\",\"text\":\"Review\",\"done\":false},{\"id\":\"t4\",\"text\":\"Add tests\",\"done\":false}]",
+                          "thoughtSignature": "EqMBCqABAVjVB3s1GqWHeZgpcmHfZxHrteEZbmASUS9k62VAjjni2ZcAHNx+K2EvmY0KP/71Z8Ipik/KywaZ8IYngd85tkubCbpCvMTm/+Au7Ih6tKbUSMMl9p6haVWvTBPvtKF+63Pt4nKb7NKO2Q8idrN4hfJJbLrWjAurotKLmh6btZoAewuhA9f2QLlG09N6hLBNl6APyGp1TuZD+liL09B5VA=="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 1758,
+                  "candidatesTokenCount": 60,
+                  "totalTokenCount": 1818,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 1758
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "y9QWa8XtDbXt2roPh6uv4Ak"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "tasksComp",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": true
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": false
+                          },
+                          {
+                            "id": "t3",
+                            "text": "Review",
+                            "done": false
+                          },
+                          {
+                            "id": "t4",
+                            "text": "Add tests",
+                            "done": false
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "scheduleComp",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "in-progress"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-12",
+                            "status": "pending"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "$planItems": [
+                      {
+                        "id": "p1",
+                        "text": "Design",
+                        "date": "2026-12-08",
+                        "status": "in-progress"
+                      },
+                      {
+                        "id": "p2",
+                        "text": "Implement",
+                        "date": "2026-12-12",
+                        "status": "pending"
+                      }
+                    ],
+                    "$todoItems": [
+                      {
+                        "id": "t1",
+                        "text": "Collect requirements",
+                        "done": true
+                      },
+                      {
+                        "id": "t2",
+                        "text": "Design surface",
+                        "done": false
+                      },
+                      {
+                        "id": "t3",
+                        "text": "Review",
+                        "done": false
+                      },
+                      {
+                        "id": "t4",
+                        "text": "Add tests",
+                        "done": false
+                      }
+                    ]
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 5201
+            }
+          ],
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t3",
+                    "text": "Review",
+                    "done": false
+                  },
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "status": "passed",
+          "elapsedMs": 5201
+        },
+        {
+          "index": 2,
+          "message": "Remove the task with ID t3 only. Keep the other tasks and the schedule.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "$todoItems = [{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":true},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":false},{\"id\":\"t4\",\"text\":\"Add tests\",\"done\":false}]",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 1035,
+              "usage": {
+                "input": 1837,
+                "output": 47,
+                "reasoning": null,
+                "cached": 0,
+                "total": 1884
+              },
+              "usageMetadata": {
+                "promptTokenCount": 1837,
+                "candidatesTokenCount": 47,
+                "totalTokenCount": 1884,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 1837
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "$todoItems = [{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":true},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":false},{\"id\":\"t4\",\"text\":\"Add tests\",\"done\":false}]"
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 1837,
+                  "candidatesTokenCount": 47,
+                  "totalTokenCount": 1884,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 1837
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "z9QWa6uhLIi20-kP5uaXyQU"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "tasksComp",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": true
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": false
+                          },
+                          {
+                            "id": "t4",
+                            "text": "Add tests",
+                            "done": false
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "scheduleComp",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "in-progress"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-12",
+                            "status": "pending"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "$planItems": [
+                      {
+                        "id": "p1",
+                        "text": "Design",
+                        "date": "2026-12-08",
+                        "status": "in-progress"
+                      },
+                      {
+                        "id": "p2",
+                        "text": "Implement",
+                        "date": "2026-12-12",
+                        "status": "pending"
+                      }
+                    ],
+                    "$todoItems": [
+                      {
+                        "id": "t1",
+                        "text": "Collect requirements",
+                        "done": true
+                      },
+                      {
+                        "id": "t2",
+                        "text": "Design surface",
+                        "done": false
+                      },
+                      {
+                        "id": "t4",
+                        "text": "Add tests",
+                        "done": false
+                      }
+                    ]
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 3092
+            }
+          ],
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "status": "passed",
+          "elapsedMs": 3093
+        },
+        {
+          "index": 3,
+          "message": "Move t4 to the first position, keeping all other relative order and values.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "$todoItems = [{\"id\":\"t4\",\"text\":\"Add tests\",\"done\":false},{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":true},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":false}]",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 9093,
+              "usage": {
+                "input": 1902,
+                "output": 47,
+                "reasoning": null,
+                "cached": 0,
+                "total": 1949
+              },
+              "usageMetadata": {
+                "promptTokenCount": 1902,
+                "candidatesTokenCount": 47,
+                "totalTokenCount": 1949,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 1902
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "$todoItems = [{\"id\":\"t4\",\"text\":\"Add tests\",\"done\":false},{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":true},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":false}]"
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 1902,
+                  "candidatesTokenCount": 47,
+                  "totalTokenCount": 1949,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 1902
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "1NQWa975DtC32roPloLEkQQ"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "tasksComp",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t4",
+                            "text": "Add tests",
+                            "done": false
+                          },
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": true
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": false
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "scheduleComp",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "in-progress"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-12",
+                            "status": "pending"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "$planItems": [
+                      {
+                        "id": "p1",
+                        "text": "Design",
+                        "date": "2026-12-08",
+                        "status": "in-progress"
+                      },
+                      {
+                        "id": "p2",
+                        "text": "Implement",
+                        "date": "2026-12-12",
+                        "status": "pending"
+                      }
+                    ],
+                    "$todoItems": [
+                      {
+                        "id": "t4",
+                        "text": "Add tests",
+                        "done": false
+                      },
+                      {
+                        "id": "t1",
+                        "text": "Collect requirements",
+                        "done": true
+                      },
+                      {
+                        "id": "t2",
+                        "text": "Design surface",
+                        "done": false
+                      }
+                    ]
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 12556
+            }
+          ],
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  },
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "status": "passed",
+          "elapsedMs": 12556
+        },
+        {
+          "index": 4,
+          "message": "The user marked milestone p1 Design status=done in the UI. Mark task t2 done=true and preserve that user milestone edit and all other data.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "$todoItems = [{\"id\":\"t4\",\"text\":\"Add tests\",\"done\":false},{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":true},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":true}]\n$planItems = [{\"id\":\"p1\",\"text\":\"Design\",\"date\":\"2026-12-08\",\"status\":\"done\"},{\"id\":\"p2\",\"text\":\"Implement\",\"date\":\"2026-12-12\",\"status\":\"pending\"}]",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 2397,
+              "usage": {
+                "input": 1983,
+                "output": 106,
+                "reasoning": null,
+                "cached": 0,
+                "total": 2089
+              },
+              "usageMetadata": {
+                "promptTokenCount": 1983,
+                "candidatesTokenCount": 106,
+                "totalTokenCount": 2089,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 1983
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "$"
+                        },
+                        {
+                          "text": "todoItems = [{\"id\":\"t4\",\"text\":\"Add tests\",\"done\":false},{\"id\":\"t1\",\"text\":\"Collect requirements\",\"done\":true},{\"id\":\"t2\",\"text\":\"Design surface\",\"done\":true}]\n$planItems = [{\"id\":\"p1\",\"text\":\"Design\",\"date\":\"2026-12-08\",\"status\":\"done\"},{\"id\":\"p2\",\"text\":\"Implement\",\"date\":\"2026-12-12\",\"status\":\"pending\"}]"
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 1983,
+                  "candidatesTokenCount": 106,
+                  "totalTokenCount": 2089,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 1983
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "3dQWa6mJFayB2roPrbK-8QE"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "tasksComp",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t4",
+                            "text": "Add tests",
+                            "done": false
+                          },
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": true
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": true
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "scheduleComp",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "done"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-12",
+                            "status": "pending"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "$todoItems": [
+                      {
+                        "id": "t4",
+                        "text": "Add tests",
+                        "done": false
+                      },
+                      {
+                        "id": "t1",
+                        "text": "Collect requirements",
+                        "done": true
+                      },
+                      {
+                        "id": "t2",
+                        "text": "Design surface",
+                        "done": true
+                      }
+                    ],
+                    "$planItems": [
+                      {
+                        "id": "p1",
+                        "text": "Design",
+                        "date": "2026-12-08",
+                        "status": "done"
+                      },
+                      {
+                        "id": "p2",
+                        "text": "Implement",
+                        "date": "2026-12-12",
+                        "status": "pending"
+                      }
+                    ]
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 2402
+            }
+          ],
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  },
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "done"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          ],
+          "status": "passed",
+          "elapsedMs": 2403
+        },
+        {
+          "index": 5,
+          "message": "Change only milestone p2's date to 2026-12-15 and status to in-progress. Keep all tasks, p1 and component identities.",
+          "attempts": [
+            {
+              "attempt": 0,
+              "raw": "$planItems = [{\"id\":\"p1\",\"text\":\"Design\",\"date\":\"2026-12-08\",\"status\":\"done\"},{\"id\":\"p2\",\"text\":\"Implement\",\"date\":\"2026-12-15\",\"status\":\"in-progress\"}]",
+              "finishReason": "STOP",
+              "modelVersion": "gemini-3.5-flash-lite",
+              "latencyMs": 2100,
+              "usage": {
+                "input": 2128,
+                "output": 60,
+                "reasoning": null,
+                "cached": 0,
+                "total": 2188
+              },
+              "usageMetadata": {
+                "promptTokenCount": 2128,
+                "candidatesTokenCount": 60,
+                "totalTokenCount": 2188,
+                "promptTokensDetails": [
+                  {
+                    "modality": "TEXT",
+                    "tokenCount": 2128
+                  }
+                ],
+                "serviceTier": "standard"
+              },
+              "providerFailures": [],
+              "provider": {
+                "candidates": [
+                  {
+                    "content": {
+                      "parts": [
+                        {
+                          "text": "$planItems = [{\"id\":\"p1\",\"text\":\"Design\",\"date\":\"2026-12-08\",\"status\":\"done\"},{\"id\":\"p2\",\"text\":\"Implement\",\"date\":\"2026-12-15\",\"status\":\"in-progress\"}]",
+                          "thoughtSignature": "EqQBCqEBAVjVB3twvJZlwSVenmiXKMI4i6m++iDRmJycEY0twUkb+v9jnjd1YLmmaQgTfR+YwyW6HGTWK+XewsSCw79xR6VQSAfB/bmzO99nSa0F6YM6Sg8Zyhhl4FKIfv0dBD4aXOTR298sTENf96YsnOOs7BR70OwnrNQi92NW0ufWZqMB709NomnAKHvQOinPJcWwr6gZtQBtst/xVReAwMyb0dw="
+                        }
+                      ],
+                      "role": "model"
+                    },
+                    "finishReason": "STOP",
+                    "index": 0
+                  }
+                ],
+                "usageMetadata": {
+                  "promptTokenCount": 2128,
+                  "candidatesTokenCount": 60,
+                  "totalTokenCount": 2188,
+                  "promptTokensDetails": [
+                    {
+                      "modality": "TEXT",
+                      "tokenCount": 2128
+                    }
+                  ],
+                  "serviceTier": "standard"
+                },
+                "modelVersion": "gemini-3.5-flash-lite",
+                "responseId": "4dQWa9K8NIDN2roPn6PU4Ak"
+              },
+              "applied": {
+                "ok": true,
+                "errors": [],
+                "snapshot": {
+                  "components": [
+                    {
+                      "id": "tasksComp",
+                      "type": "Todo",
+                      "props": {
+                        "title": "Tasks",
+                        "items": [
+                          {
+                            "id": "t4",
+                            "text": "Add tests",
+                            "done": false
+                          },
+                          {
+                            "id": "t1",
+                            "text": "Collect requirements",
+                            "done": true
+                          },
+                          {
+                            "id": "t2",
+                            "text": "Design surface",
+                            "done": true
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "id": "scheduleComp",
+                      "type": "Plan",
+                      "props": {
+                        "title": "Schedule",
+                        "items": [
+                          {
+                            "id": "p1",
+                            "text": "Design",
+                            "date": "2026-12-08",
+                            "status": "done"
+                          },
+                          {
+                            "id": "p2",
+                            "text": "Implement",
+                            "date": "2026-12-15",
+                            "status": "in-progress"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "state": {
+                    "$todoItems": [
+                      {
+                        "id": "t4",
+                        "text": "Add tests",
+                        "done": false
+                      },
+                      {
+                        "id": "t1",
+                        "text": "Collect requirements",
+                        "done": true
+                      },
+                      {
+                        "id": "t2",
+                        "text": "Design surface",
+                        "done": true
+                      }
+                    ],
+                    "$planItems": [
+                      {
+                        "id": "p1",
+                        "text": "Design",
+                        "date": "2026-12-08",
+                        "status": "done"
+                      },
+                      {
+                        "id": "p2",
+                        "text": "Implement",
+                        "date": "2026-12-15",
+                        "status": "in-progress"
+                      }
+                    ]
+                  }
+                }
+              },
+              "status": "passed",
+              "verifiedCommitMs": 4202
+            }
+          ],
+          "expected": [
+            {
+              "type": "Todo",
+              "props": {
+                "title": "Tasks",
+                "items": [
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  },
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": true
+                  }
+                ]
+              }
+            },
+            {
+              "type": "Plan",
+              "props": {
+                "title": "Schedule",
+                "items": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "done"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-15",
+                    "status": "in-progress"
+                  }
+                ]
+              }
+            }
+          ],
+          "status": "passed",
+          "elapsedMs": 4202
+        }
+      ],
+      "edits": [
+        {
+          "afterTurn": 0,
+          "edit": {
+            "type": "Todo",
+            "prop": "items",
+            "value": [
+              {
+                "id": "t1",
+                "text": "Collect requirements",
+                "done": true
+              },
+              {
+                "id": "t2",
+                "text": "Design surface",
+                "done": false
+              },
+              {
+                "id": "t3",
+                "text": "Review",
+                "done": false
+              }
+            ],
+            "expected": [
+              {
+                "id": "t1",
+                "text": "Collect requirements",
+                "done": true
+              },
+              {
+                "id": "t2",
+                "text": "Design surface",
+                "done": false
+              },
+              {
+                "id": "t3",
+                "text": "Review",
+                "done": false
+              }
+            ]
+          },
+          "before": {
+            "components": [
+              {
+                "id": "tasksComp",
+                "type": "Todo",
+                "props": {
+                  "title": "Tasks",
+                  "items": [
+                    {
+                      "id": "t1",
+                      "text": "Collect requirements",
+                      "done": false
+                    },
+                    {
+                      "id": "t2",
+                      "text": "Design surface",
+                      "done": false
+                    },
+                    {
+                      "id": "t3",
+                      "text": "Review",
+                      "done": false
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "scheduleComp",
+                "type": "Plan",
+                "props": {
+                  "title": "Schedule",
+                  "items": [
+                    {
+                      "id": "p1",
+                      "text": "Design",
+                      "date": "2026-12-08",
+                      "status": "in-progress"
+                    },
+                    {
+                      "id": "p2",
+                      "text": "Implement",
+                      "date": "2026-12-12",
+                      "status": "pending"
+                    }
+                  ]
+                }
+              }
+            ],
+            "state": {
+              "$todoItems": [
+                {
+                  "id": "t1",
+                  "text": "Collect requirements",
+                  "done": false
+                },
+                {
+                  "id": "t2",
+                  "text": "Design surface",
+                  "done": false
+                },
+                {
+                  "id": "t3",
+                  "text": "Review",
+                  "done": false
+                }
+              ],
+              "$planItems": [
+                {
+                  "id": "p1",
+                  "text": "Design",
+                  "date": "2026-12-08",
+                  "status": "in-progress"
+                },
+                {
+                  "id": "p2",
+                  "text": "Implement",
+                  "date": "2026-12-12",
+                  "status": "pending"
+                }
+              ]
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "tasksComp",
+                  "type": "Todo",
+                  "props": {
+                    "title": "Tasks",
+                    "items": [
+                      {
+                        "id": "t1",
+                        "text": "Collect requirements",
+                        "done": true
+                      },
+                      {
+                        "id": "t2",
+                        "text": "Design surface",
+                        "done": false
+                      },
+                      {
+                        "id": "t3",
+                        "text": "Review",
+                        "done": false
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "scheduleComp",
+                  "type": "Plan",
+                  "props": {
+                    "title": "Schedule",
+                    "items": [
+                      {
+                        "id": "p1",
+                        "text": "Design",
+                        "date": "2026-12-08",
+                        "status": "in-progress"
+                      },
+                      {
+                        "id": "p2",
+                        "text": "Implement",
+                        "date": "2026-12-12",
+                        "status": "pending"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "state": {
+                "$todoItems": [
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  },
+                  {
+                    "id": "t3",
+                    "text": "Review",
+                    "done": false
+                  }
+                ],
+                "$planItems": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "in-progress"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ]
+              }
+            }
+          },
+          "status": "passed"
+        },
+        {
+          "afterTurn": 3,
+          "edit": {
+            "type": "Plan",
+            "prop": "items",
+            "value": [
+              {
+                "id": "p1",
+                "text": "Design",
+                "date": "2026-12-08",
+                "status": "done"
+              },
+              {
+                "id": "p2",
+                "text": "Implement",
+                "date": "2026-12-12",
+                "status": "pending"
+              }
+            ],
+            "expected": [
+              {
+                "id": "p1",
+                "text": "Design",
+                "date": "2026-12-08",
+                "status": "done"
+              },
+              {
+                "id": "p2",
+                "text": "Implement",
+                "date": "2026-12-12",
+                "status": "pending"
+              }
+            ]
+          },
+          "before": {
+            "components": [
+              {
+                "id": "tasksComp",
+                "type": "Todo",
+                "props": {
+                  "title": "Tasks",
+                  "items": [
+                    {
+                      "id": "t4",
+                      "text": "Add tests",
+                      "done": false
+                    },
+                    {
+                      "id": "t1",
+                      "text": "Collect requirements",
+                      "done": true
+                    },
+                    {
+                      "id": "t2",
+                      "text": "Design surface",
+                      "done": false
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "scheduleComp",
+                "type": "Plan",
+                "props": {
+                  "title": "Schedule",
+                  "items": [
+                    {
+                      "id": "p1",
+                      "text": "Design",
+                      "date": "2026-12-08",
+                      "status": "in-progress"
+                    },
+                    {
+                      "id": "p2",
+                      "text": "Implement",
+                      "date": "2026-12-12",
+                      "status": "pending"
+                    }
+                  ]
+                }
+              }
+            ],
+            "state": {
+              "$planItems": [
+                {
+                  "id": "p1",
+                  "text": "Design",
+                  "date": "2026-12-08",
+                  "status": "in-progress"
+                },
+                {
+                  "id": "p2",
+                  "text": "Implement",
+                  "date": "2026-12-12",
+                  "status": "pending"
+                }
+              ],
+              "$todoItems": [
+                {
+                  "id": "t4",
+                  "text": "Add tests",
+                  "done": false
+                },
+                {
+                  "id": "t1",
+                  "text": "Collect requirements",
+                  "done": true
+                },
+                {
+                  "id": "t2",
+                  "text": "Design surface",
+                  "done": false
+                }
+              ]
+            }
+          },
+          "result": {
+            "ok": true,
+            "errors": [],
+            "snapshot": {
+              "components": [
+                {
+                  "id": "tasksComp",
+                  "type": "Todo",
+                  "props": {
+                    "title": "Tasks",
+                    "items": [
+                      {
+                        "id": "t4",
+                        "text": "Add tests",
+                        "done": false
+                      },
+                      {
+                        "id": "t1",
+                        "text": "Collect requirements",
+                        "done": true
+                      },
+                      {
+                        "id": "t2",
+                        "text": "Design surface",
+                        "done": false
+                      }
+                    ]
+                  }
+                },
+                {
+                  "id": "scheduleComp",
+                  "type": "Plan",
+                  "props": {
+                    "title": "Schedule",
+                    "items": [
+                      {
+                        "id": "p1",
+                        "text": "Design",
+                        "date": "2026-12-08",
+                        "status": "done"
+                      },
+                      {
+                        "id": "p2",
+                        "text": "Implement",
+                        "date": "2026-12-12",
+                        "status": "pending"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "state": {
+                "$planItems": [
+                  {
+                    "id": "p1",
+                    "text": "Design",
+                    "date": "2026-12-08",
+                    "status": "done"
+                  },
+                  {
+                    "id": "p2",
+                    "text": "Implement",
+                    "date": "2026-12-12",
+                    "status": "pending"
+                  }
+                ],
+                "$todoItems": [
+                  {
+                    "id": "t4",
+                    "text": "Add tests",
+                    "done": false
+                  },
+                  {
+                    "id": "t1",
+                    "text": "Collect requirements",
+                    "done": true
+                  },
+                  {
+                    "id": "t2",
+                    "text": "Design surface",
+                    "done": false
+                  }
+                ]
+              }
+            }
+          },
+          "status": "passed"
+        }
+      ],
+      "status": "passed",
+      "startedAt": "2026-12-07T15:46:21.980Z",
+      "finishedAt": "2026-12-07T15:46:52.637Z",
+      "finalSnapshot": {
+        "components": [
+          {
+            "id": "tasksComp",
+            "type": "Todo",
+            "props": {
+              "title": "Tasks",
+              "items": [
+                {
+                  "id": "t4",
+                  "text": "Add tests",
+                  "done": false
+                },
+                {
+                  "id": "t1",
+                  "text": "Collect requirements",
+                  "done": true
+                },
+                {
+                  "id": "t2",
+                  "text": "Design surface",
+                  "done": true
+                }
+              ]
+            }
+          },
+          {
+            "id": "scheduleComp",
+            "type": "Plan",
+            "props": {
+              "title": "Schedule",
+              "items": [
+                {
+                  "id": "p1",
+                  "text": "Design",
+                  "date": "2026-12-08",
+                  "status": "done"
+                },
+                {
+                  "id": "p2",
+                  "text": "Implement",
+                  "date": "2026-12-15",
+                  "status": "in-progress"
+                }
+              ]
+            }
+          }
+        ],
+        "state": {
+          "$todoItems": [
+            {
+              "id": "t4",
+              "text": "Add tests",
+              "done": false
+            },
+            {
+              "id": "t1",
+              "text": "Collect requirements",
+              "done": true
+            },
+            {
+              "id": "t2",
+              "text": "Design surface",
+              "done": true
+            }
+          ],
+          "$planItems": [
+            {
+              "id": "p1",
+              "text": "Design",
+              "date": "2026-12-08",
+              "status": "done"
+            },
+            {
+              "id": "p2",
+              "text": "Implement",
+              "date": "2026-12-15",
+              "status": "in-progress"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "notes": [
+    "Provider usage is the source of truth. Each candidate starts a fresh conversation per workload.",
+    "Full history is sent on each turn. UI semantic verification is independent of the adapter and does not claim native Paseo rendering.",
+    "Latency is completed-model response time and end-to-end verified commit time, not first progressive render."
+  ],
+  "summary": [
+    {
+      "format": "express",
+      "workload": "inline",
+      "sessions": 1,
+      "passed": 1,
+      "expectedTurns": 1,
+      "turns": 1,
+      "passedTurns": 1,
+      "firstPassTurns": 1,
+      "localEdits": 2,
+      "passedEdits": 2,
+      "attempts": 1,
+      "measuredAttempts": 1,
+      "providerFailures": 0,
+      "unreportedProviderRequests": 0,
+      "missingUsage": 0,
+      "input": 1825,
+      "output": 146,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 1971,
+      "tokensPerSuccessfulSession": 1971,
+      "perSession": [
+        1971
+      ],
+      "latencyMs": 5782
+    },
+    {
+      "format": "express",
+      "workload": "persistent",
+      "sessions": 1,
+      "passed": 1,
+      "expectedTurns": 6,
+      "turns": 6,
+      "passedTurns": 6,
+      "firstPassTurns": 6,
+      "localEdits": 2,
+      "passedEdits": 2,
+      "attempts": 6,
+      "measuredAttempts": 6,
+      "providerFailures": 0,
+      "unreportedProviderRequests": 0,
+      "missingUsage": 0,
+      "input": 13821,
+      "output": 784,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 14605,
+      "tokensPerSuccessfulSession": 14605,
+      "perSession": [
+        14605
+      ],
+      "latencyMs": 47080
+    },
+    {
+      "format": "openui",
+      "workload": "inline",
+      "sessions": 1,
+      "passed": 1,
+      "expectedTurns": 1,
+      "turns": 1,
+      "passedTurns": 1,
+      "firstPassTurns": 1,
+      "localEdits": 2,
+      "passedEdits": 2,
+      "attempts": 1,
+      "measuredAttempts": 1,
+      "providerFailures": 0,
+      "unreportedProviderRequests": 0,
+      "missingUsage": 0,
+      "input": 1526,
+      "output": 127,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 1653,
+      "tokensPerSuccessfulSession": 1653,
+      "perSession": [
+        1653
+      ],
+      "latencyMs": 947
+    },
+    {
+      "format": "openui",
+      "workload": "persistent",
+      "sessions": 1,
+      "passed": 1,
+      "expectedTurns": 6,
+      "turns": 6,
+      "passedTurns": 6,
+      "firstPassTurns": 6,
+      "localEdits": 2,
+      "passedEdits": 2,
+      "attempts": 6,
+      "measuredAttempts": 6,
+      "providerFailures": 0,
+      "unreportedProviderRequests": 0,
+      "missingUsage": 0,
+      "input": 11177,
+      "output": 462,
+      "reasoning": 0,
+      "cached": 0,
+      "total": 11639,
+      "tokensPerSuccessfulSession": 11639,
+      "perSession": [
+        11639
+      ],
+      "latencyMs": 18794
+    }
+  ]
+}

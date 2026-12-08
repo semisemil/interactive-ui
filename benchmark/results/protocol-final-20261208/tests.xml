@@ -1,0 +1,18 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<testsuites>
+	<testcase name="A2UI Express: first render, local edits, partial changes, and failure atomicity" time="0.206731" classname="test"/>
+	<testcase name="A2UI Express: inline chart and comparison render exact values" time="0.023986" classname="test"/>
+	<testcase name="OpenUI Lang: first render, local edits, partial changes, and failure atomicity" time="0.048327" classname="test"/>
+	<testcase name="OpenUI Lang: inline chart and comparison render exact values" time="0.005523" classname="test"/>
+	<testcase name="OpenUI A2UI-profile supports independent surfaces and statement/data patches" time="0.021167" classname="test"/>
+	<testcase name="Both formats reject replacing a required binding with a literal" time="0.028088" classname="test"/>
+	<testcase name="Independent calculation oracle rejects stale rendered total" time="0.004137" classname="test"/>
+	<!-- tests 7 -->
+	<!-- suites 0 -->
+	<!-- pass 7 -->
+	<!-- fail 0 -->
+	<!-- cancelled 0 -->
+	<!-- skipped 0 -->
+	<!-- todo 0 -->
+	<!-- duration_ms 2314.8029 -->
+</testsuites>

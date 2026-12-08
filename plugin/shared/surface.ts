@@ -1,0 +1,50 @@
+﻿import { z } from "zod";
+import { defineRpc, defineSubscription } from "@getpaseo/plugin";
+
+export const agentIdSchema = z.string().min(1);
+export const surfaceIdSchema = z.string().min(1).max(128);
+export const jsonValue = z.json();
+export type Json = z.infer<typeof jsonValue>;
+export const componentSchema = z.object({
+  id: z.string(), type: z.string(), props: z.record(z.string(), jsonValue),
+  children: z.array(z.string()).optional(), editable: z.array(z.string()).optional(),
+});
+export const surfaceSchema = z.object({
+  agentId: agentIdSchema, surfaceId: surfaceIdSchema, title: z.string(),
+  revision: z.number().int().positive(), presentation: z.enum(["inline","pane"]),
+  deleted: z.boolean(), components: z.array(componentSchema),
+  conflicts: z.array(z.object({componentId:z.string(),prop:z.string(),value:jsonValue,serverValue:jsonValue})),
+  updatedAt: z.string(),
+});
+export const summarySchema = surfaceSchema.pick({agentId:true,surfaceId:true,title:true,revision:true,presentation:true,deleted:true,updatedAt:true});
+export const surfaceKey = z.object({agentId:agentIdSchema,surfaceId:surfaceIdSchema});
+export const renderInput = z.object({
+  operation: z.enum(["create","update","delete"]),surfaceId:surfaceIdSchema,
+  operationId:z.string().min(1).max(128), expectedRevision:z.number().int().positive().optional(),
+  title:z.string().min(1).max(160).optional(), presentation:z.enum(["inline","pane"]).optional(),source:z.string().max(61440).optional(),
+});
+export const editInput = surfaceKey.extend({
+  operationId:z.string().min(1).max(128),expectedRevision:z.number().int().positive(),
+  componentId:z.string(),prop:z.string(),value:jsonValue,itemId:z.string().optional(),field:z.string().optional(),
+  resolve:z.enum(["user","server"]).optional(),
+});
+export const submitInput = surfaceKey.extend({operationId:z.string().min(1).max(128),expectedRevision:z.number().int().positive(),componentId:z.string()});
+export const resultSchema = z.object({ok:z.boolean(),surface:surfaceSchema.optional(),error:z.string().optional()});
+export const listRpc=defineRpc({name:"surface.list",input:z.object({agentId:agentIdSchema}),output:z.array(summarySchema)});
+export const galleryRpc=defineRpc({name:"gallery.preview",input:z.object({id:z.string().max(64)}),output:surfaceSchema});
+export const getRpc=defineRpc({name:"surface.get",input:surfaceKey,output:resultSchema});
+export const editRpc=defineRpc({name:"surface.edit",input:editInput,output:resultSchema});
+export const submitRpc=defineRpc({name:"surface.submit",input:submitInput,output:resultSchema});
+export const presetIdSchema=z.enum(["Todo","Plan","Kanban","Schedule"]);
+export type PresetId=z.infer<typeof presetIdSchema>;
+export const createPresetRpc=defineRpc({name:"surface.create-preset",input:z.object({agentId:agentIdSchema,presetId:presetIdSchema,title:z.string().min(1).max(160),operationId:z.string().min(1).max(128)}),output:resultSchema});
+export const watchRpc=defineSubscription({name:"surface.watch",input:z.object({agentId:agentIdSchema,surfaceId:surfaceIdSchema.optional()}),event:z.object({type:z.enum(["snapshot","changed","open"]),surface:surfaceSchema,requestId:z.string().optional()})});
+export const timelineSchema=z.object({surfaceId:surfaceIdSchema,title:z.string(),revision:z.number().int(),presentation:z.enum(["inline","pane"]),retired:z.boolean().optional()});
+export type SurfaceView=z.infer<typeof surfaceSchema>;
+export type SurfaceSummary=z.infer<typeof summarySchema>;
+export type RenderInput=z.infer<typeof renderInput>;
+export type EditInput=z.infer<typeof editInput>;
+export type SubmitInput=z.infer<typeof submitInput>;
+export type Result=z.infer<typeof resultSchema>;
+export type SurfaceEvent=z.infer<typeof watchRpc.event>;
+

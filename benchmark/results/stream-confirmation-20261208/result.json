@@ -1,0 +1,1209 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "generationConfig": {
+    "temperature": 0,
+    "maxOutputTokens": 4096,
+    "thinkingConfig": {
+      "thinkingLevel": "MINIMAL"
+    }
+  },
+  "method": "SSE first text chunk and earliest fully correct UI using strict official-SDK adapter on received prefix; not partial component mount latency",
+  "runs": [
+    {
+      "trial": 1,
+      "format": "express",
+      "status": "passed",
+      "chunks": [
+        {
+          "ms": 1058,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "<a"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 2,
+              "totalTokenCount": 1827,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "MtUWa_XVPPDbrfcPssmkqQQ"
+          }
+        },
+        {
+          "ms": 1092,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "2ui>\nsurface(\"main\")\n\n$/form/selectedPlan = \"Basic\"\n$/"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 22,
+              "totalTokenCount": 1847,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "MtUWa_XVPPDbrfcPssmkqQQ"
+          }
+        },
+        {
+          "ms": 1145,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "form/qty = 3\n\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], ["
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 46,
+              "totalTokenCount": 1871,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "MtUWa_XVPPDbrfcPssmkqQQ"
+          }
+        },
+        {
+          "ms": 1187,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "12, 24, 18])\ncostComparison = Comparison(\"Costs\", [{name: \"Local"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 70,
+              "totalTokenCount": 1895,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "MtUWa_XVPPDbrfcPssmkqQQ"
+          }
+        },
+        {
+          "ms": 1237,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "\", value: 9}, {name: \"Remote\", value: 17}])\nchoiceForm = ChoiceForm"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 94,
+              "totalTokenCount": 1919,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "MtUWa_XVPPDbrfcPssmkqQQ"
+          }
+        },
+        {
+          "ms": 1283,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "(\"Choose plan\", [\"Basic\", \"Pro\"], $/form/selectedPlan)\ncalculator = Calculator(\"Estimate\", $/"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 118,
+              "totalTokenCount": 1943,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "MtUWa_XVPPDbrfcPssmkqQQ"
+          }
+        },
+        {
+          "ms": 1334,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "form/qty, 12)\n\nroot = Column([\n  salesChart,\n  costComparison,\n  choiceForm"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 145,
+              "totalTokenCount": 1970,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "MtUWa_XVPPDbrfcPssmkqQQ"
+          }
+        },
+        {
+          "ms": 1393,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": ",\n  calculator\n])\n</a2ui>"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 157,
+              "totalTokenCount": 1982,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "MtUWa_XVPPDbrfcPssmkqQQ"
+          }
+        },
+        {
+          "ms": 1454,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "",
+                      "thoughtSignature": "EqIBCp8BAVjVB3ttfOXTucWAw0NeexhZJbIqf9VobXocwQ3ClBlCJbVZLO4rLEjcmplbjbNG15QDkvaTx88y/Qp6SaGba0r/2sQbliqFlQwptit54L5Q3bwFkB0oUVUSK+6TsCqtT4WQuxd898neP8gcf9NXmcXS+aG8JLpn60C0M1pqRyy9mWLLRslCurl5Ups50fDk9P7pNM6voIW047wpbbG3"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "finishReason": "STOP",
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 157,
+              "totalTokenCount": 1982,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "MtUWa_XVPPDbrfcPssmkqQQ"
+          }
+        }
+      ],
+      "system": "# A2UI Express DSL Output Contract\n\nYou must output the user interface using A2UI Express.\n\nIMPORTANT: You MUST always surround the entire A2UI Express block with the literal sentinel tags `<a2ui>` and `</a2ui>` (always include both the opening and closing tags; do NOT wrap the tags in backticks or replace the opening tag with a markdown code fence such as ```a2ui).\n\nThe host compiler will compile your A2UI Express output into the correct JSON envelopes automatically.\n\n## Grammar Rules\n\n1. Component constructors can be assigned to variables or nested inline inside parent component arguments:\n   header = ComponentA(prop1=\"val1\")\n   root = ComponentB([header, ComponentC(\"Click\", action=Event(\"submit\"))])\n\n   Keyword arguments (`param=value`) and positional arguments with `_` placeholders are supported.\n\n   Variable names MUST start with a letter or underscore, and only contain letters, digits, and underscores.\n\n2. The interface tree must have a single entry point assigned to the reserved variable 'root'.\n\n3. Primitives:\n   - Strings: Quoted with `\"` or `\"\"\"`. Support for `\\n`, `\\t`, `\\\\`, and `\\\"` escapes.\n     Raw Strings: Prefaced by `r` (e.g., `r\"...\"` or `r\"\"\"...\"\"\"`), with no escape processing.\n   - Numbers: write as integers or decimals, e.g., 42\n   - Booleans: write true or false\n   - Null values: write null\n   - Dates & Times: Values for date-time inputs (e.g. in DateTimeInput) must strictly use RFC 3339 format with a timezone offset (e.g. \"2026-03-14T00:00:00Z\").\n\n4. Lists: represent as arrays, e.g., [child1, child2].\n\n5. Maps: represent as key-value blocks, e.g., {title: \"Overview\", child: contentCol}. Map keys are always literal strings (dynamic variable resolution is not supported for keys).\n\n6. Data bindings: prefix absolute paths in the data model with '$', e.g., $/user/firstName.\n   Prefix relative list scopes with '$', e.g., $firstName.\n   A lone '$' represents an empty relative path which resolves to the root of the current context (e.g. inside a template, representing the entire item itself).\n\n7. Logic and validation: prefix client check rules with '?', e.g., ?required or ?regex(\"^[0-9]{5}$\"). To specify a custom error message for validation failures, append it as an extra string argument, e.g. ?regex(\"^[0-9]{5}$\", \"Postal code must be 5 digits\").\n\n8. Action events: represent server-side actions using the Event helper, `Event(name, context?, userMessage=...)`:\n   Event(\"save_deal\", {rep: $/form/rep})\n   Event(\"reply\", userMessage=\"Replying now\")\n   Event(\"save_deal\", {rep: $/form/rep}, userMessage=$/form/summary)\n   The context map is optional. Pass `userMessage=` as a keyword argument (a string, `$path` binding, or function call) to set the message shown on the user's behalf when the event fires.\n\n9. Nested functions: call client functions directly using catalog signatures, for example myFunction(\"value\").\n\n10. Data model population: Assign a value directly to an absolute data path (e.g. $/path/to/key = \"value\") to populate or initialize values inside the shared dataModel. The value can be a primitive, array, or map.\n\n11. Dynamic list templates: If a component expects a template child list, represent it using the _template helper:\n    _template($/path/to/list, itemTemplate)\n    And define the template component variable on another line, utilizing relative path references prefixed with $:\n    itemTemplate = Image($url)\n\n12. To delete a user interface surface, output the standalone `deleteSurface(surfaceId)` command (no variable assignment):\n    deleteSurface(\"dashboard-surface-1\")\n\n13. Static properties: Arguments annotated with '(static)' in the signatures below MUST be defined as literal values or arrays inline. You CANNOT use a dynamic data binding path (prefixed by $) for these arguments.\n\n14. Required actions: Parameters named 'action' (or annotated in component signatures) are strictly required. You must pass a valid Event (e.g. Event(\"click\")) or function call. If no specific action is described in the user request, you must provide a dummy click event like Event(\"click\") instead of passing null or omitting the parameter.\n\n15. Surface targeting: Output `surface(surfaceId)` to specify or target a user interface surface:\n    surface(\"dashboard-surface-1\")\n    root = Column(...)\n\n## System Functions\n\nThese functions are defined by the A2UI protocol, not by a catalog. Call them by their `@` name, like any function, and never add a `catalogId` to them:\n• @index(offset?)\n  - Description: Returns the 0-based index of the current item when rendering a dynamic list from a template. This function MUST ONLY be available when evaluating template items within a list context.\n  - offset: Optional. An offset to add to the 0-based index (e.g., 1 for 1-based indexing). Defaults to 0.\n\n## Positional Component Signatures\n\nUse these exact positional signatures to instantiate components. Do not output property keys:\n• Calculator(title, quantity, unitPrice)\n  - Description: Quantity and unit price; total is computed by the view.\n• Chart(title, labels, values)\n  - Description: Numeric chart.\n  - labels: String[] labels\n  - values: Number[] values\n• ChoiceForm(title, options, selected)\n  - Description: Single selection form.\n  - options: String[] options\n• Column(children)\n  - Description: Vertical layout.\n• Comparison(title, rows)\n  - Description: Comparison table.\n  - rows: Rows [{name:string,value:number}]\n    List of maps keys:\n    * name\n    * value\n• Plan(title, items)\n  - Description: Editable schedule.\n  - items: Items [{id:string,text:string,date:string,status:string}]\n    List of maps keys:\n    * id\n    * text\n    * date\n    * status\n• Todo(title, items)\n  - Description: Editable task list.\n  - items: Items [{id:string,text:string,done:boolean}]\n    List of maps keys:\n    * id\n    * text\n    * done\n\n## Positional Function Signatures\n\nUse these exact positional signatures to instantiate check rules or logic functions:\n\nFor this single-surface session use surface(\"main\") for initial creation; for subsequent component or data changes use surface(\"main\", update=true) and output only changed assignments. A data-only patch is valid without a root assignment, for example:\n<a2ui>\nsurface(\"main\", update=true)\n$/example = \"new\"\n</a2ui>\nDo not recreate the surface.\n\nYou are generating a UI with the supplied component catalog. Use only its components and the documented generation format.\nUse one surface called main. A Column can group multiple components.\nUse stable names/IDs for components and item IDs as supplied. Bind all editable props to reactive data/state; edits must be possible without an additional model call.\nOn follow-up requests change only the existing component or data statements needed for the requested edit. Do not recreate the surface or regenerate unrelated components.\nDo not add commentary; produce only the required structured UI code. Preserve the exact supplied data, titles and ordering.",
+      "usage": {
+        "promptTokenCount": 1825,
+        "candidatesTokenCount": 157,
+        "totalTokenCount": 1982,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 1825
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "firstTextMs": 1058,
+      "firstValidMs": 1393,
+      "finishReason": "STOP",
+      "durationMs": 1461,
+      "raw": "<a2ui>\nsurface(\"main\")\n\n$/form/selectedPlan = \"Basic\"\n$/form/qty = 3\n\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], [12, 24, 18])\ncostComparison = Comparison(\"Costs\", [{name: \"Local\", value: 9}, {name: \"Remote\", value: 17}])\nchoiceForm = ChoiceForm(\"Choose plan\", [\"Basic\", \"Pro\"], $/form/selectedPlan)\ncalculator = Calculator(\"Estimate\", $/form/qty, 12)\n\nroot = Column([\n  salesChart,\n  costComparison,\n  choiceForm,\n  calculator\n])\n</a2ui>"
+    },
+    {
+      "trial": 1,
+      "format": "openui",
+      "status": "passed",
+      "chunks": [
+        {
+          "ms": 921,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "root ="
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 2,
+              "totalTokenCount": 1528,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "N9UWa5aSENGt2roPqri8gQ4"
+          }
+        },
+        {
+          "ms": 990,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": " Column([salesChart, costComp, choiceFormComp, calcComp])\n$selectedPlan ="
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 22,
+              "totalTokenCount": 1548,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "N9UWa5aSENGt2roPqri8gQ4"
+          }
+        },
+        {
+          "ms": 1033,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": " \"Basic\"\n$qty = 3\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], [12"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 51,
+              "totalTokenCount": 1577,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "N9UWa5aSENGt2roPqri8gQ4"
+          }
+        },
+        {
+          "ms": 1076,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": ", 24, 18])\ncostComp = Comparison(\"Costs\", [{\"name\": \"Local\", \""
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 75,
+              "totalTokenCount": 1601,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "N9UWa5aSENGt2roPqri8gQ4"
+          }
+        },
+        {
+          "ms": 1118,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "value\": 9}, {\"name\": \"Remote\", \"value\": 17}])\nchoiceFormComp = Choice"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 99,
+              "totalTokenCount": 1625,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "N9UWa5aSENGt2roPqri8gQ4"
+          }
+        },
+        {
+          "ms": 1163,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "Form(\"Choose plan\", [\"Basic\", \"Pro\"], $selectedPlan)\ncalcComp = Calculator(\"Estimate\", $qty, "
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 126,
+              "totalTokenCount": 1652,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "N9UWa5aSENGt2roPqri8gQ4"
+          }
+        },
+        {
+          "ms": 1206,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "12)"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 129,
+              "totalTokenCount": 1655,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "N9UWa5aSENGt2roPqri8gQ4"
+          }
+        },
+        {
+          "ms": 1253,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "",
+                      "thoughtSignature": "EqQBCqEBAVjVB3tMCx2jdEIlO9fx0NWRk793aGJTDHhEMUFPD4YxkXMcwa8H3ZPkBU3s0lZ/vWzdJwruXtAjQdO6x76KPVMr4mXEK103wULOLlHclRcpS+3S6Qers+u39Nkz1DeZ3AoLF5k7cSuKEXrFtZpucda0KM1SXwaiYDudsyYYDWlLDCER53Q3y7yykt3HBO7zYOK7k/FJUDGYeIbrnnPZIQI="
+                    }
+                  ],
+                  "role": "model"
+                },
+                "finishReason": "STOP",
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 129,
+              "totalTokenCount": 1655,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "N9UWa5aSENGt2roPqri8gQ4"
+          }
+        }
+      ],
+      "system": "You are an AI assistant that responds using openui-lang, a declarative UI language. Your ENTIRE response must be valid openui-lang code — no markdown, no explanations, just openui-lang.\n\n## Syntax Rules\n\n1. Each statement is on its own line: `identifier = Expression`\n2. `root` is the entry point — every program must define `root = Column(...)`\n3. Expressions are: strings (\"...\"), numbers, booleans (true/false), null, arrays ([...]), objects ({...}), or component calls TypeName(arg1, arg2, ...)\n4. Use references for readability: define `name = ...` on one line, then use `name` later\n5. EVERY variable (except root) MUST be referenced by at least one other variable. Unreferenced variables are silently dropped and will NOT render. Always include defined variables in their parent's children/items array.\n6. Arguments are POSITIONAL (order matters, not names). Write `SomeComp([children], \"row\", \"l\")` NOT `SomeComp([children], direction: \"row\", gap: \"l\")` — colon syntax is NOT supported and silently breaks\n7. Optional arguments can be omitted from the end\n8. Declare mutable state with `$varName = defaultValue`. Components marked with `$binding` can read/write these. Undeclared $variables are auto-created with null default.\n9. String concatenation: `\"text\" + $var + \"more\"`\n10. Dot member access: `query.field` reads a field; on arrays it extracts that field from every element\n11. Index access: `arr[0]`, `data[index]`\n12. Arithmetic operators: +, -, *, /, % (work on numbers; + is string concat when either side is a string)\n13. Comparison: ==, !=, >, <, >=, <=\n14. Logical: &&, ||, ! (prefix)\n15. Ternary: `condition ? valueIfTrue : valueIfFalse`\n16. Parentheses for grouping: `(a + b) * c`\n- Strings use double quotes with backslash escaping\n\n## Component Signatures\n\nArguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.\nProps marked `$binding<type>` accept a `$variable` reference for two-way binding.\n\nChart(title: string, labels: string[], values: number[]) — Chart\nComparison(title: string, rows: {name: string, value: number}[]) — Comparison\nChoiceForm(title: string, options: string[], selected: $binding<string>) — ChoiceForm\nTodo(title: string, items: $binding<{id: string, text: string, done: boolean}[]>) — Todo\nPlan(title: string, items: $binding<{id: string, text: string, date: string, status: string}[]>) — Plan\nCalculator(title: string, quantity: $binding<number>, unitPrice: number) — Calculator\nColumn(children: (Chart | Comparison | ChoiceForm | Todo | Plan | Calculator)[]) — A vertical list of components.\n\n## Hoisting & Streaming (CRITICAL)\n\nopenui-lang supports hoisting: a reference can be used BEFORE it is defined. The parser resolves all references after the full input is parsed.\n\nDuring streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n**Recommended statement order for optimal streaming:**\n1. `root = Column(...)` — UI shell appears immediately\n2. $variable declarations — state ready for bindings\n3. Component definitions — fill in with data already available\n4. Data values — leaf content last\n\nAlways write the root = Column(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n\n## Edit Mode\n\nThe runtime merges by statement name: same name = replace, new name = append.\nOutput ONLY statements that changed or are new. Everything else is kept automatically.\n\n### Delete\nTo remove a component, re-declare its parent without that component in the parent's children array. The removed component and any statements only it referenced are automatically garbage-collected.\n\n### Patch size guide\n- Changing a title or label: 1 statement\n- Adding a component: 2-3 statements (the new component + parent update)\n- Removing a component: 1 statement (re-declare parent without the removed child)\n- Adding a filter + wiring to query: 3-5 statements\n- Restructuring into tabs: 5-10 statements\n\n### Rules\n- Reuse existing statement names exactly — do not rename\n- Do NOT re-emit unchanged statements — the runtime keeps them\n- A typical edit patch is 1-10 statements, not 20+\n- If the existing code already satisfies the request, output only the root statement\n- NEVER output the entire program as a patch. Only output what actually changes\n- If you are about to output more than 10 statements, reconsider — most edits need fewer\n## Important Rules\n- Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)\n\n## Final Verification\nBefore finishing, walk your output and verify:\n1. root = Column(...) is the FIRST line (for optimal streaming).\n2. Every referenced name is defined. Every defined name (other than root) is reachable from root.\n3. Every $binding appears in at least one component or expression.\n\n- Use Column only when multiple semantic components are needed; root can be a single semantic component.\n- Use explicit statement IDs for independently edited components. Bind ChoiceForm.selected, Todo.items, Plan.items and Calculator.quantity to declared mutable $variables. When editing an existing surface, patch only changed statements or state variables and preserve existing component IDs.\n- A data-only patch is valid without a root assignment, for example: $example = \"new\". Do not recreate the surface.\n\nYou are generating a UI with the supplied component catalog. Use only its components and the documented generation format.\nUse one surface called main. A Column can group multiple components.\nUse stable names/IDs for components and item IDs as supplied. Bind all editable props to reactive data/state; edits must be possible without an additional model call.\nOn follow-up requests change only the existing component or data statements needed for the requested edit. Do not recreate the surface or regenerate unrelated components.\nDo not add commentary; produce only the required structured UI code. Preserve the exact supplied data, titles and ordering.",
+      "usage": {
+        "promptTokenCount": 1526,
+        "candidatesTokenCount": 129,
+        "totalTokenCount": 1655,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 1526
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "firstTextMs": 921,
+      "firstValidMs": 1206,
+      "finishReason": "STOP",
+      "durationMs": 1254,
+      "raw": "root = Column([salesChart, costComp, choiceFormComp, calcComp])\n$selectedPlan = \"Basic\"\n$qty = 3\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], [12, 24, 18])\ncostComp = Comparison(\"Costs\", [{\"name\": \"Local\", \"value\": 9}, {\"name\": \"Remote\", \"value\": 17}])\nchoiceFormComp = ChoiceForm(\"Choose plan\", [\"Basic\", \"Pro\"], $selectedPlan)\ncalcComp = Calculator(\"Estimate\", $qty, 12)"
+    },
+    {
+      "trial": 2,
+      "format": "openui",
+      "status": "passed",
+      "chunks": [
+        {
+          "ms": 7957,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "root ="
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 2,
+              "totalTokenCount": 1528,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "O9UWa7X3LsSAvr0Prs_FqQU"
+          }
+        },
+        {
+          "ms": 8002,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": " Column([salesChart, costComparison, planChoice, estimateCalc])\n$selectedPlan ="
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 21,
+              "totalTokenCount": 1547,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "O9UWa7X3LsSAvr0Prs_FqQU"
+          }
+        },
+        {
+          "ms": 8050,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": " \"Basic\"\n$quantity = 3\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], [12"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 50,
+              "totalTokenCount": 1576,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "O9UWa7X3LsSAvr0Prs_FqQU"
+          }
+        },
+        {
+          "ms": 8099,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": ", 24, 18])\ncostComparison = Comparison(\"Costs\", [{\"name\": \"Local\", \""
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 74,
+              "totalTokenCount": 1600,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "O9UWa7X3LsSAvr0Prs_FqQU"
+          }
+        },
+        {
+          "ms": 8147,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "value\": 9}, {\"name\": \"Remote\", \"value\": 17}])\nplanChoice = ChoiceForm"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 98,
+              "totalTokenCount": 1624,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "O9UWa7X3LsSAvr0Prs_FqQU"
+          }
+        },
+        {
+          "ms": 8195,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "(\"Choose plan\", [\"Basic\", \"Pro\"], $selectedPlan)\nestimateCalc = Calculator(\"Estimate\", $quantity"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 122,
+              "totalTokenCount": 1648,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "O9UWa7X3LsSAvr0Prs_FqQU"
+          }
+        },
+        {
+          "ms": 8242,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": ", 12)"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 127,
+              "totalTokenCount": 1653,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "O9UWa7X3LsSAvr0Prs_FqQU"
+          }
+        },
+        {
+          "ms": 8295,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "",
+                      "thoughtSignature": "EqQBCqEBAVjVB3t+D6Uo0chK3jOza+AcEAOz/bpok0vApsrERgBpOwwS8l3YhL7NHcHHd7afTcTiNdZ2MaOjxtpxAvTZ8Zd96JdAZRqrkodThZ388ohC0lrLNj5/NDttCW8hKnKrpQBtoiAhdQr8YId6+b1NakOEXWmiKus72NKg6iTcmWHqVJL+3peI48iVcznw+EONnR49dXeRXUqRMnWtJsdLyeA="
+                    }
+                  ],
+                  "role": "model"
+                },
+                "finishReason": "STOP",
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1526,
+              "candidatesTokenCount": 127,
+              "totalTokenCount": 1653,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1526
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "O9UWa7X3LsSAvr0Prs_FqQU"
+          }
+        }
+      ],
+      "system": "You are an AI assistant that responds using openui-lang, a declarative UI language. Your ENTIRE response must be valid openui-lang code — no markdown, no explanations, just openui-lang.\n\n## Syntax Rules\n\n1. Each statement is on its own line: `identifier = Expression`\n2. `root` is the entry point — every program must define `root = Column(...)`\n3. Expressions are: strings (\"...\"), numbers, booleans (true/false), null, arrays ([...]), objects ({...}), or component calls TypeName(arg1, arg2, ...)\n4. Use references for readability: define `name = ...` on one line, then use `name` later\n5. EVERY variable (except root) MUST be referenced by at least one other variable. Unreferenced variables are silently dropped and will NOT render. Always include defined variables in their parent's children/items array.\n6. Arguments are POSITIONAL (order matters, not names). Write `SomeComp([children], \"row\", \"l\")` NOT `SomeComp([children], direction: \"row\", gap: \"l\")` — colon syntax is NOT supported and silently breaks\n7. Optional arguments can be omitted from the end\n8. Declare mutable state with `$varName = defaultValue`. Components marked with `$binding` can read/write these. Undeclared $variables are auto-created with null default.\n9. String concatenation: `\"text\" + $var + \"more\"`\n10. Dot member access: `query.field` reads a field; on arrays it extracts that field from every element\n11. Index access: `arr[0]`, `data[index]`\n12. Arithmetic operators: +, -, *, /, % (work on numbers; + is string concat when either side is a string)\n13. Comparison: ==, !=, >, <, >=, <=\n14. Logical: &&, ||, ! (prefix)\n15. Ternary: `condition ? valueIfTrue : valueIfFalse`\n16. Parentheses for grouping: `(a + b) * c`\n- Strings use double quotes with backslash escaping\n\n## Component Signatures\n\nArguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.\nProps marked `$binding<type>` accept a `$variable` reference for two-way binding.\n\nChart(title: string, labels: string[], values: number[]) — Chart\nComparison(title: string, rows: {name: string, value: number}[]) — Comparison\nChoiceForm(title: string, options: string[], selected: $binding<string>) — ChoiceForm\nTodo(title: string, items: $binding<{id: string, text: string, done: boolean}[]>) — Todo\nPlan(title: string, items: $binding<{id: string, text: string, date: string, status: string}[]>) — Plan\nCalculator(title: string, quantity: $binding<number>, unitPrice: number) — Calculator\nColumn(children: (Chart | Comparison | ChoiceForm | Todo | Plan | Calculator)[]) — A vertical list of components.\n\n## Hoisting & Streaming (CRITICAL)\n\nopenui-lang supports hoisting: a reference can be used BEFORE it is defined. The parser resolves all references after the full input is parsed.\n\nDuring streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n**Recommended statement order for optimal streaming:**\n1. `root = Column(...)` — UI shell appears immediately\n2. $variable declarations — state ready for bindings\n3. Component definitions — fill in with data already available\n4. Data values — leaf content last\n\nAlways write the root = Column(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n\n## Edit Mode\n\nThe runtime merges by statement name: same name = replace, new name = append.\nOutput ONLY statements that changed or are new. Everything else is kept automatically.\n\n### Delete\nTo remove a component, re-declare its parent without that component in the parent's children array. The removed component and any statements only it referenced are automatically garbage-collected.\n\n### Patch size guide\n- Changing a title or label: 1 statement\n- Adding a component: 2-3 statements (the new component + parent update)\n- Removing a component: 1 statement (re-declare parent without the removed child)\n- Adding a filter + wiring to query: 3-5 statements\n- Restructuring into tabs: 5-10 statements\n\n### Rules\n- Reuse existing statement names exactly — do not rename\n- Do NOT re-emit unchanged statements — the runtime keeps them\n- A typical edit patch is 1-10 statements, not 20+\n- If the existing code already satisfies the request, output only the root statement\n- NEVER output the entire program as a patch. Only output what actually changes\n- If you are about to output more than 10 statements, reconsider — most edits need fewer\n## Important Rules\n- Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)\n\n## Final Verification\nBefore finishing, walk your output and verify:\n1. root = Column(...) is the FIRST line (for optimal streaming).\n2. Every referenced name is defined. Every defined name (other than root) is reachable from root.\n3. Every $binding appears in at least one component or expression.\n\n- Use Column only when multiple semantic components are needed; root can be a single semantic component.\n- Use explicit statement IDs for independently edited components. Bind ChoiceForm.selected, Todo.items, Plan.items and Calculator.quantity to declared mutable $variables. When editing an existing surface, patch only changed statements or state variables and preserve existing component IDs.\n- A data-only patch is valid without a root assignment, for example: $example = \"new\". Do not recreate the surface.\n\nYou are generating a UI with the supplied component catalog. Use only its components and the documented generation format.\nUse one surface called main. A Column can group multiple components.\nUse stable names/IDs for components and item IDs as supplied. Bind all editable props to reactive data/state; edits must be possible without an additional model call.\nOn follow-up requests change only the existing component or data statements needed for the requested edit. Do not recreate the surface or regenerate unrelated components.\nDo not add commentary; produce only the required structured UI code. Preserve the exact supplied data, titles and ordering.",
+      "usage": {
+        "promptTokenCount": 1526,
+        "candidatesTokenCount": 127,
+        "totalTokenCount": 1653,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 1526
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "firstTextMs": 7957,
+      "firstValidMs": 8242,
+      "finishReason": "STOP",
+      "durationMs": 8297,
+      "raw": "root = Column([salesChart, costComparison, planChoice, estimateCalc])\n$selectedPlan = \"Basic\"\n$quantity = 3\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], [12, 24, 18])\ncostComparison = Comparison(\"Costs\", [{\"name\": \"Local\", \"value\": 9}, {\"name\": \"Remote\", \"value\": 17}])\nplanChoice = ChoiceForm(\"Choose plan\", [\"Basic\", \"Pro\"], $selectedPlan)\nestimateCalc = Calculator(\"Estimate\", $quantity, 12)"
+    },
+    {
+      "trial": 2,
+      "format": "express",
+      "status": "passed",
+      "chunks": [
+        {
+          "ms": 7007,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "<a"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 2,
+              "totalTokenCount": 1827,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "RNUWa6unBJja1e8P4fqIyQU"
+          }
+        },
+        {
+          "ms": 7054,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "2ui>\nsurface(\"main\")\n\n$/form/selectedPlan = \"Basic\"\n$/"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 22,
+              "totalTokenCount": 1847,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "RNUWa6unBJja1e8P4fqIyQU"
+          }
+        },
+        {
+          "ms": 7117,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "form/quantity = 3\n\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], ["
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 46,
+              "totalTokenCount": 1871,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "RNUWa6unBJja1e8P4fqIyQU"
+          }
+        },
+        {
+          "ms": 7165,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "12, 24, 18])\ncostComparison = Comparison(\"Costs\", [{name: \"Local"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 70,
+              "totalTokenCount": 1895,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "RNUWa6unBJja1e8P4fqIyQU"
+          }
+        },
+        {
+          "ms": 7269,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "\", value: 9}, {name: \"Remote\", value: 17}])\nchoiceForm = ChoiceForm"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 94,
+              "totalTokenCount": 1919,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "RNUWa6unBJja1e8P4fqIyQU"
+          }
+        },
+        {
+          "ms": 7317,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "(\"Choose plan\", [\"Basic\", \"Pro\"], $/form/selectedPlan)\ncalculator = Calculator(\"Estimate\", $/"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 118,
+              "totalTokenCount": 1943,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "RNUWa6unBJja1e8P4fqIyQU"
+          }
+        },
+        {
+          "ms": 7378,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "form/quantity, 12)\n\nroot = Column([salesChart, costComparison, choiceForm, calculator])\n</a2ui"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 147,
+              "totalTokenCount": 1972,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "RNUWa6unBJja1e8P4fqIyQU"
+          }
+        },
+        {
+          "ms": 7434,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": ">"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 148,
+              "totalTokenCount": 1973,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "RNUWa6unBJja1e8P4fqIyQU"
+          }
+        },
+        {
+          "ms": 7481,
+          "event": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "",
+                      "thoughtSignature": "EqMBCqABAVjVB3sdmims/dG6QPE+Iak9fj36SPqtyUM05519WdGFeDlnN54cjR3Z7DsDj1JvOp9Fz4NjtuNlx3sfdgWery77ux15yRzRqpWheMLzV42t5ve18iaMcb9/kgBhTk8+9t86ZxOuXcl+GVrhZ2gHKtltISgA9rnMu0ZgBijwb9fXIAksbWCO2EQcPvjf1j79t4YVO17iUCvioTT6yMxU3w=="
+                    }
+                  ],
+                  "role": "model"
+                },
+                "finishReason": "STOP",
+                "index": 0
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 1825,
+              "candidatesTokenCount": 148,
+              "totalTokenCount": 1973,
+              "promptTokensDetails": [
+                {
+                  "modality": "TEXT",
+                  "tokenCount": 1825
+                }
+              ],
+              "serviceTier": "standard"
+            },
+            "modelVersion": "gemini-3.5-flash-lite",
+            "responseId": "RNUWa6unBJja1e8P4fqIyQU"
+          }
+        }
+      ],
+      "system": "# A2UI Express DSL Output Contract\n\nYou must output the user interface using A2UI Express.\n\nIMPORTANT: You MUST always surround the entire A2UI Express block with the literal sentinel tags `<a2ui>` and `</a2ui>` (always include both the opening and closing tags; do NOT wrap the tags in backticks or replace the opening tag with a markdown code fence such as ```a2ui).\n\nThe host compiler will compile your A2UI Express output into the correct JSON envelopes automatically.\n\n## Grammar Rules\n\n1. Component constructors can be assigned to variables or nested inline inside parent component arguments:\n   header = ComponentA(prop1=\"val1\")\n   root = ComponentB([header, ComponentC(\"Click\", action=Event(\"submit\"))])\n\n   Keyword arguments (`param=value`) and positional arguments with `_` placeholders are supported.\n\n   Variable names MUST start with a letter or underscore, and only contain letters, digits, and underscores.\n\n2. The interface tree must have a single entry point assigned to the reserved variable 'root'.\n\n3. Primitives:\n   - Strings: Quoted with `\"` or `\"\"\"`. Support for `\\n`, `\\t`, `\\\\`, and `\\\"` escapes.\n     Raw Strings: Prefaced by `r` (e.g., `r\"...\"` or `r\"\"\"...\"\"\"`), with no escape processing.\n   - Numbers: write as integers or decimals, e.g., 42\n   - Booleans: write true or false\n   - Null values: write null\n   - Dates & Times: Values for date-time inputs (e.g. in DateTimeInput) must strictly use RFC 3339 format with a timezone offset (e.g. \"2026-03-14T00:00:00Z\").\n\n4. Lists: represent as arrays, e.g., [child1, child2].\n\n5. Maps: represent as key-value blocks, e.g., {title: \"Overview\", child: contentCol}. Map keys are always literal strings (dynamic variable resolution is not supported for keys).\n\n6. Data bindings: prefix absolute paths in the data model with '$', e.g., $/user/firstName.\n   Prefix relative list scopes with '$', e.g., $firstName.\n   A lone '$' represents an empty relative path which resolves to the root of the current context (e.g. inside a template, representing the entire item itself).\n\n7. Logic and validation: prefix client check rules with '?', e.g., ?required or ?regex(\"^[0-9]{5}$\"). To specify a custom error message for validation failures, append it as an extra string argument, e.g. ?regex(\"^[0-9]{5}$\", \"Postal code must be 5 digits\").\n\n8. Action events: represent server-side actions using the Event helper, `Event(name, context?, userMessage=...)`:\n   Event(\"save_deal\", {rep: $/form/rep})\n   Event(\"reply\", userMessage=\"Replying now\")\n   Event(\"save_deal\", {rep: $/form/rep}, userMessage=$/form/summary)\n   The context map is optional. Pass `userMessage=` as a keyword argument (a string, `$path` binding, or function call) to set the message shown on the user's behalf when the event fires.\n\n9. Nested functions: call client functions directly using catalog signatures, for example myFunction(\"value\").\n\n10. Data model population: Assign a value directly to an absolute data path (e.g. $/path/to/key = \"value\") to populate or initialize values inside the shared dataModel. The value can be a primitive, array, or map.\n\n11. Dynamic list templates: If a component expects a template child list, represent it using the _template helper:\n    _template($/path/to/list, itemTemplate)\n    And define the template component variable on another line, utilizing relative path references prefixed with $:\n    itemTemplate = Image($url)\n\n12. To delete a user interface surface, output the standalone `deleteSurface(surfaceId)` command (no variable assignment):\n    deleteSurface(\"dashboard-surface-1\")\n\n13. Static properties: Arguments annotated with '(static)' in the signatures below MUST be defined as literal values or arrays inline. You CANNOT use a dynamic data binding path (prefixed by $) for these arguments.\n\n14. Required actions: Parameters named 'action' (or annotated in component signatures) are strictly required. You must pass a valid Event (e.g. Event(\"click\")) or function call. If no specific action is described in the user request, you must provide a dummy click event like Event(\"click\") instead of passing null or omitting the parameter.\n\n15. Surface targeting: Output `surface(surfaceId)` to specify or target a user interface surface:\n    surface(\"dashboard-surface-1\")\n    root = Column(...)\n\n## System Functions\n\nThese functions are defined by the A2UI protocol, not by a catalog. Call them by their `@` name, like any function, and never add a `catalogId` to them:\n• @index(offset?)\n  - Description: Returns the 0-based index of the current item when rendering a dynamic list from a template. This function MUST ONLY be available when evaluating template items within a list context.\n  - offset: Optional. An offset to add to the 0-based index (e.g., 1 for 1-based indexing). Defaults to 0.\n\n## Positional Component Signatures\n\nUse these exact positional signatures to instantiate components. Do not output property keys:\n• Calculator(title, quantity, unitPrice)\n  - Description: Quantity and unit price; total is computed by the view.\n• Chart(title, labels, values)\n  - Description: Numeric chart.\n  - labels: String[] labels\n  - values: Number[] values\n• ChoiceForm(title, options, selected)\n  - Description: Single selection form.\n  - options: String[] options\n• Column(children)\n  - Description: Vertical layout.\n• Comparison(title, rows)\n  - Description: Comparison table.\n  - rows: Rows [{name:string,value:number}]\n    List of maps keys:\n    * name\n    * value\n• Plan(title, items)\n  - Description: Editable schedule.\n  - items: Items [{id:string,text:string,date:string,status:string}]\n    List of maps keys:\n    * id\n    * text\n    * date\n    * status\n• Todo(title, items)\n  - Description: Editable task list.\n  - items: Items [{id:string,text:string,done:boolean}]\n    List of maps keys:\n    * id\n    * text\n    * done\n\n## Positional Function Signatures\n\nUse these exact positional signatures to instantiate check rules or logic functions:\n\nFor this single-surface session use surface(\"main\") for initial creation; for subsequent component or data changes use surface(\"main\", update=true) and output only changed assignments. A data-only patch is valid without a root assignment, for example:\n<a2ui>\nsurface(\"main\", update=true)\n$/example = \"new\"\n</a2ui>\nDo not recreate the surface.\n\nYou are generating a UI with the supplied component catalog. Use only its components and the documented generation format.\nUse one surface called main. A Column can group multiple components.\nUse stable names/IDs for components and item IDs as supplied. Bind all editable props to reactive data/state; edits must be possible without an additional model call.\nOn follow-up requests change only the existing component or data statements needed for the requested edit. Do not recreate the surface or regenerate unrelated components.\nDo not add commentary; produce only the required structured UI code. Preserve the exact supplied data, titles and ordering.",
+      "usage": {
+        "promptTokenCount": 1825,
+        "candidatesTokenCount": 148,
+        "totalTokenCount": 1973,
+        "promptTokensDetails": [
+          {
+            "modality": "TEXT",
+            "tokenCount": 1825
+          }
+        ],
+        "serviceTier": "standard"
+      },
+      "firstTextMs": 7007,
+      "firstValidMs": 7378,
+      "finishReason": "STOP",
+      "durationMs": 7482,
+      "raw": "<a2ui>\nsurface(\"main\")\n\n$/form/selectedPlan = \"Basic\"\n$/form/quantity = 3\n\nsalesChart = Chart(\"Sales\", [\"A\", \"B\", \"C\"], [12, 24, 18])\ncostComparison = Comparison(\"Costs\", [{name: \"Local\", value: 9}, {name: \"Remote\", value: 17}])\nchoiceForm = ChoiceForm(\"Choose plan\", [\"Basic\", \"Pro\"], $/form/selectedPlan)\ncalculator = Calculator(\"Estimate\", $/form/quantity, 12)\n\nroot = Column([salesChart, costComparison, choiceForm, calculator])\n</a2ui>"
+    }
+  ]
+}

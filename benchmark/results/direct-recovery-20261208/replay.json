@@ -1,0 +1,15 @@
+{
+  "source": "benchmark/results/direct-recovery-20261208/result.json",
+  "method": "Frozen recorded model trajectories, stringent offline SDK replay; no changed repair prompts or extra model usage",
+  "sessions": [
+    {
+      "format": "direct",
+      "trial": 2,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    }
+  ]
+}

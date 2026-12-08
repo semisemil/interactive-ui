@@ -1,0 +1,44 @@
+{
+  "schema_version": 2,
+  "managed": true,
+  "language": "ko",
+  "git_checkpoint": {
+    "revision": null,
+    "branch_at_check": null,
+    "checked_at": null
+  },
+  "documents": [
+    {
+      "id": "context",
+      "kind": "context",
+      "path": "04-context.md",
+      "order": 0,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "decision-index",
+      "path": "decisions/README.md",
+      "kind": "decision-index",
+      "order": 10,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "ADR-0001",
+      "path": "decisions/ADR-0001.md",
+      "kind": "decision",
+      "order": 20,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "architecture-index",
+      "path": "README.md",
+      "kind": "index",
+      "order": 30,
+      "verified_at": null,
+      "source_revision": null
+    }
+  ]
+}

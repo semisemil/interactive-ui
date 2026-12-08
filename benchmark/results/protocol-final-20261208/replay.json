@@ -1,0 +1,168 @@
+{
+  "source": "benchmark/results/protocol-final-20261208/result.json",
+  "method": "Frozen recorded model trajectories, stringent offline SDK replay; no changed repair prompts or extra model usage",
+  "sessions": [
+    {
+      "format": "express",
+      "trial": 1,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "openui",
+      "trial": 1,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "direct",
+      "trial": 1,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "express",
+      "trial": 1,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "openui",
+      "trial": 1,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "direct",
+      "trial": 1,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "direct",
+      "trial": 2,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "openui",
+      "trial": 2,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "express",
+      "trial": 2,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "direct",
+      "trial": 2,
+      "workload": "persistent",
+      "recordedStatus": "failed",
+      "replayedTurns": 0,
+      "replayedEdits": 0,
+      "strictStatus": "incomplete"
+    },
+    {
+      "format": "openui",
+      "trial": 2,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "express",
+      "trial": 2,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "express",
+      "trial": 3,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "openui",
+      "trial": 3,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "direct",
+      "trial": 3,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "express",
+      "trial": 3,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "openui",
+      "trial": 3,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "direct",
+      "trial": 3,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    }
+  ]
+}

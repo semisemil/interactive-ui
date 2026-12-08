@@ -1,0 +1,42 @@
+{
+  "source": "benchmark/results/protocol-confirm-20261208/result.json",
+  "method": "Frozen recorded model trajectories, stringent offline SDK replay; no changed repair prompts or extra model usage",
+  "sessions": [
+    {
+      "format": "express",
+      "trial": 1,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "openui",
+      "trial": 1,
+      "workload": "inline",
+      "recordedStatus": "passed",
+      "replayedTurns": 1,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "express",
+      "trial": 1,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    },
+    {
+      "format": "openui",
+      "trial": 1,
+      "workload": "persistent",
+      "recordedStatus": "passed",
+      "replayedTurns": 6,
+      "replayedEdits": 2,
+      "strictStatus": "passed"
+    }
+  ]
+}

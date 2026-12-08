@@ -1,0 +1,101 @@
+[
+  {
+    "format": "text",
+    "workload": "inline",
+    "sessions": 2,
+    "passed": 2,
+    "expectedTurns": 2,
+    "turns": 2,
+    "passedTurns": 2,
+    "firstPassTurns": 2,
+    "attempts": 2,
+    "measuredAttempts": 2,
+    "missingUsage": 0,
+    "providerFailures": 0,
+    "input": 530,
+    "output": 163,
+    "reasoning": 0,
+    "cached": 0,
+    "total": 693,
+    "tokensPerSuccessfulSession": 347,
+    "perSession": [
+      347,
+      346
+    ],
+    "latencyMs": 32593
+  },
+  {
+    "format": "text",
+    "workload": "persistent",
+    "sessions": 1,
+    "passed": 1,
+    "expectedTurns": 6,
+    "turns": 6,
+    "passedTurns": 6,
+    "firstPassTurns": 6,
+    "attempts": 6,
+    "measuredAttempts": 6,
+    "missingUsage": 0,
+    "providerFailures": 0,
+    "input": 3827,
+    "output": 602,
+    "reasoning": 0,
+    "cached": 0,
+    "total": 4429,
+    "tokensPerSuccessfulSession": 4429,
+    "perSession": [
+      4429
+    ],
+    "latencyMs": 51754
+  },
+  {
+    "format": "genui",
+    "workload": "inline",
+    "sessions": 2,
+    "passed": 0,
+    "expectedTurns": 2,
+    "turns": 2,
+    "passedTurns": 0,
+    "firstPassTurns": 0,
+    "attempts": 4,
+    "measuredAttempts": 4,
+    "missingUsage": 0,
+    "providerFailures": 0,
+    "input": 21216,
+    "output": 861,
+    "reasoning": 0,
+    "cached": 6095,
+    "total": 22077,
+    "tokensPerSuccessfulSession": null,
+    "perSession": [
+      11048,
+      11029
+    ],
+    "latencyMs": 15585
+  },
+  {
+    "format": "genui",
+    "workload": "persistent",
+    "sessions": 2,
+    "passed": 0,
+    "expectedTurns": 12,
+    "turns": 1,
+    "passedTurns": 0,
+    "firstPassTurns": 0,
+    "attempts": 2,
+    "measuredAttempts": 2,
+    "missingUsage": 0,
+    "providerFailures": 0,
+    "input": 10821,
+    "output": 725,
+    "reasoning": 0,
+    "cached": 2031,
+    "total": 11546,
+    "tokensPerSuccessfulSession": null,
+    "perSession": [
+      11546,
+      0
+    ],
+    "latencyMs": 12555
+  }
+]

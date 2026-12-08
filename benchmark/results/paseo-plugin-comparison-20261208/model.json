@@ -1,0 +1,576 @@
+{
+  "scope": "Actual isolated Paseo daemon, Codex gpt-6.2-sol low auto; create and two updates; sequential reversed order; cache not controlled; wall time includes approval and CLI overhead; no client rendering timing",
+  "results": [
+    {
+      "name": "genui",
+      "trial": 1,
+      "status": "completed",
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 8.96,
+          "input": 29225,
+          "output": 230,
+          "cached": 29056,
+          "total": 29455,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true
+        },
+        {
+          "turn": 2,
+          "seconds": 8,
+          "input": 29594,
+          "output": 230,
+          "cached": 29056,
+          "total": 29824,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true
+        },
+        {
+          "turn": 3,
+          "seconds": 8.39,
+          "input": 29961,
+          "output": 237,
+          "cached": 29440,
+          "total": 30198,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true
+        }
+      ],
+      "total": 89477,
+      "input": 88780,
+      "output": 697,
+      "cached": 87552,
+      "uncachedInput": 1228,
+      "seconds": 25.35,
+      "toolCalls": 0,
+      "providerCalls": 3
+    },
+    {
+      "name": "a2ui",
+      "trial": 1,
+      "status": "completed",
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 21.51,
+          "input": 78098,
+          "output": 696,
+          "cached": 75520,
+          "total": 78794,
+          "providerCalls": 3,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true
+        },
+        {
+          "turn": 2,
+          "seconds": 7.57,
+          "input": 54680,
+          "output": 137,
+          "cached": 53760,
+          "total": 54817,
+          "providerCalls": 2,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true
+        },
+        {
+          "turn": 3,
+          "seconds": 7.57,
+          "input": 55466,
+          "output": 143,
+          "cached": 54528,
+          "total": 55609,
+          "providerCalls": 2,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true
+        }
+      ],
+      "total": 189220,
+      "input": 188244,
+      "output": 976,
+      "cached": 183808,
+      "uncachedInput": 4436,
+      "seconds": 36.650000000000006,
+      "toolCalls": 3,
+      "providerCalls": 7
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 1,
+      "status": "completed",
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 15.75,
+          "input": 101342,
+          "output": 325,
+          "cached": 87040,
+          "total": 101667,
+          "providerCalls": 4,
+          "toolCalls": 2,
+          "approvals": 2,
+          "passed": true
+        },
+        {
+          "turn": 2,
+          "seconds": 12.52,
+          "input": 78928,
+          "output": 252,
+          "cached": 77568,
+          "total": 79180,
+          "providerCalls": 3,
+          "toolCalls": 2,
+          "approvals": 2,
+          "passed": true
+        },
+        {
+          "turn": 3,
+          "seconds": 13,
+          "input": 81178,
+          "output": 266,
+          "cached": 79872,
+          "total": 81444,
+          "providerCalls": 3,
+          "toolCalls": 2,
+          "approvals": 2,
+          "passed": true
+        }
+      ],
+      "total": 262291,
+      "input": 261448,
+      "output": 843,
+      "cached": 244480,
+      "uncachedInput": 16968,
+      "seconds": 41.269999999999996,
+      "toolCalls": 6,
+      "providerCalls": 10
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 2,
+      "status": "completed",
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 16.27,
+          "input": 101328,
+          "output": 319,
+          "cached": 100480,
+          "total": 101647,
+          "providerCalls": 4,
+          "toolCalls": 2,
+          "approvals": 2,
+          "passed": true
+        },
+        {
+          "turn": 2,
+          "seconds": 12.1,
+          "input": 79047,
+          "output": 231,
+          "cached": 77568,
+          "total": 79278,
+          "providerCalls": 3,
+          "toolCalls": 2,
+          "approvals": 2,
+          "passed": true
+        },
+        {
+          "turn": 3,
+          "seconds": 12.42,
+          "input": 81497,
+          "output": 241,
+          "cached": 79872,
+          "total": 81738,
+          "providerCalls": 3,
+          "toolCalls": 2,
+          "approvals": 2,
+          "passed": true
+        }
+      ],
+      "total": 262663,
+      "input": 261872,
+      "output": 791,
+      "cached": 257920,
+      "uncachedInput": 3952,
+      "seconds": 40.79,
+      "toolCalls": 6,
+      "providerCalls": 10
+    },
+    {
+      "name": "a2ui",
+      "trial": 2,
+      "status": "completed",
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 19.14,
+          "input": 78296,
+          "output": 591,
+          "cached": 75520,
+          "total": 78887,
+          "providerCalls": 3,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true
+        },
+        {
+          "turn": 2,
+          "seconds": 8.57,
+          "input": 54832,
+          "output": 194,
+          "cached": 54016,
+          "total": 55026,
+          "providerCalls": 2,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true
+        },
+        {
+          "turn": 3,
+          "seconds": 8.37,
+          "input": 55680,
+          "output": 164,
+          "cached": 54784,
+          "total": 55844,
+          "providerCalls": 2,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true
+        }
+      ],
+      "total": 189757,
+      "input": 188808,
+      "output": 949,
+      "cached": 184320,
+      "uncachedInput": 4488,
+      "seconds": 36.08,
+      "toolCalls": 3,
+      "providerCalls": 7
+    },
+    {
+      "name": "genui",
+      "trial": 2,
+      "status": "completed",
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 10.59,
+          "input": 28121,
+          "output": 296,
+          "cached": 11904,
+          "total": 28417,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true
+        },
+        {
+          "turn": 2,
+          "seconds": 10.05,
+          "input": 32822,
+          "output": 308,
+          "cached": 28032,
+          "total": 33130,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true
+        },
+        {
+          "turn": 3,
+          "seconds": 9.95,
+          "input": 33265,
+          "output": 302,
+          "cached": 32512,
+          "total": 33567,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true
+        }
+      ],
+      "total": 95114,
+      "input": 94208,
+      "output": 906,
+      "cached": 72448,
+      "uncachedInput": 21760,
+      "seconds": 30.59,
+      "toolCalls": 0,
+      "providerCalls": 3
+    }
+  ],
+  "averages": [
+    {
+      "name": "genui",
+      "completed": 2,
+      "passed": 2,
+      "total": 92295.5,
+      "input": 91494,
+      "output": 801.5,
+      "cached": 80000,
+      "uncachedInput": 11494,
+      "seconds": 27.97,
+      "toolCalls": 0,
+      "providerCalls": 3
+    },
+    {
+      "name": "a2ui",
+      "completed": 2,
+      "passed": 2,
+      "total": 189488.5,
+      "input": 188526,
+      "output": 962.5,
+      "cached": 184064,
+      "uncachedInput": 4462,
+      "seconds": 36.365,
+      "toolCalls": 3,
+      "providerCalls": 7
+    },
+    {
+      "name": "interactive-ui",
+      "completed": 2,
+      "passed": 2,
+      "total": 262477,
+      "input": 261660,
+      "output": 817,
+      "cached": 251200,
+      "uncachedInput": 10460,
+      "seconds": 41.03,
+      "toolCalls": 6,
+      "providerCalls": 10
+    }
+  ],
+  "tests": [
+    {
+      "name": "a2ui-trial1-turn1",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 1
+    },
+    {
+      "name": "a2ui-trial1-turn2",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 2
+    },
+    {
+      "name": "a2ui-trial1-turn3",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 3
+    },
+    {
+      "name": "a2ui-trial2-turn1",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 1
+    },
+    {
+      "name": "a2ui-trial2-turn2",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 2
+    },
+    {
+      "name": "a2ui-trial2-turn3",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 3
+    },
+    {
+      "name": "genui-trial1-turn1",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 0
+    },
+    {
+      "name": "genui-trial1-turn2",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 0
+    },
+    {
+      "name": "genui-trial1-turn3",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 0
+    },
+    {
+      "name": "genui-trial2-turn1",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 0
+    },
+    {
+      "name": "genui-trial2-turn2",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 0
+    },
+    {
+      "name": "genui-trial2-turn3",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 0
+    },
+    {
+      "name": "interactive-ui-trial1-turn1",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 2
+    },
+    {
+      "name": "interactive-ui-trial1-turn2",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 4
+    },
+    {
+      "name": "interactive-ui-trial1-turn3",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 6
+    },
+    {
+      "name": "interactive-ui-trial2-turn1",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 2
+    },
+    {
+      "name": "interactive-ui-trial2-turn2",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 4
+    },
+    {
+      "name": "interactive-ui-trial2-turn3",
+      "checks": {
+        "rendered": true,
+        "project": true,
+        "tasks": true,
+        "milestones": true,
+        "throughput": true
+      },
+      "passed": true,
+      "toolCallsTotal": 6
+    }
+  ]
+}

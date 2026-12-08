@@ -1,0 +1,294 @@
+{
+  "scope": "Actual GPT-6.2-Sol low model calls, same inline task prompts, persistent prompt adds explicit persistence. Two trials per route. Cache starting state uncontrolled. Persistent trial 2 chose pane; data validation passes if correct.",
+  "rows": [
+    {
+      "name": "optimized-inline",
+      "trial": 1,
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 10.08,
+          "input": 24963,
+          "output": 206,
+          "cached": 11904,
+          "total": 25169,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 2,
+          "seconds": 7.66,
+          "input": 25310,
+          "output": 208,
+          "cached": 24960,
+          "total": 25518,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 3,
+          "seconds": 7.61,
+          "input": 25653,
+          "output": 215,
+          "cached": 25088,
+          "total": 25868,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        }
+      ],
+      "total": 76555,
+      "input": 75926,
+      "output": 629,
+      "cached": 61952,
+      "toolCalls": 0,
+      "providerCalls": 3,
+      "seconds": 25.35
+    },
+    {
+      "name": "optimized-persistent",
+      "trial": 1,
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 15.09,
+          "input": 76817,
+          "output": 317,
+          "cached": 62464,
+          "total": 77134,
+          "providerCalls": 3,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "inline"
+        },
+        {
+          "turn": 2,
+          "seconds": 7.68,
+          "input": 52641,
+          "output": 135,
+          "cached": 51968,
+          "total": 52776,
+          "providerCalls": 2,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "inline"
+        },
+        {
+          "turn": 3,
+          "seconds": 8.03,
+          "input": 53317,
+          "output": 147,
+          "cached": 52480,
+          "total": 53464,
+          "providerCalls": 2,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "inline"
+        }
+      ],
+      "total": 183374,
+      "input": 182775,
+      "output": 599,
+      "cached": 166912,
+      "toolCalls": 3,
+      "providerCalls": 7,
+      "seconds": 30.799999999999997
+    },
+    {
+      "name": "optimized-persistent",
+      "trial": 2,
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 15.17,
+          "input": 76853,
+          "output": 335,
+          "cached": 75520,
+          "total": 77188,
+          "providerCalls": 3,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "pane"
+        },
+        {
+          "turn": 2,
+          "seconds": 7.51,
+          "input": 52693,
+          "output": 136,
+          "cached": 51968,
+          "total": 52829,
+          "providerCalls": 2,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "pane"
+        },
+        {
+          "turn": 3,
+          "seconds": 8.2,
+          "input": 53372,
+          "output": 146,
+          "cached": 52480,
+          "total": 53518,
+          "providerCalls": 2,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "pane"
+        }
+      ],
+      "total": 183535,
+      "input": 182918,
+      "output": 617,
+      "cached": 179968,
+      "toolCalls": 3,
+      "providerCalls": 7,
+      "seconds": 30.88
+    },
+    {
+      "name": "optimized-inline",
+      "trial": 2,
+      "passed": false,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 8.58,
+          "input": 24963,
+          "output": 203,
+          "cached": 23680,
+          "total": 25166,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": false,
+          "error": "Error: missing required field \"/note\" — signature: Metric(title*: string, value*, note*: string)"
+        },
+        {
+          "turn": 2,
+          "seconds": 7.46,
+          "input": 25308,
+          "output": 205,
+          "cached": 24960,
+          "total": 25513,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": false,
+          "error": "Error: missing required field \"/note\" — signature: Metric(title*: string, value*, note*: string)"
+        },
+        {
+          "turn": 3,
+          "seconds": 7.94,
+          "input": 25646,
+          "output": 212,
+          "cached": 25088,
+          "total": 25858,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": false,
+          "error": "Error: missing required field \"/note\" — signature: Metric(title*: string, value*, note*: string)"
+        }
+      ],
+      "total": 76537,
+      "input": 75917,
+      "output": 620,
+      "cached": 73728,
+      "toolCalls": 0,
+      "providerCalls": 3,
+      "seconds": 23.98
+    }
+  ],
+  "averages": [
+    {
+      "name": "optimized-inline",
+      "passed": 1,
+      "trials": 2,
+      "total": 76546,
+      "input": 75921.5,
+      "output": 624.5,
+      "cached": 67840,
+      "toolCalls": 0,
+      "providerCalls": 3,
+      "seconds": 24.665
+    },
+    {
+      "name": "optimized-persistent",
+      "passed": 2,
+      "trials": 2,
+      "total": 183454.5,
+      "input": 182846.5,
+      "output": 608,
+      "cached": 173440,
+      "toolCalls": 3,
+      "providerCalls": 7,
+      "seconds": 30.839999999999996
+    }
+  ]
+}

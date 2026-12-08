@@ -1,0 +1,763 @@
+{
+  "scope": "Same previous warm benchmark script, same 14-tab layout and original six dashboards after optimization; separate Chrome session; 16 samples per plugin",
+  "rows": [
+    {
+      "name": "genui",
+      "n": 16,
+      "domMs": {
+        "median": 94.70000004768372,
+        "p95": 211.79999995231628,
+        "min": 48.89999997615814,
+        "max": 211.79999995231628
+      },
+      "paintOpportunityMs": {
+        "median": 113.35000002384186,
+        "p95": 249.60000002384186,
+        "min": 61.60000002384186,
+        "max": 249.60000002384186
+      },
+      "taskMs": {
+        "median": 114.449,
+        "p95": 250.417,
+        "min": 62.742,
+        "max": 250.417
+      },
+      "scriptMs": {
+        "median": 78.5655,
+        "p95": 160.667,
+        "min": 44.422,
+        "max": 160.667
+      },
+      "layoutMs": {
+        "median": 3.4195,
+        "p95": 7.391,
+        "min": 2.246,
+        "max": 7.391
+      },
+      "styleMs": {
+        "median": 22.7115,
+        "p95": 51.135,
+        "min": 8.523,
+        "max": 51.135
+      },
+      "trials": [
+        {
+          "trial": 1,
+          "dom": {
+            "median": 93.70000004768372,
+            "p95": 119.89999997615814,
+            "min": 48.89999997615814,
+            "max": 119.89999997615814
+          }
+        },
+        {
+          "trial": 2,
+          "dom": {
+            "median": 95.70000004768372,
+            "p95": 211.79999995231628,
+            "min": 86.10000002384186,
+            "max": 211.79999995231628
+          }
+        }
+      ]
+    },
+    {
+      "name": "a2ui",
+      "n": 16,
+      "domMs": {
+        "median": 85.24999994039536,
+        "p95": 186.80000007152557,
+        "min": 42,
+        "max": 186.80000007152557
+      },
+      "paintOpportunityMs": {
+        "median": 101.59999996423721,
+        "p95": 215,
+        "min": 53,
+        "max": 215
+      },
+      "taskMs": {
+        "median": 103.195,
+        "p95": 220.702,
+        "min": 59.304,
+        "max": 220.702
+      },
+      "scriptMs": {
+        "median": 74.454,
+        "p95": 136.316,
+        "min": 39.158,
+        "max": 136.316
+      },
+      "layoutMs": {
+        "median": 2.76,
+        "p95": 7.685,
+        "min": 1.901,
+        "max": 7.685
+      },
+      "styleMs": {
+        "median": 18.261000000000003,
+        "p95": 47.588,
+        "min": 6.736,
+        "max": 47.588
+      },
+      "trials": [
+        {
+          "trial": 1,
+          "dom": {
+            "median": 85.24999994039536,
+            "p95": 121.60000002384186,
+            "min": 49.40000009536743,
+            "max": 121.60000002384186
+          }
+        },
+        {
+          "trial": 2,
+          "dom": {
+            "median": 78.90000003576279,
+            "p95": 186.80000007152557,
+            "min": 42,
+            "max": 186.80000007152557
+          }
+        }
+      ]
+    },
+    {
+      "name": "interactive-ui",
+      "n": 16,
+      "domMs": {
+        "median": 85.35000002384186,
+        "p95": 210,
+        "min": 46.5,
+        "max": 210
+      },
+      "paintOpportunityMs": {
+        "median": 109.25,
+        "p95": 224.5,
+        "min": 59.699999928474426,
+        "max": 224.5
+      },
+      "taskMs": {
+        "median": 111.43299999999999,
+        "p95": 225.774,
+        "min": 60.304,
+        "max": 225.774
+      },
+      "scriptMs": {
+        "median": 78.63749999999999,
+        "p95": 152.967,
+        "min": 43.782,
+        "max": 152.967
+      },
+      "layoutMs": {
+        "median": 3.226,
+        "p95": 6.225,
+        "min": 1.915,
+        "max": 6.225
+      },
+      "styleMs": {
+        "median": 20.228,
+        "p95": 36.296,
+        "min": 7.386,
+        "max": 36.296
+      },
+      "trials": [
+        {
+          "trial": 1,
+          "dom": {
+            "median": 88.05000001192093,
+            "p95": 169.5,
+            "min": 83.39999997615814,
+            "max": 169.5
+          }
+        },
+        {
+          "trial": 2,
+          "dom": {
+            "median": 81,
+            "p95": 210,
+            "min": 46.5,
+            "max": 210
+          }
+        }
+      ]
+    }
+  ],
+  "raw": [
+    {
+      "name": "genui",
+      "trial": 1,
+      "repeat": 1,
+      "domMs": 119.89999997615814,
+      "paintOpportunityMs": 140.60000002384186,
+      "rootNodes": 98,
+      "taskMs": 144.705,
+      "scriptMs": 95.051,
+      "layoutMs": 5.018,
+      "styleMs": 24.523
+    },
+    {
+      "name": "a2ui",
+      "trial": 1,
+      "repeat": 1,
+      "domMs": 121.60000002384186,
+      "paintOpportunityMs": 141.29999995231628,
+      "rootNodes": 123,
+      "taskMs": 137.104,
+      "scriptMs": 94.896,
+      "layoutMs": 3.668,
+      "styleMs": 22.311
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 1,
+      "repeat": 1,
+      "domMs": 169.5,
+      "paintOpportunityMs": 179.79999995231628,
+      "rootNodes": 89,
+      "taskMs": 180.034,
+      "scriptMs": 116.934,
+      "layoutMs": 5.265,
+      "styleMs": 32.577
+    },
+    {
+      "name": "genui",
+      "trial": 2,
+      "repeat": 1,
+      "domMs": 211.79999995231628,
+      "paintOpportunityMs": 249.60000002384186,
+      "rootNodes": 122,
+      "taskMs": 250.417,
+      "scriptMs": 160.667,
+      "layoutMs": 7.391,
+      "styleMs": 51.135
+    },
+    {
+      "name": "a2ui",
+      "trial": 2,
+      "repeat": 1,
+      "domMs": 186.80000007152557,
+      "paintOpportunityMs": 215,
+      "rootNodes": 120,
+      "taskMs": 220.702,
+      "scriptMs": 136.316,
+      "layoutMs": 7.685,
+      "styleMs": 47.588
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 2,
+      "repeat": 1,
+      "domMs": 210,
+      "paintOpportunityMs": 224.5,
+      "rootNodes": 85,
+      "taskMs": 225.774,
+      "scriptMs": 152.967,
+      "layoutMs": 6.225,
+      "styleMs": 36.296
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 2,
+      "repeat": 2,
+      "domMs": 80.89999997615814,
+      "paintOpportunityMs": 107.89999997615814,
+      "rootNodes": 85,
+      "taskMs": 110.359,
+      "scriptMs": 81.438,
+      "layoutMs": 3.234,
+      "styleMs": 13.014
+    },
+    {
+      "name": "a2ui",
+      "trial": 2,
+      "repeat": 2,
+      "domMs": 70.5,
+      "paintOpportunityMs": 94.39999997615814,
+      "rootNodes": 120,
+      "taskMs": 96.702,
+      "scriptMs": 70.773,
+      "layoutMs": 2.911,
+      "styleMs": 11.282
+    },
+    {
+      "name": "genui",
+      "trial": 2,
+      "repeat": 2,
+      "domMs": 134.80000007152557,
+      "paintOpportunityMs": 156.80000007152557,
+      "rootNodes": 122,
+      "taskMs": 158.525,
+      "scriptMs": 113.072,
+      "layoutMs": 4.192,
+      "styleMs": 29.621
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 1,
+      "repeat": 2,
+      "domMs": 86.10000002384186,
+      "paintOpportunityMs": 111,
+      "rootNodes": 89,
+      "taskMs": 113.308,
+      "scriptMs": 79.017,
+      "layoutMs": 3.218,
+      "styleMs": 20.015
+    },
+    {
+      "name": "a2ui",
+      "trial": 1,
+      "repeat": 2,
+      "domMs": 99.60000002384186,
+      "paintOpportunityMs": 118.89999997615814,
+      "rootNodes": 123,
+      "taskMs": 120.415,
+      "scriptMs": 89.392,
+      "layoutMs": 2.885,
+      "styleMs": 19.54
+    },
+    {
+      "name": "genui",
+      "trial": 1,
+      "repeat": 2,
+      "domMs": 99.89999997615814,
+      "paintOpportunityMs": 119.70000004768372,
+      "rootNodes": 98,
+      "taskMs": 120.971,
+      "scriptMs": 86.448,
+      "layoutMs": 3.282,
+      "styleMs": 21.764
+    },
+    {
+      "name": "genui",
+      "trial": 1,
+      "repeat": 3,
+      "domMs": 49.89999997615814,
+      "paintOpportunityMs": 73.29999995231628,
+      "rootNodes": 98,
+      "taskMs": 73.087,
+      "scriptMs": 52.998,
+      "layoutMs": 2.399,
+      "styleMs": 8.849
+    },
+    {
+      "name": "a2ui",
+      "trial": 1,
+      "repeat": 3,
+      "domMs": 49.40000009536743,
+      "paintOpportunityMs": 61.40000009536743,
+      "rootNodes": 123,
+      "taskMs": 62.568,
+      "scriptMs": 47.006,
+      "layoutMs": 1.958,
+      "styleMs": 7.466
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 1,
+      "repeat": 3,
+      "domMs": 97.20000004768372,
+      "paintOpportunityMs": 124.5,
+      "rootNodes": 89,
+      "taskMs": 127.092,
+      "scriptMs": 86.241,
+      "layoutMs": 4.603,
+      "styleMs": 24.02
+    },
+    {
+      "name": "genui",
+      "trial": 2,
+      "repeat": 3,
+      "domMs": 95.80000007152557,
+      "paintOpportunityMs": 113.80000007152557,
+      "rootNodes": 122,
+      "taskMs": 114.884,
+      "scriptMs": 77.573,
+      "layoutMs": 3.645,
+      "styleMs": 24.397
+    },
+    {
+      "name": "a2ui",
+      "trial": 2,
+      "repeat": 3,
+      "domMs": 87.30000007152557,
+      "paintOpportunityMs": 103.5,
+      "rootNodes": 120,
+      "taskMs": 104.912,
+      "scriptMs": 76.579,
+      "layoutMs": 2.693,
+      "styleMs": 18.588
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 2,
+      "repeat": 3,
+      "domMs": 96.39999997615814,
+      "paintOpportunityMs": 127.19999992847443,
+      "rootNodes": 85,
+      "taskMs": 129.347,
+      "scriptMs": 92.429,
+      "layoutMs": 3.424,
+      "styleMs": 21.575
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 2,
+      "repeat": 4,
+      "domMs": 51.59999990463257,
+      "paintOpportunityMs": 65.5,
+      "rootNodes": 85,
+      "taskMs": 66.832,
+      "scriptMs": 50.418,
+      "layoutMs": 2.123,
+      "styleMs": 7.386
+    },
+    {
+      "name": "a2ui",
+      "trial": 2,
+      "repeat": 4,
+      "domMs": 55.800000071525574,
+      "paintOpportunityMs": 70.60000002384186,
+      "rootNodes": 120,
+      "taskMs": 72.512,
+      "scriptMs": 53.27,
+      "layoutMs": 2.27,
+      "styleMs": 8.281
+    },
+    {
+      "name": "genui",
+      "trial": 2,
+      "repeat": 4,
+      "domMs": 125.09999990463257,
+      "paintOpportunityMs": 148.79999995231628,
+      "rootNodes": 122,
+      "taskMs": 150.745,
+      "scriptMs": 103.894,
+      "layoutMs": 4.255,
+      "styleMs": 29.795
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 1,
+      "repeat": 4,
+      "domMs": 90,
+      "paintOpportunityMs": 110.60000002384186,
+      "rootNodes": 89,
+      "taskMs": 112.507,
+      "scriptMs": 78.258,
+      "layoutMs": 3.885,
+      "styleMs": 20.441
+    },
+    {
+      "name": "a2ui",
+      "trial": 1,
+      "repeat": 4,
+      "domMs": 86.89999997615814,
+      "paintOpportunityMs": 105,
+      "rootNodes": 123,
+      "taskMs": 106.268,
+      "scriptMs": 77.661,
+      "layoutMs": 2.813,
+      "styleMs": 17.934
+    },
+    {
+      "name": "genui",
+      "trial": 1,
+      "repeat": 4,
+      "domMs": 93.80000007152557,
+      "paintOpportunityMs": 111,
+      "rootNodes": 98,
+      "taskMs": 112.327,
+      "scriptMs": 79.555,
+      "layoutMs": 3.391,
+      "styleMs": 20.928
+    },
+    {
+      "name": "genui",
+      "trial": 1,
+      "repeat": 5,
+      "domMs": 48.89999997615814,
+      "paintOpportunityMs": 68,
+      "rootNodes": 98,
+      "taskMs": 69.732,
+      "scriptMs": 44.422,
+      "layoutMs": 2.246,
+      "styleMs": 8.68
+    },
+    {
+      "name": "a2ui",
+      "trial": 1,
+      "repeat": 5,
+      "domMs": 50.300000071525574,
+      "paintOpportunityMs": 62.300000071525574,
+      "rootNodes": 123,
+      "taskMs": 63.317,
+      "scriptMs": 48.675,
+      "layoutMs": 1.901,
+      "styleMs": 6.933
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 1,
+      "repeat": 5,
+      "domMs": 84.09999990463257,
+      "paintOpportunityMs": 104.59999990463257,
+      "rootNodes": 89,
+      "taskMs": 106.665,
+      "scriptMs": 73.823,
+      "layoutMs": 3.145,
+      "styleMs": 19.95
+    },
+    {
+      "name": "genui",
+      "trial": 2,
+      "repeat": 5,
+      "domMs": 86.10000002384186,
+      "paintOpportunityMs": 103,
+      "rootNodes": 122,
+      "taskMs": 104.477,
+      "scriptMs": 70.634,
+      "layoutMs": 3.217,
+      "styleMs": 21.734
+    },
+    {
+      "name": "a2ui",
+      "trial": 2,
+      "repeat": 5,
+      "domMs": 96.69999992847443,
+      "paintOpportunityMs": 120.79999995231628,
+      "rootNodes": 120,
+      "taskMs": 122.674,
+      "scriptMs": 86.119,
+      "layoutMs": 2.845,
+      "styleMs": 22.19
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 2,
+      "repeat": 5,
+      "domMs": 125,
+      "paintOpportunityMs": 155,
+      "rootNodes": 85,
+      "taskMs": 158.145,
+      "scriptMs": 107.71,
+      "layoutMs": 4.639,
+      "styleMs": 31.509
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 2,
+      "repeat": 6,
+      "domMs": 46.5,
+      "paintOpportunityMs": 59.699999928474426,
+      "rootNodes": 85,
+      "taskMs": 60.304,
+      "scriptMs": 43.782,
+      "layoutMs": 1.995,
+      "styleMs": 7.764
+    },
+    {
+      "name": "a2ui",
+      "trial": 2,
+      "repeat": 6,
+      "domMs": 42,
+      "paintOpportunityMs": 53,
+      "rootNodes": 120,
+      "taskMs": 59.304,
+      "scriptMs": 39.158,
+      "layoutMs": 2.438,
+      "styleMs": 6.736
+    },
+    {
+      "name": "genui",
+      "trial": 2,
+      "repeat": 6,
+      "domMs": 87.5,
+      "paintOpportunityMs": 104.89999997615814,
+      "rootNodes": 122,
+      "taskMs": 107.031,
+      "scriptMs": 72.068,
+      "layoutMs": 3.47,
+      "styleMs": 22.292
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 1,
+      "repeat": 6,
+      "domMs": 92.29999995231628,
+      "paintOpportunityMs": 116.39999997615814,
+      "rootNodes": 89,
+      "taskMs": 119.189,
+      "scriptMs": 82.597,
+      "layoutMs": 4.299,
+      "styleMs": 20.663
+    },
+    {
+      "name": "a2ui",
+      "trial": 1,
+      "repeat": 6,
+      "domMs": 91.79999995231628,
+      "paintOpportunityMs": 111.29999995231628,
+      "rootNodes": 123,
+      "taskMs": 112.619,
+      "scriptMs": 80.714,
+      "layoutMs": 2.866,
+      "styleMs": 20.065
+    },
+    {
+      "name": "genui",
+      "trial": 1,
+      "repeat": 6,
+      "domMs": 107.89999997615814,
+      "paintOpportunityMs": 127.10000002384186,
+      "rootNodes": 98,
+      "taskMs": 128.482,
+      "scriptMs": 88.836,
+      "layoutMs": 3.982,
+      "styleMs": 25.517
+    },
+    {
+      "name": "genui",
+      "trial": 1,
+      "repeat": 7,
+      "domMs": 49.200000047683716,
+      "paintOpportunityMs": 61.60000002384186,
+      "rootNodes": 98,
+      "taskMs": 62.742,
+      "scriptMs": 44.757,
+      "layoutMs": 2.529,
+      "styleMs": 8.523
+    },
+    {
+      "name": "a2ui",
+      "trial": 1,
+      "repeat": 7,
+      "domMs": 67.90000009536743,
+      "paintOpportunityMs": 85.10000002384186,
+      "rootNodes": 123,
+      "taskMs": 83.545,
+      "scriptMs": 63.864,
+      "layoutMs": 2.207,
+      "styleMs": 9.717
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 1,
+      "repeat": 7,
+      "domMs": 83.39999997615814,
+      "paintOpportunityMs": 103.20000004768372,
+      "rootNodes": 89,
+      "taskMs": 105.235,
+      "scriptMs": 73.953,
+      "layoutMs": 2.999,
+      "styleMs": 19.095
+    },
+    {
+      "name": "genui",
+      "trial": 2,
+      "repeat": 7,
+      "domMs": 90.5,
+      "paintOpportunityMs": 110.19999992847443,
+      "rootNodes": 122,
+      "taskMs": 113.289,
+      "scriptMs": 75.885,
+      "layoutMs": 3.448,
+      "styleMs": 22.387
+    },
+    {
+      "name": "a2ui",
+      "trial": 2,
+      "repeat": 7,
+      "domMs": 88.10000002384186,
+      "paintOpportunityMs": 108.10000002384186,
+      "rootNodes": 120,
+      "taskMs": 109.835,
+      "scriptMs": 77.837,
+      "layoutMs": 4.107,
+      "styleMs": 19.244
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 2,
+      "repeat": 7,
+      "domMs": 81.10000002384186,
+      "paintOpportunityMs": 101,
+      "rootNodes": 85,
+      "taskMs": 102.881,
+      "scriptMs": 71.645,
+      "layoutMs": 3.071,
+      "styleMs": 19.212
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 2,
+      "repeat": 8,
+      "domMs": 46.800000071525574,
+      "paintOpportunityMs": 60.60000002384186,
+      "rootNodes": 85,
+      "taskMs": 61.287,
+      "scriptMs": 44.491,
+      "layoutMs": 1.915,
+      "styleMs": 7.928
+    },
+    {
+      "name": "a2ui",
+      "trial": 2,
+      "repeat": 8,
+      "domMs": 47.200000047683716,
+      "paintOpportunityMs": 67.5,
+      "rootNodes": 120,
+      "taskMs": 70.713,
+      "scriptMs": 45.885,
+      "layoutMs": 1.995,
+      "styleMs": 7.713
+    },
+    {
+      "name": "genui",
+      "trial": 2,
+      "repeat": 8,
+      "domMs": 95.60000002384186,
+      "paintOpportunityMs": 113.80000007152557,
+      "rootNodes": 122,
+      "taskMs": 115.298,
+      "scriptMs": 79.293,
+      "layoutMs": 3.336,
+      "styleMs": 23.201
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 1,
+      "repeat": 8,
+      "domMs": 84.60000002384186,
+      "paintOpportunityMs": 106,
+      "rootNodes": 89,
+      "taskMs": 108.666,
+      "scriptMs": 74.735,
+      "layoutMs": 3.021,
+      "styleMs": 20.495
+    },
+    {
+      "name": "a2ui",
+      "trial": 1,
+      "repeat": 8,
+      "domMs": 83.59999990463257,
+      "paintOpportunityMs": 99.69999992847443,
+      "rootNodes": 123,
+      "taskMs": 101.478,
+      "scriptMs": 72.329,
+      "layoutMs": 2.707,
+      "styleMs": 18.984
+    },
+    {
+      "name": "genui",
+      "trial": 1,
+      "repeat": 8,
+      "domMs": 93.60000002384186,
+      "paintOpportunityMs": 112.89999997615814,
+      "rootNodes": 98,
+      "taskMs": 114.014,
+      "scriptMs": 77.838,
+      "layoutMs": 3.233,
+      "styleMs": 23.036
+    }
+  ]
+}

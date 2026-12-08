@@ -6,8 +6,8 @@ import {
   type ElementNode, type StateField, type Store, type OpenUIError,
 } from "@openuidev/lang-core";
 import { reactive } from "@openuidev/lang-core/runtime";
-import { componentSchema, jsonValue, type Json } from "../shared/surface";
-import { isIsoDate } from "../shared/date";
+import { componentSchema, jsonValue, type Json, type StateEdit } from "./surface";
+import { isIsoDate } from "./date";
 
 type Component = z.infer<typeof componentSchema>;
 export type State = Record<string, Json>;
@@ -27,7 +27,7 @@ const tone = z.enum(["neutral","info","good","warn","bad"]);
 const cell = z.union([z.string(),z.number(),z.boolean(),z.null()]);
 const schemas = {
   Text: z.object({ text }).strict(),
-  Metric: z.object({title,value:cell,note:z.string()}).strict(),
+  Metric: z.object({title,value:cell,note:z.string().default("")}).strict(),
   Badge: z.object({text,tone}).strict(),
   Callout: z.object({title,text,tone}).strict(),
   Progress: z.object({title,value:z.number().min(0),max:z.number().positive()}).strict(),
@@ -65,7 +65,7 @@ const column = defineComponent({
 });
 const library = createLibrary({components:[...components,card,row,column],root:"Column"});
 const parser = createParser(library.toJSONSchema());
-const fullInstructions = generateSystemPrompt({
+const fullInstructions = () => generateSystemPrompt({
   library:library.toSpec(),
   promptOptions:{bindings:true,toolCalls:false,editMode:true,inlineMode:false,builtinFunctions:false,
     additionalRules:["Root may be one component or a Column.", "Bind editable properties to mutable $variables. Keep explicit ids and update only changed declarations."]},
@@ -76,7 +76,7 @@ const signatures = [
   ["work",'Todo(title,$items), Plan(title,$items); Todo items: [{id,text,done:boolean}], Plan items: [{id,text,date,status}]'],
   ["charts",'Chart(title,labels:string[],values:number[]), Comparison(title,rows:[{name,value:number}])'],
   ["forms",'ChoiceForm(title,options:string[],$selected), Form(title,options:string[],$selected), Calculator(title,$quantity,unitPrice:number)'],
-  ["summary",'Metric(title,value,note), Badge(text,tone), Callout(title,text,tone), Progress(title,value,max); tone: neutral|info|good|warn|bad'],
+  ["summary",'Metric(title,value,note?), Badge(text,tone), Callout(title,text,tone), Progress(title,value,max); tone: neutral|info|good|warn|bad'],
   ["data",'Table(title,columns:string[],rows:scalar[][]), Timeline(title,items:[{time,title,text}])'],
   ["organize",'Board(title,columns:[{title,items:string[]}]), Calendar(title,month:"YYYY-MM",events:[{date:"YYYY-MM-DD",title}])'],
   ["planning",'Kanban(title,columns:string[],$items), Schedule(title,month:"YYYY-MM",$items); Kanban items: [{id,text,status}] (status must match a column); Schedule items: [{id,text,date:"YYYY-MM-DD"}]'],
@@ -84,7 +84,7 @@ const signatures = [
 ];
 
 export function catalogHelp(group?: string): string {
-  if (group?.toLowerCase()==="full") return fullInstructions;
+  if (group?.toLowerCase()==="full") return fullInstructions();
   const names=group?.toLowerCase().split(",").map(name=>name.trim());
   const selected = names ? signatures.filter(([key]) => names.includes(key)) : signatures;
   return [
@@ -271,3 +271,20 @@ export function changeValue(program:Program,componentId:string,prop:string,value
 
 
 
+
+export function patchState(program:Program,edits:readonly StateEdit[]):Program {
+  const dataModel=structuredClone(program.dataModel);
+  for(const edit of edits){
+    const list=dataModel[edit.state];
+    if(!Object.hasOwn(dataModel,edit.state)||!Array.isArray(list))throw Error("Unknown item state "+edit.state);
+    let found=false;
+    dataModel[edit.state]=list.map(item=>{
+      if(!item||typeof item!=="object"||Array.isArray(item)||item.id!==edit.itemId)return item;
+      if(found||!Object.hasOwn(item,edit.field))throw Error("Invalid item field "+edit.field);
+      found=true;
+      return {...item,[edit.field]:edit.value};
+    });
+    if(!found)throw Error("Unknown item "+edit.itemId);
+  }
+  return {source:program.source,dataModel:project({source:program.source,dataModel}).dataModel};
+}

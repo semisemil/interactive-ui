@@ -37,7 +37,7 @@ function openSurface(layout: PluginWorkspaceLayout, agentId: string, surfaceId: 
 
 type ViewerProps = {
   theme: PluginTheme; hostId: string; agentId: string; surfaceId: string;
-  retired?: boolean; reference?: boolean; workspaceLayout?: PluginWorkspaceLayout;
+  retired?: boolean; reference?: boolean; workspaceLayout?: PluginWorkspaceLayout; minimumRevision?:number;
   onModified?: (modified: boolean) => void; onTitle?: (title: string) => void;
   initialAnchor?: ViewAnchor; onMeasure?: (componentId: string,y:number) => void;
 };
@@ -46,11 +46,11 @@ function Notice({ text, colors }: { text: string; colors: PluginTheme["colors"] 
   return <Text style={{color:colors.statusDanger,fontSize:13}} accessibilityRole="alert">{text}</Text>;
 }
 
-function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, workspaceLayout, onModified, onTitle, initialAnchor, onMeasure, reconnect }:
+function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, workspaceLayout, onModified, onTitle, initialAnchor, onMeasure, reconnect,minimumRevision }:
   ViewerProps & { reconnect: () => void }) {
   const {colors} = theme;
-  const controller = useSurface(agentId,surfaceId);
-  const { surface, pending, failure } = controller;
+  const controller = useSurface(hostId,agentId,surfaceId,minimumRevision);
+  const { surface, pending, failure, ready } = controller;
   const [dirtyFields,setDirtyFields] = useState<ReadonlySet<string>>(new Set());
   const [layoutFailure,setLayoutFailure] = useState<string>();
   const lastAnchor = useRef<ViewAnchor | undefined>(initialAnchor);
@@ -90,7 +90,7 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
       <View style={{flex:1,minWidth:120,gap:2}}>
         <Text style={{...heading(colors),fontSize:18,lineHeight:25}}>{surface.title}</Text>
         <View style={row}>
-          <StatusPill colors={colors} label={surface.deleted?"Deleted":pending?"Saving":retired?"Updated":reference?"Work pane":disconnected?"Disconnected":"Live"} tone={surface.deleted||disconnected?"warn":pending?"info":retired||reference?"neutral":"good"}/>
+          <StatusPill colors={colors} label={surface.deleted?"Deleted":pending?"Saving":!ready?"Refreshing":retired?"Updated":reference?"Work pane":disconnected?"Disconnected":"Live"} tone={surface.deleted||disconnected?"warn":pending?"info":retired||reference?"neutral":"good"}/>
           <Text style={caption(colors)}>Revision {surface.revision}</Text>
         </View>
       </View>
@@ -112,7 +112,7 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
       </View>)}
     </View> : null}
     {!isReference ? <SurfaceContent surface={surface} onMeasure={onMeasure} context={{
-      colors,pending,change:controller.change,submit:controller.send,
+      colors,pending:pending||!ready||disconnected,change:controller.change,submit:controller.send,
       dirty:setDirty,anchor:anchor => { lastAnchor.current = anchor; },focusField:initialAnchor?.field,
     }}/> : null}
   </View>;
@@ -137,14 +137,14 @@ function TimelineWithWorkspace(props: PluginTimelineItemProps<TimelineData> & { 
   </View>;
   return <View style={{marginVertical:6}}>
     <SurfaceViewer theme={theme} hostId={host.id} agentId={agentId} surfaceId={item.data.surfaceId}
-      retired={item.data.retired} reference={item.data.presentation === "pane"} workspaceLayout={workspaceLayout}/>
+      minimumRevision={item.data.revision} retired={item.data.retired} reference={item.data.presentation === "pane"} workspaceLayout={workspaceLayout}/>
   </View>;
 }
 
 export function SurfaceTimeline(props: PluginTimelineItemProps<TimelineData>) {
   const agent = useAgent(props.agentId);
   if (!agent) return <SurfaceViewer theme={props.theme} hostId={props.host.id} agentId={props.agentId} surfaceId={props.item.data.surfaceId}
-    retired={props.item.data.retired} reference={props.item.data.presentation === "pane"} />;
+    minimumRevision={props.item.data.revision} retired={props.item.data.retired} reference={props.item.data.presentation === "pane"} />;
   return <TimelineWithWorkspace {...props} workspaceId={agent.workspaceId}/>;
 }
 
@@ -266,7 +266,7 @@ export function WorkList(props:PluginAgentPanelProps) {
 
 export function WorkComposerPill({agentId,workspaceId,host}:PluginComposerPillItemProps) {
   const layout=useWorkspaceLayout(workspaceId);
-  useSubscription(watchRpc,{agentId},event=>{
+  useSubscription(watchRpc,{agentId,eventsOnly:true},event=>{
     if(event.type!=="open"||!event.requestId||event.surface.deleted) return;
     const requestKey=JSON.stringify([host.id,agentId,event.requestId]);
     if(handledOpenRequests.has(requestKey)) return;

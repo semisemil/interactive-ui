@@ -1,0 +1,448 @@
+{
+  "scope": "Actual GPT-6.2-Sol low model calls, same inline task prompts, persistent prompt adds explicit persistence. Initial two trials per route plus final third confirmation after optional Metric note and explicit single-fence guidance. Cache starting state uncontrolled. Persistent trial 2 chose pane; data validation passes if correct.",
+  "rows": [
+    {
+      "name": "optimized-inline",
+      "trial": 1,
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 10.08,
+          "input": 24963,
+          "output": 206,
+          "cached": 11904,
+          "total": 25169,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 2,
+          "seconds": 7.66,
+          "input": 25310,
+          "output": 208,
+          "cached": 24960,
+          "total": 25518,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 3,
+          "seconds": 7.61,
+          "input": 25653,
+          "output": 215,
+          "cached": 25088,
+          "total": 25868,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        }
+      ],
+      "total": 76555,
+      "input": 75926,
+      "output": 629,
+      "cached": 61952,
+      "toolCalls": 0,
+      "providerCalls": 3,
+      "seconds": 25.35
+    },
+    {
+      "name": "optimized-persistent",
+      "trial": 1,
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 15.09,
+          "input": 76817,
+          "output": 317,
+          "cached": 62464,
+          "total": 77134,
+          "providerCalls": 3,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "inline"
+        },
+        {
+          "turn": 2,
+          "seconds": 7.68,
+          "input": 52641,
+          "output": 135,
+          "cached": 51968,
+          "total": 52776,
+          "providerCalls": 2,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "inline"
+        },
+        {
+          "turn": 3,
+          "seconds": 8.03,
+          "input": 53317,
+          "output": 147,
+          "cached": 52480,
+          "total": 53464,
+          "providerCalls": 2,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "inline"
+        }
+      ],
+      "total": 183374,
+      "input": 182775,
+      "output": 599,
+      "cached": 166912,
+      "toolCalls": 3,
+      "providerCalls": 7,
+      "seconds": 30.799999999999997
+    },
+    {
+      "name": "optimized-persistent",
+      "trial": 2,
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 15.17,
+          "input": 76853,
+          "output": 335,
+          "cached": 75520,
+          "total": 77188,
+          "providerCalls": 3,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "pane"
+        },
+        {
+          "turn": 2,
+          "seconds": 7.51,
+          "input": 52693,
+          "output": 136,
+          "cached": 51968,
+          "total": 52829,
+          "providerCalls": 2,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "pane"
+        },
+        {
+          "turn": 3,
+          "seconds": 8.2,
+          "input": 53372,
+          "output": 146,
+          "cached": 52480,
+          "total": 53518,
+          "providerCalls": 2,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "pane"
+        }
+      ],
+      "total": 183535,
+      "input": 182918,
+      "output": 617,
+      "cached": 179968,
+      "toolCalls": 3,
+      "providerCalls": 7,
+      "seconds": 30.88
+    },
+    {
+      "name": "optimized-inline",
+      "trial": 2,
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 8.58,
+          "input": 24963,
+          "output": 203,
+          "cached": 23680,
+          "total": 25166,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 2,
+          "seconds": 7.46,
+          "input": 25308,
+          "output": 205,
+          "cached": 24960,
+          "total": 25513,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 3,
+          "seconds": 7.94,
+          "input": 25646,
+          "output": 212,
+          "cached": 25088,
+          "total": 25858,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        }
+      ],
+      "total": 76537,
+      "input": 75917,
+      "output": 620,
+      "cached": 73728,
+      "toolCalls": 0,
+      "providerCalls": 3,
+      "seconds": 23.98
+    },
+    {
+      "name": "optimized-inline",
+      "trial": 3,
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 8.3,
+          "input": 23860,
+          "output": 183,
+          "cached": 11904,
+          "total": 24043,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 2,
+          "seconds": 7.08,
+          "input": 28449,
+          "output": 186,
+          "cached": 23680,
+          "total": 28635,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 3,
+          "seconds": 7.15,
+          "input": 28771,
+          "output": 189,
+          "cached": 28160,
+          "total": 28960,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        }
+      ],
+      "total": 81638,
+      "input": 81080,
+      "output": 558,
+      "cached": 63744,
+      "toolCalls": 0,
+      "providerCalls": 3,
+      "seconds": 22.53
+    },
+    {
+      "name": "optimized-persistent",
+      "trial": 3,
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 24.89,
+          "input": 129619,
+          "output": 622,
+          "cached": 114176,
+          "total": 130241,
+          "providerCalls": 5,
+          "toolCalls": 2,
+          "approvals": 2,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "inline"
+        },
+        {
+          "turn": 2,
+          "seconds": 8,
+          "input": 53803,
+          "output": 142,
+          "cached": 52992,
+          "total": 53945,
+          "providerCalls": 2,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "inline"
+        },
+        {
+          "turn": 3,
+          "seconds": 9.6,
+          "input": 54493,
+          "output": 145,
+          "cached": 53760,
+          "total": 54638,
+          "providerCalls": 2,
+          "toolCalls": 1,
+          "approvals": 1,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          },
+          "presentation": "inline"
+        }
+      ],
+      "total": 238824,
+      "input": 237915,
+      "output": 909,
+      "cached": 220928,
+      "toolCalls": 4,
+      "providerCalls": 9,
+      "seconds": 42.49
+    }
+  ],
+  "averages": [
+    {
+      "name": "optimized-inline",
+      "passed": 3,
+      "trials": 3,
+      "total": 78243.33333333333,
+      "input": 77641,
+      "output": 602.3333333333334,
+      "cached": 66474.66666666667,
+      "toolCalls": 0,
+      "providerCalls": 3,
+      "seconds": 23.953333333333333
+    },
+    {
+      "name": "optimized-persistent",
+      "passed": 3,
+      "trials": 3,
+      "total": 201911,
+      "input": 201202.66666666666,
+      "output": 708.3333333333334,
+      "cached": 189269.33333333334,
+      "toolCalls": 3.3333333333333335,
+      "providerCalls": 7.666666666666667,
+      "seconds": 34.72333333333333
+    }
+  ]
+}

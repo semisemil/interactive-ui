@@ -1,0 +1,74 @@
+{
+  "schema_version": 2,
+  "identity": {
+    "id": "PL-0002",
+    "aliases": [],
+    "type": "feature",
+    "mode": "simple",
+    "title": "카탈로그 조회 호출 최소화",
+    "risk": "medium"
+  },
+  "origin": {
+    "kind": "request",
+    "summary": "실제 초기 생성에서 Interactive UI는 catalog와 render 2회 툴 호출, A2UI는 1회",
+    "refs": []
+  },
+  "state": {
+    "status": "resolved",
+    "current_summary": "공통 문법을 간결하게 agent.open.before에 제공하고 전체 상세 카탈로그는 요청 시에만 조회. 영속 생성 3개 세션 모두 catalog 호출 0회; 초기 생성 중 인자 누락 1회 재시도 포함."
+  },
+  "objective": {
+    "summary": "자주 사용하는 컴포넌트 문법을 간결하게 제공해 반복 카탈로그 조회를 줄인다.",
+    "constraints": [
+      "기본 시스템 프롬프트 토큰 증가와 호출 절감 비용을 함께 측정",
+      "기존 전체 카탈로그 접근 유지"
+    ]
+  },
+  "criteria": [
+    {
+      "id": "C1",
+      "text": "대표 생성 과제에서 별도 카탈로그 호출을 줄이거나 제거한다.",
+      "evidence_refs": [
+        "E1"
+      ]
+    },
+    {
+      "id": "C2",
+      "text": "실제 모델 호출, 캐시 및 출력 토큰과 생성 성공률을 비교해 총 비용 개선을 검증한다.",
+      "evidence_refs": [
+        "E2"
+      ]
+    }
+  ],
+  "relations": [],
+  "context": [],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "benchmark",
+      "location": "benchmark/results/paseo-plugin-comparison-20261208/model-optimized.json",
+      "observation": "3회 영속 생성 모두 별도 카탈로그 호출 없음. 첫 두 번 생성 1 UI 툴, 세 번째는 surfaceId 누락으로 2회. 최종 데이터 검증 3/3.",
+      "observed_at": "2026-12-08T10:40:11.392Z"
+    },
+    {
+      "id": "E2",
+      "kind": "benchmark",
+      "location": "benchmark/results/paseo-plugin-comparison-20261208/model-optimized.json",
+      "observation": "기존 영속 작업물 모델 평균 262477 total/817 output/251200 cached vs 개선 201911 total/708 output/189269 cached, 3/3 성공. 10→7.67 model calls; 캐시 초기 상태 미통제, 새 영속 사용자 요청은 저장 명시.",
+      "observed_at": "2026-12-08T10:40:11.392Z"
+    }
+  ],
+  "events": [
+    {
+      "id": "T1",
+      "kind": "transition",
+      "at": "2026-12-08T10:40:11.392Z",
+      "from": "open",
+      "to": "resolved",
+      "summary": "공통 문법을 간결하게 agent.open.before에 제공하고 전체 상세 카탈로그는 요청 시에만 조회. 영속 생성 3개 세션 모두 catalog 호출 0회; 초기 생성 중 인자 누락 1회 재시도 포함."
+    }
+  ],
+  "created_at": "2026-12-08T10:15:32.325Z",
+  "updated_at": "2026-12-08T10:40:11.392Z"
+}

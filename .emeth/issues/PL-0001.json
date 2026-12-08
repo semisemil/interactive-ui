@@ -1,0 +1,74 @@
+{
+  "schema_version": 2,
+  "identity": {
+    "id": "PL-0001",
+    "aliases": [],
+    "type": "feature",
+    "mode": "simple",
+    "title": "일회성 인라인 UI의 모델 호출 제거",
+    "risk": "medium"
+  },
+  "origin": {
+    "kind": "request",
+    "summary": "실제 Paseo 3개 플러그인 비교에서 Interactive UI 10회 모델 호출, GenUI 3회: 인라인 응답 최적화",
+    "refs": []
+  },
+  "state": {
+    "status": "resolved",
+    "current_summary": "완성된 openui-lang fence를 직접 타임라인 UI로 렌더링. 임시 RPC 및 로컬 상호작용으로 모델 도구 왕복 없이 동작하며 영속 작업물과 분리. 3/3 세션 결과 검증, 평균 78,243 tokens/3 모델 호출/0 UI 툴 호출; 기존 262,477/10/6."
+  },
+  "objective": {
+    "summary": "일회성 UI를 모델 응답에서 직접 OpenUI Lang으로 렌더링해 별도 카탈로그/렌더링 왕복을 줄인다.",
+    "constraints": [
+      "기존 영속 작업 Pane 및 수정 계약 유지",
+      "일회성 UI와 지속 작업물 구분"
+    ]
+  },
+  "criteria": [
+    {
+      "id": "C1",
+      "text": "실제 Paseo에서 일회성 UI가 모델 응답에서 정상 렌더링된다.",
+      "evidence_refs": [
+        "E1"
+      ]
+    },
+    {
+      "id": "C2",
+      "text": "동일 작업의 성공률을 유지하면서 전체 모델 호출 및 토큰을 기존 구현과 비교한다.",
+      "evidence_refs": [
+        "E2"
+      ]
+    }
+  ],
+  "relations": [],
+  "context": [],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "browser",
+      "location": "benchmark/results/paseo-plugin-comparison-20261208/ui-proof.json",
+      "observation": "실제 Paseo Chrome에서 인라인 3개 실험 세션의 최신 체크박스가 표시됨. 추가 클릭으로 3/4 완료 확인. 직접 응답은 저장 Surface가 아님.",
+      "observed_at": "2026-12-08T10:40:10.914Z"
+    },
+    {
+      "id": "E2",
+      "kind": "benchmark",
+      "location": "benchmark/results/paseo-plugin-comparison-20261208/model-optimized.json",
+      "observation": "동일 3턴 인라인 과제의 3개 세션 모두 최종 엔진에서 사실 검증 및 브라우저 표시 성공. 이전 방식 2/2 성공 대비 모델 호출 10→3, UI 툴 6→0, 전체 토큰 평균 262477→78243. 초기 2회 중 Metric note 누락은 선택 필드화 후 재검증; 최종 프롬프트 확인 1회 포함. 캐시 초기 상태 미통제.",
+      "observed_at": "2026-12-08T10:40:10.914Z"
+    }
+  ],
+  "events": [
+    {
+      "id": "T1",
+      "kind": "transition",
+      "at": "2026-12-08T10:40:10.915Z",
+      "from": "open",
+      "to": "resolved",
+      "summary": "완성된 openui-lang fence를 직접 타임라인 UI로 렌더링. 임시 RPC 및 로컬 상호작용으로 모델 도구 왕복 없이 동작하며 영속 작업물과 분리. 3/3 세션 결과 검증, 평균 78,243 tokens/3 모델 호출/0 UI 툴 호출; 기존 262,477/10/6."
+    }
+  ],
+  "created_at": "2026-12-08T10:15:31.884Z",
+  "updated_at": "2026-12-08T10:40:10.915Z"
+}

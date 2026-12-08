@@ -349,7 +349,7 @@ test("chart and comparison projection preserve data; oversized persisted surface
 
 test("all gallery programs parse and project through the production OpenUI engine", async () => {
   const { gallery } = await import("../shared/gallery");
-  const { applyProgram, project, catalogHelp } = await import("../server/engine");
+  const { applyProgram, project, catalogHelp } = await import("../shared/engine");
   const rendered = new Set<string>();
   for(const example of gallery) {
     const {components} = project(applyProgram(undefined,example.source));
@@ -392,7 +392,7 @@ test("Kanban and Schedule preserve edits, reject invalid items, and restore afte
 });
 
 test("Pele renders directed graphs including cycles and returns SVG node identifiers",async()=>{
-  const {applyProgram}=await import("../server/engine");
+  const {applyProgram}=await import("../shared/engine");
   const {renderDiagram}=await import("../server/diagram-renderer");
   const nodes=[{id:"a",text:"Start"},{id:"b",text:"Review"},{id:"c",text:"Done"}];
   const edges=[{from:"a",to:"b"},{from:"b",to:"a"},{from:"b",to:"c"}];
@@ -437,7 +437,7 @@ test("scoped reads return current requested state and omit unrelated declaration
   assert.ok(full&&partial);
   assert.equal(full.revision,changed.revision);
   assert.ok(full.source.includes("$tasks ="));
-  const {applyProgram}=await import("../server/engine");
+  const {applyProgram}=await import("../shared/engine");
   assert.deepEqual(applyProgram(undefined,full.source).dataModel.$tasks,[{id:"t1",text:"Research",done:true},{id:"t2",text:"Draft",done:false}]);
   assert.ok(!Object.hasOwn(full,"agentId"));
   assert.equal(partial.revision,changed.revision);
@@ -455,4 +455,40 @@ test("table and board distribute spare width without shrinking minimum columns",
   assert.deepEqual(spreadWidths([100,120,100],800),[260,280,260]);
   assert.deepEqual(spreadWidths([176,176,176],300,12),[176,176,176]);
   assert.equal(spreadWidths([176,176,176],799,12).reduce((sum,width)=>sum+width,24),799);
+});
+
+test("targeted state edits preserve unchanged values, reject stale revisions and recover without a read",async t=>{
+  const {repo}=await fixture(t);
+  const initial=success(await repo.mutate(agentId,create(todoSource)));
+  const user=success(await repo.edit(edit(initial.revision,"user-check",{itemId:"t1",field:"done",value:true})));
+  const intent={operation:"update" as const,operationId:"targeted",surfaceId,expectedRevision:initial.revision,stateEdits:[{state:"$tasks",itemId:"t2",field:"text" as const,value:"Draft accessibility"}]};
+  const stale=await repo.mutate(agentId,intent);
+  assert.equal(stale.ok,false);
+  assert.equal(stale.snapshot?.revision,user.revision);
+  const result=success(await repo.mutate(agentId,{...intent,expectedRevision:stale.snapshot!.revision}));
+  assert.deepEqual(component(result,"todo").props.items,[{id:"t1",text:"Research",done:true},{id:"t2",text:"Draft accessibility",done:false}]);
+  assert.deepEqual(component(result,"plan").props,component(user,"plan").props);
+  const invalid=await repo.mutate(agentId,{...intent,operationId:"bad-targeted",expectedRevision:result.revision,stateEdits:[{state:"$tasks",itemId:"t1",field:"done",value:false},{state:"$tasks",itemId:"missing",field:"text",value:"Bad"}]});
+  assert.equal(invalid.ok,false);
+  assert.deepEqual(success(await repo.get(agentId,surfaceId)),result);
+});
+
+test("inline OpenUI fence only claims a complete top-level program and preserves prose",async()=>{
+  const {inlineMessage}=await import("../shared/inline");
+  const {applyProgram,project}=await import("../shared/engine");
+  const fence="```openui-lang\n"+todoSource+"\n```";
+  assert.equal(inlineMessage(fence.slice(0,-3)),undefined);
+  assert.equal(inlineMessage("````markdown\n"+fence+"\n````"),undefined);
+  assert.equal(inlineMessage("plain response"),undefined);
+  const item=inlineMessage("Before\n"+fence+"\nAfter");
+  assert.ok(item);
+  assert.equal(item.before,"Before");assert.equal(item.after,"After");
+  assert.equal(project(applyProgram(undefined,item.source)).components.find(c=>c.id==="todo")?.type,"Todo");
+});
+
+test("optional Metric note renders direct inline programs with concise signatures",async()=>{
+  const {applyProgram,project}=await import("../shared/engine");
+  const value=project(applyProgram(undefined,'root = Metric("Release date","2026-12-18")')).components[0];
+  assert.equal(value.props.value,"2026-12-18");
+  assert.equal(value.props.note,"");
 });

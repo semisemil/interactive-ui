@@ -18,10 +18,12 @@ export const surfaceSchema = z.object({
 });
 export const summarySchema = surfaceSchema.pick({agentId:true,surfaceId:true,title:true,revision:true,presentation:true,deleted:true,updatedAt:true});
 export const surfaceKey = z.object({agentId:agentIdSchema,surfaceId:surfaceIdSchema});
+export const stateEditSchema=z.object({state:z.string().regex(/^\$[A-Za-z_][A-Za-z0-9_]*$/),itemId:z.string().min(1).max(128),field:z.enum(["text","done","date","status"]),value:jsonValue});
+export type StateEdit=z.infer<typeof stateEditSchema>;
 export const renderInput = z.object({
   operation: z.enum(["create","update","delete"]),surfaceId:surfaceIdSchema,
   operationId:z.string().min(1).max(128), expectedRevision:z.number().int().positive().optional(),
-  title:z.string().min(1).max(160).optional(), presentation:z.enum(["inline","pane"]).optional(),source:z.string().max(61440).optional(),
+  title:z.string().min(1).max(160).optional(), presentation:z.enum(["inline","pane"]).optional(),source:z.string().max(61440).optional(),stateEdits:z.array(stateEditSchema).min(1).max(32).optional(),
 });
 export const editInput = surfaceKey.extend({
   operationId:z.string().min(1).max(128),expectedRevision:z.number().int().positive(),
@@ -39,7 +41,7 @@ export const submitRpc=defineRpc({name:"surface.submit",input:submitInput,output
 export const presetIdSchema=z.enum(["Todo","Plan","Kanban","Schedule"]);
 export type PresetId=z.infer<typeof presetIdSchema>;
 export const createPresetRpc=defineRpc({name:"surface.create-preset",input:z.object({agentId:agentIdSchema,presetId:presetIdSchema,title:z.string().min(1).max(160),operationId:z.string().min(1).max(128)}),output:resultSchema});
-export const watchRpc=defineSubscription({name:"surface.watch",input:z.object({agentId:agentIdSchema,surfaceId:surfaceIdSchema.optional()}),event:z.object({type:z.enum(["snapshot","changed","open"]),surface:surfaceSchema,requestId:z.string().optional()})});
+export const watchRpc=defineSubscription({name:"surface.watch",input:z.object({agentId:agentIdSchema,surfaceId:surfaceIdSchema.optional(),eventsOnly:z.boolean().optional()}),event:z.object({type:z.enum(["snapshot","changed","open"]),surface:surfaceSchema,requestId:z.string().optional()})});
 export const timelineSchema=z.object({surfaceId:surfaceIdSchema,title:z.string(),revision:z.number().int(),presentation:z.enum(["inline","pane"]),retired:z.boolean().optional()});
 export type SurfaceView=z.infer<typeof surfaceSchema>;
 export type SurfaceSummary=z.infer<typeof summarySchema>;

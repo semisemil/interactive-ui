@@ -11,7 +11,7 @@ registerHooks({resolve(specifier,context,next){
   }
 }});
 const {SurfaceRepository}=await import("../plugin/server/repository.ts");
-const {applyProgram}=await import("../plugin/server/engine.ts");
+const {applyProgram}=await import("../plugin/shared/engine.ts");
 const {isDeepStrictEqual}=await import("node:util");
 let nextCall=0;
 const key=process.env.GEMINI_API_KEY,model=process.env.BENCHMARK_MODEL||"gemini-3.5-flash-lite";

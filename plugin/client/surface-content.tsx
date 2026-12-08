@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { operationId, record } from "./surface-controller";
 import type { EditInput, Json, SurfaceView } from "../shared/surface";
@@ -317,9 +317,11 @@ export function SurfaceContent({ surface, context, onMeasure }: { surface: Surfa
   const rootRef = useRef<View>(null);
   const componentRefs = useRef(new Map<string, View>());
   const rootOffset = useRef(0);
-  const components = new Map(surface.components.map(component => [component.id,component]));
-  const childIds = new Set(surface.components.flatMap(component => component.children ?? []));
-  const roots = surface.components.filter(component => !childIds.has(component.id));
+  const {components,roots}=useMemo(()=>{
+    const components=new Map(surface.components.map(component=>[component.id,component]));
+    const childIds=new Set(surface.components.flatMap(component=>component.children??[]));
+    return {components,roots:surface.components.filter(component=>!childIds.has(component.id))};
+  },[surface.components]);
   function render(component: Component, visited: ReadonlySet<string>, contained=false, stretch=false): ReactNode {
     if (visited.has(component.id)) return null;
     const next = new Set(visited); next.add(component.id);
@@ -353,19 +355,18 @@ export function SurfaceContent({ surface, context, onMeasure }: { surface: Surfa
       </View>; break;
       default: content = <Caption colors={colors}>Unsupported view: {component.type}</Caption>;
     }
-    return <View key={component.id} collapsable={false} ref={node => { if (node) componentRefs.current.set(component.id,node); else componentRefs.current.delete(component.id); }}
-      onLayout={event => {
-        if (!onMeasure) return;
+    return <View key={component.id} collapsable={onMeasure?false:undefined} ref={onMeasure?node => { if (node) componentRefs.current.set(component.id,node); else componentRefs.current.delete(component.id); }:undefined}
+      onLayout={onMeasure?event => {
         const root = rootRef.current, node = componentRefs.current.get(component.id);
         const fallback = rootOffset.current + event.nativeEvent.layout.y;
         if (root && node) node.measureLayout(root,(_x,y) => onMeasure(component.id,rootOffset.current+y),() => onMeasure(component.id,fallback));
         else onMeasure(component.id,fallback);
-      }}
+      }:undefined}
       style={[contained||["Column","Row","Text","Badge","Callout"].includes(component.type)?undefined:card(colors),stretch?{flex:1}:undefined]}>
       {content}
     </View>;
   }
-  return <View ref={rootRef} collapsable={false} onLayout={event => { rootOffset.current=event.nativeEvent.layout.y; }} style={column}>{roots.map(component => render(component,new Set()))}</View>;
+  return <View ref={onMeasure?rootRef:undefined} collapsable={onMeasure?false:undefined} onLayout={onMeasure?event => { rootOffset.current=event.nativeEvent.layout.y; }:undefined} style={column}>{roots.map(component => render(component,new Set()))}</View>;
 }
 
 

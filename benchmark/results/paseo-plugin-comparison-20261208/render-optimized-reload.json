@@ -1,0 +1,181 @@
+{
+  "scope": "Same browser profile reload, original defaults, six batches per plugin",
+  "rows": [
+    {
+      "name": "genui",
+      "n": 6,
+      "domMs": {
+        "median": 1233.2499999403954,
+        "p95": 1643.6000000238419,
+        "min": 1127.2999999523163,
+        "max": 1643.6000000238419
+      },
+      "paintOpportunityMs": {
+        "median": 1271.8499999642372,
+        "p95": 1666.1000000238419,
+        "min": 1156.7999999523163,
+        "max": 1666.1000000238419
+      }
+    },
+    {
+      "name": "a2ui",
+      "n": 6,
+      "domMs": {
+        "median": 1198.6499999761581,
+        "p95": 1270,
+        "min": 1000,
+        "max": 1270
+      },
+      "paintOpportunityMs": {
+        "median": 1228.0999999642372,
+        "p95": 1311.8999999761581,
+        "min": 1027.8999999761581,
+        "max": 1311.8999999761581
+      }
+    },
+    {
+      "name": "interactive-ui",
+      "n": 6,
+      "domMs": {
+        "median": 1203.5499999523163,
+        "p95": 1277.6000000238419,
+        "min": 1137.3999999761581,
+        "max": 1277.6000000238419
+      },
+      "paintOpportunityMs": {
+        "median": 1213.5999999642372,
+        "p95": 1289.7000000476837,
+        "min": 1145.5,
+        "max": 1289.7000000476837
+      }
+    }
+  ],
+  "raw": [
+    {
+      "name": "genui",
+      "trial": 1,
+      "repeat": 1,
+      "domMs": 1160.3999999761581,
+      "paintOpportunityMs": 1212
+    },
+    {
+      "name": "a2ui",
+      "trial": 1,
+      "repeat": 1,
+      "domMs": 1000,
+      "paintOpportunityMs": 1027.8999999761581
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 1,
+      "repeat": 1,
+      "domMs": 1137.3999999761581,
+      "paintOpportunityMs": 1145.5
+    },
+    {
+      "name": "genui",
+      "trial": 2,
+      "repeat": 1,
+      "domMs": 1127.2999999523163,
+      "paintOpportunityMs": 1156.7999999523163
+    },
+    {
+      "name": "a2ui",
+      "trial": 2,
+      "repeat": 1,
+      "domMs": 1190.1999999284744,
+      "paintOpportunityMs": 1210.3999999761581
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 2,
+      "repeat": 1,
+      "domMs": 1163.1000000238419,
+      "paintOpportunityMs": 1175.2000000476837
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 2,
+      "repeat": 2,
+      "domMs": 1187.8999999761581,
+      "paintOpportunityMs": 1198.1000000238419
+    },
+    {
+      "name": "a2ui",
+      "trial": 2,
+      "repeat": 2,
+      "domMs": 1111.6999999284744,
+      "paintOpportunityMs": 1142.8999999761581
+    },
+    {
+      "name": "genui",
+      "trial": 2,
+      "repeat": 2,
+      "domMs": 1200.8999999761581,
+      "paintOpportunityMs": 1247
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 1,
+      "repeat": 2,
+      "domMs": 1219.1999999284744,
+      "paintOpportunityMs": 1229.0999999046326
+    },
+    {
+      "name": "a2ui",
+      "trial": 1,
+      "repeat": 2,
+      "domMs": 1270,
+      "paintOpportunityMs": 1311.8999999761581
+    },
+    {
+      "name": "genui",
+      "trial": 1,
+      "repeat": 2,
+      "domMs": 1265.5999999046326,
+      "paintOpportunityMs": 1305.6999999284744
+    },
+    {
+      "name": "genui",
+      "trial": 1,
+      "repeat": 3,
+      "domMs": 1266.1000000238419,
+      "paintOpportunityMs": 1296.6999999284744
+    },
+    {
+      "name": "a2ui",
+      "trial": 1,
+      "repeat": 3,
+      "domMs": 1207.1000000238419,
+      "paintOpportunityMs": 1245.7999999523163
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 1,
+      "repeat": 3,
+      "domMs": 1277.6000000238419,
+      "paintOpportunityMs": 1289.7000000476837
+    },
+    {
+      "name": "genui",
+      "trial": 2,
+      "repeat": 3,
+      "domMs": 1643.6000000238419,
+      "paintOpportunityMs": 1666.1000000238419
+    },
+    {
+      "name": "a2ui",
+      "trial": 2,
+      "repeat": 3,
+      "domMs": 1250.8999999761581,
+      "paintOpportunityMs": 1286
+    },
+    {
+      "name": "interactive-ui",
+      "trial": 2,
+      "repeat": 3,
+      "domMs": 1245.2000000476837,
+      "paintOpportunityMs": 1252
+    }
+  ]
+}

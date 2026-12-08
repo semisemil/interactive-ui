@@ -1,0 +1,82 @@
+{
+  "schema_version": 2,
+  "identity": {
+    "id": "PL-0003",
+    "aliases": [],
+    "type": "feature",
+    "mode": "simple",
+    "title": "지속 작업물 수정의 조회 및 패치 왕복 최소화",
+    "risk": "medium"
+  },
+  "origin": {
+    "kind": "request",
+    "summary": "실제 3턴 벤치마크에서 Interactive UI는 매 수정마다 read와 render를 호출",
+    "refs": []
+  },
+  "state": {
+    "status": "resolved",
+    "current_summary": "stateEdits로 기존 항목 ID와 필드를 직접 수정하며 변경된 독립 선언을 한 번에 전달. expectedRevision은 유지하고 stale 충돌 응답의 snapshot으로 재시도. 6회 수정 모두 read 없이 render 1회."
+  },
+  "objective": {
+    "summary": "현재 상태가 확실할 때 직접 변경하고 불확실하면 필요한 내용을 한 번에 조회하며 충돌 시 안전하게 복구한다.",
+    "constraints": [
+      "expectedRevision 및 사용자 변경 보존",
+      "상태가 불확실할 때 무조건 blind patch 금지",
+      "조회 응답 크기가 아닌 작업 전체 호출 및 토큰을 최적화"
+    ]
+  },
+  "criteria": [
+    {
+      "id": "C1",
+      "text": "동일 수정 과제에서 추가 조회/모델 호출을 줄인다.",
+      "evidence_refs": [
+        "E1"
+      ]
+    },
+    {
+      "id": "C2",
+      "text": "사용자 동시 편집과 revision 충돌 복구 시 데이터 보존을 검증한다.",
+      "evidence_refs": [
+        "E2"
+      ]
+    },
+    {
+      "id": "C3",
+      "text": "실제 모델 호출과 캐시 포함 토큰을 비교한다.",
+      "evidence_refs": [
+        "E1"
+      ]
+    }
+  ],
+  "relations": [],
+  "context": [],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "benchmark",
+      "location": "benchmark/results/paseo-plugin-comparison-20261208/model-optimized.json",
+      "observation": "3개 영속 세션의 수정 6회에서 UI 툴 1회씩, read/list/catalog 없음. 원래 수정당 2 UI 툴 대비 감소. 모두 사실 검증 성공.",
+      "observed_at": "2026-12-08T10:40:11.863Z"
+    },
+    {
+      "id": "E2",
+      "kind": "test",
+      "location": "benchmark/results/paseo-plugin-comparison-20261208/tests-optimized.xml",
+      "observation": "targeted state edits 테스트: concurrent user checkbox edit 보존, stale revision 거부 및 반환 snapshot revision으로 안전한 수정, 누락 항목을 포함한 복합 변경 원자적 거부. 전체 17개 테스트 통과.",
+      "observed_at": "2026-12-08T10:40:11.863Z"
+    }
+  ],
+  "events": [
+    {
+      "id": "T1",
+      "kind": "transition",
+      "at": "2026-12-08T10:40:11.864Z",
+      "from": "open",
+      "to": "resolved",
+      "summary": "stateEdits로 기존 항목 ID와 필드를 직접 수정하며 변경된 독립 선언을 한 번에 전달. expectedRevision은 유지하고 stale 충돌 응답의 snapshot으로 재시도. 6회 수정 모두 read 없이 render 1회."
+    }
+  ],
+  "created_at": "2026-12-08T10:15:32.779Z",
+  "updated_at": "2026-12-08T10:40:11.864Z"
+}

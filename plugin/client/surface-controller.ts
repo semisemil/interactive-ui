@@ -1,4 +1,4 @@
-﻿import { useRpc, useSubscription } from "@getpaseo/plugin/client";
+import { useRpc, useSubscription } from "@getpaseo/plugin/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { editRpc, getRpc, submitRpc, watchRpc, type EditInput, type Json, type SurfaceView } from "../shared/surface";
 
@@ -22,14 +22,22 @@ function readField(surface: SurfaceView, edit: Edit): Json | undefined {
   return item && edit.field ? item[edit.field] : undefined;
 }
 
-export function useSurface(agentId: string, surfaceId: string) {
+const recentSurfaces=new Map<string,SurfaceView>();
+function remember(key:string,value:SurfaceView){
+  recentSurfaces.delete(key);recentSurfaces.set(key,value);
+  if(recentSurfaces.size>48){const oldest=recentSurfaces.keys().next().value;if(oldest)recentSurfaces.delete(oldest);}
+}
+export function useSurface(hostId:string,agentId:string,surfaceId:string,minimumRevision=0) {
+  const key=JSON.stringify([hostId,agentId,surfaceId]);
+  const [initial]=useState(()=>{const cached=recentSurfaces.get(key);return cached&&cached.revision>=minimumRevision?cached:undefined;});
   const get = useRpc(getRpc);
   const edit = useRpc(editRpc);
   const submit = useRpc(submitRpc);
-  const [surface, setSurface] = useState<SurfaceView>();
+  const [surface, setSurface] = useState<SurfaceView|undefined>(initial);
+  const [ready,setReady]=useState(false);
   const [failure, setFailure] = useState<string>();
   const [pending, setPending] = useState(false);
-  const current = useRef<SurfaceView | undefined>(undefined);
+  const current = useRef<SurfaceView|undefined>(initial);
   const busy = useRef(false);
   const mounted = useRef(true);
 
@@ -41,10 +49,13 @@ export function useSurface(agentId: string, surfaceId: string) {
   const accept = useCallback((value?: SurfaceView) => {
     if (!mounted.current || !value || value.agentId !== agentId || value.surfaceId !== surfaceId) return;
     if (!current.current || value.revision >= current.current.revision) {
+      setReady(true);
+      if(current.current?.revision===value.revision)return;
       current.current = value;
+      remember(key,value);
       setSurface(value);
     }
-  }, [agentId, surfaceId]);
+  }, [agentId,surfaceId,key]);
 
   const refresh = useCallback(async () => {
     try {
@@ -54,14 +65,14 @@ export function useSurface(agentId: string, surfaceId: string) {
     } catch (error) { if (mounted.current) setFailure(errorText(error)); }
   }, [get, agentId, surfaceId, accept]);
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  // The watch subscription supplies the authoritative initial snapshot; no duplicate get.
 
   const subscription = useSubscription(watchRpc, { agentId, surfaceId }, event => {
     accept(event.surface);
   });
 
   async function change(input: Edit): Promise<boolean> {
-    if (!current.current || busy.current) return false;
+    if (!ready || !current.current || busy.current) return false;
     const base = current.current;
     const id = operationId();
     busy.current = true; setPending(true); setFailure(undefined);
@@ -85,7 +96,7 @@ export function useSurface(agentId: string, surfaceId: string) {
   }
 
   async function send(componentId: string): Promise<boolean> {
-    if (!current.current || busy.current) return false;
+    if (!ready || !current.current || busy.current) return false;
     const id = operationId();
     busy.current = true; setPending(true); setFailure(undefined);
     try {
@@ -97,6 +108,6 @@ export function useSurface(agentId: string, surfaceId: string) {
     finally { busy.current = false; if (mounted.current) setPending(false); }
   }
 
-  return { surface, failure, pending, subscription, refresh, change, send };
+  return { surface, failure, pending, ready, subscription, refresh, change, send };
 }
 

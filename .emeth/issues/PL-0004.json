@@ -1,0 +1,83 @@
+{
+  "schema_version": 2,
+  "identity": {
+    "id": "PL-0004",
+    "aliases": [],
+    "type": "feature",
+    "mode": "simple",
+    "title": "Paseo 대시보드 렌더링 및 화면 준비 시간 개선",
+    "risk": "medium"
+  },
+  "origin": {
+    "kind": "request",
+    "summary": "실제 탭 전환 벤치마크에서 Interactive UI DOM 중앙값 101.8ms, A2UI 80.1ms",
+    "refs": []
+  },
+  "state": {
+    "status": "resolved",
+    "current_summary": "초기 get/watch 중복 제거, 단일 surface snapshot, composer의 open-only 구독, revision 확인 전 편집 비활성인 메모리 캐시, 불필요한 onLayout/ref 제거. 기존 101.8ms→84.35ms warm DOM 중앙값, P95 회귀 가능성은 별도 제한. 동일 14개 탭·원본 대시보드 비교."
+  },
+  "objective": {
+    "summary": "클라이언트 렌더링과 데이터 조회의 중복 작업을 줄이고 화면 준비 시간을 개선한다.",
+    "constraints": [
+      "실제 UI 동작과 작업물 상태 보존",
+      "동일 대시보드와 브라우저 측정 조건 유지",
+      "Paseo 호스트 전환 시간과 순수 렌더 연산 구분"
+    ]
+  },
+  "criteria": [
+    {
+      "id": "C1",
+      "text": "중복 렌더링 또는 데이터 조회를 제거하고 회귀 테스트를 통과한다.",
+      "evidence_refs": [
+        "E1"
+      ]
+    },
+    {
+      "id": "C2",
+      "text": "실제 Paseo 동일 조건에서 화면 준비 시간 개선을 측정하고 전후 결과를 보존한다.",
+      "evidence_refs": [
+        "E2",
+        "E3"
+      ]
+    }
+  ],
+  "relations": [],
+  "context": [],
+  "artifacts": [],
+  "evidence": [
+    {
+      "id": "E1",
+      "kind": "test",
+      "location": "benchmark/results/paseo-plugin-comparison-20261208/tests-optimized.xml",
+      "observation": "17개 회귀 테스트 및 타입 검사 통과. 구독 전용 조회, host/agent/surface 키 캐시, 편집 준비 상태, 이벤트 전용 composer 및 측정 필요시만 layout 등록으로 중복 제거.",
+      "observed_at": "2026-12-08T10:40:12.339Z"
+    },
+    {
+      "id": "E2",
+      "kind": "benchmark",
+      "location": "benchmark/results/paseo-plugin-comparison-20261208/render-optimized-warm.json",
+      "observation": "원본 16회/플러그인 DOM 중앙값 101.8ms → 개선 32회/플러그인 84.35ms(17.1%). A2UI 81.5ms, GenUI 91.7ms. P95 131.8→169.5ms; 모든 대조 플러그인도 P95 증가, tail 개선은 증명되지 않음. 호스트 포함 warm 표시 벤치마크.",
+      "observed_at": "2026-12-08T10:40:12.339Z"
+    },
+    {
+      "id": "E3",
+      "kind": "benchmark",
+      "location": "benchmark/results/paseo-plugin-comparison-20261208/render-optimized-reload.json",
+      "observation": "동일 6회 reload/플러그인에서 Interactive UI 화면 표시 기회 중앙값 1208.15→1213.6ms, 앱 재초기화 속도는 사실상 동일. 실제 GPU paint 미측정.",
+      "observed_at": "2026-12-08T10:40:12.339Z"
+    }
+  ],
+  "events": [
+    {
+      "id": "T1",
+      "kind": "transition",
+      "at": "2026-12-08T10:40:12.340Z",
+      "from": "open",
+      "to": "resolved",
+      "summary": "초기 get/watch 중복 제거, 단일 surface snapshot, composer의 open-only 구독, revision 확인 전 편집 비활성인 메모리 캐시, 불필요한 onLayout/ref 제거. 기존 101.8ms→84.35ms warm DOM 중앙값, P95 회귀 가능성은 별도 제한. 동일 14개 탭·원본 대시보드 비교."
+    }
+  ],
+  "created_at": "2026-12-08T10:23:24.242Z",
+  "updated_at": "2026-12-08T10:40:12.340Z"
+}

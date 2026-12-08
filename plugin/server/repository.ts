@@ -7,7 +7,7 @@ import {
   type Json, type Result, type RenderInput, type EditInput, type SubmitInput,
   type SurfaceView, type SurfaceSummary, type SurfaceEvent, type PresetId,
 } from "../shared/surface";
-import { applyProgram, boundValue, changeValue, project, readDeclarations } from "./engine";
+import { applyProgram, boundValue, changeValue, project, readDeclarations, patchState } from "../shared/engine";
 
 const valueMap=z.record(z.string(),jsonValue);
 const draftSchema=z.object({
@@ -225,7 +225,7 @@ export class SurfaceRepository {
         let record:SurfaceRecord;
         if(input.operation==="create"){
           if(book.surfaces.some(s=>s.surfaceId===input.surfaceId)) throw new Error("Surface ID already exists");
-          if(!input.title||!input.source||input.expectedRevision!==undefined)throw new Error("Create requires title/source and no expectedRevision");
+          if(!input.title||!input.source||input.expectedRevision!==undefined||input.stateEdits)throw new Error("Create requires title/source and no expectedRevision");
           const program=applyProgram(undefined,input.source);
           record={...program,agentId,surfaceId:input.surfaceId,title:input.title,presentation:input.presentation??"inline",revision:1,
             deleted:false,updatedAt:new Date().toISOString(),drafts:[]};
@@ -234,10 +234,13 @@ export class SurfaceRepository {
           record=activeRecord(book,input.surfaceId);
           if(record.revision!==input.expectedRevision)return {...fail("Revision conflict; reapply intent to current state"),snapshot:readSnapshot(record)};
           if(input.operation==="delete"){
+            if(input.stateEdits||input.source)throw Error("Delete cannot include changes");
             record.deleted=true;record.drafts=[];record.source="";record.dataModel={};
           }else{
-            if(!input.source)throw new Error("Update requires an OpenUI patch");
-            Object.assign(record,applyProgram(record,input.source));
+            if(!input.source&&!input.stateEdits)throw new Error("Update requires an OpenUI patch or stateEdits");
+            let program=input.source?applyProgram(record,input.source):{source:record.source,dataModel:record.dataModel};
+            if(input.stateEdits)program=patchState(program,input.stateEdits);
+            Object.assign(record,program);
             if(input.title!==undefined)record.title=input.title;
             if(input.presentation!==undefined)record.presentation=input.presentation;
             markConflict(record);
@@ -352,4 +355,4 @@ export class SurfaceRepository {
     });
   }
 }
-export { catalogHelp } from "./engine";
+export { catalogHelp } from "../shared/engine";

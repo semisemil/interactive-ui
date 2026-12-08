@@ -6,8 +6,8 @@ A Paseo plugin for interactive generated user interfaces in chat and dedicated w
 
 ## Features
 
-- Generated inline UI and persistent native work panes
-- Partial updates with revision checks and stable item identities
+- Direct one-off inline UI without agent tool round trips, and persistent native work panes
+- Partial declaration and targeted item updates with revision checks and stable identities
 - Editable Todo lists, plans, Kanban boards, schedules, forms and calculators
 - Metrics, progress, tables, charts, timelines, calendars and diagrams
 - Component gallery with interactive previews and a narrow-pane mode

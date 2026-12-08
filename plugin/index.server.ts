@@ -5,7 +5,8 @@ import type { PluginHandlerContext,PluginServerContext } from "@getpaseo/plugin/
 import { defineAgentTool } from "@getpaseo/plugin/server";
 import { catalogHelp,SurfaceRepository } from "./server/repository";
 import { TimelineProjection,projectionError } from "./server/projection";
-import { applyProgram,project } from "./server/engine";
+import { applyProgram,changeValue,project } from "./shared/engine";
+import { inlineProjectRpc } from "./shared/inline";
 import { gallery } from "./shared/gallery";
 import { diagramRpc } from "./shared/diagram";
 import { renderDiagram } from "./server/diagram-renderer";
@@ -14,7 +15,12 @@ import {
   type Result,type SurfaceEvent,type SurfaceView,
 } from "./shared/surface";
 
-export const sessionHint="Use interactive_ui_catalog for needed syntax and interactive_ui_render for interactive UI. Use presentation=pane for a requested work pane; otherwise inline. For edits, list only if ID is unknown; read if state or revision is unknown or may have changed; otherwise patch directly. On conflict use returned snapshot and reapply intent. Send only changed statements. Prefer ordinary text when UI adds no value.";
+export const sessionHint= [
+  "For one-off interactive UI in chat, output one complete fenced openui-lang program directly; no tool. Local controls are temporary. For persistent or reusable work, use interactive_ui_render (presentation=pane for requested work pane). Keep ordinary answers plain.",
+  "OpenUI: root = Component(...); named declarations; $name = JSON for editable state. No JS. Column(children), Row(children), Card(title,children), Text(text), Metric(title,value,note?), Badge(text,tone), Callout(title,text,tone), Progress(title,value,max).",
+  "Todo(title,$items) [{id,text,done:boolean}]; Plan(title,$items) [{id,text,date,status}]; Chart(title,labels,values); Comparison(title,[{name,value}]); Table(title,columns,rows); Timeline(title,[{time,title,text}]); ChoiceForm(title,options,$choice); Calculator(title,$quantity,unitPrice). tone: neutral/info/good/warn/bad.",
+  "Use named independent declarations for parts likely to change, e.g. chart = Chart(...); root = Column([todo,chart]). For persistent mutations use expectedRevision from last receipt; list/read only if required state or ID is unknown. For known item IDs and explicit field changes, send stateEdits [{state:\"$tasks\",itemId:\"A\",field:\"done\",value:true}] and optional changed source in one call, no read. Stale revisions return current snapshot; reapply intent, never resend stale arrays. If replacement data is uncertain, read once. Catalog is only for unlisted syntax."
+].join("\n");
 const toolFailure=(error:unknown)=>({isError:true,text:error instanceof Error?error.message:String(error)});
 function concise(result:Result,pending=false){
   if(!result.ok)return {isError:true,text:result.snapshot?JSON.stringify({error:result.error,...result.snapshot}):result.error??"Surface operation failed"};
@@ -52,7 +58,7 @@ export default function contribute(server:PluginServerContext){
     async execute({surfaceId,declarations},{agent}){try{const value=await repository.read(agent.id,surfaceId,declarations);return value?{text:JSON.stringify(value)}:{isError:true,text:"Surface not found"};}catch(e){return toolFailure(e);}},
   });
   const render=defineAgentTool({
-    name:"interactive_ui_render",description:"Create/update/delete one session surface. On create, presentation=pane requests automatic opening of a work pane. Use an OpenUI Lang program; update only changed statements with expectedRevision. Use unique operationId.",
+    name:"interactive_ui_render",description:"Create/update/delete one session surface. Create requires surfaceId, operationId, title and source; presentation=pane only when a work pane is requested. Use OpenUI Lang source. Update by expectedRevision with changed source and/or targeted stateEdits (known item IDs only; preserves other fields). Use unique operationId.",
     input:renderInput,
     async execute(input,{agent,paseo}){
       try{
@@ -74,6 +80,25 @@ export default function contribute(server:PluginServerContext){
   server.addHook("agent.archive.after",async({agent})=>{turns.delete(agent.id);});
   server.handle(listRpc,async({agentId},{paseo})=>{await check(paseo,agentId);return repository.list(agentId);});
   server.handle(diagramRpc,input=>renderDiagram(input));
+  server.handle(inlineProjectRpc,({source,dataModel,edit})=>{
+    if(Buffer.byteLength(JSON.stringify({source,dataModel,edit}),"utf8")>61440)throw Error("Inline work exceeds size limit");
+    let program=applyProgram(undefined,source);
+    if(dataModel)program={...program,dataModel};
+    if(edit){
+      const component=project(program).components.find(c=>c.id===edit.componentId);
+      if(!component?.editable?.includes(edit.prop))throw Error("Property is not writable");
+      let value=edit.value;
+      if(edit.itemId!==undefined||edit.field!==undefined){
+        const list=component.props[edit.prop];
+        if(!Array.isArray(list)||!edit.itemId||!edit.field||!["text","done","date","status"].includes(edit.field))throw Error("Invalid item edit");
+        let found=false;
+        value=list.map(row=>{if(!row||typeof row!=="object"||Array.isArray(row)||row.id!==edit.itemId)return row;if(!Object.hasOwn(row,edit.field!))throw Error("Unknown field");found=true;return {...row,[edit.field!]:edit.value};});
+        if(!found)throw Error("Unknown item");
+      }
+      program=changeValue(program,edit.componentId,edit.prop,value);
+    }
+    return project(program);
+  });
   server.handle(galleryRpc,({id})=>{
     const sample=gallery.find(item=>item.id===id);
     if(!sample)throw Error("Unknown gallery sample");
@@ -89,12 +114,12 @@ export default function contribute(server:PluginServerContext){
     if(result.ok&&result.surface)await publish(paseo,result.surface,input.operationId,null);
     return result;
   });
-  server.handle(watchRpc,async({agentId,surfaceId},{paseo,push,signal})=>{
+  server.handle(watchRpc,async({agentId,surfaceId,eventsOnly},{paseo,push,signal})=>{
     await check(paseo,agentId);
     if(signal.aborted)return;
     let canceled=false;
     const deliver=(event:SurfaceEvent)=>{
-      if(!canceled&&(!surfaceId||event.surface.surfaceId===surfaceId))void push(event).catch(error=>console.error("Surface event:",error));
+      if(!canceled&&(!eventsOnly||event.type==="open")&&(!surfaceId||event.surface.surfaceId===surfaceId))void push(event).catch(error=>console.error("Surface event:",error));
     };
     const stop=repository.subscribe(agentId,deliver);
     let finish:()=>void=()=>{};
@@ -103,7 +128,11 @@ export default function contribute(server:PluginServerContext){
     pending.add(cleanup);
     signal.addEventListener("abort",cleanup,{once:true});
     try{
-      for(const record of await repository.list(agentId)){
+      if(!eventsOnly&&surfaceId){
+        const result=await repository.get(agentId,surfaceId);
+        if(!result.ok||!result.surface)throw Error(result.error??"Work surface not found");
+        if(!canceled)await push({type:"snapshot",surface:result.surface});
+      }else if(!eventsOnly)for(const record of await repository.list(agentId)){
         if(canceled)break;
         if(surfaceId&&record.surfaceId!==surfaceId)continue;
         const result=await repository.get(agentId,record.surfaceId);

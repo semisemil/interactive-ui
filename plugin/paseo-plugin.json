@@ -8,5 +8,8 @@
                          "paseo":  "\u003e=0.20.0"
                      },
     "name":  "Interactive UI",
-    "description":  "Interactive generated surfaces in chat and dedicated work panes."
+    "description":  "Interactive generated surfaces in chat and dedicated work panes.",
+    "build": [
+        ["npm", "ci", "--omit=dev", "--ignore-scripts"]
+    ]
 }

@@ -11,6 +11,18 @@ A Paseo plugin for interactive generated user interfaces in chat and dedicated w
 - Component gallery with interactive previews and a narrow-pane mode
 - Paseo theme integration
 
+## Install in Paseo
+
+Requires Paseo 0.20.0 or later and npm on the daemon host.
+
+```sh
+paseo plugin add git:semisemil/interactive-ui:plugin
+```
+
+In Paseo's plugin installation screen, enter the source `git:semisemil/interactive-ui:plugin`. Installation fetches the GitHub repository and prepares the locked runtime dependencies automatically. No Gemini API key is needed.
+
+Update a Git-installed copy with `paseo plugin update generative-a2ui`.
+
 ## Development
 
 Requires Paseo 0.20.0 or later, Node.js 22 or later, and npm.

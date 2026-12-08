@@ -27,7 +27,7 @@ const tone = z.enum(["neutral","info","good","warn","bad"]);
 const cell = z.union([z.string(),z.number(),z.boolean(),z.null()]);
 const schemas = {
   Text: z.object({ text }).strict(),
-  Metric: z.object({title,value:cell,note:z.string().default("")}).strict(),
+  Metric: z.object({title,value:cell,note:z.string().default(""),tone:tone.default("neutral")}).strict(),
   Badge: z.object({text,tone}).strict(),
   Callout: z.object({title,text,tone}).strict(),
   Progress: z.object({title,value:z.number().min(0),max:z.number().positive()}).strict(),
@@ -38,7 +38,7 @@ const schemas = {
   Kanban: z.object({title,columns:z.array(z.string().min(1)).min(1).max(12),items:reactive(z.array(kanbanItem).max(200))}).strict(),
   Schedule: z.object({title,month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),items:reactive(z.array(scheduleItem).max(200))}).strict(),
   Diagram: z.object({title,nodes:z.array(z.object({id:itemId,text}).strict()).min(1).max(32),edges:z.array(z.object({from:itemId,to:itemId}).strict()).max(80)}).strict(),
-  Chart: z.object({ title, labels: z.array(z.string()), values: z.array(z.number()) }).strict(),
+  Chart: z.object({ title, labels: z.array(z.string()), values: z.array(z.number()),unit:z.string().default("") }).strict(),
   Comparison: z.object({ title, rows: z.array(z.object({ name: z.string(), value: z.number() }).strict()) }).strict(),
   ChoiceForm: choice(),
   Form: choice(),
@@ -74,9 +74,9 @@ const fullInstructions = () => generateSystemPrompt({
 const signatures = [
   ["layout","Column(children[]), Row(children[]), Card(title, children[]), Text(text)"],
   ["work",'Todo(title,$items), Plan(title,$items); Todo items: [{id,text,done:boolean}], Plan items: [{id,text,date,status}]'],
-  ["charts",'Chart(title,labels:string[],values:number[]), Comparison(title,rows:[{name,value:number}])'],
+  ["charts",'Chart(title,labels:string[],values:number[],unit?), Comparison(title,rows:[{name,value:number}])'],
   ["forms",'ChoiceForm(title,options:string[],$selected), Form(title,options:string[],$selected), Calculator(title,$quantity,unitPrice:number)'],
-  ["summary",'Metric(title,value,note?), Badge(text,tone), Callout(title,text,tone), Progress(title,value,max); tone: neutral|info|good|warn|bad'],
+  ["summary",'Metric(title,value,note?,tone?), Badge(text,tone), Callout(title,text,tone), Progress(title,value,max); tone: neutral|info|good|warn|bad'],
   ["data",'Table(title,columns:string[],rows:scalar[][]), Timeline(title,items:[{time,title,text}])'],
   ["organize",'Board(title,columns:[{title,items:string[]}]), Calendar(title,month:"YYYY-MM",events:[{date:"YYYY-MM-DD",title}])'],
   ["planning",'Kanban(title,columns:string[],$items), Schedule(title,month:"YYYY-MM",$items); Kanban items: [{id,text,status}] (status must match a column); Schedule items: [{id,text,date:"YYYY-MM-DD"}]'],

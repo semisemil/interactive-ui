@@ -492,3 +492,14 @@ test("optional Metric note renders direct inline programs with concise signature
   assert.equal(value.props.value,"2026-12-18");
   assert.equal(value.props.note,"");
 });
+
+test("report metric grouping preserves declaration order and numeric display precision",async()=>{
+  const {groupMetrics}=await import("../client/responsive");
+  const {displayValue}=await import("../client/design");
+  const components=new Map([["a",{type:"Metric"}],["b",{type:"Metric"}],["c",{type:"Chart"}],["d",{type:"Metric"}]]);
+  assert.deepEqual(groupMetrics(["a","b","c","d"],components),[["a","b"],["c"],["d"]]);
+  assert.equal(displayValue(262477),"262,477");
+  assert.equal(displayValue(-78243.33),"-78,243.33");
+  assert.equal(displayValue("00123"),"00123");
+  assert.equal(displayValue(1e-30),"1e-30");
+});

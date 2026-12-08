@@ -1,4 +1,4 @@
-﻿import { useEffect,useRef,useState } from "react";
+import { useEffect,useRef,useState } from "react";
 import { Text,View } from "react-native";
 import { Markdown } from "@getpaseo/plugin/client/ui";
 import { usePaseo,useRpc,type PluginTimelineItemProps } from "@getpaseo/plugin/client";
@@ -29,7 +29,6 @@ function InlineProgram({item,theme,agentId,host}:PluginTimelineItemProps<InlineD
   const [failure,setFailure]=useState<string>();
   const [pending,setPending]=useState(false);
   const busy=useRef(false);
-  const [sent,setSent]=useState(false);
   useEffect(()=>{
     if(current.current)return;
     let active=true;
@@ -38,29 +37,28 @@ function InlineProgram({item,theme,agentId,host}:PluginTimelineItemProps<InlineD
   },[project,key,source]);
   const surface:SurfaceView|undefined=value?{agentId,surfaceId:"inline-response",title:"Interactive response",revision:1,presentation:"inline",deleted:false,conflicts:[],updatedAt:"",components:value.components}:undefined;
   if(!surface)return <View style={card(colors)}><Text style={caption(colors)}>{failure?"Could not render OpenUI: "+failure:"Rendering interactive response…"}</Text>{failure?<Text selectable style={{color:colors.foreground}}>{source}</Text>:null}</View>;
-  return <View style={card(colors)}>
-    <SurfaceContent surface={surface} context={{
+  return <View style={{gap:8}}>
+    <SurfaceContent surface={surface} compact context={{
       colors,pending,dirty:()=>{},anchor:()=>{},
       async change(edit){
         if(!current.current||busy.current)return false;
         busy.current=true;setPending(true);
         try{
           const next=await project({source,dataModel:current.current.dataModel,edit});
-          current.current=next;setValue(next);setFailure(undefined);setSent(false);return true;
+          current.current=next;setValue(next);setFailure(undefined);return true;
         }catch(error){setFailure(errorText(error));return false;}
         finally{busy.current=false;setPending(false);}
       },
       async submit(componentId){
-        if(busy.current||sent)return false;
+        if(busy.current)return false;
         const component=current.current?.components.find(c=>c.id===componentId);
         if(!component||!["ChoiceForm","Form"].includes(component.type))return false;
         busy.current=true;setPending(true);
-        try{await paseo.agents.ref(agentId).send("Interactive response: "+JSON.stringify({title:component.props.title,selected:component.props.selected}));setSent(true);return true;}
+        try{await paseo.agents.ref(agentId).send("Interactive response: "+JSON.stringify({title:component.props.title,selected:component.props.selected}));return true;}
         catch(error){setFailure(errorText(error));return false;}
         finally{busy.current=false;setPending(false);}
       }
     }}/>
     {failure?<Text accessibilityRole="alert" style={{color:colors.statusDanger}}>{failure}</Text>:null}
-    <Text style={caption(colors)}>{sent?"Response sent":"Local interaction · not a saved work surface"}</Text>
   </View>;
 }

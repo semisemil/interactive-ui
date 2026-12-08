@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { operationId, record } from "./surface-controller";
 import type { EditInput, Json, SurfaceView } from "../shared/surface";
-import { body, border, card, caption, displayNumber, divider, heading, input, inset, numeric, row, stack as column, type Colors } from "./design";
+import { body, border, card, caption, displayNumber, displayValue, divider, heading, input, inset, numeric, row, stack as column, type Colors } from "./design";
 import { ProgressTrack, StatusPill } from "./presentation";
 import { barDomain } from "./chart-domain";
-import { spreadWidths } from "./responsive";
+import { spreadWidths,groupMetrics } from "./responsive";
 import { Visual } from "./visuals";
 import { CalendarGrid, shiftMonth } from "./calendar-grid";
 import { Diagram } from "./diagram";
@@ -220,21 +220,21 @@ function Chart({ component, colors }: { component: Component; colors: Colors }) 
   const domain=barDomain(numbers);
   const [available,setAvailable]=useState(0);
   const stacked=available<340;
+  const unit=titleText(component.props.unit);
   return <View style={column} onLayout={event=>setAvailable(event.nativeEvent.layout.width)}>
-    <View style={[row,{justifyContent:"space-between"}]}><Title value={component.props.title} colors={colors}/><StatusPill colors={colors} label={labels.length+" values"}/></View>
+    <View style={[row,{justifyContent:"space-between"}]}><Title value={component.props.title} colors={colors}/>{unit?<Caption colors={colors}>{unit}</Caption>:null}</View>
     {!labels.length?<Caption colors={colors}>No data to display.</Caption>:null}
     <View style={{gap:8}}>{labels.map((label, index) => {
       const num = numbers[index] ?? 0;
       const bar=domain.bar(num);
-      const track=<View style={{height:14,flex:stacked?undefined:1,minWidth:0,overflow:"hidden"}} accessibilityLabel={titleText(label)+": "+num}>
-        <View style={{position:"absolute",left:(bar.left+"%") as `${number}%`,height:14,width:(bar.width+"%") as `${number}%`,backgroundColor:num<0?colors.statusWarning:colors.accent,borderRadius:3}}/>
+      const track=<View style={{height:6,flex:stacked?undefined:1,minWidth:0,overflow:"hidden",borderRadius:3,backgroundColor:colors.surface2}} accessibilityLabel={titleText(label)+": "+displayValue(num)+(unit?" "+unit:"")}>
+        <View style={{position:"absolute",left:(bar.left+"%") as `${number}%`,height:6,width:(bar.width+"%") as `${number}%`,backgroundColor:num<0?colors.statusWarning:colors.accent,borderRadius:3}}/>
         {domain.min<0&&domain.max>0?<View style={{position:"absolute",left:(domain.zero+"%") as `${number}%`,top:0,bottom:0,width:1,backgroundColor:colors.foregroundMuted}}/>:null}
       </View>;
       const labelText=<Text style={[body(colors),{flex:stacked?1:undefined,width:stacked?undefined:Math.min(140,available*0.27)}]}>{titleText(label)}</Text>;
-      const numberText=<Text style={[body(colors),numeric,{fontWeight:"600",minWidth:stacked?0:48,textAlign:"right"}]}>{num}</Text>;
+      const numberText=<Text style={[body(colors),numeric,{fontWeight:"600",minWidth:stacked?0:48,textAlign:"right"}]}>{displayValue(num)}</Text>;
       return stacked?<View key={index} style={{gap:3}}><View style={[row,{justifyContent:"space-between"}]}>{labelText}{numberText}</View>{track}</View>:<View key={index} style={{flexDirection:"row",alignItems:"center",gap:12}}>{labelText}{track}{numberText}</View>;
     })}</View>
-    {labels.length?<Caption colors={colors}>Scale: {domain.min} to {domain.max}{domain.min<0&&domain.max>0?" (line = zero)":""}</Caption>:null}
   </View>;
 }
 
@@ -267,8 +267,8 @@ function ChoiceForm({ component, context }: { component: Component; context: Con
       </Pressable>)}
     </View>
     <View style={row}>
-      <Action label="Submit" colors={colors} primary disabled={context.pending} onPress={() => { void context.submit(component.id).then(setSent); }} />
-      {sent ? <StatusPill colors={colors} tone="good" label="Submitted"/> : null}
+      <Action label={sent?"Submitted":"Submit"} colors={colors} primary disabled={context.pending||sent} onPress={() => { void context.submit(component.id).then(setSent); }} />
+
     </View>
   </View>;
 }
@@ -313,7 +313,7 @@ function Calculator({ component, context }: { component: Component; context: Con
   </View>;
 }
 
-export function SurfaceContent({ surface, context, onMeasure }: { surface: SurfaceView; context: Context; onMeasure?: (componentId: string, y: number) => void }) {
+export function SurfaceContent({ surface, context, onMeasure,compact=false }: { surface: SurfaceView; context: Context; onMeasure?: (componentId: string, y: number) => void;compact?:boolean }) {
   const rootRef = useRef<View>(null);
   const componentRefs = useRef(new Map<string, View>());
   const rootOffset = useRef(0);
@@ -343,13 +343,15 @@ export function SurfaceContent({ surface, context, onMeasure }: { surface: Surfa
       case "Text": content = <Text style={body(colors)}>{titleText(component.props.text)}</Text>; break;
       case "Card":
       case "Row":
-      case "Column": content = <View style={component.type==="Row"?{flexDirection:"row",flexWrap:"wrap",gap:12,alignItems:"stretch"}:column}>
+      case "Column": content = <View style={component.type==="Row"?{flexDirection:"row",flexWrap:"wrap",gap:8,alignItems:"stretch"}:column}>
         {component.type === "Card" ? <Title value={component.props.title} colors={colors}/> : null}
-        {(component.children ?? []).map((id,index) => {
+        {(component.type==="Row"?(component.children??[]).map(id=>[id]):groupMetrics(component.children??[],components)).map(group => {
+          if(group.length>1&&component.type!=="Row")return <View key={group[0]} style={{flexDirection:"row",flexWrap:"wrap",gap:8}}>{group.map((id,position)=><View key={id} style={{flexGrow:1,flexBasis:120,minWidth:0,paddingVertical:4,...(position?{borderLeftWidth:1,borderLeftColor:colors.border,paddingLeft:12}:{paddingRight:4})}}>{render(components.get(id)!,next,true)}</View>)}</View>;
+          const id=group[0];
           const child = components.get(id);
           if(!child)return null;
-          if(component.type==="Row")return <View key={id} style={{flexGrow:1,flexBasis:160,minWidth:0}}>{render(child,next,false,true)}</View>;
-          if(component.type==="Card")return <View key={id} style={index?{...divider(colors),paddingTop:12}:undefined}>{render(child,next,true)}</View>;
+          if(component.type==="Row")return <View key={id} style={{flexGrow:1,flexBasis:120,minWidth:0}}>{render(child,next,false,true)}</View>;
+          if(component.type==="Card")return <View key={id}>{render(child,next,true)}</View>;
           return render(child,next);
         })}
       </View>; break;
@@ -362,7 +364,7 @@ export function SurfaceContent({ surface, context, onMeasure }: { surface: Surfa
         if (root && node) node.measureLayout(root,(_x,y) => onMeasure(component.id,rootOffset.current+y),() => onMeasure(component.id,fallback));
         else onMeasure(component.id,fallback);
       }:undefined}
-      style={[contained||["Column","Row","Text","Badge","Callout"].includes(component.type)?undefined:card(colors),stretch?{flex:1}:undefined]}>
+      style={[contained||["Column","Row","Text","Badge","Callout"].includes(component.type)||compact&&component.type!=="Card"?undefined:compact?{...card(colors),padding:12}:card(colors),stretch?{flex:1}:undefined]}>
       {content}
     </View>;
   }

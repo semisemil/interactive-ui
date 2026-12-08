@@ -13,5 +13,6 @@ root = Column([Kanban("Release board",["To do","In progress","Done"],$cards),Sch
   {id:"forms",title:"Interactive controls",description:"Choice and calculator previews; nothing is sent",source:`$selected = "Standard"
 $quantity = 4
 root = Column([ChoiceForm("Choose a tier",["Standard","Pro","Team"],$selected),Calculator("Estimate",$quantity,25)])`},
+  {id:"report",title:"Benchmark report",description:"Comparison metrics, chart and compact responsive table",source:`root = Column([Card("토큰 사용량",[Metric("일회성 UI","70.2%","","good"),Metric("지속 작업물","23.1%","","good"),Chart("전체 토큰 비교",["GenUI","A2UI","기존 Interactive UI","개선 인라인","개선 작업물"],[92296,189489,262477,78243,201911],"토큰")]),Table("모델 호출 횟수",["방식","모델 호출","UI 툴 호출"],[["기존",10,6],["개선 인라인",3,0],["개선 작업물",7.67,3.33]])])`},
   {id:"layout",title:"Layout",description:"Titled groups, notes and inline badges",source:`root = Column([Card("Release summary",[Text("One shared design system for chat and work panes."),Badge("Ready","info")]),Callout("Next step","Review the component gallery.","neutral")])`},
 ] as const;

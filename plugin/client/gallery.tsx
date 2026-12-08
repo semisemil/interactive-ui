@@ -1,4 +1,4 @@
-﻿import { useEffect,useState } from "react";
+import { useEffect,useState } from "react";
 import { Pressable,ScrollView,Text,View } from "react-native";
 import { useRpc,type PluginScreenProps } from "@getpaseo/plugin/client";
 import { galleryRpc,type SurfaceView,type Json } from "../shared/surface";
@@ -64,7 +64,7 @@ export function GalleryScreen({theme,layout}:PluginScreenProps) {
             <View style={[row,{justifyContent:"space-between"}]}><Text style={caption(colors)}>LIVE PREVIEW</Text><StatusPill colors={colors} label={narrow?"Narrow":"Responsive"}/></View>
             {error?<Text accessibilityRole="alert" style={{color:colors.statusDanger}}>Could not load preview: {error}</Text>:null}
             {!current&&!error?<Text style={caption(colors)}>Loading preview…</Text>:null}
-            {current?<SurfaceContent key={selected+":"+generation} surface={current} context={{
+            {current?<SurfaceContent key={selected+":"+generation} surface={current} compact={selected==="report"} context={{
               colors,pending:false,dirty:()=>{},anchor:()=>{},
               async change(edit){
                 setSubmitted(false);

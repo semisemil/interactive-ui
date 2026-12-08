@@ -1,4 +1,4 @@
-﻿import type { PluginTheme } from "@getpaseo/plugin";
+import type { PluginTheme } from "@getpaseo/plugin";
 import type { TextStyle, ViewStyle } from "react-native";
 
 export type Colors = PluginTheme["colors"];
@@ -12,7 +12,7 @@ export const heading = (colors:Colors):TextStyle => ({color:colors.foreground,fo
 export const body = (colors:Colors):TextStyle => ({color:colors.foreground,fontSize:13,lineHeight:20});
 export const caption = (colors:Colors):TextStyle => ({color:colors.foregroundMuted,fontSize:12,lineHeight:17});
 export const numeric:TextStyle = {fontVariant:["tabular-nums"]};
-export const displayNumber = (colors:Colors):TextStyle => ({...numeric,color:colors.foreground,fontSize:30,lineHeight:38,fontWeight:"700"});
+export const displayNumber = (colors:Colors):TextStyle => ({...numeric,color:colors.foreground,fontSize:23,lineHeight:30,fontWeight:"700"});
 export const inset = (colors:Colors):ViewStyle => ({backgroundColor:colors.surface2,borderRadius:radius.control,padding:space.md});
 export const input = (colors:Colors):ViewStyle & TextStyle => ({...border(colors),backgroundColor:colors.surface0,color:colors.foreground,minHeight:38,paddingHorizontal:10,paddingVertical:8,fontSize:13});
 export const divider = (colors:Colors):ViewStyle => ({borderTopWidth:1,borderTopColor:colors.border});
@@ -24,4 +24,13 @@ export function toneColor(colors:Colors,tone:unknown) {
     case "info": return colors.accent;
     default: return colors.foregroundMuted;
   }
+}
+
+export function displayValue(value:unknown):string {
+  if(value===null||value===undefined)return "—";
+  if(typeof value!=="number"||!Number.isFinite(value))return String(value);
+  const raw=String(value);
+  if(raw.includes("e"))return raw;
+  const [whole,fraction]=raw.split(".");
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g,",")+(fraction===undefined?"":"."+fraction);
 }

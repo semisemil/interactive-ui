@@ -1,4 +1,4 @@
-﻿import { createHash } from "node:crypto";
+import { createHash } from "node:crypto";
 import { mkdir,readFile,writeFile,rename } from "node:fs/promises";
 import { join } from "node:path";
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
@@ -70,25 +70,25 @@ export class TimelineProjection {
       const entry=journal.slots[key]??(journal.slots[key]={retire:[]});
       // Settle interrupted earlier turns first so a row is never silently lost.
       if(entry.live&&entry.live.row!==this.liveId(surface.surfaceId,turnId)){
-        entry.settling={...entry.live,row:"ga2-final-"+digest(entry.live.row)};
+        entry.settling={...entry.live,row:"iui-final-"+digest(entry.live.row)};
         await this.save(journal);
         await this.flush(paseo,journal);
       }
       if(Math.max(entry.latest?.revision??0,entry.live?.revision??0,entry.settling?.revision??0)>=surface.revision){await this.flush(paseo,journal);return;}
-      const row=turnId?this.liveId(surface.surfaceId,turnId):"ga2-final-"+digest(surface.surfaceId+":"+operationId);
+      const row=turnId?this.liveId(surface.surfaceId,turnId):"iui-final-"+digest(surface.surfaceId+":"+operationId);
       const item:Marker={row,surfaceId:surface.surfaceId,title:surface.title,revision:surface.revision,presentation:surface.presentation};
       if(turnId)entry.live=item;else entry.settling=item;
       await this.save(journal);
       await this.flush(paseo,journal);
     });
   }
-  private liveId(surfaceId:string,turnId:string|null){return "ga2-live-"+digest(surfaceId+":"+String(turnId));}
+  private liveId(surfaceId:string,turnId:string|null){return "iui-live-"+digest(surfaceId+":"+String(turnId));}
   async settle(paseo:Paseo,agentId:string,turnId:string|null){
     return this.exclusive(agentId,async()=>{
       const journal=await this.load(agentId);
       for(const entry of Object.values(journal.slots)){
         if(entry.live&&(!turnId||entry.live.row===this.liveId(entry.live.surfaceId,turnId))){
-          entry.settling={...entry.live,row:"ga2-final-"+digest(entry.live.row)};
+          entry.settling={...entry.live,row:"iui-final-"+digest(entry.live.row)};
         }
       }
       await this.save(journal);

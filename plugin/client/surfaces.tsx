@@ -14,7 +14,7 @@ import { StatusPill } from "./presentation";
 
 export const surfacePanelId = "surface";
 export const listPanelId = "surfaces";
-const qualifiedPanelId = "generative-a2ui/surface";
+const qualifiedPanelId = "interactive-ui/surface";
 const handoffs = new Map<string, ViewAnchor>();
 const handledOpenRequests = new Set<string>();
 const keyFor = (hostId: string, agentId: string, surfaceId: string) => JSON.stringify([hostId,agentId,surfaceId]);

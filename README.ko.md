@@ -23,7 +23,7 @@ paseo plugin add git:semisemil/interactive-ui:plugin
 
 Paseo 앱의 플러그인 설치 화면에서는 `git:semisemil/interactive-ui:plugin`을 입력하면 됩니다. 설치 과정에서 GitHub 저장소를 가져오고 고정된 런타임 의존성을 자동으로 설치합니다. 플러그인 사용에 Gemini API 키는 필요하지 않습니다.
 
-Git으로 설치한 플러그인은 `paseo plugin update generative-a2ui`로 업데이트할 수 있습니다.
+Git으로 설치한 플러그인은 `paseo plugin update interactive-ui`로 업데이트할 수 있습니다.
 
 ## 개발
 
@@ -43,10 +43,8 @@ Paseo의 Command Center에서 **Interactive UI: Component gallery**를 검색하
 로컬 플러그인을 수정한 뒤 다음 명령을 실행합니다.
 
 ```sh
-paseo plugin reload generative-a2ui
+paseo plugin reload interactive-ui
 ```
-
-기존 작업물과 호환하기 위해 런타임 식별자는 `generative-a2ui`를 유지합니다. 사용자에게 표시되는 이름은 Interactive UI입니다.
 
 ## 프로젝트 문서
 

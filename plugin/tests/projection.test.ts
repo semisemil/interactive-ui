@@ -1,4 +1,4 @@
-﻿import test from "node:test";
+import test from "node:test";
 import assert from "node:assert/strict";
 import {mkdtemp,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
@@ -8,7 +8,7 @@ import type {SurfaceView} from "../shared/surface.ts";
 import type {PluginHandlerContext} from "@getpaseo/plugin/server";
 
 test("timeline live/settled projection is idempotent and recovers a pending publication",async()=>{
- const dir=await mkdtemp(join(tmpdir(),"ga2-projection-"));
+ const dir=await mkdtemp(join(tmpdir(),"iui-projection-"));
  try {
   const rows=new Map<string,any>();
   let fail=true;

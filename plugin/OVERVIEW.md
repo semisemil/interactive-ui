@@ -6,4 +6,4 @@ Surface state is stored on the daemon for each agent session. An agent can chang
 
 The plugin uses the Paseo native workspace layout and the official OpenUI Lang core on the daemon. It does not depend on the existing Generative UI or A2UI plugins.
 
-Requires Paseo 0.20.0 or later. Agent tools must be enabled for the chosen provider. Agent label `generative-a2ui.enabled=false` excludes tool injection. Surface state remains on the owning local daemon, including after the pane closes. Explicit form submission sends selected data to the owning agent, as normal conversation input.
+Requires Paseo 0.20.0 or later. Agent tools must be enabled for the chosen provider. Agent label `interactive-ui.enabled=false` excludes tool injection. Surface state remains on the owning local daemon, including after the pane closes. Explicit form submission sends selected data to the owning agent, as normal conversation input.

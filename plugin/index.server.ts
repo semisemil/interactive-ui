@@ -12,7 +12,7 @@ import {
   type Result,type SurfaceEvent,type SurfaceView,
 } from "./shared/surface";
 
-export const sessionHint="For requested interactive UI, use generative_a2ui_catalog then generative_a2ui_render. Use presentation=pane for a requested separate work pane; otherwise inline. Use list/read before editing; send only changed OpenUI statements. Prefer ordinary text when UI adds no value.";
+export const sessionHint="For requested interactive UI, use interactive_ui_catalog then interactive_ui_render. Use presentation=pane for a requested separate work pane; otherwise inline. Use list/read before editing; send only changed OpenUI statements. Prefer ordinary text when UI adds no value.";
 const toolFailure=(error:unknown)=>({isError:true,text:error instanceof Error?error.message:String(error)});
 function concise(result:Result,pending=false){
   if(!result.ok)return {isError:true,text:result.error??"Surface operation failed"};
@@ -21,7 +21,7 @@ function concise(result:Result,pending=false){
 }
 
 export default function contribute(server:PluginServerContext){
-  const root=join(process.env.PASEO_HOME||join(homedir(),".paseo"),"generative-a2ui-data");
+  const root=join(process.env.PASEO_HOME||join(homedir(),".paseo"),"interactive-ui-data");
   const repository=new SurfaceRepository(root);
   const projection=new TimelineProjection(root);
   const turns=new Map<string,string>();
@@ -35,22 +35,22 @@ export default function contribute(server:PluginServerContext){
     if(!agent||agent.agent.archivedAt)throw Error("Agent is missing or archived");
   };
   const catalog=defineAgentTool({
-    name:"generative_a2ui_catalog",description:"Get compact OpenUI syntax: layout,work,charts,forms,summary,data,organize,planning,diagram (comma-separated). Use full only for syntax details.",
+    name:"interactive_ui_catalog",description:"Get compact OpenUI syntax: layout,work,charts,forms,summary,data,organize,planning,diagram (comma-separated). Use full only for syntax details.",
     input:z.object({group:z.string().optional()}),
     execute({group}){try{return {text:catalogHelp(group)};}catch(e){return toolFailure(e);}},
   });
   const list=defineAgentTool({
-    name:"generative_a2ui_list",description:"List existing work surfaces for this session (IDs and revisions).",
+    name:"interactive_ui_list",description:"List existing work surfaces for this session (IDs and revisions).",
     input:z.object({}),
     async execute(_,{agent}){try{return {text:JSON.stringify((await repository.list(agent.id)).filter(s=>!s.deleted).map(s=>({surfaceId:s.surfaceId,title:s.title,revision:s.revision})))};}catch(e){return toolFailure(e);}},
   });
   const read=defineAgentTool({
-    name:"generative_a2ui_read",description:"Read the current program, reactive state and revision of one surface before editing.",
+    name:"interactive_ui_read",description:"Read the current program, reactive state and revision of one surface before editing.",
     input:z.object({surfaceId:surfaceIdSchema}),
     async execute({surfaceId},{agent}){try{const value=await repository.read(agent.id,surfaceId);return value?{text:JSON.stringify(value)}:{isError:true,text:"Surface not found"};}catch(e){return toolFailure(e);}},
   });
   const render=defineAgentTool({
-    name:"generative_a2ui_render",description:"Create/update/delete one session surface. On create, presentation=pane requests automatic opening of a work pane. Use an OpenUI Lang program; update only changed statements with expectedRevision. Use unique operationId.",
+    name:"interactive_ui_render",description:"Create/update/delete one session surface. On create, presentation=pane requests automatic opening of a work pane. Use an OpenUI Lang program; update only changed statements with expectedRevision. Use unique operationId.",
     input:renderInput,
     async execute(input,{agent,paseo}){
       try{
@@ -61,7 +61,7 @@ export default function contribute(server:PluginServerContext){
     },
   });
   server.addHook("agent.open.before",async({request})=>{
-    if(request.background||request.purpose!=="interactive"||request.labels["generative-a2ui.enabled"]==="false")return;
+    if(request.background||request.purpose!=="interactive"||request.labels["interactive-ui.enabled"]==="false")return;
     return {...request,tools:[...request.tools,catalog,list,read,render],appendSystemPrompt:[...(request.appendSystemPrompt??[]),sessionHint]};
   });
   server.addHook("agent.turn.before",async({agent,turnId})=>{if(turnId)turns.set(agent.id,turnId);});

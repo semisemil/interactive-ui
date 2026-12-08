@@ -45,7 +45,7 @@ const formSource = [
 ].join("\n");
 
 async function fixture(t: TestContext) {
-  const root = await mkdtemp(join(tmpdir(), "generative-a2ui-repository-"));
+  const root = await mkdtemp(join(tmpdir(), "interactive-ui-repository-"));
   t.after(async () => {
     // Only remove this test's uniquely allocated fixture directory.
     assert.ok(dirname(resolve(root)) === resolve(tmpdir()));

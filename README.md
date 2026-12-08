@@ -23,7 +23,7 @@ paseo plugin add git:semisemil/interactive-ui:plugin
 
 In Paseo's plugin installation screen, enter the source `git:semisemil/interactive-ui:plugin`. Installation fetches the GitHub repository and prepares the locked runtime dependencies automatically. No Gemini API key is needed.
 
-Update a Git-installed copy with `paseo plugin update generative-a2ui`.
+Update a Git-installed copy with `paseo plugin update interactive-ui`.
 
 ## Development
 
@@ -43,10 +43,8 @@ Open Paseo's Command Center and search for **Interactive UI: Component gallery**
 When making changes to the local plugin:
 
 ```sh
-paseo plugin reload generative-a2ui
+paseo plugin reload interactive-ui
 ```
-
-The installed runtime ID remains `generative-a2ui` for compatibility with existing surfaces. The user-facing name is Interactive UI.
 
 ## Project documentation
 

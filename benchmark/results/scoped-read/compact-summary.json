@@ -1,0 +1,30 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "scope": "Provider countTokens for individual synthetic tool argument and response JSON strings; not actual full session usage",
+  "results": [
+    {
+      "name": "3 tasks + 3 milestones",
+      "fullTokens": 213,
+      "scopedTokens": 84,
+      "fullRequest": 8,
+      "scopedRequest": 14,
+      "responseReductionPercent": 60.6
+    },
+    {
+      "name": "12 tasks + 12 milestones",
+      "fullTokens": 658,
+      "scopedTokens": 253,
+      "fullRequest": 9,
+      "scopedRequest": 15,
+      "responseReductionPercent": 61.6
+    },
+    {
+      "name": "30 tasks + 30 milestones",
+      "fullTokens": 1594,
+      "scopedTokens": 613,
+      "fullRequest": 9,
+      "scopedRequest": 15,
+      "responseReductionPercent": 61.5
+    }
+  ]
+}

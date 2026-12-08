@@ -120,7 +120,11 @@ test("partial updates keep identities, user edits, and unaffected data; rejected
   ]);
   assert.deepEqual(patched.components.map(item => item.id), checked.components.map(item => item.id));
 
-  failure(await repo.mutate(agentId, update('$tasks = []', initial.revision, "stale")));
+  const stale=await repo.mutate(agentId, update('$tasks = []', initial.revision, "stale"));
+  failure(stale);
+  assert.ok(stale.snapshot);
+  assert.equal(stale.snapshot.revision, (await repo.read(agentId,surfaceId))?.revision);
+  assert.equal(stale.snapshot.source,(await repo.read(agentId,surfaceId))?.source);
   assert.deepEqual(success(await repo.get(agentId, surfaceId)), patched);
 
   // One bad statement must reject an otherwise valid data patch atomically.
@@ -387,21 +391,24 @@ test("Kanban and Schedule preserve edits, reject invalid items, and restore afte
   }
 });
 
-test("diagram projection checks endpoints and layout preserves every node including cycles",async()=>{
+test("Pele renders directed graphs including cycles and returns SVG node identifiers",async()=>{
   const {applyProgram}=await import("../server/engine");
-  const {layoutDiagram,edgeGeometry}=await import("../client/diagram-layout");
+  const {renderDiagram}=await import("../server/diagram-renderer");
   const nodes=[{id:"a",text:"Start"},{id:"b",text:"Review"},{id:"c",text:"Done"}];
   const edges=[{from:"a",to:"b"},{from:"b",to:"a"},{from:"b",to:"c"}];
   assert.doesNotThrow(()=>applyProgram(undefined,"root = Diagram(\"Flow\","+JSON.stringify(nodes)+","+JSON.stringify(edges)+")"));
   assert.throws(()=>applyProgram(undefined,'root = Diagram("Invalid",[{id:"a",text:"A"}],[{from:"a",to:"missing"}])'),/endpoints/);
-  const layout=layoutDiagram(nodes,edges);
-  assert.equal(layout.nodes.length,nodes.length);
-  assert.equal(new Set(layout.nodes.map(node=>node.x+":"+node.y)).size,nodes.length);
-  for(const edge of edges){
-    const line=edgeGeometry(layout.nodes.find(node=>node.id===edge.from)!,layout.nodes.find(node=>node.id===edge.to)!);
-    assert.ok(line.length>0);
-    assert.ok(Number.isFinite(line.angle));
+  const colors={surface0:"#191b1a",surface1:"#202321",surface2:"#282c29",foreground:"#ffffff",foregroundMuted:"#aaaaaa",border:"#454a47",accent:"#36a070"};
+  for(const width of [320,900]){
+    const image=renderDiagram({nodes,edges,width,colors});
+    assert.ok(image.width>0&&image.height>0);
+    for(let index=0;index<nodes.length;index++)assert.ok(image.svg.includes('data-id="n'+index+'"'));
+    assert.ok(image.svg.includes("<svg"));
   }
+  const korean=renderDiagram({nodes:[{id:"a",text:"검증 및 사용자 리뷰"},{id:"b",text:"<script>unsafe</script>"}],edges:[{from:"a",to:"b"}],width:360,colors});
+  assert.ok(korean.svg.includes("검증"));
+  assert.ok(!korean.svg.includes("<script>unsafe</script>"));
+  assert.throws(()=>renderDiagram({nodes,edges:[{from:"a",to:"missing"}],width:320,colors}),/Invalid diagram graph/);
 });
 
 test("signed bar charts share a zero baseline and a finite scale",async()=>{
@@ -419,4 +426,33 @@ test("signed bar charts share a zero baseline and a finite scale",async()=>{
   const large=barDomain([-Number.MAX_VALUE,Number.MAX_VALUE]);
   assert.equal(large.zero,50);
   assert.equal(large.bar(Number.MAX_VALUE).width,50);
+});
+
+test("scoped reads return current requested state and omit unrelated declarations",async t=>{
+  const {repo}=await fixture(t);
+  const initial=success(await repo.mutate(agentId,create(todoSource)));
+  const changed=success(await repo.edit(edit(initial.revision,"check-first",{itemId:"t1",field:"done",value:true})));
+  const full=await repo.read(agentId,surfaceId);
+  const partial=await repo.read(agentId,surfaceId,["todo","$tasks"]);
+  assert.ok(full&&partial);
+  assert.equal(full.revision,changed.revision);
+  assert.ok(full.source.includes("$tasks ="));
+  const {applyProgram}=await import("../server/engine");
+  assert.deepEqual(applyProgram(undefined,full.source).dataModel.$tasks,[{id:"t1",text:"Research",done:true},{id:"t2",text:"Draft",done:false}]);
+  assert.ok(!Object.hasOwn(full,"agentId"));
+  assert.equal(partial.revision,changed.revision);
+  assert.ok(partial.source.includes('todo = Todo("Tasks", $tasks)'));
+  assert.ok(partial.source.includes('"done":true'));
+  assert.ok(!partial.source.includes("$schedule"));
+  assert.ok(JSON.stringify(partial).length<JSON.stringify(full).length);
+  await assert.rejects(repo.read(agentId,surfaceId,["unknown"]),/Unknown declarations/);
+  const updated=success(await repo.mutate(agentId,update('$tasks = [{id:"t1",text:"Research",done:true},{id:"t2",text:"Draft",done:true}]',partial.revision,"complete")));
+  assert.deepEqual(component(updated,"plan").props,component(changed,"plan").props);
+});
+
+test("table and board distribute spare width without shrinking minimum columns",async()=>{
+  const {spreadWidths}=await import("../client/responsive");
+  assert.deepEqual(spreadWidths([100,120,100],800),[260,280,260]);
+  assert.deepEqual(spreadWidths([176,176,176],300,12),[176,176,176]);
+  assert.equal(spreadWidths([176,176,176],799,12).reduce((sum,width)=>sum+width,24),799);
 });

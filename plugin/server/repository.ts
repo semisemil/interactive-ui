@@ -1,4 +1,4 @@
-﻿import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
@@ -7,7 +7,7 @@ import {
   type Json, type Result, type RenderInput, type EditInput, type SubmitInput,
   type SurfaceView, type SurfaceSummary, type SurfaceEvent, type PresetId,
 } from "../shared/surface";
-import { applyProgram, boundValue, changeValue, project } from "./engine";
+import { applyProgram, boundValue, changeValue, project, readDeclarations } from "./engine";
 
 const valueMap=z.record(z.string(),jsonValue);
 const draftSchema=z.object({
@@ -86,6 +86,9 @@ function view(surface:SurfaceRecord):SurfaceView {
 function checkSize(surface:SurfaceRecord) {
   const bytes=Buffer.byteLength(JSON.stringify({source:surface.source,dataModel:surface.dataModel,drafts:surface.drafts}),"utf8");
   if(bytes>byteLimit) throw new Error("Surface exceeds the 60 KiB persisted data limit");
+}
+function readSnapshot(record:SurfaceRecord,declarations?:readonly string[]) {
+  return {surfaceId:record.surfaceId,title:record.title,presentation:record.presentation,revision:record.revision,...readDeclarations(record,declarations)};
 }
 function checkRevision(surface:SurfaceRecord,expected:number|undefined) {
   if(expected===undefined || surface.revision!==expected)
@@ -186,13 +189,12 @@ export class SurfaceRepository {
       catch(error){return fail(error);}
     });
   }
-  async read(agentId:string,surfaceId:string) {
+  async read(agentId:string,surfaceId:string,declarations?:readonly string[]) {
     return this.lock(agentId,async()=>{
       surfaceIdSchema.parse(surfaceId);
       const record=(await this.load(agentId)).surfaces.find(s=>s.surfaceId===surfaceId&&!s.deleted);
       if(!record)return null;
-      return {agentId,surfaceId,title:record.title,presentation:record.presentation,revision:record.revision,
-        source:record.source,dataModel:record.dataModel};
+      return readSnapshot(record,declarations);
     });
   }
   private prior(book:Book,operationId:string,expectedFingerprint:string):Result|undefined {
@@ -230,7 +232,7 @@ export class SurfaceRepository {
           book.surfaces.push(record);
         }else{
           record=activeRecord(book,input.surfaceId);
-          checkRevision(record,input.expectedRevision);
+          if(record.revision!==input.expectedRevision)return {...fail("Revision conflict; reapply intent to current state"),snapshot:readSnapshot(record)};
           if(input.operation==="delete"){
             record.deleted=true;record.drafts=[];record.source="";record.dataModel={};
           }else{

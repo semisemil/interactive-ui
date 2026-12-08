@@ -7,15 +7,17 @@ import { catalogHelp,SurfaceRepository } from "./server/repository";
 import { TimelineProjection,projectionError } from "./server/projection";
 import { applyProgram,project } from "./server/engine";
 import { gallery } from "./shared/gallery";
+import { diagramRpc } from "./shared/diagram";
+import { renderDiagram } from "./server/diagram-renderer";
 import {
   createPresetRpc,editRpc,getRpc,listRpc,galleryRpc,renderInput,submitRpc,watchRpc,surfaceIdSchema,
   type Result,type SurfaceEvent,type SurfaceView,
 } from "./shared/surface";
 
-export const sessionHint="For requested interactive UI, use interactive_ui_catalog then interactive_ui_render. Use presentation=pane for a requested separate work pane; otherwise inline. Use list/read before editing; send only changed OpenUI statements. Prefer ordinary text when UI adds no value.";
+export const sessionHint="Use interactive_ui_catalog for needed syntax and interactive_ui_render for interactive UI. Use presentation=pane for a requested work pane; otherwise inline. For edits, list only if ID is unknown; read if state or revision is unknown or may have changed; otherwise patch directly. On conflict use returned snapshot and reapply intent. Send only changed statements. Prefer ordinary text when UI adds no value.";
 const toolFailure=(error:unknown)=>({isError:true,text:error instanceof Error?error.message:String(error)});
 function concise(result:Result,pending=false){
-  if(!result.ok)return {isError:true,text:result.error??"Surface operation failed"};
+  if(!result.ok)return {isError:true,text:result.snapshot?JSON.stringify({error:result.error,...result.snapshot}):result.error??"Surface operation failed"};
   const surface=result.surface;
   return {text:surface?JSON.stringify({surfaceId:surface.surfaceId,title:surface.title,revision:surface.revision,presentation:surface.presentation,deleted:surface.deleted,...(pending?{timeline:"pending"}:{})}):"OK"};
 }
@@ -45,9 +47,9 @@ export default function contribute(server:PluginServerContext){
     async execute(_,{agent}){try{return {text:JSON.stringify((await repository.list(agent.id)).filter(s=>!s.deleted).map(s=>({surfaceId:s.surfaceId,title:s.title,revision:s.revision})))};}catch(e){return toolFailure(e);}},
   });
   const read=defineAgentTool({
-    name:"interactive_ui_read",description:"Read the current program, reactive state and revision of one surface before editing.",
-    input:z.object({surfaceId:surfaceIdSchema}),
-    async execute({surfaceId},{agent}){try{const value=await repository.read(agent.id,surfaceId);return value?{text:JSON.stringify(value)}:{isError:true,text:"Surface not found"};}catch(e){return toolFailure(e);}},
+    name:"interactive_ui_read",description:"Read surface revision and program/state. Default to one full read. Only if all needed names are known, batch them in declarations (including $state names for live values). Source includes live state exactly once as valid OpenUI declarations. Avoid incremental reads.",
+    input:z.object({surfaceId:surfaceIdSchema,declarations:z.array(z.string().min(1).max(128)).min(1).max(16).optional()}),
+    async execute({surfaceId,declarations},{agent}){try{const value=await repository.read(agent.id,surfaceId,declarations);return value?{text:JSON.stringify(value)}:{isError:true,text:"Surface not found"};}catch(e){return toolFailure(e);}},
   });
   const render=defineAgentTool({
     name:"interactive_ui_render",description:"Create/update/delete one session surface. On create, presentation=pane requests automatic opening of a work pane. Use an OpenUI Lang program; update only changed statements with expectedRevision. Use unique operationId.",
@@ -71,6 +73,7 @@ export default function contribute(server:PluginServerContext){
   });
   server.addHook("agent.archive.after",async({agent})=>{turns.delete(agent.id);});
   server.handle(listRpc,async({agentId},{paseo})=>{await check(paseo,agentId);return repository.list(agentId);});
+  server.handle(diagramRpc,input=>renderDiagram(input));
   server.handle(galleryRpc,({id})=>{
     const sample=gallery.find(item=>item.id===id);
     if(!sample)throw Error("Unknown gallery sample");

@@ -1,4 +1,4 @@
-﻿import { z } from "zod";
+import { z } from "zod";
 import {
   autoClose, createLibrary, createParser, createStore, defineComponent,
   evaluateRoot, generateSystemPrompt, isElementNode, isReactiveAssign,
@@ -97,6 +97,21 @@ export function catalogHelp(group?: string): string {
 }
 
 export type Program = {source: string; dataModel: State};
+export function readDeclarations(program:Program,names?:readonly string[]) {
+  const statements=split(tokenize(program.source));
+  const requested=new Set(names??statements.map(statement=>statement.id));
+  const found=new Set(statements.filter(statement=>requested.has(statement.id)).map(statement=>statement.id));
+  const missing=[...requested].filter(name=>!found.has(name));
+  if(missing.length)throw Error("Unknown declarations: "+missing.join(", "));
+
+  const source=statements.filter(statement=>requested.has(statement.id)).flatMap(statement=>{
+    if(statement.id.startsWith("$")&&Object.hasOwn(program.dataModel,statement.id)){
+      return [statement.id+" = "+JSON.stringify(program.dataModel[statement.id])];
+    }
+    return [program.source.slice(statement.start,statement.end).trim()];
+  }).join("\n");
+  return {source};
+}
 type Binding = {field:StateField; target:string};
 type Evaluated = {components:Component[]; dataModel:State; bindings:Map<string,Binding>;store:Store};
 

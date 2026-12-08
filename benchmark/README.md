@@ -1,4 +1,4 @@
-﻿# A2UI Express / OpenUI Lang 기술 선정 벤치마크
+# A2UI Express / OpenUI Lang 기술 선정 벤치마크
 
 ## 실행
 
@@ -27,3 +27,9 @@ node benchmark/replay.mjs benchmark/results/protocol-new/result.json
 
 실제 결과와 기술 선정 근거는 [REPORT.md](REPORT.md)에 있다.
 
+
+## Scoped surface reads
+
+After installing the plugin dependencies, run "node --experimental-transform-types benchmark/scoped-read.mjs [output.json]" with GEMINI_API_KEY. This counts synthetic full and scoped tool argument/response JSON with the provider's countTokens API. It is not an end-to-end session token measurement. See results/scoped-read/summary.json (original), compact-summary.json (intermediate split JSON), and final-summary.json (current source-only snapshot).
+
+Run node --experimental-transform-types benchmark/read-session.mjs [output.json] for actual Gemini tool-calling sessions using a synthetic repository with normal and concurrent-user-edit scenarios. BENCHMARK_TRIALS controls repetitions. session-summary.json retains the initial failed split-JSON experiment and quota errors; session-final.json measures the source-only design. These are controlled provider sessions, not Paseo host billing.

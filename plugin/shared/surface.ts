@@ -1,4 +1,4 @@
-﻿import { z } from "zod";
+import { z } from "zod";
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 
 export const agentIdSchema = z.string().min(1);
@@ -29,7 +29,8 @@ export const editInput = surfaceKey.extend({
   resolve:z.enum(["user","server"]).optional(),
 });
 export const submitInput = surfaceKey.extend({operationId:z.string().min(1).max(128),expectedRevision:z.number().int().positive(),componentId:z.string()});
-export const resultSchema = z.object({ok:z.boolean(),surface:surfaceSchema.optional(),error:z.string().optional()});
+export const readSnapshotSchema=z.object({surfaceId:surfaceIdSchema,title:z.string(),presentation:z.enum(["inline","pane"]),revision:z.number().int().positive(),source:z.string()});
+export const resultSchema = z.object({ok:z.boolean(),surface:surfaceSchema.optional(),error:z.string().optional(),snapshot:readSnapshotSchema.optional()});
 export const listRpc=defineRpc({name:"surface.list",input:z.object({agentId:agentIdSchema}),output:z.array(summarySchema)});
 export const galleryRpc=defineRpc({name:"gallery.preview",input:z.object({id:z.string().max(64)}),output:surfaceSchema});
 export const getRpc=defineRpc({name:"surface.get",input:surfaceKey,output:resultSchema});

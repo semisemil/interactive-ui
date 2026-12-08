@@ -9,6 +9,7 @@ root = Column([Todo("Tasks",$tasks),Plan("Milestones",$milestones)])`},
 $events = [{id:"e1",text:"Design review",date:"2026-12-10"},{id:"e2",text:"Release",date:"2026-12-18"}]
 root = Column([Kanban("Release board",["To do","In progress","Done"],$cards),Schedule("Milestones","2026-12",$events)])`},
   {id:"diagram",title:"Flow diagram",description:"Explore a directed graph and inspect incoming and outgoing connections",source:`root = Diagram("Build flow",[{id:"a",text:"Requirements"},{id:"b",text:"Design"},{id:"c",text:"Implementation"},{id:"d",text:"Tests"},{id:"e",text:"Release"}],[{from:"a",to:"b"},{from:"b",to:"c"},{from:"b",to:"d"},{from:"c",to:"e"},{from:"d",to:"e"}])`},
+  {id:"diagram-ko",title:"Multilingual diagram",description:"Korean and English labels in a flowchart",source:`root = Diagram("배포 흐름",[{id:"a",text:"사용자 요구사항 분석"},{id:"b",text:"설계 및 구현"},{id:"c",text:"품질 검증 및 사용자 리뷰"},{id:"d",text:"Release"}],[{from:"a",to:"b"},{from:"b",to:"c"},{from:"c",to:"d"}])`},
   {id:"forms",title:"Interactive controls",description:"Choice and calculator previews; nothing is sent",source:`$selected = "Standard"
 $quantity = 4
 root = Column([ChoiceForm("Choose a tier",["Standard","Pro","Team"],$selected),Calculator("Estimate",$quantity,25)])`},

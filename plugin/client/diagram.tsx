@@ -1,44 +1,75 @@
-﻿import { useState } from "react";
-import { Pressable,ScrollView,Text,View } from "react-native";
+import { useEffect,useState,useRef } from "react";
+import { Pressable,Text,View } from "react-native";
+import { HtmlFrame,type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
+import { useRpc } from "@getpaseo/plugin/client";
 import type { SurfaceView } from "../shared/surface";
-import { body,border,caption,heading,row,stack,type Colors } from "./design";
-import { layoutDiagram,edgeGeometry,nodeWidth,nodeHeight,type DiagramNode,type DiagramEdge } from "./diagram-layout";
+import { diagramRpc,type DiagramNode,type DiagramEdge,type DiagramSvg,type DiagramRenderInput } from "../shared/diagram";
+import { body,border,caption,heading,inset,row,stack,type Colors } from "./design";
 import { StatusPill } from "./presentation";
+import { errorText } from "./surface-controller";
 
 export function Diagram({component,colors}:{component:SurfaceView["components"][number];colors:Colors}) {
   const nodes=component.props.nodes as DiagramNode[],edges=component.props.edges as DiagramEdge[];
-  const layout=layoutDiagram(nodes,edges),positions=new Map(layout.nodes.map(node=>[node.id,node]));
   const [selected,setSelected]=useState<string>();
-  const active=positions.get(selected??"");
-  const related=new Set(edges.filter(edge=>edge.from===selected||edge.to===selected).flatMap(edge=>[edge.from,edge.to]));
+  const [width,setWidth]=useState(0);
+  const [image,setImage]=useState<DiagramSvg>();
+  const [failure,setFailure]=useState<string>();
+  const render=useRpc(diagramRpc);
+  const frame=useRef<HtmlFrameHandle>(null);
+  const active=nodes.find(node=>node.id===selected);
+  const palette={surface0:colors.surface0,surface1:colors.surface1,surface2:colors.surface2,foreground:colors.foreground,foregroundMuted:colors.foregroundMuted,border:colors.border,accent:colors.accent};
+  const request=JSON.stringify({nodes,edges,width:Math.max(240,Math.min(1440,Math.floor(width/20)*20)),colors:palette});
+  useEffect(()=>{
+    if(!width)return;
+    let current=true;
+    setImage(undefined);setFailure(undefined);
+    void render(JSON.parse(request) as DiagramRenderInput).then(result=>{if(current)setImage(result);},error=>{if(current)setFailure(errorText(error));});
+    return ()=>{current=false;};
+  },[render,request,Boolean(width)]);
+  useEffect(()=>{frame.current?.postMessage({selected:nodes.findIndex(node=>node.id===selected),related:nodes.map((node,index)=>edges.some(edge=>(edge.from===selected&&edge.to===node.id)||(edge.to===selected&&edge.from===node.id))?index:-1).filter(index=>index>=0)});},[selected,image]);
   return <View style={stack}>
-    <View style={[row,{justifyContent:"space-between"}]}><Text style={heading(colors)}>{String(component.props.title)}</Text><StatusPill colors={colors} label={nodes.length+" nodes / "+edges.length+" links"}/></View>
-    <Text style={caption(colors)}>Select a node to highlight its direct connections.</Text>
-    <ScrollView horizontal contentContainerStyle={{flexGrow:1,justifyContent:"center",backgroundColor:colors.surface0,borderRadius:8}}>
-      <View style={{width:layout.width,height:layout.height}}>
-        {edges.map(edge=>{
-          const source=positions.get(edge.from)!,target=positions.get(edge.to)!;
-          const line=edgeGeometry(source,target);
-          const highlighted=selected===edge.from||selected===edge.to;
-          const color=highlighted?colors.accent:colors.foregroundMuted;
-          return <View key={JSON.stringify([edge.from,edge.to])} pointerEvents="none" style={{position:"absolute",left:0,top:0,right:0,bottom:0}}>
-            <View style={{position:"absolute",width:line.length,height:highlighted?3:2,left:(line.x1+line.x2-line.length)/2,top:(line.y1+line.y2)/2,backgroundColor:color,opacity:selected&&!highlighted?0.35:1,transform:[{rotate:line.angle+"deg"}]}}/>
-            <Text style={{position:"absolute",left:line.x1+(line.x2-line.x1)*0.72-7,top:line.y1+(line.y2-line.y1)*0.72-9,color,fontSize:14,transform:[{rotate:line.angle+"deg"}]}}>▶</Text>
-          </View>;
-        })}
-        {layout.nodes.map(node=><Pressable key={node.id} accessibilityRole="button" accessibilityLabel={node.text} accessibilityState={{selected:selected===node.id}}
-          onPress={()=>setSelected(previous=>previous===node.id?undefined:node.id)} style={{...border(colors),borderColor:selected===node.id||related.has(node.id)?colors.accent:colors.border,backgroundColor:selected===node.id?colors.accent:colors.surface2,
-            position:"absolute",left:node.x,top:node.y,width:nodeWidth,height:nodeHeight,padding:8,justifyContent:"center",alignItems:"center"}}>
-          <Text numberOfLines={3} style={[body(colors),{textAlign:"center",fontWeight:"600",color:selected===node.id?colors.accentForeground:colors.foreground}]}>{node.text}</Text>
-        </Pressable>)}
-      </View>
-    </ScrollView>
-    {active?<View style={{...border(colors),padding:12,gap:6}}><Text style={heading(colors)}>{active.text}</Text>
+    <View style={[row,{justifyContent:"space-between"}]}>
+      <Text style={[heading(colors),{flex:1}]}>{String(component.props.title)}</Text>
+      <StatusPill colors={colors} label={nodes.length+" nodes / "+edges.length+" links"}/>
+    </View>
+    <View onLayout={event=>setWidth(event.nativeEvent.layout.width)} style={{...border(colors),backgroundColor:colors.surface0,minHeight:100,overflow:"hidden"}}>
+      {failure?<View style={{padding:16,gap:8}}><Text accessibilityRole="alert" style={{color:colors.statusDanger}}>Could not render diagram</Text><Text style={caption(colors)}>{failure}</Text>{nodes.map(node=><Pressable key={node.id} accessibilityRole="button" accessibilityState={{selected:node.id===selected}} onPress={()=>setSelected(previous=>previous===node.id?undefined:node.id)} style={{...inset(colors),borderColor:node.id===selected?colors.accent:colors.border}}><Text style={body(colors)}>{node.text}</Text></Pressable>)}</View>:null}
+      {!image&&!failure?<View style={{padding:16}}><Text style={caption(colors)}>Rendering diagram…</Text></View>:null}
+      {image&&!failure?<HtmlFrame ref={frame} html={diagramDocument(image)} autoHeight={{min:100,max:1400}} csp={{resourceDomains:[],connectDomains:[]}}
+        onMessage={message=>{
+          if(message==="ready"){frame.current?.postMessage({selected:nodes.findIndex(node=>node.id===selected),related:nodes.map((node,index)=>edges.some(edge=>(edge.from===selected&&edge.to===node.id)||(edge.to===selected&&edge.from===node.id))?index:-1).filter(index=>index>=0)});return;}
+          if(typeof message!=="number"||!Number.isInteger(message)||!nodes[message])return;
+          const id=nodes[message].id;
+          setSelected(previous=>previous===id?undefined:id);
+        }} onError={event=>setFailure(event.message)}/>:null}
+    </View>
+    <Text style={caption(colors)}>{active?"Selected: "+active.text:"Select a node to inspect its connections."}</Text>
+    {active?<View style={{...inset(colors),gap:8}}>
       {edges.some(edge=>edge.to===active.id)?<Text style={caption(colors)}>Incoming</Text>:null}
-      {edges.filter(edge=>edge.to===active.id).map(edge=><Text key={"in:"+edge.from} style={body(colors)}>← {positions.get(edge.from)?.text}</Text>)}
+      {edges.filter(edge=>edge.to===active.id).map(edge=><Text key={"in:"+edge.from} style={body(colors)}>← {nodes.find(node=>node.id===edge.from)?.text}</Text>)}
       {edges.some(edge=>edge.from===active.id)?<Text style={caption(colors)}>Outgoing</Text>:null}
-      {edges.filter(edge=>edge.from===active.id).map(edge=><Text key={"out:"+edge.to} style={body(colors)}>→ {positions.get(edge.to)?.text}</Text>)}
+      {edges.filter(edge=>edge.from===active.id).map(edge=><Text key={"out:"+edge.to} style={body(colors)}>→ {nodes.find(node=>node.id===edge.to)?.text}</Text>)}
       {!edges.some(edge=>edge.from===active.id||edge.to===active.id)?<Text style={caption(colors)}>No connections</Text>:null}
     </View>:null}
   </View>;
+}
+
+function diagramDocument({svg,theme}:DiagramSvg) {
+  return `<style>:root{${theme}}body{margin:0;overflow:auto}svg{display:block;margin:auto;max-width:100%;height:auto} .pele-node{cursor:pointer;outline:none} .pele-node:focus-visible rect,.pele-node.selected rect{stroke:var(--pele-accent);stroke-width:3} .pele-node.related rect{stroke:var(--pele-accent);stroke-width:1.5}</style>${svg}<script>
+    const graph=document.querySelector('svg');
+    const nodes=[...graph.querySelectorAll('.pele-node[data-id]')];
+    for(const node of nodes){
+      const index=Number(node.dataset.id.slice(1));
+      node.setAttribute('role','button');node.setAttribute('tabindex','0');
+      node.setAttribute('aria-label',node.textContent.trim());
+      node.addEventListener('click',()=>window.parent.postMessage(index,'*'));
+      node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();window.parent.postMessage(index,'*')}});
+    }
+    window.addEventListener('message',e=>{
+      const selected=e.data?.selected;
+      if(!Number.isInteger(selected))return;
+      for(const node of nodes){const active=node.dataset.id==='n'+selected;node.classList.toggle('selected',active);node.classList.toggle('related',Array.isArray(e.data.related)&&e.data.related.includes(Number(node.dataset.id.slice(1))));node.setAttribute('aria-pressed',String(active))}
+    });
+    window.parent.postMessage('ready','*');
+  </script>`;
 }

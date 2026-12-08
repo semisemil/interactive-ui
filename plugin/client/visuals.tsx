@@ -1,9 +1,11 @@
-﻿import { ScrollView, Text, View } from "react-native";
+import { useState } from "react";
+import { ScrollView, Text, View } from "react-native";
 import type { SurfaceView, Json } from "../shared/surface";
 import { body,border,caption,displayNumber,divider,heading,inset,numeric,row,space,stack,toneColor,type Colors } from "./design";
 import { record } from "./surface-controller";
 import { CalendarGrid } from "./calendar-grid";
 import { ProgressTrack,StatusPill } from "./presentation";
+import { spreadWidths } from "./responsive";
 
 type Component = SurfaceView["components"][number];
 const list = (value:Json|undefined) => Array.isArray(value)?value:[];
@@ -12,6 +14,7 @@ const number = (value:Json|undefined) => typeof value==="number"?value:0;
 
 export function Visual({component,colors}:{component:Component;colors:Colors}) {
   const p=component.props;
+  const [available,setAvailable]=useState(0);
   const title=<Text style={heading(colors)}>{display(p.title)}</Text>;
   switch(component.type) {
     case "Metric":
@@ -25,7 +28,7 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
     case "Callout": {
       const color=toneColor(colors,p.tone);
       return <View style={{...inset(colors),borderLeftWidth:3,borderLeftColor:color,gap:6}}>
-        <View style={row}><View style={{width:8,height:8,borderRadius:4,backgroundColor:color}}/><Text style={[heading(colors),{flex:1}]}>{display(p.title)}</Text></View>
+        <Text style={heading(colors)}>{display(p.title)}</Text>
         <Text style={body(colors)}>{display(p.text)}</Text>
       </View>;
     }
@@ -42,11 +45,12 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
     }
     case "Table": {
       const columns=list(p.columns), rows=list(p.rows).map(list);
-      const widths=columns.map((label,index)=>Math.min(240,Math.max(92,Math.max(display(label).length,...rows.map(r=>display(r[index]).length))*7+24)));
+      const minimums=columns.map((label,index)=>Math.min(240,Math.max(92,Math.max(display(label).length,...rows.map(r=>display(r[index]).length))*7+24)));
+      const widths=spreadWidths(minimums,available-2);
       const numericColumn=columns.map((_,index)=>rows.length>0&&rows.every(r=>typeof r[index]==="number"));
       return <View style={stack}>
         <View style={[row,{justifyContent:"space-between"}]}>{title}<StatusPill colors={colors} label={rows.length+" rows"}/></View>
-        <ScrollView horizontal showsHorizontalScrollIndicator>
+        <ScrollView horizontal onLayout={event=>setAvailable(event.nativeEvent.layout.width)} showsHorizontalScrollIndicator={widths.reduce((total,width)=>total+width,2)>available+1}>
           <View style={{...border(colors),overflow:"hidden"}}>
             <View style={{flexDirection:"row",backgroundColor:colors.surface2}}>
               {columns.map((label,index)=><Text key={index} style={[caption(colors),{width:widths[index],padding:12,fontWeight:"600",textAlign:numericColumn[index]?"right":"left"}]}>{display(label)}</Text>)}
@@ -76,12 +80,13 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
         {!items.length?<Text style={caption(colors)}>No activity yet.</Text>:null}
       </View>;
     }
-    case "Board":
+    case "Board": {
+      const columns=list(p.columns),widths=spreadWidths(columns.map(()=>176),available,space.md);
       return <View style={stack}>{title}
-        <ScrollView horizontal><View style={{flexDirection:"row",gap:space.md}}>
-          {list(p.columns).map((value,index)=>{
+        <ScrollView horizontal onLayout={event=>setAvailable(event.nativeEvent.layout.width)} showsHorizontalScrollIndicator={widths.reduce((total,width)=>total+width,0)+space.md*Math.max(0,widths.length-1)>available+1}><View style={{flexDirection:"row",gap:space.md}}>
+          {columns.map((value,index)=>{
             const col=record(value),items=list(col.items);
-            return <View key={index} style={{...inset(colors),width:208,gap:8}}>
+            return <View key={index} style={{...inset(colors),width:widths[index],gap:8}}>
               <View style={[row,{justifyContent:"space-between"}]}><Text style={[heading(colors),{flex:1}]}>{display(col.title)}</Text><StatusPill colors={colors} label={String(items.length)}/></View>
               {items.map((item,i)=><View key={i} style={{...border(colors),padding:12,backgroundColor:colors.surface0,minHeight:52,justifyContent:"center"}}><Text style={body(colors)}>{display(item)}</Text></View>)}
               {!items.length?<Text style={caption(colors)}>No cards</Text>:null}
@@ -89,6 +94,7 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
           })}
         </View></ScrollView>
       </View>;
+    }
     case "Calendar": {
       const events=list(p.events).map(record);
       return <View style={stack}>

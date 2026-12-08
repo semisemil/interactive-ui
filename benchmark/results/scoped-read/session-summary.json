@@ -1,0 +1,234 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "scope": "Actual Gemini tool-calling sessions against synthetic repository; controlled API harness, not Paseo host billing",
+  "results": [
+    {
+      "mode": "baseline",
+      "conflict": false,
+      "trial": 1,
+      "passed": true,
+      "toolCalls": 2,
+      "providerCalls": 3,
+      "inputTokens": 4346,
+      "outputTokens": 715,
+      "cachedTokens": 0,
+      "totalTokens": 5061,
+      "trace": [
+        {
+          "usage": {
+            "promptTokenCount": 268,
+            "candidatesTokenCount": 15,
+            "totalTokenCount": 283,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 268
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "calls": [
+            {
+              "name": "read",
+              "args": {
+                "surfaceId": "work"
+              },
+              "id": "call_6326301289475633514"
+            }
+          ],
+          "finishReason": "STOP"
+        },
+        {
+          "usage": {
+            "promptTokenCount": 1698,
+            "candidatesTokenCount": 666,
+            "totalTokenCount": 2364,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1698
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "calls": [
+            {
+              "name": "patch",
+              "args": {
+                "surfaceId": "work",
+                "source": "$tasks = [{\"id\":\"t1\",\"text\":\"Implement and verify task 1\",\"done\":false},{\"id\":\"t2\",\"text\":\"Implement and verify task 2\",\"done\":false},{\"id\":\"t3\",\"text\":\"Implement and verify task 3\",\"done\":false},{\"id\":\"t4\",\"text\":\"Implement and verify task 4\",\"done\":false},{\"id\":\"t5\",\"text\":\"Implement and verify task 5\",\"done\":false},{\"id\":\"t6\",\"text\":\"Implement and verify task 6\",\"done\":false},{\"id\":\"t7\",\"text\":\"Verify accessibility\",\"done\":false},{\"id\":\"t8\",\"text\":\"Implement and verify task 8\",\"done\":false},{\"id\":\"t9\",\"text\":\"Implement and verify task 9\",\"done\":false},{\"id\":\"t10\",\"text\":\"Implement and verify task 10\",\"done\":false},{\"id\":\"t11\",\"text\":\"Implement and verify task 11\",\"done\":false},{\"id\":\"t12\",\"text\":\"Implement and verify task 12\",\"done\":false}]\n$milestones = [{\"id\":\"m1\",\"text\":\"Review release milestone 1\",\"date\":\"2026-12-01\",\"status\":\"pending\"},{\"id\":\"m2\",\"text\":\"Review release milestone 2\",\"date\":\"2026-12-02\",\"status\":\"pending\"},{\"id\":\"m3\",\"text\":\"Review release milestone 3\",\"date\":\"2026-12-03\",\"status\":\"pending\"},{\"id\":\"m4\",\"text\":\"Review release milestone 4\",\"date\":\"2026-12-30\",\"status\":\"pending\"},{\"id\":\"m5\",\"text\":\"Review release milestone 5\",\"date\":\"2026-12-05\",\"status\":\"pending\"},{\"id\":\"m6\",\"text\":\"Review release milestone 6\",\"date\":\"2026-12-06\",\"status\":\"pending\"},{\"id\":\"m7\",\"text\":\"Review release milestone 7\",\"date\":\"2026-12-07\",\"status\":\"pending\"},{\"id\":\"m8\",\"text\":\"Review release milestone 8\",\"date\":\"2026-12-08\",\"status\":\"pending\"},{\"id\":\"m9\",\"text\":\"Review release milestone 9\",\"date\":\"2026-12-09\",\"status\":\"pending\"},{\"id\":\"m10\",\"text\":\"Review release milestone 10\",\"date\":\"2026-12-10\",\"status\":\"pending\"},{\"id\":\"m11\",\"text\":\"Review release milestone 11\",\"date\":\"2026-12-11\",\"status\":\"pending\"},{\"id\":\"m12\",\"text\":\"Review release milestone 12\",\"date\":\"2026-12-12\",\"status\":\"pending\"}]\ntodo = Todo(\"Tasks\",$tasks)\nplan = Plan(\"Milestones\",$milestones)\nroot = Column([todo,plan])",
+                "operationId": "rename-t7-reschedule-m4",
+                "expectedRevision": 1
+              },
+              "id": "call_2011265964889946076"
+            }
+          ],
+          "finishReason": "STOP"
+        },
+        {
+          "usage": {
+            "promptTokenCount": 2380,
+            "candidatesTokenCount": 34,
+            "totalTokenCount": 2414,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 2380
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "calls": [],
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    {
+      "mode": "compact",
+      "conflict": false,
+      "trial": 1,
+      "passed": false,
+      "toolCalls": 4,
+      "providerCalls": 5,
+      "inputTokens": 6598,
+      "outputTokens": 992,
+      "cachedTokens": 0,
+      "totalTokens": 7590,
+      "trace": [
+        {
+          "usage": {
+            "promptTokenCount": 268,
+            "candidatesTokenCount": 15,
+            "totalTokenCount": 283,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 268
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "calls": [
+            {
+              "name": "read",
+              "args": {
+                "surfaceId": "work"
+              },
+              "id": "call_15786014674945617584"
+            }
+          ],
+          "finishReason": "STOP"
+        },
+        {
+          "usage": {
+            "promptTokenCount": 1089,
+            "candidatesTokenCount": 69,
+            "totalTokenCount": 1158,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1089
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "calls": [
+            {
+              "name": "patch",
+              "args": {
+                "expectedRevision": 1,
+                "operationId": "rename-task-reschedule-milestone",
+                "surfaceId": "work",
+                "source": "todo = Todo(\"Tasks\",$tasks)\nplan = Plan(\"Milestones\",$milestones)\nroot = Column([todo,plan])"
+              },
+              "id": "call_9063026354023363175"
+            }
+          ],
+          "finishReason": "STOP"
+        },
+        {
+          "usage": {
+            "promptTokenCount": 1174,
+            "candidatesTokenCount": 797,
+            "totalTokenCount": 1971,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1174
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "calls": [
+            {
+              "name": "patch",
+              "args": {
+                "expectedRevision": 2,
+                "surfaceId": "work",
+                "source": "todo = Todo(\"Tasks\", [\n  {done: false, id: \"t1\", text: \"Implement and verify task 1\"},\n  {done: false, id: \"t2\", text: \"Implement and verify task 2\"},\n  {done: false, id: \"t3\", text: \"Implement and verify task 3\"},\n  {done: false, id: \"t4\", text: \"Implement and verify task 4\"},\n  {done: false, id: \"t5\", text: \"Implement and verify task 5\"},\n  {done: false, id: \"t6\", text: \"Implement and verify task 6\"},\n  {done: false, id: \"t7\", text: \"Verify accessibility\"},\n  {done: false, id: \"t8\", text: \"Implement and verify task 8\"},\n  {done: false, id: \"t9\", text: \"Implement and verify task 9\"},\n  {done: false, id: \"t10\", text: \"Implement and verify task 10\"},\n  {done: false, id: \"t11\", text: \"Implement and verify task 11\"},\n  {done: false, id: \"t12\", text: \"Implement and verify task 12\"}\n])\n\nplan = Plan(\"Milestones\", [\n  {date: \"2026-12-01\", id: \"m1\", status: \"pending\", text: \"Review release milestone 1\"},\n  {date: \"2026-12-02\", id: \"m2\", status: \"pending\", text: \"Review release milestone 2\"},\n  {date: \"2026-12-03\", id: \"m3\", status: \"pending\", text: \"Review release milestone 3\"},\n  {date: \"2026-12-30\", id: \"m4\", status: \"pending\", text: \"Review release milestone 4\"},\n  {date: \"2026-12-05\", id: \"m5\", status: \"pending\", text: \"Review release milestone 5\"},\n  {date: \"2026-12-06\", id: \"m6\", status: \"pending\", text: \"Review release milestone 6\"},\n  {date: \"2026-12-07\", id: \"m7\", status: \"pending\", text: \"Review release milestone 7\"},\n  {date: \"2026-12-08\", id: \"m8\", status: \"pending\", text: \"Review release milestone 8\"},\n  {date: \"2026-12-09\", id: \"m9\", status: \"pending\", text: \"Review release milestone 9\"},\n  {date: \"2026-12-10\", id: \"m10\", status: \"pending\", text: \"Review release milestone 10\"},\n  {date: \"2026-12-11\", id: \"m11\", status: \"pending\", text: \"Review release milestone 11\"},\n  {date: \"2026-12-12\", id: \"m12\", status: \"pending\", text: \"Review release milestone 12\"}\n])\n\nroot = Column([todo, plan])\n",
+                "operationId": "update-task-and-milestone"
+              },
+              "id": "call_4304984942833807027"
+            }
+          ],
+          "finishReason": "STOP"
+        },
+        {
+          "usage": {
+            "promptTokenCount": 1990,
+            "candidatesTokenCount": 70,
+            "totalTokenCount": 2060,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1990
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "calls": [
+            {
+              "name": "patch",
+              "args": {
+                "surfaceId": "work",
+                "operationId": "update-task-and-milestone-v2",
+                "source": "todo = Todo(\"Tasks\",$tasks)\nplan = Plan(\"Milestones\",$milestones)\nroot = Column([todo,plan])",
+                "expectedRevision": 2
+              },
+              "id": "call_4503288375053799827"
+            }
+          ],
+          "finishReason": "STOP"
+        },
+        {
+          "usage": {
+            "promptTokenCount": 2077,
+            "candidatesTokenCount": 41,
+            "totalTokenCount": 2118,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 2077
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "calls": [],
+          "finishReason": "STOP"
+        }
+      ]
+    },
+    {
+      "mode": "baseline",
+      "conflict": true,
+      "trial": 1,
+      "error": "Error: Provider HTTP 503: This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later."
+    },
+    {
+      "mode": "compact",
+      "conflict": true,
+      "trial": 1,
+      "error": "Error: Provider HTTP 429: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 15, model: gemini-3.5-flash-lite, description: Generate content requests per minute limit exceeded on Free Tier. See https://aistudio.google.com/docs/rate-limits.\nPlease retry in 4.241613398s."
+    }
+  ]
+}

@@ -19,8 +19,8 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
   switch(component.type) {
     case "Metric":
       return <View style={{gap:3}}>
-        <Text style={caption(colors)}>{display(p.title)}</Text>
         <Text style={[displayNumber(colors),p.tone&&p.tone!=="neutral"?{color:toneColor(colors,p.tone)}:undefined]}>{display(p.value)}</Text>
+        <Text style={caption(colors)}>{display(p.title)}</Text>
         {p.note?<Text style={body(colors)}>{display(p.note)}</Text>:null}
       </View>;
     case "Badge":
@@ -51,11 +51,11 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
       return <View style={stack}>
         {title}
         <ScrollView horizontal onLayout={event=>setAvailable(event.nativeEvent.layout.width)} showsHorizontalScrollIndicator={widths.reduce((total,width)=>total+width,2)>available+1}>
-          <View style={{...border(colors),overflow:"hidden"}}>
-            <View style={{flexDirection:"row",backgroundColor:colors.surface2}}>
+          <View style={{...divider(colors)}}>
+            <View style={{flexDirection:"row",borderBottomWidth:1,borderBottomColor:colors.border}}>
               {columns.map((label,index)=><Text key={index} style={[caption(colors),{width:widths[index],paddingHorizontal:8,paddingVertical:8,fontWeight:"600",textAlign:numericColumn[index]?"right":"left"}]}>{display(label)}</Text>)}
             </View>
-            {rows.map((cells,index)=><View key={index} style={{flexDirection:"row",...divider(colors),backgroundColor:index%2?colors.surface1:colors.surface0}}>
+            {rows.map((cells,index)=><View key={index} style={{flexDirection:"row",...(index?divider(colors):{})}}>
               {cells.map((cell,column)=><Text key={column} style={[body(colors),numeric,{width:widths[column],paddingHorizontal:8,paddingVertical:8,textAlign:numericColumn[column]?"right":"left"}]}>{display(cell)}</Text>)}
             </View>)}
           </View>

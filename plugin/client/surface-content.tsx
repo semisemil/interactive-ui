@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { operationId, record } from "./surface-controller";
 import type { EditInput, Json, SurfaceView } from "../shared/surface";
-import { body, border, card, caption, displayNumber, displayValue, divider, heading, input, inset, numeric, row, stack as column, type Colors } from "./design";
+import { body, border, card, section, caption, displayNumber, displayValue, divider, heading, input, inset, numeric, row, stack as column, type Colors } from "./design";
 import { ProgressTrack, StatusPill } from "./presentation";
 import { barDomain } from "./chart-domain";
 import { spreadWidths,groupMetrics } from "./responsive";
@@ -227,8 +227,11 @@ function Chart({ component, colors }: { component: Component; colors: Colors }) 
     <View style={{gap:8}}>{labels.map((label, index) => {
       const num = numbers[index] ?? 0;
       const bar=domain.bar(num);
-      const track=<View style={{height:6,flex:stacked?undefined:1,minWidth:0,overflow:"hidden",borderRadius:3,backgroundColor:colors.surface2}} accessibilityLabel={titleText(label)+": "+displayValue(num)+(unit?" "+unit:"")}>
-        <View style={{position:"absolute",left:(bar.left+"%") as `${number}%`,height:6,width:(bar.width+"%") as `${number}%`,backgroundColor:num<0?colors.statusWarning:colors.accent,borderRadius:3}}/>
+      const point=num<0?bar.left:bar.left+bar.width;
+      const track=<View style={{height:16,flex:stacked?undefined:1,minWidth:0,marginHorizontal:5}} accessibilityLabel={titleText(label)+": "+displayValue(num)+(unit?" "+unit:"")}>
+        {[0,25,50,75,100].map(t=><View key={t} style={{position:"absolute",left:(t+"%") as `${number}%`,top:5,height:6,width:1,backgroundColor:colors.border}}/>)}
+        <View style={{position:"absolute",left:(bar.left+"%") as `${number}%`,top:7,height:2,width:(bar.width+"%") as `${number}%`,backgroundColor:colors.foregroundMuted}}/>
+        <View style={{position:"absolute",left:(point+"%") as `${number}%`,top:3,width:10,height:10,borderRadius:5,marginLeft:-5,backgroundColor:colors.accent,borderWidth:1,borderColor:colors.surface0}}/>
         {domain.min<0&&domain.max>0?<View style={{position:"absolute",left:(domain.zero+"%") as `${number}%`,top:0,bottom:0,width:1,backgroundColor:colors.foregroundMuted}}/>:null}
       </View>;
       const labelText=<Text style={[body(colors),{flex:stacked?1:undefined,width:stacked?undefined:Math.min(140,available*0.27)}]}>{titleText(label)}</Text>;
@@ -364,7 +367,7 @@ export function SurfaceContent({ surface, context, onMeasure,compact=false }: { 
         if (root && node) node.measureLayout(root,(_x,y) => onMeasure(component.id,rootOffset.current+y),() => onMeasure(component.id,fallback));
         else onMeasure(component.id,fallback);
       }:undefined}
-      style={[contained||["Column","Row","Text","Badge","Callout"].includes(component.type)||compact&&component.type!=="Card"?undefined:compact?{...card(colors),padding:12}:card(colors),stretch?{flex:1}:undefined]}>
+      style={[component.type==="Card"?section(colors):contained||["Column","Row","Text","Badge","Callout"].includes(component.type)||compact?undefined:card(colors),stretch?{flex:1}:undefined]}>
       {content}
     </View>;
   }

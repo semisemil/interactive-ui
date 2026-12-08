@@ -3,7 +3,7 @@ import { caption, numeric, row, toneColor, type Colors } from "./design";
 
 export function StatusPill({colors,label,tone="neutral"}:{colors:Colors;label:string;tone?:unknown}) {
   const color=toneColor(colors,tone);
-  return <View style={{alignSelf:"flex-start",backgroundColor:colors.surface2,borderWidth:1,borderColor:colors.border,borderRadius:99,paddingHorizontal:9,paddingVertical:5,flexDirection:"row",gap:5,alignItems:"center"}}>
+  return <View style={{alignSelf:"flex-start",backgroundColor:tone==="neutral"?"transparent":colors.surface2,borderRadius:4,paddingHorizontal:6,paddingVertical:3,flexDirection:"row",gap:5,alignItems:"center"}}>
     {tone!=="neutral"?<View style={{width:6,height:6,borderRadius:3,backgroundColor:color}}/>:null}
     <Text style={{...caption(colors),color:colors.foreground,fontWeight:"600"}}>{label}</Text>
   </View>;

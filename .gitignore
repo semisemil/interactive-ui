@@ -25,3 +25,6 @@ docs/architecture/.architecture-memory/work/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local Emeth records
+.emeth/

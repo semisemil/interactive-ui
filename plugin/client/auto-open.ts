@@ -4,7 +4,7 @@ export function canAutoOpen(state: PluginWorkspaceLayoutState, agentId: string):
   const focused = state.tabs.find(tab => tab.id === state.focusedTabId);
   if (!focused) return false;
   if (focused.panelId === "paseo/agent") return focused.params.agentId === agentId;
-  if (focused.panelId !== "interactive-ui/surface" && focused.panelId !== "interactive-ui/surfaces") return false;
+  if (focused.panelId !== "interactive-ui/surface") return false;
   if (focused.params.agentId !== agentId) return false;
   // Opening a work pane moves focus off the chat. Its visible composer can still
   // receive subsequent requests for the same agent, without interrupting another agent.

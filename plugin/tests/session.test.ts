@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import type { PluginSessionOpenRequest } from "@getpaseo/plugin/server";
+import { sessionContribution, inlineHint, sessionHint } from "../server/session.ts";
+
+const other={name:"other"} as PluginSessionOpenRequest["tools"][number];
+const work=["catalog","list","read","render"].map(name=>({name:"interactive_ui_"+name} as PluginSessionOpenRequest["tools"][number]));
+const request={purpose:"interactive",background:false,labels:{},metadata:{},tools:[other],appendSystemPrompt:["existing"]} as PluginSessionOpenRequest;
+
+test("default sessions preserve persistent tools and existing contributions",()=>{
+  const result=sessionContribution(request,work)!;
+  assert.deepEqual(result.tools,[other,...work]);
+  assert.deepEqual(result.appendSystemPrompt,["existing",sessionHint]);
+  assert.match(sessionHint,/expectedRevision/);
+});
+
+test("explicit inline mode omits all work tools and editing instructions",()=>{
+  for(const override of [{labels:{"interactive-ui.mode":"inline"}},{metadata:{"interactive-ui.mode":"inline"}}]){
+    const result=sessionContribution({...request,...override},work)!;
+    assert.deepEqual(result.tools,[other]);
+    assert.deepEqual(result.appendSystemPrompt,["existing",inlineHint]);
+    assert.doesNotMatch(inlineHint,/expectedRevision|interactive_ui_render/);
+    assert.match(inlineHint,/Diagram\(/);
+    assert.match(inlineHint,/no components in cells/);
+  }
+});
+
+test("disabled, background and history sessions remain untouched",()=>{
+  for(const override of [{labels:{"interactive-ui.enabled":"false"}},{background:true},{purpose:"history" as const}])
+    assert.equal(sessionContribution({...request,...override},work),undefined);
+});
+
+test("explicit labels take precedence over composer metadata",()=>{
+  const result=sessionContribution({...request,labels:{"interactive-ui.mode":"work"},metadata:{"interactive-ui.mode":"inline"}},work)!;
+  assert.deepEqual(result.tools,[other,...work]);
+});

@@ -1,11 +1,13 @@
+import { useSettings } from "@getpaseo/plugin/client";
+import { appearance,themeColors,type ThemeId } from "./theme";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { operationId, record } from "./surface-controller";
 import type { EditInput, Json, SurfaceView } from "../shared/surface";
-import { body, border, card, section, caption, displayNumber, displayValue, divider, heading, input, inset, numeric, row, stack as column, type Colors } from "./design";
+import { body, border, card, controlRadius, section, caption, displayNumber, displayValue, divider, heading, input, inset, numeric, row, stack as column, type Colors } from "./design";
 import { ProgressTrack, StatusPill } from "./presentation";
 import { barDomain } from "./chart-domain";
-import { spreadWidths,groupMetrics } from "./responsive";
+import { estimateTextWidth, spreadWidths, groupMetrics } from "./responsive";
 import { Visual } from "./visuals";
 import { CalendarGrid, shiftMonth } from "./calendar-grid";
 import { Diagram } from "./diagram";
@@ -69,19 +71,19 @@ function EditField({ fieldKey, value, label, save, context, componentId, validat
   useEffect(() => { dirtyCallback.current(fieldKey, dirty); }, [fieldKey, dirty]);
   useEffect(() => () => { dirtyCallback.current(fieldKey, false); }, [fieldKey]);
   return (
-    <View style={row}>
+    <View style={{gap:8}}>
       <TextInput accessibilityLabel={label} value={draft} autoFocus={context.focusField === fieldKey}
         editable={!context.pending} onFocus={() => context.anchor({ componentId, field: fieldKey })}
         onChangeText={setDraft} autoCapitalize="none"
-        style={{ ...input(context.colors),borderColor:invalid?context.colors.statusDanger:context.colors.border,minWidth:112, flexGrow:1 }} />
-      {conflict ? <Text style={{color:context.colors.statusWarning,fontSize:12}}>Latest value: {value}. Keep your input or use the latest value.</Text> : null}
-      {invalid?<Text style={{color:context.colors.statusDanger,fontSize:12}} accessibilityRole="alert">{invalid}</Text>:null}
-      {dirty ? <>
+        style={[{ ...input(context.colors),borderColor:invalid?context.colors.statusDanger:context.colors.border,minWidth:112 }, { outlineStyle: "none" } as Record<string, unknown>]} />
+      {conflict ? <Text style={{color:context.colors.statusWarning,fontSize:12,lineHeight:17}}>Latest value: {value}. Keep your input or use the latest value.</Text> : null}
+      {invalid?<Text style={{color:context.colors.statusDanger,fontSize:12,lineHeight:17}} accessibilityRole="alert">{invalid}</Text>:null}
+      {dirty ? <View style={row}>
         <Action label={conflict ? "Keep my value" : "Save"} accessibilityLabel={(conflict ? "Keep my value for " : "Save ") + label} colors={context.colors} disabled={context.pending||Boolean(invalid)} primary
           onPress={() => { void save(draft).then(ok => { if (ok) { initial.current = draft; setDraft(draft); context.dirty(fieldKey, false); } }); }} />
         <Action label={conflict ? "Use latest" : "Reset"} colors={context.colors} disabled={context.pending}
           onPress={() => { initial.current = value; setDraft(value); }} />
-      </> : null}
+      </View> : null}
     </View>
   );
 }
@@ -91,16 +93,17 @@ function Todo({ component, context }: { component: Component; context: Context }
   const items = values(component.props.items).map(record);
   const editable = component.editable?.includes("items") === true;
   const completed=items.filter(item => item.done === true).length;
+  const allDone=items.length>0&&completed===items.length;
   return <View style={column}>
-    <View style={[row,{justifyContent:"space-between"}]}><Title value={component.props.title} colors={colors}/><StatusPill colors={colors} label={completed+" / "+items.length+" done"} tone={items.length&&completed===items.length?"good":"neutral"}/></View>
-    <ProgressTrack colors={colors} value={completed} max={items.length} tone="good"/>
+    <View style={[row,{justifyContent:"space-between"}]}><Title value={component.props.title} colors={colors}/><StatusPill colors={colors} label={completed+" / "+items.length+" done"} tone="neutral"/></View>
+    <ProgressTrack colors={colors} value={completed} max={items.length} tone={allDone?"good":"info"}/>
     {!items.length ? <Caption colors={colors}>No items yet. Ask the agent to add tasks.</Caption> : null}
-    <View style={{gap:4}}>{items.map((item,index)=><Pressable key={titleText(item.id)||index} accessibilityRole="checkbox" accessibilityState={{checked:item.done===true,disabled:context.pending||!editable}}
+    <View>{items.map((item,index)=><Pressable key={titleText(item.id)||index} accessibilityRole="checkbox" accessibilityState={{checked:item.done===true,disabled:context.pending||!editable}}
       accessibilityLabel={titleText(item.text)} disabled={context.pending||!editable}
       onPress={()=>{context.anchor({componentId:component.id});void context.change({componentId:component.id,prop:"items",itemId:titleText(item.id),field:"done",value:item.done!==true});}}
-      style={({pressed})=>[row,{minHeight:44,padding:8,borderRadius:8,backgroundColor:pressed?colors.surface2:colors.surface1}]}>
-      <View style={{width:22,height:22,borderRadius:6,borderWidth:1,borderColor:item.done?colors.accent:colors.border,backgroundColor:item.done?colors.accent:colors.surface0,alignItems:"center",justifyContent:"center"}}>
-        {item.done?<Text style={{color:colors.accentForeground,fontWeight:"700"}}>✓</Text>:null}
+      style={({pressed})=>[row,{minHeight:44,paddingHorizontal:4,paddingVertical:9,...divider(colors),backgroundColor:pressed?colors.surface2:"transparent"}]}>
+      <View style={{width:20,height:20,borderRadius:controlRadius(colors)===2?2:5,borderWidth:1.5,borderColor:item.done?colors.accent:colors.border,backgroundColor:item.done?colors.accent:colors.surface0,alignItems:"center",justifyContent:"center"}}>
+        {item.done?<Text style={{color:colors.accentForeground,fontSize:12,lineHeight:13,fontWeight:"700"}}>✓</Text>:null}
       </View>
       <Text style={[body(colors),{color:item.done?colors.foregroundMuted:colors.foreground,textDecorationLine:item.done?"line-through":"none",flex:1}]}>{titleText(item.text)}</Text>
     </Pressable>)}</View>
@@ -117,19 +120,23 @@ function Plan({ component, context }: { component: Component; context: Context }
   const [dirty,setDirty]=useState(false);
   const editContext={...context,dirty:(field:string,value:boolean)=>{setDirty(value);context.dirty(field,value);}};
   return <View style={column}>
-    <View style={[row,{justifyContent:"space-between"}]}><Title value={component.props.title} colors={colors}/><StatusPill colors={colors} label={items.filter(item=>item.status==="done").length+" / "+items.length+" done"} tone="info"/></View>
+    <View style={[row,{justifyContent:"space-between"}]}><Title value={component.props.title} colors={colors}/><StatusPill colors={colors} label={items.filter(item=>item.status==="done").length+" / "+items.length+" done"} tone="neutral"/></View>
     {!items.length ? <Caption colors={colors}>No milestones yet. Ask the agent to add dates.</Caption> : null}
-    {items.map((item, index) => {
+    <View>{items.map((item, index) => {
       const itemId = titleText(item.id);
       const status = titleText(item.status);
       const update = (field: string, value: Json) => context.change({ componentId: component.id, prop: "items", itemId, field, value });
       const expanded=selected===itemId;
-      return <View key={itemId || index} style={{...border(colors),backgroundColor:expanded?colors.surface2:colors.surface0,padding:12,gap:10}}>
+      const pillTone=status==="done"?"good":status==="in-progress"?"info":"neutral";
+      const pillShape=status==="done"?"check":status==="in-progress"?"active":"ring";
+      return <View key={itemId || index} style={{...divider(colors),backgroundColor:expanded?colors.surface2:"transparent",borderRadius:expanded?controlRadius(colors):0,paddingVertical:10,paddingHorizontal:expanded?10:2,gap:10}}>
         <Pressable accessibilityRole="button" accessibilityLabel={"Edit "+titleText(item.text)} accessibilityState={{expanded,disabled:!editable||dirty}} disabled={!editable||dirty}
-          onPress={()=>{context.anchor({componentId:component.id});setSelected(previous=>previous===itemId?undefined:itemId);}} style={[row,{justifyContent:"space-between"}]}>
-          <View style={{flex:1,gap:3}}><Text style={heading(colors)}>{titleText(item.text)}</Text><Text style={[caption(colors),numeric]}>{titleText(item.date)||"No date"}</Text></View>
-          <StatusPill colors={colors} label={planStatusLabel(status)} tone={status==="done"?"good":status==="in-progress"?"info":"neutral"}/>
-          {editable?<Text style={caption(colors)}>{expanded?"▴":"▾"}</Text>:null}
+          onPress={()=>{context.anchor({componentId:component.id});setSelected(previous=>previous===itemId?undefined:itemId);}} style={[row,{justifyContent:"space-between",flexWrap:"nowrap"}]}>
+          <View style={{flex:1,minWidth:0,gap:3}}><Text style={heading(colors)}>{titleText(item.text)}</Text><Text style={[caption(colors),numeric]}>{titleText(item.date)||"No date"}</Text></View>
+          <View style={{flexDirection:"row",alignItems:"center",gap:8,flexShrink:0}}>
+            <StatusPill colors={colors} label={planStatusLabel(status)} tone={pillTone} shape={pillShape}/>
+            {editable?<View style={{width:20,height:20,alignItems:"center",justifyContent:"center"}}><Text style={{color:colors.foregroundMuted,fontSize:14,lineHeight:16}}>{expanded?"▴":"▾"}</Text></View>:null}
+          </View>
         </Pressable>
         {expanded&&editable?<View style={{...divider(colors),paddingTop:10,gap:8}}>
         <Caption colors={colors}>Date (YYYY-MM-DD)</Caption>
@@ -140,7 +147,7 @@ function Plan({ component, context }: { component: Component; context: Context }
             selected={next === status} disabled={!editable || context.pending} onPress={() => { context.anchor({componentId:component.id}); void update("status", next); }} />)}
         </View></View>:null}
       </View>;
-    })}
+    })}</View>
   </View>;
 }
 
@@ -221,33 +228,54 @@ function Chart({ component, colors }: { component: Component; colors: Colors }) 
   const [available,setAvailable]=useState(0);
   const stacked=available<340;
   const unit=titleText(component.props.unit);
+  const maxLabel=labels.reduce<number>((best,label)=>Math.max(best,estimateTextWidth(titleText(label))),44);
+  const labelWidth=Math.min(Math.min(148,available*0.28),Math.max(44,maxLabel+12));
+  const styleId=colors.styleId??"fieldwork";
   return <View style={column} onLayout={event=>setAvailable(event.nativeEvent.layout.width)}>
     <View style={[row,{justifyContent:"space-between"}]}><Title value={component.props.title} colors={colors}/>{unit?<Caption colors={colors}>{unit}</Caption>:null}</View>
     {!labels.length?<Caption colors={colors}>No data to display.</Caption>:null}
-    <View style={{gap:8}}>{labels.map((label, index) => {
+    <View style={{gap:stacked?10:8}}>{labels.map((label, index) => {
       const num = numbers[index] ?? 0;
       const bar=domain.bar(num);
       const point=num<0?bar.left:bar.left+bar.width;
-      const track=<View style={{height:16,flex:stacked?undefined:1,minWidth:0,marginHorizontal:5}} accessibilityLabel={titleText(label)+": "+displayValue(num)+(unit?" "+unit:"")}>
-        {[0,25,50,75,100].map(t=><View key={t} style={{position:"absolute",left:(t+"%") as `${number}%`,top:5,height:6,width:1,backgroundColor:colors.border}}/>)}
-        <View style={{position:"absolute",left:(bar.left+"%") as `${number}%`,top:7,height:2,width:(bar.width+"%") as `${number}%`,backgroundColor:colors.foregroundMuted}}/>
-        <View style={{position:"absolute",left:(point+"%") as `${number}%`,top:3,width:10,height:10,borderRadius:5,marginLeft:-5,backgroundColor:colors.accent,borderWidth:1,borderColor:colors.surface0}}/>
+      const ledger=styleId==="ledger";
+      const fieldwork=styleId==="fieldwork";
+      const trackHeight=fieldwork?12:ledger?14:8;
+      const track=<View style={{height:trackHeight,flex:stacked?undefined:1,minWidth:0,backgroundColor:ledger?"transparent":colors.surface2,borderRadius:fieldwork?3:ledger?0:2,overflow:ledger?"visible":"hidden"}} accessibilityLabel={titleText(label)+": "+displayValue(num)+(unit?" "+unit:"")}>
+        {ledger&&[0,25,50,75,100].map(t=><View key={t} style={{position:"absolute",left:(t+"%") as `${number}%`,top:1,bottom:1,width:1,backgroundColor:colors.border,opacity:0.65}}/>)}
+        <View style={{position:"absolute",left:(bar.left+"%") as `${number}%`,top:ledger?4:0,height:ledger?6:trackHeight,width:(bar.width+"%") as `${number}%`,backgroundColor:colors.accent,opacity:ledger?0.82:1,borderRadius:fieldwork?3:ledger?1:2}}/>
+        {ledger&&bar.width>0?<View style={{position:"absolute",left:(point+"%") as `${number}%`,top:1,height:12,width:2,marginLeft:num<0?0:-2,backgroundColor:colors.accent}}/>:null}
         {domain.min<0&&domain.max>0?<View style={{position:"absolute",left:(domain.zero+"%") as `${number}%`,top:0,bottom:0,width:1,backgroundColor:colors.foregroundMuted}}/>:null}
       </View>;
-      const labelText=<Text style={[body(colors),{flex:stacked?1:undefined,width:stacked?undefined:Math.min(140,available*0.27)}]}>{titleText(label)}</Text>;
+      const labelText=<Text style={[body(colors),{flex:stacked?1:undefined,width:stacked?undefined:labelWidth}]}>{titleText(label)}</Text>;
       const numberText=<Text style={[body(colors),numeric,{fontWeight:"600",minWidth:stacked?0:48,textAlign:"right"}]}>{displayValue(num)}</Text>;
-      return stacked?<View key={index} style={{gap:3}}><View style={[row,{justifyContent:"space-between"}]}>{labelText}{numberText}</View>{track}</View>:<View key={index} style={{flexDirection:"row",alignItems:"center",gap:12}}>{labelText}{track}{numberText}</View>;
+      return stacked?<View key={index} style={{gap:4}}><View style={[row,{justifyContent:"space-between"}]}>{labelText}{numberText}</View>{track}</View>:<View key={index} style={{flexDirection:"row",alignItems:"center",gap:12}}>{labelText}{track}{numberText}</View>;
     })}</View>
   </View>;
 }
 
 function Comparison({ component, colors }: { component: Component; colors: Colors }) {
+  const items=values(component.props.rows).map(record);
+  const domain=barDomain(items.map(item=>numberValue(item.value)));
+  const styleId=colors.styleId??"fieldwork";
+  const ledger=styleId==="ledger";
+  const fieldwork=styleId==="fieldwork";
   return <View style={column}>
     <Title value={component.props.title} colors={colors}/>
-    {values(component.props.rows).map((value, i) => {
+    {items.map((value, i) => {
       const item = record(value);
-      return <View key={i} style={[row,{justifyContent:"space-between",...(i?divider(colors):{}),paddingVertical:8}]}>
-        <Text style={[body(colors),{flex:1}]}>{titleText(item.name)}</Text><Text style={[heading(colors),numeric]}>{titleText(item.value)}</Text>
+      const num = numberValue(item.value);
+      const bar=domain.bar(num);
+      const point=num<0?bar.left:bar.left+bar.width;
+      return <View key={i} style={{gap:6,...(i?divider(colors):{}),paddingVertical:8}}>
+        <View style={[row,{justifyContent:"space-between"}]}><Text style={[body(colors),{flex:1}]}>{titleText(item.name)}</Text><Text style={[heading(colors),numeric]}>{displayValue(item.value)}</Text></View>
+        {ledger?<View style={{height:7,justifyContent:"center"}}>
+          <View style={{height:1,backgroundColor:colors.border}}/>
+          <View style={{position:"absolute",height:3,top:2,left:(bar.left+"%") as `${number}%`,width:(bar.width+"%") as `${number}%`,backgroundColor:colors.accent,opacity:0.85}}/>
+          {bar.width>0?<View style={{position:"absolute",height:7,top:0,width:2,left:(point+"%") as `${number}%`,marginLeft:num<0?0:-2,backgroundColor:colors.accent}}/>:null}
+        </View>:<View style={{height:fieldwork?6:4,backgroundColor:colors.surface2,borderRadius:2,overflow:"hidden"}}>
+          <View style={{position:"absolute",height:fieldwork?6:4,left:(bar.left+"%") as `${number}%`,width:(bar.width+"%") as `${number}%`,backgroundColor:colors.accent,borderRadius:2}}/>
+        </View>}
       </View>;
     })}
   </View>;
@@ -316,7 +344,11 @@ function Calculator({ component, context }: { component: Component; context: Con
   </View>;
 }
 
-export function SurfaceContent({ surface, context, onMeasure,compact=false }: { surface: SurfaceView; context: Context; onMeasure?: (componentId: string, y: number) => void;compact?:boolean }) {
+export function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverride }: { surface: SurfaceView; context: Context; onMeasure?: (componentId: string, y: number) => void;compact?:boolean;themeOverride?:ThemeId }) {
+  const preferences=useSettings(appearance);
+  const activeTheme=themeOverride??(preferences.status==="ready"?preferences.values.theme:"fieldwork");
+  const colors=useMemo(()=>themeColors(context.colors,activeTheme),[context.colors,activeTheme]);
+  context={...context,colors};
   const rootRef = useRef<View>(null);
   const componentRefs = useRef(new Map<string, View>());
   const rootOffset = useRef(0);
@@ -353,7 +385,7 @@ export function SurfaceContent({ surface, context, onMeasure,compact=false }: { 
           const id=group[0];
           const child = components.get(id);
           if(!child)return null;
-          if(component.type==="Row")return <View key={id} style={{flexGrow:1,flexBasis:120,minWidth:0}}>{render(child,next,false,true)}</View>;
+          if(component.type==="Row")return <View key={id} style={{flexGrow:1,flexBasis:160,minWidth:0}}>{render(child,next,false,true)}</View>;
           if(component.type==="Card")return <View key={id}>{render(child,next,true)}</View>;
           return render(child,next);
         })}

@@ -10,17 +10,12 @@ import { inlineProjectRpc } from "./shared/inline";
 import { gallery } from "./shared/gallery";
 import { diagramRpc } from "./shared/diagram";
 import { renderDiagram } from "./server/diagram-renderer";
+import { sessionContribution } from "./server/session";
 import {
-  createPresetRpc,editRpc,getRpc,listRpc,galleryRpc,renderInput,submitRpc,watchRpc,surfaceIdSchema,
+  editRpc,getRpc,galleryRpc,renderInput,submitRpc,watchRpc,surfaceIdSchema,
   type Result,type SurfaceEvent,type SurfaceView,
 } from "./shared/surface";
 
-export const sessionHint= [
-  "For one-off interactive UI in chat, output one complete fenced openui-lang program directly; no tool. Local controls are temporary. For persistent or reusable work, use interactive_ui_render (presentation=pane for requested work pane). Keep ordinary answers plain.",
-  "OpenUI: root = Component(...); named declarations; $name = JSON for editable state. No JS. Column(children), Row(children), Card(title,children), Text(text), Metric(title,value,note?,tone?), Badge(text,tone), Callout(title,text,tone), Progress(title,value,max).",
-  "Todo(title,$items) [{id,text,done:boolean}]; Plan(title,$items) [{id,text,date,status}]; Chart(title,labels,values,unit?); Comparison(title,[{name,value}]); Table(title,columns,rows); Timeline(title,[{time,title,text}]); ChoiceForm(title,options,$choice); Calculator(title,$quantity,unitPrice). tone: neutral/info/good/warn/bad.",
-  "Use named independent declarations for parts likely to change, e.g. chart = Chart(...); root = Column([todo,chart]). For persistent mutations use expectedRevision from last receipt; list/read only if required state or ID is unknown. For known item IDs and explicit field changes, send stateEdits [{state:\"$tasks\",itemId:\"A\",field:\"done\",value:true}] and optional changed source in one call, no read. Stale revisions return current snapshot; reapply intent, never resend stale arrays. If replacement data is uncertain, read once. Catalog is only for unlisted syntax."
-].join("\n");
 const toolFailure=(error:unknown)=>({isError:true,text:error instanceof Error?error.message:String(error)});
 function concise(result:Result,pending=false){
   if(!result.ok)return {isError:true,text:result.snapshot?JSON.stringify({error:result.error,...result.snapshot}):result.error??"Surface operation failed"};
@@ -43,22 +38,22 @@ export default function contribute(server:PluginServerContext){
     if(!agent||agent.agent.archivedAt)throw Error("Agent is missing or archived");
   };
   const catalog=defineAgentTool({
-    name:"interactive_ui_catalog",description:"Get compact OpenUI syntax: layout,work,charts,forms,summary,data,organize,planning,diagram (comma-separated). Use full only for syntax details.",
+    name:"interactive_ui_catalog",description:"OpenUI syntax by group: layout,work,charts,forms,summary,data,organize,planning,diagram (comma-separated); full for details.",
     input:z.object({group:z.string().optional()}),
     execute({group}){try{return {text:catalogHelp(group)};}catch(e){return toolFailure(e);}},
   });
   const list=defineAgentTool({
-    name:"interactive_ui_list",description:"List existing work surfaces for this session (IDs and revisions).",
+    name:"interactive_ui_list",description:"Find existing panes for this session (IDs and revisions); only if unknown.",
     input:z.object({}),
     async execute(_,{agent}){try{return {text:JSON.stringify((await repository.list(agent.id)).filter(s=>!s.deleted).map(s=>({surfaceId:s.surfaceId,title:s.title,revision:s.revision})))};}catch(e){return toolFailure(e);}},
   });
   const read=defineAgentTool({
-    name:"interactive_ui_read",description:"Read surface revision and program/state. Default to one full read. Only if all needed names are known, batch them in declarations (including $state names for live values). Source includes live state exactly once as valid OpenUI declarations. Avoid incremental reads.",
+    name:"interactive_ui_read",description:"Read revision and source with live state. Default: full read; batch declarations (including $state) only when all needed names are known.",
     input:z.object({surfaceId:surfaceIdSchema,declarations:z.array(z.string().min(1).max(128)).min(1).max(16).optional()}),
     async execute({surfaceId,declarations},{agent}){try{const value=await repository.read(agent.id,surfaceId,declarations);return value?{text:JSON.stringify(value)}:{isError:true,text:"Surface not found"};}catch(e){return toolFailure(e);}},
   });
   const render=defineAgentTool({
-    name:"interactive_ui_render",description:"Create/update/delete one session surface. Create requires surfaceId, operationId, title and source; presentation=pane only when a work pane is requested. Use OpenUI Lang source. Update by expectedRevision with changed source and/or targeted stateEdits (known item IDs only; preserves other fields). Use unique operationId.",
+    name:"interactive_ui_render",description:"Create/update/delete a session UI. Create: surfaceId, title, OpenUI source, presentation=pane for ongoing analysis or editing. Update the same pane on follow-up. Update: expectedRevision, changed source and/or stateEdits [{state,itemId,field,value}]. Unique operationId per mutation. Target known IDs; preserve other fields.",
     input:renderInput,
     async execute(input,{agent,paseo}){
       try{
@@ -68,17 +63,13 @@ export default function contribute(server:PluginServerContext){
       }catch(e){return toolFailure(e);}
     },
   });
-  server.addHook("agent.open.before",async({request})=>{
-    if(request.background||request.purpose!=="interactive"||request.labels["interactive-ui.enabled"]==="false")return;
-    return {...request,tools:[...request.tools,catalog,list,read,render],appendSystemPrompt:[...(request.appendSystemPrompt??[]),sessionHint]};
-  });
+  server.addHook("agent.open.before",async({request})=>sessionContribution(request,[catalog,list,read,render]));
   server.addHook("agent.turn.before",async({agent,turnId})=>{if(turnId)turns.set(agent.id,turnId);});
   server.addHook("agent.turn.after",async({agent,turnId},{paseo})=>{
     if(turns.get(agent.id)===turnId)turns.delete(agent.id);
     try{await projection.settle(paseo,agent.id,turnId);}catch(error){console.error("Interactive UI settle pending:",projectionError(error));}
   });
   server.addHook("agent.archive.after",async({agent})=>{turns.delete(agent.id);});
-  server.handle(listRpc,async({agentId},{paseo})=>{await check(paseo,agentId);return repository.list(agentId);});
   server.handle(diagramRpc,input=>renderDiagram(input));
   server.handle(inlineProjectRpc,({source,dataModel,edit})=>{
     if(Buffer.byteLength(JSON.stringify({source,dataModel,edit}),"utf8")>61440)throw Error("Inline work exceeds size limit");
@@ -108,12 +99,6 @@ export default function contribute(server:PluginServerContext){
   server.handle(getRpc,async({agentId,surfaceId},{paseo})=>{await check(paseo,agentId);return repository.get(agentId,surfaceId);});
   server.handle(editRpc,async(input,{paseo})=>{await check(paseo,input.agentId);return repository.edit(input);});
   server.handle(submitRpc,async(input,{paseo})=>{await check(paseo,input.agentId);return repository.submit(input,text=>paseo.agents.ref(input.agentId).send(text));});
-  server.handle(createPresetRpc,async(input,{paseo})=>{
-    await check(paseo,input.agentId);
-    const result=await repository.createPreset(input.agentId,input.presetId,input.title,input.operationId);
-    if(result.ok&&result.surface)await publish(paseo,result.surface,input.operationId,null);
-    return result;
-  });
   server.handle(watchRpc,async({agentId,surfaceId,eventsOnly},{paseo,push,signal})=>{
     await check(paseo,agentId);
     if(signal.aborted)return;

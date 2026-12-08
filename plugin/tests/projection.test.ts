@@ -32,3 +32,19 @@ test("timeline live/settled projection is idempotent and recovers a pending publ
   assert.equal([...rows.values()].find(r=>!r.data.retired).data.revision,2);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
+
+test("pane creation posts one durable chat reference and updates do not add rows",async()=>{
+ const dir=await mkdtemp(join(tmpdir(),"iui-pane-projection-"));
+ try{
+  const rows=new Map<string,any>();
+  const paseo={agents:{ref(){return {timeline:{async append(row:any){rows.set(row.id,row);}}};}}} as unknown as PluginHandlerContext["paseo"];
+  const pane:SurfaceView={agentId:"a",surfaceId:"analysis",title:"Analysis",revision:1,presentation:"pane",deleted:false,components:[],conflicts:[],updatedAt:new Date().toISOString()};
+  const projection=new TimelineProjection(dir);
+  await projection.publish(paseo,pane,"turn1","create");
+  await projection.settle(paseo,"a","turn1");
+  await new TimelineProjection(dir).publish(paseo,{...pane,revision:2},"turn2","edit");
+  await projection.settle(paseo,"a","turn2");
+  assert.equal(rows.size,1);
+  assert.equal([...rows.values()][0].data.presentation,"pane");
+ }finally{await rm(dir,{recursive:true,force:true});}
+});

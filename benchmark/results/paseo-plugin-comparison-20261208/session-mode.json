@@ -1,0 +1,427 @@
+{
+  "scope": "Isolated Paseo 0.20.0, actual Codex GPT-6.2-Sol low; same dashboard facts over three turns. Cache not controlled. Final complete successful comparisons have one session each. No full-session claim for interrupted trial.",
+  "staticContext": {
+    "encoding": "o200k_base",
+    "previousPromptTokens": 319,
+    "method": "Tokenize actual agent.open.before prompt and compact JSON of tool name, description and Zod JSON schema; proxy for registration size, not provider framing or billed input. Empty tool list contributes 1 token.",
+    "modes": {
+      "full": {
+        "promptTokens": 281,
+        "serializedToolTokens": 666,
+        "toolCount": 4
+      },
+      "inline": {
+        "promptTokens": 273,
+        "serializedToolTokens": 1,
+        "toolCount": 0
+      },
+      "text": {
+        "promptTokens": 0,
+        "serializedToolTokens": 1,
+        "toolCount": 0
+      }
+    }
+  },
+  "rows": [
+    {
+      "name": "mode-full",
+      "trial": 1,
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 10.42,
+          "input": 23795,
+          "output": 218,
+          "cached": 0,
+          "total": 24013,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 2,
+          "seconds": 7.85,
+          "input": 28417,
+          "output": 221,
+          "cached": 23680,
+          "total": 28638,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 3,
+          "seconds": 8.17,
+          "input": 28776,
+          "output": 233,
+          "cached": 28160,
+          "total": 29009,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        }
+      ],
+      "total": 81660,
+      "input": 80988,
+      "output": 672,
+      "cached": 51840,
+      "toolCalls": 0,
+      "providerCalls": 3,
+      "seconds": 26.439999999999998,
+      "status": "completed",
+      "promptVersion": "initial"
+    },
+    {
+      "name": "mode-inline",
+      "trial": 1,
+      "passed": false,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 8.31,
+          "input": 24913,
+          "output": 214,
+          "cached": 11904,
+          "total": 25127,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": false,
+          "error": "Table cell rejected: component object is not scalar."
+        },
+        {
+          "turn": 2,
+          "seconds": 7.76,
+          "input": 25270,
+          "output": 218,
+          "cached": 24704,
+          "total": 25488,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 3,
+          "seconds": 8.61,
+          "input": 25622,
+          "output": 230,
+          "cached": 25088,
+          "total": 25852,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        }
+      ],
+      "total": 76467,
+      "input": 75805,
+      "output": 662,
+      "cached": 61696,
+      "toolCalls": 0,
+      "providerCalls": 3,
+      "seconds": 24.68,
+      "status": "completed",
+      "promptVersion": "initial"
+    },
+    {
+      "name": "mode-inline",
+      "trial": 2,
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 7.94,
+          "input": 24923,
+          "output": 210,
+          "cached": 11904,
+          "total": 25133,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 2,
+          "seconds": 7.46,
+          "input": 25277,
+          "output": 211,
+          "cached": 24704,
+          "total": 25488,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 3,
+          "seconds": 7.49,
+          "input": 25627,
+          "output": 216,
+          "cached": 25088,
+          "total": 25843,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        }
+      ],
+      "total": 76464,
+      "input": 75827,
+      "output": 637,
+      "cached": 61696,
+      "toolCalls": 0,
+      "providerCalls": 3,
+      "seconds": 22.89,
+      "status": "completed",
+      "promptVersion": "scalar-table-clarification"
+    },
+    {
+      "name": "mode-full",
+      "trial": 2,
+      "status": "incomplete",
+      "error": "Unexpected approval: Allow the paseo MCP server to run tool \"interactive_ui_render\"?",
+      "usage": null,
+      "passed": false
+    },
+    {
+      "name": "mode-text",
+      "trial": 1,
+      "status": "completed",
+      "passed": true,
+      "validation": "manual factual review",
+      "promptVersion": "initial follow-up prompts retained UI wording",
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 8.5,
+          "input": 24631,
+          "output": 236,
+          "cached": 11904,
+          "total": 24867,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0
+        },
+        {
+          "turn": 2,
+          "seconds": 8.45,
+          "input": 25008,
+          "output": 259,
+          "cached": 24448,
+          "total": 25267,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0
+        },
+        {
+          "turn": 3,
+          "seconds": 8.5,
+          "input": 25405,
+          "output": 263,
+          "cached": 24832,
+          "total": 25668,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0
+        }
+      ],
+      "input": 75044,
+      "output": 758,
+      "cached": 61184,
+      "total": 75802,
+      "providerCalls": 3,
+      "toolCalls": 0,
+      "seconds": 25.45
+    },
+    {
+      "name": "mode-text",
+      "trial": 2,
+      "status": "completed",
+      "passed": true,
+      "validation": "manual factual review",
+      "promptVersion": "plain Markdown follow-up prompts",
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 8.74,
+          "input": 24631,
+          "output": 231,
+          "cached": 11904,
+          "total": 24862,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0
+        },
+        {
+          "turn": 2,
+          "seconds": 8.68,
+          "input": 25002,
+          "output": 230,
+          "cached": 24448,
+          "total": 25232,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0
+        },
+        {
+          "turn": 3,
+          "seconds": 7.83,
+          "input": 25376,
+          "output": 231,
+          "cached": 24832,
+          "total": 25607,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0
+        }
+      ],
+      "input": 75009,
+      "output": 692,
+      "cached": 61184,
+      "total": 75701,
+      "providerCalls": 3,
+      "toolCalls": 0,
+      "seconds": 25.25
+    },
+    {
+      "name": "mode-full",
+      "trial": "confirmation",
+      "passed": true,
+      "turns": [
+        {
+          "turn": 1,
+          "seconds": 7.51,
+          "input": 24931,
+          "output": 183,
+          "cached": 11904,
+          "total": 25114,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 2,
+          "seconds": 7.22,
+          "input": 25255,
+          "output": 194,
+          "cached": 24704,
+          "total": 25449,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        },
+        {
+          "turn": 3,
+          "seconds": 7.51,
+          "input": 25585,
+          "output": 201,
+          "cached": 25088,
+          "total": 25786,
+          "providerCalls": 1,
+          "toolCalls": 0,
+          "approvals": 0,
+          "passed": true,
+          "facts": {
+            "project": true,
+            "task": true,
+            "milestone": true,
+            "throughput": true
+          }
+        }
+      ],
+      "total": 76349,
+      "input": 75771,
+      "output": 578,
+      "cached": 61696,
+      "toolCalls": 0,
+      "providerCalls": 3,
+      "seconds": 22.240000000000002,
+      "status": "completed",
+      "promptVersion": "final default direct route clarified"
+    }
+  ],
+  "finalComparison": {
+    "full": 76349,
+    "inline": 76464,
+    "text": 75701,
+    "inlineVersusFull": 115,
+    "inlineVersusText": 763,
+    "firstTurnInput": {
+      "full": 24931,
+      "inline": 24923,
+      "text": 24631
+    }
+  },
+  "limitations": [
+    "Earlier first-turn contexts had different injected host skill-catalog lengths. Final full and inline other developer text block lengths match, but cache and model output were uncontrolled.",
+    "Inline first trial had a rejected component-valued table cell; fixed by scalar-only instruction. Full second trial requested a persistent render tool unexpectedly and was stopped; final full instruction explicitly defaults to direct fences.",
+    "Browser trust approval was blocked; no claim about the visual composer toggle."
+  ]
+}

@@ -3,9 +3,9 @@
   "managed": true,
   "language": "ko",
   "git_checkpoint": {
-    "revision": null,
-    "branch_at_check": null,
-    "checked_at": null
+    "revision": "4081833b5ec7cd75ab1df8ce0254a0afe1607e9d",
+    "branch_at_check": "main",
+    "checked_at": "2026-12-08T14:19:32.851Z"
   },
   "documents": [
     {
@@ -37,6 +37,22 @@
       "path": "README.md",
       "kind": "index",
       "order": 30,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "system-context",
+      "kind": "system-context",
+      "path": "01-system-context.md",
+      "order": 40,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "containers",
+      "kind": "containers",
+      "path": "02-containers.md",
+      "order": 50,
       "verified_at": null,
       "source_revision": null
     }

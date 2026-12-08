@@ -68,6 +68,12 @@ export class TimelineProjection {
       const journal=await this.load(surface.agentId);
       const key=digest(surface.surfaceId);
       const entry=journal.slots[key]??(journal.slots[key]={retire:[]});
+      // A pane has one durable chat reference; further edits are delivered directly
+      // to its subscribed view, never appended as additional chat UI.
+      if(surface.presentation==="pane" && (entry.latest?.presentation==="pane" || entry.live?.presentation==="pane" || entry.settling?.presentation==="pane")){
+        await this.flush(paseo,journal);
+        return;
+      }
       // Settle interrupted earlier turns first so a row is never silently lost.
       if(entry.live&&entry.live.row!==this.liveId(surface.surfaceId,turnId)){
         entry.settling={...entry.live,row:"iui-final-"+digest(entry.live.row)};
@@ -75,9 +81,9 @@ export class TimelineProjection {
         await this.flush(paseo,journal);
       }
       if(Math.max(entry.latest?.revision??0,entry.live?.revision??0,entry.settling?.revision??0)>=surface.revision){await this.flush(paseo,journal);return;}
-      const row=turnId?this.liveId(surface.surfaceId,turnId):"iui-final-"+digest(surface.surfaceId+":"+operationId);
+      const row=turnId&&surface.presentation!=="pane"?this.liveId(surface.surfaceId,turnId):"iui-final-"+digest(surface.surfaceId+":"+operationId);
       const item:Marker={row,surfaceId:surface.surfaceId,title:surface.title,revision:surface.revision,presentation:surface.presentation};
-      if(turnId)entry.live=item;else entry.settling=item;
+      if(turnId&&surface.presentation!=="pane")entry.live=item;else entry.settling=item;
       await this.save(journal);
       await this.flush(paseo,journal);
     });

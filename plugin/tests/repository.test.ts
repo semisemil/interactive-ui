@@ -451,10 +451,15 @@ test("scoped reads return current requested state and omit unrelated declaration
 });
 
 test("table and board distribute spare width without shrinking minimum columns",async()=>{
-  const {spreadWidths}=await import("../client/responsive");
+  const {spreadWidths,estimateTextWidth,tableColumnWidths}=await import("../client/responsive");
   assert.deepEqual(spreadWidths([100,120,100],800),[260,280,260]);
   assert.deepEqual(spreadWidths([176,176,176],300,12),[176,176,176]);
   assert.equal(spreadWidths([176,176,176],799,12).reduce((sum,width)=>sum+width,24),799);
+  assert.ok(estimateTextWidth("개선 작업물")>estimateTextWidth("Status"),"CJK text width must exceed equal-length ASCII");
+  const wide=tableColumnWidths([96,80,80],[false,true,true],960);
+  assert.equal(wide.reduce((sum,w)=>sum+w,0),960);
+  assert.ok(wide[1]<=136&&wide[2]<=136,"wide numeric columns stay compact");
+  assert.ok(wide[0]>600,"label column absorbs wide spare space");
 });
 
 test("targeted state edits preserve unchanged values, reject stale revisions and recover without a read",async t=>{
@@ -474,16 +479,47 @@ test("targeted state edits preserve unchanged values, reject stale revisions and
 });
 
 test("inline OpenUI fence only claims a complete top-level program and preserves prose",async()=>{
-  const {inlineMessage}=await import("../shared/inline");
+  const {inlineMessage,inlineMessages}=await import("../shared/inline");
   const {applyProgram,project}=await import("../shared/engine");
   const fence="```openui-lang\n"+todoSource+"\n```";
-  assert.equal(inlineMessage(fence.slice(0,-3)),undefined);
-  assert.equal(inlineMessage("````markdown\n"+fence+"\n````"),undefined);
-  assert.equal(inlineMessage("plain response"),undefined);
-  const item=inlineMessage("Before\n"+fence+"\nAfter");
+  assert.deepEqual(inlineMessages(fence.slice(0,-3)),[]);
+  assert.deepEqual(inlineMessages("````markdown\n"+fence+"\n````"),[]);
+  assert.deepEqual(inlineMessages("plain response"),[]);
+  const [item]=inlineMessages("Before\n"+fence+"\nAfter");
   assert.ok(item);
+  assert.deepEqual(inlineMessage("Before\n"+fence+"\nAfter"),item);
+  assert.equal(inlineMessage(fence+"\n"+fence),undefined);
   assert.equal(item.before,"Before");assert.equal(item.after,"After");
   assert.equal(project(applyProgram(undefined,item.source)).components.find(c=>c.id==="todo")?.type,"Todo");
+});
+
+test("inline OpenUI renders every complete block in order with independent programs and surrounding Markdown",async()=>{
+  const {inlineMessages}=await import("../shared/inline");
+  const {applyProgram,project}=await import("../shared/engine");
+  const fence=(source:string)=>"```openui-lang\n"+source+"\n```";
+  const chart='root = Chart("Weekly",["Mon","Tue"],[3,8])';
+  const metric='root = Metric("Total",11)';
+  const example="````markdown\n"+fence(metric)+"\n````";
+  const text=["## Intro",fence(todoSource),"## Comparison\n"+example,fence(chart),"## Summary",fence(metric),"Final note"].join("\r\n\r\n");
+  const items=inlineMessages(text);
+  assert.deepEqual(items,[
+    {source:todoSource.trim(),before:"## Intro",after:""},
+    {source:chart,before:"## Comparison\n"+example,after:""},
+    {source:metric,before:"## Summary",after:"Final note"},
+  ]);
+  const types=items.map(item=>project(applyProgram(undefined,item.source)).components.map(c=>c.type));
+  assert.ok(types[0].includes("Todo"));assert.deepEqual(types[1],["Chart"]);assert.deepEqual(types[2],["Metric"]);
+});
+
+test("inline OpenUI preserves unclaimed fences and trailing incomplete source between valid blocks",async()=>{
+  const {inlineMessages}=await import("../shared/inline");
+  const source='root = Text("Same program")';
+  const fence="```openui-lang\n"+source+"\n```";
+  const empty="```openui-lang\n\n```";
+  const other="```js\nconsole.log(1)\n```";
+  const incomplete="```openui-lang\nroot = Text(";
+  const items=inlineMessages([fence,empty,other,fence,incomplete].join("\n\n"));
+  assert.deepEqual(items,[{source,before:"",after:""},{source,before:empty+"\n\n"+other,after:incomplete}]);
 });
 
 test("optional Metric note renders direct inline programs with concise signatures",async()=>{

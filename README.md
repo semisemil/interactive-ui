@@ -1,5 +1,7 @@
 # Interactive UI
 
+[한국어](README.ko.md)
+
 A Paseo plugin for interactive generated user interfaces in chat and dedicated work panes. It uses OpenUI Lang to generate and update persistent surfaces while keeping rendering and local interactions inside the plugin.
 
 ## Features

@@ -9,6 +9,12 @@
                      },
     "name":  "Interactive UI",
     "description":  "Interactive generated surfaces in chat and dedicated work panes.",
+    "translations": {
+        "ko": {
+            "name": "Interactive UI",
+            "description": "채팅과 독립된 작업 Pane에서 생성하고 편집하는 인터랙티브 UI."
+        }
+    },
     "build": [
         ["npm", "ci", "--omit=dev", "--ignore-scripts"]
     ]

@@ -1,6 +1,6 @@
 # Interactive UI
 
-Create interactive UI in agent conversations and open the same persistent surface as a work pane. Create dashboards, tables, charts, timelines and diagrams, and edit Todo lists, plans, Kanban boards, schedules, forms and calculators with OpenUI Lang. Open Interactive UI: Component gallery from Paseo's Command Center to explore live previews.
+Create interactive UI in agent conversations and open the same persistent surface as a work pane. Create dashboards, tables, charts, timelines and diagrams, and edit Todo lists, plans, Kanban boards, schedules, forms and calculators with OpenUI Lang. Choose between Fieldwork, Ledger and Paseo visual themes in Paseo Settings, or open Interactive UI: Component gallery from Paseo's Command Center to explore live previews.
 
 One-off chat UI uses complete fenced openui-lang programs directly, without an agent tool call. Multiple programs in one response render independently, preserving surrounding Markdown. The daemon validates and projects each via an ephemeral RPC; its user edits are local to the mounted response, not saved work surfaces. Reusable work uses persisted per-agent surfaces. Agent mutations use expectedRevision and changed declarations or targeted item fields (stateEdits), preserving other values. Users can edit supported fields without sending a message until explicitly submitting a form.
 

@@ -2,7 +2,7 @@
 
 ## 결정
 
-**OpenUI Lang을 Generative A2UI의 생성 언어로 선정한다.**
+**OpenUI Lang을 Interactive UI의 생성 언어로 선정한다.**
 
 A2UI의 Surface 수명주기에서 얻은 설계 원칙(작업물 ID, 데이터와 UI 분리, 부분 갱신, 사용자 이벤트)을 유지한다.
 다만 제품의 유일한 생성 및 편집 문법은 OpenUI Lang이고, 공식 `@openuidev/lang-core`를 사용하는 독립 구현이다.

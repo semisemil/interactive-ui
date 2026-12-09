@@ -1,5 +1,5 @@
 ﻿{
-  "name": "generative-a2ui-protocol-benchmark",
+  "name": "interactive-ui-protocol-benchmark",
   "private": true,
   "type": "module",
   "scripts": {

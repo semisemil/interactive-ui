@@ -5,7 +5,7 @@
 
 **confirmed/current**
 
-CNT-01(Paseo 플러그인 클라이언트)은 타임라인 변환, React Native UI, 갤러리 및 작업 패널을 등록한다. CNT-02(플러그인 데몬)는 OpenUI Lang core로 프로그램을 검증·평가하고 RPC, 에이전트 도구 및 Pele 그래프 렌더링을 제공한다. CNT-03(로컬 저장소)은 에이전트별 작업물 상태와 revision, operation ID를 보관한다. CNT-01은 RPC 및 구독으로 CNT-02에 접근하고 CNT-02가 CNT-03의 쓰기와 타임라인 투영을 담당한다. Paseo 0.20 이상을 요구한다.
+CNT-01(Paseo 플러그인 클라이언트)은 타임라인 변환, React Native UI, 갤러리, 기기별 Appearance 테마 설정(Fieldwork, Ledger, Paseo), 컴포저 세션 모드 선택기(Inline only / Inline + work) 및 작업 패널을 등록한다. CNT-02(플러그인 데몬)는 OpenUI Lang core로 프로그램을 검증 및 평가하고 세션 모드별 도구 주입, RPC, 에이전트 도구 및 Pele 그래프 렌더링을 제공한다. CNT-03(로컬 저장소)은 에이전트별 작업물 상태와 revision, operation ID를 보관한다. CNT-01은 RPC 및 구독으로 CNT-02에 접근하고 CNT-02가 CNT-03의 쓰기와 타임라인 투영을 담당한다. Paseo 0.20 이상을 요구한다.
 
 ## 인라인과 지속 작업물의 분리
 <!-- am: {"id":"AM-dd3800df-e595-4e4b-94e2-9cd99c7e0652","paths":["plugin/client/inline.tsx","plugin/client/surfaces.tsx","plugin/server/repository.ts","plugin/shared/engine.ts"]} -->

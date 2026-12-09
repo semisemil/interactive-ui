@@ -7,20 +7,23 @@ import { InlineTimeline } from "./client/inline";
 import { GalleryScreen } from "./client/gallery";
 import { AppearanceSettings } from "./client/appearance-settings";
 import { SessionMode } from "./client/session-mode";
+import { pluginMessages } from "./client/i18n";
 
 export default function contribute(client: PluginClientContext) {
   const cleanup = [
-    client.addSettingsScreen({id:"appearance",title:"Appearance",icon:"Palette",Component:AppearanceSettings}),
+    client.addSettingsScreen({id:"appearance",title:pluginMessages.message("settingsTitle"),icon:"Palette",Component:AppearanceSettings}),
     client.addTimelineTransformer({id:"inline-openui",query:{itemType:"assistant_message"},transform({item,phase}){
       if(phase!=="complete")return;
       const blocks=inlineMessages(item.text);
       if(blocks.length)return {items:blocks.map(data=>({type:"plugin",kind:"inline-openui",version:1,data}))};
     }}),
     client.addTimelineRenderer({kind:"inline-openui",version:1,schema:inlineSchema,Component:InlineTimeline}),
-    client.addScreen({id:"gallery",title:"Interactive UI gallery",Component:GalleryScreen}),
-    client.addCommandCenterItem({id:"open-gallery",title:"Interactive UI: Component gallery",icon:"Layers",context:"global",onSelect({openScreen}){openScreen({screenId:"gallery"});}}),
+    client.addScreen({id:"gallery",title:pluginMessages.message("galleryTitle"),Component:GalleryScreen}),
+    client.addCommandCenterItem({id:"open-gallery",title:pluginMessages.message("openGallery"),icon:"Layers",context:"global",onSelect({openScreen}){openScreen({screenId:"gallery"});}}),
     client.addAgentPanel({
       id: surfacePanelId, title: "Interactive UI", icon: "PanelsTopLeft",
+      locations: ["explorer", "workspace"],
+      minWidth: 420,
       params: z.object({ surfaceId: z.string().min(1) }),
       identity: ({ agentId,surfaceId }) => JSON.stringify([agentId,surfaceId]),
       Component: SurfacePanel,

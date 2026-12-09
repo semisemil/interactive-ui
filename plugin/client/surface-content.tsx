@@ -1,5 +1,5 @@
 import { useSettings } from "@getpaseo/plugin/client";
-import { appearance,themeColors,type ThemeId } from "./theme";
+import { appearance,themeColors,type AccentSetting,type ThemeId } from "./theme";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { operationId, record } from "./surface-controller";
@@ -344,10 +344,11 @@ function Calculator({ component, context }: { component: Component; context: Con
   </View>;
 }
 
-export function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverride }: { surface: SurfaceView; context: Context; onMeasure?: (componentId: string, y: number) => void;compact?:boolean;themeOverride?:ThemeId }) {
+export function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverride,accentOverride }: { surface: SurfaceView; context: Context; onMeasure?: (componentId: string, y: number) => void;compact?:boolean;themeOverride?:ThemeId;accentOverride?:AccentSetting }) {
   const preferences=useSettings(appearance);
   const activeTheme=themeOverride??(preferences.status==="ready"?preferences.values.theme:"fieldwork");
-  const colors=useMemo(()=>themeColors(context.colors,activeTheme),[context.colors,activeTheme]);
+  const activeAccent=accentOverride??(preferences.status==="ready"?preferences.values.accent:"paseo");
+  const colors=useMemo(()=>themeColors(context.colors,activeTheme,activeAccent),[context.colors,activeTheme,activeAccent]);
   context={...context,colors};
   const rootRef = useRef<View>(null);
   const componentRefs = useRef(new Map<string, View>());

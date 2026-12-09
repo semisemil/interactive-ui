@@ -1,5 +1,5 @@
 import type { PluginAgentPanelProps, PluginComposerPillItemProps, PluginTimelineItemProps, PluginWorkspaceLayout } from "@getpaseo/plugin/client";
-import { useAgent, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
+import { useAgent, useSettings, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -7,30 +7,23 @@ import { timelineSchema, watchRpc } from "../shared/surface";
 import type { z } from "zod";
 import { Action, SurfaceContent, type ViewAnchor } from "./surface-content";
 import { errorText, useSurface } from "./surface-controller";
-import { canAutoOpen } from "./auto-open";
+import { canAutoOpen, openSurface, qualifiedSurfacePanelId, surfacePanelId } from "./auto-open";
 import { card, caption, heading, row } from "./design";
 import { StatusPill } from "./presentation";
+import { appearance, type PaneLocation } from "./theme";
 
-export const surfacePanelId = "surface";
-const qualifiedPanelId = "interactive-ui/surface";
+export { surfacePanelId };
 const handoffs = new Map<string, ViewAnchor>();
 const handledOpenRequests = new Set<string>();
 const keyFor = (hostId: string, agentId: string, surfaceId: string) => JSON.stringify([hostId,agentId,surfaceId]);
 
 function existingSurface(layout: PluginWorkspaceLayout, agentId: string, surfaceId: string) {
-  return layout.get().tabs.find(tab => tab.panelId === qualifiedPanelId && tab.params.agentId === agentId && tab.params.surfaceId === surfaceId);
+  return layout.get().tabs.find(tab => tab.panelId === qualifiedSurfacePanelId && tab.params.agentId === agentId && tab.params.surfaceId === surfaceId);
 }
 
-function openSurface(layout: PluginWorkspaceLayout, agentId: string, surfaceId: string, split = false) {
-  const existing = existingSurface(layout,agentId,surfaceId);
-  const focusedPaneId = layout.get().focusedPaneId;
-  const placement = split && focusedPaneId ? {type:"split" as const,paneId:focusedPaneId,side:"right" as const} : {type:"beside" as const};
-  if (existing && split && focusedPaneId) {
-    layout.move(existing.id,placement);
-    layout.focus(existing.id);
-  } else {
-    layout.open({panelId:surfacePanelId,params:{agentId,surfaceId}},{placement});
-  }
+function usePaneLocation(): PaneLocation {
+  const preferences = useSettings(appearance);
+  return preferences.status === "ready" ? preferences.values.paneLocation : "explorer";
 }
 
 type ViewerProps = {
@@ -63,13 +56,14 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
       return next;
     });
   },[]);
+  const paneLocation = usePaneLocation();
   const showPane = () => {
     if (!workspaceLayout || dirty) return;
     try {
       if (!existingSurface(workspaceLayout,agentId,surfaceId) && lastAnchor.current) {
         handoffs.set(keyFor(hostId,agentId,surfaceId),lastAnchor.current);
       }
-      openSurface(workspaceLayout,agentId,surfaceId);
+      openSurface(workspaceLayout,agentId,surfaceId,paneLocation);
       setLayoutFailure(undefined);
     } catch (error) {
       handoffs.delete(keyFor(hostId,agentId,surfaceId));
@@ -122,12 +116,13 @@ function SurfaceViewer(props:ViewerProps) {
 type TimelineData = z.infer<typeof timelineSchema>;
 function TimelineWithWorkspace(props: PluginTimelineItemProps<TimelineData> & { workspaceId: string }) {
   const workspaceLayout = useWorkspaceLayout(props.workspaceId);
+  const paneLocation = usePaneLocation();
   const { theme,host,agentId,item } = props;
   const [openError,setOpenError] = useState<string>();
   if (item.data.retired) return <View style={{gap:6,marginVertical:6,padding:10,borderColor:theme.colors.border,borderWidth:1,borderRadius:8}}>
     <Text style={{color:theme.colors.foreground,fontWeight:"600"}}>{item.data.title}</Text>
     <Text style={{color:theme.colors.foregroundMuted,fontSize:12}}>Updated later in this conversation</Text>
-    <Action colors={theme.colors} label="Open pane" onPress={()=>{try{openSurface(workspaceLayout,agentId,item.data.surfaceId);setOpenError(undefined);}catch(error){setOpenError(errorText(error));}}}/>
+    <Action colors={theme.colors} label="Open pane" onPress={()=>{try{openSurface(workspaceLayout,agentId,item.data.surfaceId,paneLocation);setOpenError(undefined);}catch(error){setOpenError(errorText(error));}}}/>
     {openError?<Notice text={openError} colors={theme.colors}/>:null}
   </View>;
   return <View style={{marginVertical:6}}>
@@ -188,6 +183,9 @@ export function SurfacePanel(props:SurfacePanelProps) {
 
 export function PaneAutoOpen({agentId,workspaceId,host}:PluginComposerPillItemProps) {
   const layout=useWorkspaceLayout(workspaceId);
+  const paneLocation=usePaneLocation();
+  const locationRef=useRef<PaneLocation>(paneLocation);
+  locationRef.current=paneLocation;
   useSubscription(watchRpc,{agentId,eventsOnly:true},event=>{
     if(event.type!=="open"||!event.requestId||event.surface.deleted) return;
     const requestKey=JSON.stringify([host.id,agentId,event.requestId]);
@@ -198,7 +196,7 @@ export function PaneAutoOpen({agentId,workspaceId,host}:PluginComposerPillItemPr
       if(oldest) handledOpenRequests.delete(oldest);
     }
     if(!canAutoOpen(layout.get(),agentId)) return;
-    try {openSurface(layout,agentId,event.surface.surfaceId);} catch(error) { console.warn("Interactive UI: could not auto-open work pane",errorText(error)); }
+    try {openSurface(layout,agentId,event.surface.surfaceId,locationRef.current);} catch(error) { console.warn("Interactive UI: could not auto-open work pane",errorText(error)); }
   });
   return null;
 }

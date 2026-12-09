@@ -1,11 +1,29 @@
 # Interactive UI
 
-Create interactive UI in agent conversations and open the same persistent surface as a work pane. Create dashboards, tables, charts, timelines and diagrams, and edit Todo lists, plans, Kanban boards, schedules, forms and calculators with OpenUI Lang. Choose between Fieldwork, Ledger and Paseo visual themes in Paseo Settings, or open Interactive UI: Component gallery from Paseo's Command Center to explore live previews.
+Interactive UI lets agents reply with live visual interfaces in chat and maintain interactive work panes beside your conversation. Use it to view charts, metrics, tables, timelines, calendars, and diagrams, or to edit checklists, plans, Kanban boards, schedules, forms, and calculators directly inside Paseo.
 
-One-off chat UI uses complete fenced openui-lang programs directly, without an agent tool call. Multiple programs in one response render independently, preserving surrounding Markdown. The daemon validates and projects each via an ephemeral RPC; its user edits are local to the mounted response, not saved work surfaces. Reusable work uses persisted per-agent surfaces. Agent mutations use expectedRevision and changed declarations or targeted item fields (stateEdits), preserving other values. Users can edit supported fields without sending a message until explicitly submitting a form.
+## How it works
 
-For a new agent that only needs temporary chat UI, select **UI: Inline only** in the composer (CLI label `interactive-ui.mode=inline`). None of the four persistent-work tools is registered with that session. The default **UI: Inline + work** retains both capabilities. Paseo registers tools when a session opens, not on individual turns, so choose the mode before starting the agent.
+Quick one-off visuals appear directly inside a chat reply alongside normal Markdown. You can interact with sliders, calculators, and controls right in the message without saving a separate workspace surface.
 
-The plugin uses the Paseo native workspace layout and the official OpenUI Lang core on the daemon. It does not depend on the existing Generative UI or A2UI plugins.
+For work that evolves across turns, such as a release checklist, project plan, or Kanban board, the agent opens a persistent work pane beside the chat and updates it in place as the conversation continues. You can edit items directly in the pane without triggering a new agent turn. Only explicit form submissions send your selected values back to the agent as a normal message.
 
-Requires Paseo 0.20.0 or later. Agent tools must be enabled for the chosen provider. Agent label `interactive-ui.enabled=false` excludes tool injection. Surface state remains on the owning local daemon, including after the pane closes. Explicit form submission sends selected data to the owning agent, as normal conversation input.
+## Setup
+
+- Requires Paseo 0.20.0 or later.
+- Requires `npm` on the daemon host to install locked runtime dependencies during setup.
+- Requires agent tools to be enabled for your chosen provider when using persistent work panes.
+- No separate API key or external account is required.
+
+## Settings and modes
+
+- **Visual themes and accent color**: Choose a layout style (Fieldwork, Ledger, or Paseo) independently from the accent color (follows your Paseo UI color by default, or pick a custom color) in Paseo Settings. Both light and dark modes are supported.
+- **Component gallery**: Open **Interactive UI: Component gallery** from the Command Center to preview components and test narrow-pane layouts.
+- **Session mode**: Before starting an agent, pick **UI: Inline + work** (default) or **UI: Inline only** in the composer (`interactive-ui.mode=inline`) when you want inline chat UI without persistent work-pane tools.
+- **Per-agent opt-out**: Set the agent label `interactive-ui.enabled=false` to exclude Interactive UI instructions and tools from that agent.
+
+## Data and privacy
+
+- Work-pane state is stored locally on the owning Paseo daemon and remains available after you close the pane.
+- The plugin adds compact UI instructions and work-pane tools to enabled agent sessions. Surface updates, tool results, and explicit form submissions are sent to your configured agent provider as part of the conversation.
+- The plugin does not make separate external network requests or send data to third-party services.

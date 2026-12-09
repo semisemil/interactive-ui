@@ -12,7 +12,8 @@ import { appearance,themeColors } from "./theme";
 export function GalleryScreen({theme,layout}:PluginScreenProps) {
   const preferences=useSettings(appearance);
   const activeTheme=preferences.status==="ready"?preferences.values.theme:"fieldwork";
-  const colors=useMemo(()=>themeColors(theme.colors,activeTheme),[theme.colors,activeTheme]);
+  const activeAccent=preferences.status==="ready"?preferences.values.accent:"paseo";
+  const colors=useMemo(()=>themeColors(theme.colors,activeTheme,activeAccent),[theme.colors,activeTheme,activeAccent]);
   const load=useRpc(galleryRpc);
   const [selected,setSelected]=useState<string>(gallery[0].id);
   const [surface,setSurface]=useState<SurfaceView>();

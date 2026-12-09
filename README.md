@@ -6,12 +6,33 @@ A Paseo plugin for interactive generated user interfaces in chat and dedicated w
 
 ## Features
 
-- Direct one-off inline UI without agent tool round trips, and persistent native work panes
+- Direct one-off inline UI in chat and persistent native work panes beside the conversation
 - Partial declaration and targeted item updates with revision checks and stable identities
 - Editable Todo lists, plans, Kanban boards, schedules, forms and calculators
-- Metrics, progress, tables, charts, timelines, calendars and diagrams
-- Component gallery with interactive previews and a narrow-pane mode
-- Paseo theme integration
+- Metrics, progress, tables, charts, timelines, calendars, callouts and diagrams
+- Three built-in visual themes (**Fieldwork**, **Ledger**, **Paseo**) with live preview in Settings, supporting both light and dark modes
+- Narrow-pane responsive layouts, including automatic table reflow in Fieldwork
+- Built-in Component gallery with interactive previews and narrow-pane toggling
+
+## Showcase
+
+### Inline UI in chat
+
+| Without plugin (static Markdown) | With Interactive UI (inline OpenUI) |
+| --- | --- |
+| ![Without plugin response](docs/images/benchmark-inline-off.png) | ![Inline Interactive UI response](docs/images/benchmark-inline-on.png) |
+
+### Persistent work pane beside chat
+
+Editable checklists and milestones stay open beside the conversation and update in place across turns:
+
+![Persistent work pane beside chat](docs/images/benchmark-work-pane.png)
+
+### Appearance themes (`Fieldwork`, `Ledger`, `Paseo`)
+
+Choose a visual presentation per device in Paseo Settings with clickable theme thumbnails and a live interactive preview:
+
+![Interactive UI appearance settings](docs/images/appearance-settings.png)
 
 ## Install in Paseo
 
@@ -21,7 +42,7 @@ Requires Paseo 0.20.0 or later and npm on the daemon host.
 paseo plugin add git:semisemil/interactive-ui:plugin
 ```
 
-In Paseo's plugin installation screen, enter the source `git:semisemil/interactive-ui:plugin`. Installation fetches the GitHub repository and prepares the locked runtime dependencies automatically. No Gemini API key is needed.
+In Paseo's plugin installation screen, enter the source `git:semisemil/interactive-ui:plugin`. Installation fetches the GitHub repository and prepares the locked runtime dependencies automatically. No API key is needed.
 
 Update a Git-installed copy with `paseo plugin update interactive-ui`.
 
@@ -51,6 +72,3 @@ paseo plugin reload interactive-ui
 - [Plugin overview](plugin/OVERVIEW.md)
 - [Component design](plugin/COMPONENT-DESIGN.md)
 - [Architecture](docs/architecture/README.md)
-- [Protocol benchmark](benchmark/README.md) and [selection report](benchmark/REPORT.md)
-
-The benchmark uses a separate package and synthetic workloads. It requires a Gemini API key only when running live model trials, not when using the plugin.

@@ -28,3 +28,6 @@ Thumbs.db
 
 # Local Emeth records
 .emeth/
+
+# Local agent instructions
+AGENTS.md

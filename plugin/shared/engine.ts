@@ -99,7 +99,8 @@ export function catalogHelp(group?: string): string {
 export type Program = {source: string; dataModel: State};
 export function readDeclarations(program:Program,names?:readonly string[]) {
   const statements=split(tokenize(program.source));
-  const requested=new Set(names??statements.map(statement=>statement.id));
+  const ids=new Set(statements.map(statement=>statement.id));
+  const requested=new Set((names??statements.map(statement=>statement.id)).map(name=>!ids.has(name)&&!name.startsWith("$")&&ids.has("$"+name)?"$"+name:name));
   const found=new Set(statements.filter(statement=>requested.has(statement.id)).map(statement=>statement.id));
   const missing=[...requested].filter(name=>!found.has(name));
   if(missing.length)throw Error("Unknown declarations: "+missing.join(", "));
@@ -272,19 +273,37 @@ export function changeValue(program:Program,componentId:string,prop:string,value
 
 
 
+function stateName(name:string):string {
+  return name.startsWith("$")?name:"$"+name;
+}
+
 export function patchState(program:Program,edits:readonly StateEdit[]):Program {
   const dataModel=structuredClone(program.dataModel);
   for(const edit of edits){
-    const list=dataModel[edit.state];
-    if(!Object.hasOwn(dataModel,edit.state)||!Array.isArray(list))throw Error("Unknown item state "+edit.state);
-    let found=false;
-    dataModel[edit.state]=list.map(item=>{
-      if(!item||typeof item!=="object"||Array.isArray(item)||item.id!==edit.itemId)return item;
-      if(found||!Object.hasOwn(item,edit.field))throw Error("Invalid item field "+edit.field);
-      found=true;
-      return {...item,[edit.field]:edit.value};
-    });
-    if(!found)throw Error("Unknown item "+edit.itemId);
+    const target=stateName(edit.state);
+    const list=dataModel[target];
+    if(!Object.hasOwn(dataModel,target)||!Array.isArray(list))throw Error("Unknown item state "+target);
+    const op=edit.op??(edit.item!==undefined&&edit.itemId===undefined&&edit.field===undefined?"add":"set");
+    if(op==="add"){
+      if(!edit.item||edit.itemId!==undefined||edit.field!==undefined||edit.value!==undefined)throw Error("State add edit requires item");
+      dataModel[target]=[...list,edit.item];
+    }else if(op==="remove"){
+      if(!edit.itemId||edit.field!==undefined||edit.value!==undefined||edit.item!==undefined)throw Error("State remove edit requires itemId");
+      const next=list.filter(item=>!(item&&typeof item==="object"&&!Array.isArray(item)&&item.id===edit.itemId));
+      if(next.length===list.length)throw Error("Unknown item "+edit.itemId);
+      dataModel[target]=next;
+    }else{
+      const {itemId,field,value}=edit;
+      if(!itemId||!field||value===undefined||edit.item!==undefined)throw Error("State set edit requires itemId, field, and value");
+      let found=false;
+      dataModel[target]=list.map(item=>{
+        if(!item||typeof item!=="object"||Array.isArray(item)||item.id!==itemId)return item;
+        if(found||!Object.hasOwn(item,field))throw Error("Invalid item field "+field);
+        found=true;
+        return {...item,[field]:value};
+      });
+      if(!found)throw Error("Unknown item "+itemId);
+    }
   }
   return {source:program.source,dataModel:project({source:program.source,dataModel}).dataModel};
 }

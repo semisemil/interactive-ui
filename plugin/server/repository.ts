@@ -218,6 +218,9 @@ export class SurfaceRepository {
     return this.lock(agentId,async()=>{
       try{
         input=renderInput.parse(input);
+        if(input.stateEdits){
+          input={...input,stateEdits:input.stateEdits.map(edit=>({...edit,state:edit.state.startsWith("$")?edit.state:"$"+edit.state}))};
+        }
         const book=await this.load(agentId);
         const signature=fingerprint("render",input);
         const prior=this.prior(book,input.operationId,signature);

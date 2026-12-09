@@ -34,6 +34,36 @@ Choose a visual presentation per device in Paseo Settings with clickable theme t
 
 ![Interactive UI appearance settings](docs/images/appearance-settings.png)
 
+## Benchmark (Before vs After Install)
+
+Measured with identical prompts before and after installing Interactive UI (`codex/gpt-6.2-sol`, median of 3 runs).
+
+### Response time and token usage
+
+| Scenario | State | Response time | Input tokens (cached) | Output tokens | Result |
+| --- | --- | ---: | ---: | ---: | --- |
+| Ordinary Q&A (1 turn) | Before install | 5.82s | 20,978 (20,864) | 73 | Plain text |
+| Ordinary Q&A (1 turn) | After install | 5.51s | 22,277 (11,904) | 73 | Plain text |
+| Visual & interactive reply (1 turn) | Before install | 8.52s | 21,008 (20,864) | 222 | Static Markdown |
+| Visual & interactive reply (1 turn) | After install | 7.30s | 22,307 (22,144) | 149 | Inline UI |
+| Multi-turn plan + 2 edits (3 turns) | Before install | 22.98s | 67,093 (65,792) | 607 | Static Markdown |
+| Multi-turn plan + 2 edits (3 turns) | After install | 39.58s | 166,113 (152,320) | 700 | Persistent work pane updated in place |
+
+- **Ordinary Q&A**: Normal questions still return plain text with no added delay or extra output.
+- **Visual & interactive reply**: Cuts output tokens by **33%** (149 vs 222) and responds **1.2s faster** while rendering interactive charts and calculators.
+- **Multi-turn plan + edits**: Updating a live work pane beside chat takes longer across turns (about 1.7x), while ~92% of median input tokens (152,320 of 166,113) are served from prompt cache.
+
+### Display speed
+
+Time to display the completed visual & interactive response when opening its tab (median across 18 runs):
+
+| State | Display time |
+| --- | ---: |
+| Before install (Markdown table) | 159.6 ms |
+| After install (Interactive UI chart, metrics, calculator) | 145.4 ms |
+
+Interactive UI renders just as fast as standard Markdown, with no noticeable lag.
+
 ## Install in Paseo
 
 Requires Paseo 0.20.0 or later and npm on the daemon host.

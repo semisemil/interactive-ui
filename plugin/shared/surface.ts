@@ -18,7 +18,14 @@ export const surfaceSchema = z.object({
 });
 export const summarySchema = surfaceSchema.pick({agentId:true,surfaceId:true,title:true,revision:true,presentation:true,deleted:true,updatedAt:true});
 export const surfaceKey = z.object({agentId:agentIdSchema,surfaceId:surfaceIdSchema});
-export const stateEditSchema=z.object({state:z.string().regex(/^\$[A-Za-z_][A-Za-z0-9_]*$/),itemId:z.string().min(1).max(128),field:z.enum(["text","done","date","status"]),value:jsonValue});
+export const stateEditSchema=z.object({
+  state:z.string().regex(/^\$?[A-Za-z_][A-Za-z0-9_]*$/),
+  op:z.enum(["set","add","remove"]).optional(),
+  itemId:z.string().min(1).max(128).optional(),
+  field:z.enum(["text","done","date","status"]).optional(),
+  value:jsonValue.optional(),
+  item:z.record(z.string(),jsonValue).optional(),
+});
 export type StateEdit=z.infer<typeof stateEditSchema>;
 export const renderInput = z.object({
   operation: z.enum(["create","update","delete"]),surfaceId:surfaceIdSchema,

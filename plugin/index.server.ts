@@ -53,7 +53,7 @@ export default function contribute(server:PluginServerContext){
     async execute({surfaceId,declarations},{agent}){try{const value=await repository.read(agent.id,surfaceId,declarations);return value?{text:JSON.stringify(value)}:{isError:true,text:"Surface not found"};}catch(e){return toolFailure(e);}},
   });
   const render=defineAgentTool({
-    name:"interactive_ui_render",description:"Create/update/delete a session UI. Create: surfaceId, title, OpenUI source, presentation=pane for ongoing analysis or editing. Update the same pane on follow-up. Update: expectedRevision, changed source and/or stateEdits [{state,itemId,field,value}]. Unique operationId per mutation. Target known IDs; preserve other fields.",
+    name:"interactive_ui_render",description:"Create/update/delete a session UI. Create: surfaceId, title, OpenUI source, presentation=pane for ongoing work. Update the same pane on follow-up with expectedRevision, changed source and/or stateEdits (set: {state,itemId,field,value}, add: {state,op:\"add\",item}, remove: {state,op:\"remove\",itemId}). Unique operationId per mutation; preserve other fields.",
     input:renderInput,
     async execute(input,{agent,paseo}){
       try{

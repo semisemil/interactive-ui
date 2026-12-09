@@ -539,3 +539,110 @@ test("report metric grouping preserves declaration order and numeric display pre
   assert.equal(displayValue("00123"),"00123");
   assert.equal(displayValue(1e-30),"1e-30");
 });
+
+test("stateEdits normalize optional $ prefix and support atomic item add, set and remove without read",async t=>{
+  const {repo}=await fixture(t);
+  const initial=success(await repo.mutate(agentId,create(todoSource)));
+  const user=success(await repo.edit(edit(initial.revision,"user-check",{itemId:"t1",field:"done",value:true})));
+
+  // Omitting $ in state name works for set, add, remove and shares the same idempotency fingerprint
+  const edits=[
+    {state:"tasks",itemId:"t2",field:"text" as const,value:"Verify webhook retries"},
+    {state:"tasks",op:"add" as const,item:{id:"t3",text:"Confirm rollback script",done:false} as Record<string,string|boolean>},
+    {state:"schedule",op:"add" as const,item:{id:"m2",text:"GA launch",date:"2026-12-20",status:"pending"} as Record<string,string|boolean>},
+  ];
+  const batch={
+    operation:"update" as const,
+    operationId:"batch-add-set-remove",
+    surfaceId,
+    expectedRevision:user.revision,
+    stateEdits:edits,
+  };
+  const updated=success(await repo.mutate(agentId,batch));
+  assert.deepEqual(component(updated,"todo").props.items,[
+    {id:"t1",text:"Research",done:true},
+    {id:"t2",text:"Verify webhook retries",done:false},
+    {id:"t3",text:"Confirm rollback script",done:false},
+  ]);
+  assert.deepEqual(component(updated,"plan").props.items,[
+    {id:"m1",text:"Release",date:"2026-12-15",status:"pending"},
+    {id:"m2",text:"GA launch",date:"2026-12-20",status:"pending"},
+  ]);
+
+  // Same operationId with explicit $ prefix is idempotent
+  const replay=success(await repo.mutate(agentId,{
+    ...batch,
+    stateEdits:edits.map(entry=>({...entry,state:"$"+entry.state})),
+  }));
+  assert.equal(replay.revision,updated.revision);
+
+  // readDeclarations resolves both "$tasks" and "tasks" and reflects live added items
+  const snap=await repo.read(agentId,surfaceId,["tasks"]);
+  assert.ok(snap?.source.includes("Confirm rollback script"));
+
+  // Remove works without reading and preserves remaining items
+  const removed=success(await repo.mutate(agentId,{
+    operation:"update",
+    operationId:"remove-t2",
+    surfaceId,
+    expectedRevision:updated.revision,
+    stateEdits:[{state:"tasks",op:"remove",itemId:"t2"}],
+  }));
+  assert.deepEqual(component(removed,"todo").props.items,[
+    {id:"t1",text:"Research",done:true},
+    {id:"t3",text:"Confirm rollback script",done:false},
+  ]);
+
+  // Invalid add (duplicate ID) or invalid remove (unknown ID) rolls back the entire batch atomically
+  const dup=await repo.mutate(agentId,{
+    operation:"update",
+    operationId:"dup-add",
+    surfaceId,
+    expectedRevision:removed.revision,
+    stateEdits:[
+      {state:"$tasks",itemId:"t1",field:"done",value:false},
+      {state:"$tasks",op:"add",item:{id:"t3",text:"Duplicate",done:false}},
+    ],
+  });
+  assert.equal(dup.ok,false);
+  assert.deepEqual(success(await repo.get(agentId,surfaceId)),removed);
+
+  const badRemove=await repo.mutate(agentId,{
+    operation:"update",
+    operationId:"bad-remove",
+    surfaceId,
+    expectedRevision:removed.revision,
+    stateEdits:[{state:"$tasks",op:"remove",itemId:"missing"}],
+  });
+  assert.equal(badRemove.ok,false);
+  assert.deepEqual(success(await repo.get(agentId,surfaceId)),removed);
+});
+
+test("stateEdits add validates Kanban column membership and Schedule ISO dates",async t=>{
+  const {repo}=await fixture(t);
+  const kanbanSrc='$board = [{id:"k1",text:"Init",status:"Todo"}]\nroot = Kanban("Board",["Todo","Done"],$board)';
+  const k0=success(await repo.mutate(agentId,{operation:"create",operationId:"k-create",surfaceId:"k-board",title:"Board",presentation:"pane",source:kanbanSrc}));
+  const badCol=await repo.mutate(agentId,{
+    operation:"update",operationId:"k-bad",surfaceId:"k-board",expectedRevision:k0.revision,
+    stateEdits:[{state:"board",op:"add",item:{id:"k2",text:"Oops",status:"Unknown"}}],
+  });
+  assert.equal(badCol.ok,false);
+  const okCol=success(await repo.mutate(agentId,{
+    operation:"update",operationId:"k-ok",surfaceId:"k-board",expectedRevision:k0.revision,
+    stateEdits:[{state:"board",op:"add",item:{id:"k2",text:"Ship",status:"Done"}}],
+  }));
+  assert.equal((component(okCol,"root").props.items as unknown[]).length,2);
+
+  const schedSrc='$sched = [{id:"s1",text:"Kickoff",date:"2026-12-01"}]\nroot = Schedule("Dec","2026-12",$sched)';
+  const s0=success(await repo.mutate(agentId,{operation:"create",operationId:"s-create",surfaceId:"s-cal",title:"Dec",presentation:"pane",source:schedSrc}));
+  const badDate=await repo.mutate(agentId,{
+    operation:"update",operationId:"s-bad",surfaceId:"s-cal",expectedRevision:s0.revision,
+    stateEdits:[{state:"sched",op:"add",item:{id:"s2",text:"Invalid",date:"2026-02-30"}}],
+  });
+  assert.equal(badDate.ok,false);
+  const okDate=success(await repo.mutate(agentId,{
+    operation:"update",operationId:"s-ok",surfaceId:"s-cal",expectedRevision:s0.revision,
+    stateEdits:[{state:"sched",op:"add",item:{id:"s2",text:"Launch",date:"2026-12-20"}}],
+  }));
+  assert.equal((component(okDate,"root").props.items as unknown[]).length,2);
+});

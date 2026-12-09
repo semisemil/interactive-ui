@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { PluginLayoutTab, PluginOpenTabOptions, PluginPanelTarget, PluginWorkspaceLayout, PluginWorkspaceLayoutState } from "@getpaseo/plugin/client";
 import { canAutoOpen, openSurface } from "../client/auto-open.ts";
-import { appearance } from "../client/theme.ts";
+import { appearance, defaultComponentThemes } from "../client/theme.ts";
 
 const tab = (id:string,paneId:string,panelId:string,agentId:string):PluginLayoutTab => ({id,paneId,panelId,params:{agentId},locations:["explorer","workspace"],title:id,modified:false});
 const chat = tab("chat","main","paseo/agent","a");
@@ -25,9 +25,9 @@ test("a different focused agent or a hidden owning chat cannot auto-open a pane"
 });
 
 test("appearance settings default paneLocation to explorer and stay backward compatible",()=>{
-  assert.deepEqual(appearance.schema.parse({}),{theme:"fieldwork",accent:"paseo",paneLocation:"explorer",language:"paseo"});
-  assert.deepEqual(appearance.schema.parse({theme:"ledger",accent:"teal"}),{theme:"ledger",accent:"#65C9BA",paneLocation:"explorer",language:"paseo"});
-  assert.deepEqual(appearance.schema.parse({paneLocation:"workspace",language:"ko"}),{theme:"fieldwork",accent:"paseo",paneLocation:"workspace",language:"ko"});
+  assert.deepEqual(appearance.schema.parse({}),{theme:"fieldwork",accent:"paseo",paneLocation:"explorer",language:"paseo",componentThemes:defaultComponentThemes});
+  assert.deepEqual(appearance.schema.parse({theme:"ledger",accent:"teal"}),{theme:"ledger",accent:"#65C9BA",paneLocation:"explorer",language:"paseo",componentThemes:defaultComponentThemes});
+  assert.deepEqual(appearance.schema.parse({paneLocation:"workspace",language:"ko"}),{theme:"fieldwork",accent:"paseo",paneLocation:"workspace",language:"ko",componentThemes:defaultComponentThemes});
 });
 
 test("openSurface places panes in explorer by default, reveals hidden explorer, and honors workspace setting",()=>{

@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import type { SurfaceView, Json } from "../shared/surface";
-import { body,border,caption,cardRadius,displayNumber,displayValue,divider,heading,inset,numeric,row,space,stack,toneColor,type Colors } from "./design";
+import { body,border,caption,cardRadius,displayNumber,displayValue,divider,heading,inset,numeric,row,space,stack,toneColor,seriesColor,type Colors } from "./design";
 import { record } from "./surface-controller";
 import { CalendarGrid } from "./calendar-grid";
 import { ProgressTrack,StatusPill } from "./presentation";
+import { dataStyle } from "./data-styles";
 import { estimateTextWidth,spreadWidths,tableColumnWidths } from "./responsive";
 
 type Component = SurfaceView["components"][number];
@@ -27,13 +28,25 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
       return <StatusPill colors={colors} tone={p.tone} label={display(p.text)}/>;
     case "Callout": {
       const color=toneColor(colors,p.tone);
+      const accentNotice=p.tone!=="bad"&&p.tone!=="warn";
       const ledger=colors.styleId==="ledger";
+      const editorial=colors.styleId==="editorial";
+      const soft=colors.styleId==="soft";
       const glyph=p.tone==="good"?"✓":p.tone==="warn"?"!":p.tone==="bad"?"×":p.tone==="info"?"i":"—";
       const square=p.tone==="warn"||p.tone==="bad";
-      return <View style={ledger?{borderTopWidth:1,borderBottomWidth:1,borderColor:colors.border,paddingVertical:10,paddingHorizontal:2,flexDirection:"row",alignItems:"flex-start",gap:10}:{borderWidth:1,borderColor:colors.border,borderRadius:cardRadius(colors),backgroundColor:colors.surface1,paddingHorizontal:14,paddingVertical:11,flexDirection:"row",alignItems:"flex-start",gap:10}}>
-        <View style={{width:20,height:20,borderRadius:square?4:10,borderWidth:1.5,borderColor:color,alignItems:"center",justifyContent:"center",marginTop:1}}>
-          <Text style={{color,fontSize:11,lineHeight:12,fontWeight:"700"}}>{glyph}</Text>
-        </View>
+      const frameStyle = ledger
+        ? {borderTopWidth:1,borderBottomWidth:1,borderColor:accentNotice?colors.accentBorder??colors.border:colors.border,paddingVertical:10,paddingHorizontal:2,flexDirection:"row" as const,alignItems:"flex-start" as const,gap:10}
+        : editorial
+          ? {borderLeftWidth:3,borderLeftColor:color,paddingLeft:12,paddingVertical:6,backgroundColor:"transparent",flexDirection:"row" as const,alignItems:"flex-start" as const,gap:10}
+          : soft
+            ? {borderRadius:14,backgroundColor:accentNotice?colors.accentSoft??colors.surface2:colors.surface2,paddingHorizontal:14,paddingVertical:12,flexDirection:"row" as const,alignItems:"flex-start" as const,gap:10}
+            : {borderWidth:1,borderColor:accentNotice?colors.accentBorder??colors.border:colors.border,borderRadius:cardRadius(colors),backgroundColor:accentNotice?colors.accentSoft??colors.surface1:colors.surface1,paddingHorizontal:14,paddingVertical:11,flexDirection:"row" as const,alignItems:"flex-start" as const,gap:10};
+      return <View style={frameStyle}>
+        {!editorial ? (
+          <View style={{width:20,height:20,borderRadius:soft?10:square?4:10,borderWidth:1.5,borderColor:color,backgroundColor:soft?colors.surface0:"transparent",alignItems:"center",justifyContent:"center",marginTop:1}}>
+            <Text style={{color,fontSize:11,lineHeight:12,fontWeight:"700"}}>{glyph}</Text>
+          </View>
+        ) : null}
         <View style={{flex:1,gap:2}}>
           <Text style={[heading(colors),{fontSize:14,lineHeight:20}]}>{display(p.title)}</Text>
           <Text style={[body(colors),{color:colors.foregroundMuted}]}>{display(p.text)}</Text>
@@ -53,22 +66,34 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
     }
     case "Table": {
       const columns=list(p.columns), rows=list(p.rows).map(list);
+      const style=dataStyle(colors.styleId);
+      const ledger=style.table==="grid", editorial=style.table==="document", soft=style.table==="cards", fieldwork=style.table==="rounded-header";
       const minimums=columns.map((label,index)=>Math.min(220,Math.max(64,Math.max(estimateTextWidth(display(label)),...rows.map(r=>estimateTextWidth(display(r[index]))))+20)));
       const numericColumn=columns.map((_,index)=>rows.length>0&&rows.every(r=>typeof r[index]==="number"));
-      const widths=tableColumnWidths(minimums,numericColumn,available-2);
-      const reflow=colors.styleId==="fieldwork"&&available>0&&minimums.reduce((a,b)=>a+b,0)>available;
+      const widths=tableColumnWidths(minimums,numericColumn,available-(ledger?2:0));
+      const reflow=style.reflow&&available>0&&minimums.reduce((a,b)=>a+b,0)>available;
+      const headerStyle={flexDirection:"row" as const,
+        backgroundColor:fieldwork?colors.surface2:soft?colors.accentSoft??colors.surface2:"transparent",
+        borderTopLeftRadius:fieldwork?6:soft?10:0,borderTopRightRadius:fieldwork?6:soft?10:0,
+        borderBottomLeftRadius:soft?10:0,borderBottomRightRadius:soft?10:0,
+        borderBottomWidth:soft?0:editorial?2:1,borderBottomColor:editorial?seriesColor(colors,0):colors.border};
+      const cellStyle=(index:number)=>({width:widths[index],paddingHorizontal:ledger?6:8,paddingVertical:style.rowPadding,
+        textAlign:numericColumn[index]?"right" as const:"left" as const,
+        ...(ledger&&index>0?{borderLeftWidth:1,borderLeftColor:colors.border}:{})});
       return <View style={stack} onLayout={event=>setAvailable(event.nativeEvent.layout.width)}>
         {title}
-        {reflow?<View>{rows.map((cells,index)=><View key={index} style={{...divider(colors),paddingVertical:10,gap:5}}>
-          <Text style={heading(colors)}>{display(cells[0])}</Text>
+        {reflow?<View style={{gap:soft?6:0}}>{rows.map((cells,index)=><View key={index}
+          style={soft?{backgroundColor:colors.surface1,borderRadius:10,padding:10,gap:5}:{...divider(colors),paddingVertical:10,gap:5}}>
+          <Text style={[heading(colors),fieldwork?{backgroundColor:colors.surface2,borderRadius:6,padding:6}:undefined]}>{display(cells[0])}</Text>
           {columns.slice(1).map((label,i)=><View key={i} style={{flexDirection:"row",gap:12,alignItems:"baseline",justifyContent:"space-between"}}><Text style={[caption(colors),{flexShrink:1}]}>{display(label)}</Text><Text style={[body(colors),numeric,{textAlign:"right",flexShrink:0}]}>{display(cells[i+1])}</Text></View>)}
-        </View>)}</View>:<ScrollView horizontal showsHorizontalScrollIndicator={widths.reduce((total,width)=>total+width,2)>available+1}>
-          <View style={{...divider(colors)}}>
-            <View style={{flexDirection:"row",borderBottomWidth:1,borderBottomColor:colors.border}}>
-              {columns.map((label,index)=><Text key={index} style={[caption(colors),{width:widths[index],paddingHorizontal:8,paddingVertical:8,fontWeight:"600",textAlign:numericColumn[index]?"right":"left"}]}>{display(label)}</Text>)}
+        </View>)}</View>:<ScrollView horizontal showsHorizontalScrollIndicator={widths.reduce((total,width)=>total+width,ledger?2:0)>available+1}>
+          <View style={ledger?{borderWidth:1,borderColor:colors.border,borderRadius:2,overflow:"hidden"}:{gap:soft?6:0}}>
+            <View style={headerStyle}>
+              {columns.map((label,index)=><Text key={index} style={[caption(colors),cellStyle(index),{fontWeight:"600"}]}>{display(label)}</Text>)}
             </View>
-            {rows.map((cells,index)=><View key={index} style={{flexDirection:"row",...(index?divider(colors):{})}}>
-              {cells.map((cell,column)=><Text key={column} style={[body(colors),numeric,{width:widths[column],paddingHorizontal:8,paddingVertical:8,textAlign:numericColumn[column]?"right":"left"}]}>{display(cell)}</Text>)}
+            {rows.map((cells,index)=><View key={index} style={{flexDirection:"row",
+              ...(soft?{backgroundColor:colors.surface1,borderRadius:10}:index?divider(colors):{})}}>
+              {cells.map((cell,column)=><Text key={column} style={[body(colors),numeric,cellStyle(column),editorial&&column===0?{fontWeight:"700"}:undefined]}>{display(cell)}</Text>)}
             </View>)}
           </View>
         </ScrollView>}
@@ -77,30 +102,44 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
     }
     case "Timeline": {
       const items=list(p.items).map(record);
+      const style=dataStyle(colors.styleId);
+      const accent=colors.accentSecondary??seriesColor(colors,0);
+      const ledger=style.timeline==="log", editorial=style.timeline==="rail", soft=style.timeline==="bubble", fieldwork=style.timeline==="ring";
       return <View style={stack}>{title}
-        {items.map((item,index)=><View key={index} style={{flexDirection:"row",gap:12}}>
-          <View style={{width:18,alignItems:"center"}}>
-            <View style={{width:12,height:12,borderRadius:6,borderWidth:3,borderColor:colors.accent,backgroundColor:colors.surface1,marginTop:4}}/>
-            {index<items.length-1?<View style={{width:1,flex:1,backgroundColor:colors.border}}/>:null}
-          </View>
-          <View style={{flex:1,gap:4,paddingBottom:8}}>
-            <Text style={caption(colors)}>{display(item.time)}</Text>
-            <Text style={heading(colors)}>{display(item.title)}</Text>
-            <Text style={body(colors)}>{display(item.text)}</Text>
-          </View>
-        </View>)}
+        <View style={{gap:editorial?10:0}}>{items.map((item,index)=> {
+          const time=<Text style={[caption(colors),numeric,editorial?{color:seriesColor(colors,0),fontWeight:"600"}:undefined]}>{display(item.time)}</Text>;
+          const content=<View style={{flex:1,minWidth:0,gap:3}}>
+            {!ledger?time:null}<Text style={heading(colors)}>{display(item.title)}</Text><Text style={body(colors)}>{display(item.text)}</Text>
+          </View>;
+          if(editorial)return <View key={index} style={{borderLeftWidth:2,borderLeftColor:accent,paddingLeft:12,paddingVertical:6}}>{content}</View>;
+          if(ledger)return <View key={index} style={{flexDirection:"row",alignItems:"flex-start",gap:8,paddingVertical:8,borderBottomWidth:1,borderBottomColor:colors.border}}>
+            <View style={{width:80,flexDirection:"row",alignItems:"center",gap:5}}>
+              <View style={{width:style.marker,height:style.marker,borderRadius:2,backgroundColor:accent}}/><View style={{flex:1,minWidth:0}}>{time}</View>
+            </View>
+            {content}
+          </View>;
+          return <View key={index} style={{flexDirection:"row",gap:10}}>
+            <View style={{width:18,alignItems:"center"}}>
+              <View style={{width:style.marker,height:style.marker,borderRadius:style.marker/2,borderWidth:fieldwork?3:0,borderColor:accent,backgroundColor:fieldwork?colors.surface0:accent,marginTop:soft?13:4}}/>
+              {index<items.length-1?<View style={{width:style.line,flex:1,marginBottom:soft?-13:-4,backgroundColor:colors.accentBorder??colors.border}}/>:null}
+            </View>
+            <View style={soft?{flex:1,minWidth:0,backgroundColor:colors.surface1,borderRadius:12,padding:10,marginBottom:4}:{flex:1,minWidth:0,paddingBottom:8}}>{content}</View>
+          </View>;
+        })}</View>
         {!items.length?<Text style={caption(colors)}>No activity yet.</Text>:null}
       </View>;
     }
     case "Board": {
       const columns=list(p.columns),widths=spreadWidths(columns.map(()=>176),available,space.md);
+      const style=dataStyle(colors.styleId);
+      const ledger=style.table==="grid", soft=style.table==="cards", editorial=style.table==="document", fieldwork=style.table==="rounded-header";
       return <View style={stack}>{title}
         <ScrollView horizontal onLayout={event=>setAvailable(event.nativeEvent.layout.width)} showsHorizontalScrollIndicator={widths.reduce((total,width)=>total+width,0)+space.md*Math.max(0,widths.length-1)>available+1}><View style={{flexDirection:"row",gap:space.md}}>
           {columns.map((value,index)=>{
             const col=record(value),items=list(col.items);
-            return <View key={index} style={{...inset(colors),width:widths[index],gap:8}}>
+            return <View key={index} style={{width:widths[index],gap:soft?8:5,padding:ledger?6:10,...(ledger?{borderWidth:1,borderColor:colors.border,borderRadius:2}:editorial?{borderTopWidth:2,borderTopColor:seriesColor(colors,0)}:fieldwork?{backgroundColor:colors.surface2,borderRadius:6}:soft?{backgroundColor:colors.accentSoft??colors.surface1,borderRadius:12}:{})}}>
               <View style={[row,{justifyContent:"space-between"}]}><Text style={[heading(colors),{flex:1}]}>{display(col.title)}</Text><StatusPill colors={colors} label={String(items.length)}/></View>
-              {items.map((item,i)=><View key={i} style={{...border(colors),padding:12,backgroundColor:colors.surface0,minHeight:52,justifyContent:"center"}}><Text style={body(colors)}>{display(item)}</Text></View>)}
+              {items.map((item,i)=><View key={i} style={{...(ledger?{borderWidth:1,borderColor:colors.border,borderRadius:2}:editorial?divider(colors):soft?{borderRadius:10}:fieldwork?{...border(colors),borderRadius:6}:divider(colors)),padding:ledger?6:12,backgroundColor:soft?colors.surface1:colors.surface0,minHeight:52,justifyContent:"center"}}><Text style={body(colors)}>{display(item)}</Text></View>)}
               {!items.length?<Text style={caption(colors)}>No cards</Text>:null}
             </View>;
           })}
@@ -109,10 +148,12 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
     }
     case "Calendar": {
       const events=list(p.events).map(record);
+      const style=dataStyle(colors.styleId);
+      const ledger=style.table==="grid", soft=style.table==="cards", editorial=style.table==="document", fieldwork=style.table==="rounded-header";
       return <View style={stack}>
         <View style={[row,{justifyContent:"space-between"}]}>{title}<StatusPill colors={colors} label={display(p.month)} tone="info"/></View>
-        <CalendarGrid month={display(p.month)} dates={events.map(event=>display(event.date))} colors={colors}/>
-        {events.map((event,index)=><View key={index} style={[row,{...(index?divider(colors):{}),paddingTop:8}]}>
+        <View style={ledger?{borderWidth:1,borderColor:colors.border,borderRadius:2,padding:4}:soft?{backgroundColor:colors.accentSoft??colors.surface1,borderRadius:12,padding:8}:fieldwork?{backgroundColor:colors.surface2,borderRadius:6,padding:5}:editorial?{borderTopWidth:2,borderTopColor:seriesColor(colors,0),paddingTop:8}:undefined}><CalendarGrid month={display(p.month)} dates={events.map(event=>display(event.date))} colors={colors}/></View>
+        {events.map((event,index)=><View key={index} style={[row,soft?{backgroundColor:colors.surface1,borderRadius:10,padding:8}:ledger?{borderBottomWidth:1,borderBottomColor:colors.border,paddingVertical:6}:editorial?{borderLeftWidth:2,borderLeftColor:seriesColor(colors,0),paddingLeft:10,paddingVertical:8}:{...(index?divider(colors):{}),paddingTop:8}]}>
           <View style={{...inset(colors),padding:8}}><Text style={[caption(colors),numeric]}>{display(event.date)}</Text></View>
           <Text style={[body(colors),{flex:1}]}>{display(event.title)}</Text>
         </View>)}

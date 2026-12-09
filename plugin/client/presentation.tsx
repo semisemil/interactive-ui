@@ -17,18 +17,36 @@ export function StatusGlyph({colors,tone="neutral",shape}:{colors:Colors;tone?:u
 }
 
 export function StatusPill({colors,label,tone="neutral",shape}:{colors:Colors;label:string;tone?:unknown;shape?:PillShape}) {
-  const bordered=tone!=="neutral"||Boolean(shape);
-  return <View style={{alignSelf:"flex-start",backgroundColor:bordered?colors.surface0:"transparent",borderWidth:bordered?1:0,borderColor:colors.border,borderRadius:colors.styleId==="ledger"?2:4,paddingHorizontal:bordered?7:2,paddingVertical:3,flexDirection:"row",gap:5,alignItems:"center"}}>
-    {bordered?<StatusGlyph colors={colors} tone={tone} shape={shape}/>:null}
+  const editorial=colors.styleId==="editorial";
+  const soft=colors.styleId==="soft";
+  const bordered=!editorial&&(tone!=="neutral"||Boolean(shape));
+  const pillRadius=colors.styleId==="ledger"?2:soft?999:4;
+  const tinted=tone==="info"||tone==="good"||(tone==="neutral"&&soft);
+  return <View style={{
+    alignSelf:"flex-start",
+    backgroundColor:bordered&&tinted?colors.accentSoft??colors.surface2:soft&&bordered?colors.surface2:bordered?colors.surface0:"transparent",
+    borderWidth:bordered&&!soft?1:0,
+    borderColor:tinted?colors.accentBorder??colors.border:colors.border,
+    borderRadius:pillRadius,
+    paddingHorizontal:bordered?(soft?9:7):2,
+    paddingVertical:soft?4:3,
+    flexDirection:"row",
+    gap:5,
+    alignItems:"center",
+  }}>
+    {bordered||editorial?<StatusGlyph colors={colors} tone={tone} shape={shape}/>:null}
     <Text style={{...caption(colors),...numeric,color:colors.foreground,fontWeight:"600"}}>{label}</Text>
   </View>;
 }
 
 export function ProgressTrack({colors,value,max,tone="info"}:{colors:Colors;value:number;max:number;tone?:unknown}) {
   const pct=max>0?Math.min(100,Math.max(0,value/max*100)):0;
-  const r=colors.styleId==="ledger"?1:controlRadius(colors)===2?1:4;
+  const editorial=colors.styleId==="editorial";
+  const soft=colors.styleId==="soft";
+  const h=editorial?3:soft?10:8;
+  const r=editorial?0:colors.styleId==="ledger"?1:soft?999:4;
   return <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:100,now:Math.round(pct)}}
-    style={{height:8,borderRadius:r,backgroundColor:colors.surface2,overflow:"hidden"}}>
-    <View style={{width:(pct+"%") as `${number}%`,height:8,backgroundColor:toneColor(colors,tone),borderRadius:r}}/>
+    style={{height:h,borderRadius:r,backgroundColor:colors.accentSoft??colors.surface2,overflow:"hidden"}}>
+    <View style={{width:(pct+"%") as `${number}%`,height:h,backgroundColor:toneColor(colors,tone),borderRadius:r}}/>
   </View>;
 }

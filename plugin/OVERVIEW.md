@@ -17,7 +17,8 @@ For work that evolves across turns, such as a release checklist, project plan, o
 
 ## Settings and modes
 
-- **Visual themes and accent color**: Choose a layout style (Fieldwork, Ledger, or Paseo) independently from the accent color (follows your Paseo UI color by default, or pick a custom color) in Paseo Settings. Both light and dark modes are supported.
+- **Visual themes, section styles and accent color**: Choose a base layout style (Fieldwork, Ledger, Paseo, Editorial, or Soft), override styles per component group, and match your Paseo UI accent color or pick a custom key color with an automatically derived palette in Paseo Settings. Both light and dark modes are supported.
+- **Work-pane location and language**: Open persistent work panes in Paseo's collapsible right Explorer sidebar (default) or as a split pane beside chat, and follow Paseo's language or pick English / Korean in Settings.
 - **Component gallery**: Open **Interactive UI: Component gallery** from the Command Center to preview components and test narrow-pane layouts.
 - **Session mode**: Before starting an agent, pick **UI: Inline + work** (default) or **UI: Inline only** in the composer (`interactive-ui.mode=inline`) when you want inline chat UI without persistent work-pane tools.
 - **Per-agent opt-out**: Set the agent label `interactive-ui.enabled=false` to exclude Interactive UI instructions and tools from that agent.

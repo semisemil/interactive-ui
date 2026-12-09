@@ -1,15 +1,19 @@
 import { defineTranslations } from "@getpaseo/plugin/client";
-import type { LanguageId, PaneLocation, ThemeId, UiLanguage } from "./theme";
+import type { ComponentFamily, LanguageId, PaneLocation, ThemeId, UiLanguage } from "./theme";
 
 export const pluginMessages = defineTranslations({
   resources: {
     en: {
-      settingsTitle: "Appearance & layout",
+      tabTheme: "Theme",
+      tabComponents: "Components",
+      tabGeneral: "General",
       galleryTitle: "Interactive UI gallery",
       openGallery: "Interactive UI: Component gallery",
     },
     ko: {
-      settingsTitle: "외관 및 배치",
+      tabTheme: "테마",
+      tabComponents: "세부 스타일",
+      tabGeneral: "일반",
       galleryTitle: "Interactive UI 갤러리",
       openGallery: "Interactive UI: 컴포넌트 갤러리",
     },
@@ -17,70 +21,126 @@ export const pluginMessages = defineTranslations({
 });
 
 export type SettingsCopy = {
-  appearanceSection: string;
-  themeLabel: string;
-  themeHint: string;
+  themeSection: string;
+  accentSection: string;
   followPaseoLabel: string;
   followPaseoHint: string;
   followPaseoShort: string;
-  pickColor: string;
-  colorPlaceholder: string;
-  colorInvalid: string;
-  layoutSection: string;
+  pickButton: string;
+  openColorPicker: string;
+  colorHue: string;
+  colorSaturationLightness: string;
+  selectedAccentColor: string;
+  colorPresets: string;
+  presetColorLabel: (hex: string) => string;
+  accentPalette: string;
+  paletteBackground: string;
+  paletteBorder: string;
+  paletteSecondary: string;
+  paletteSeries: (index: number) => string;
+  colorInputLabel: string;
+  colorInputPlaceholder: string;
+  colorInvalidHint: string;
+  channelAriaLabel: (channel: string) => string;
+  previewSection: string;
+  componentsSection: string;
+  componentsReset: string;
+  componentsDefault: string;
+  componentsInherit: (themeLabel: string) => string;
+  componentsPreviewSection: string;
+  panelSection: string;
   paneLocationLabel: string;
   paneLocationHint: string;
+  languageSection: string;
   languageLabel: string;
   languageHint: string;
-  previewSection: (themeLabel: string, accentLabel: string) => string;
-  previewBanner: string;
   themes: Record<ThemeId, { label: string; summary: string }>;
+  families: Record<ComponentFamily, { label: string; hint: string }>;
   paneLocations: Record<PaneLocation, string>;
   languages: Record<LanguageId, string>;
   preview: {
     title: string;
-    completed: string;
-    responseTime: string;
-    candidateBuild: string;
-    weeklyThroughput: string;
-    throughputDays: [string, string, string];
-    throughputUnit: string;
-    latency: string;
-    baseline: string;
-    candidate: string;
+    goalLabel: string;
+    goalNote: string;
+    budgetLabel: string;
+    budgetValue: string;
+    budgetNote: string;
+    weeklyChart: string;
+    chartDays: [string, string, string];
+    chartUnit: string;
+    teamSpend: string;
+    teamA: string;
+    teamB: string;
     milestones: string;
-    designReview: string;
-    releaseCandidate: string;
-    reviewComplete: string;
-    reviewCompleteBody: string;
+    milestone1: string;
+    milestone2: string;
+    readyTitle: string;
+    readyBody: string;
+    tableTitle: string;
+    tableCols: [string, string, string];
+    tableRows: [[string, string, number], [string, string, number]];
+    todoTitle: string;
+    todo1: string;
+    todo2: string;
+    progressTitle: string;
+    timelineTitle: string;
+    timelineTimes: [string, string];
+    timelineEvents: [[string, string], [string, string]];
+    calculatorTitle: string;
   };
 };
 
 export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
   en: {
-    appearanceSection: "Interactive UI appearance",
-    themeLabel: "Theme",
-    themeHint: "Controls layout style across chat, work panes and gallery on this device.",
-    followPaseoLabel: "Follow Paseo color",
-    followPaseoHint: "Use your active Paseo UI accent color automatically.",
-    followPaseoShort: "Follow Paseo",
-    pickColor: "PICK",
-    colorPlaceholder: "#65C9BA or rgb(101, 201, 186)",
-    colorInvalid: "Enter #RRGGBB or rgb(r, g, b)",
-    layoutSection: "Work pane & language",
-    paneLocationLabel: "Default location",
-    paneLocationHint: "Open persistent work panes in the collapsible right Explorer sidebar or as a split pane beside chat. Tabs can still be dragged between both.",
-    languageLabel: "Language",
-    languageHint: "Follow Paseo's app language by default, or choose a language for Interactive UI settings.",
-    previewSection: (themeLabel, accentLabel) => `Preview (${themeLabel} / ${accentLabel})`,
-    previewBanner: "LIVE THEME PREVIEW",
+    themeSection: "Style",
+    accentSection: "Accent color",
+    followPaseoLabel: "Match Paseo color",
+    followPaseoHint: "Use the same accent color as your Paseo app.",
+    followPaseoShort: "Paseo color",
+    pickButton: "Pick",
+    openColorPicker: "Open color picker",
+    colorHue: "Hue",
+    colorSaturationLightness: "Saturation / lightness",
+    selectedAccentColor: "Selected accent color",
+    colorPresets: "Color choices",
+    presetColorLabel: hex => "Choose " + hex,
+    accentPalette: "Matching colors",
+    paletteBackground: "Tinted background",
+    paletteBorder: "Accent border",
+    paletteSecondary: "Secondary color",
+    paletteSeries: index => "Chart color " + index,
+    colorInputLabel: "Custom accent color",
+    colorInputPlaceholder: "#65C9BA or rgb(101, 201, 186)",
+    colorInvalidHint: "Enter a hex (#RRGGBB) or rgb(r, g, b) color",
+    channelAriaLabel: channel => `${channel} color channel`,
+    previewSection: "Preview",
+    componentsSection: "Style by section",
+    componentsReset: "Reset all",
+    componentsDefault: "Default",
+    componentsInherit: themeLabel => `Default (${themeLabel})`,
+    componentsPreviewSection: "Style preview",
+    panelSection: "Work panel",
+    paneLocationLabel: "Open in",
+    paneLocationHint: "Choose where checklists and plans open. You can drag open tabs anytime.",
+    languageSection: "Language",
+    languageLabel: "Settings language",
+    languageHint: "Choose the language for Interactive UI settings.",
     themes: {
-      fieldwork: { label: "Fieldwork", summary: "Track bars and narrow table reflow" },
-      ledger: { label: "Ledger", summary: "Calibrated ticks and crisp 2px corners" },
-      paseo: { label: "Paseo", summary: "Quiet flat bars matching Paseo chrome" },
+      fieldwork: { label: "Fieldwork", summary: "Balanced cards and wide bars" },
+      ledger: { label: "Ledger", summary: "Sharp corners and ruled lines" },
+      paseo: { label: "Paseo", summary: "Quiet style matching Paseo" },
+      editorial: { label: "Editorial", summary: "Open document rules and headlines" },
+      soft: { label: "Soft", summary: "Rounded cards and capsule bars" },
+    },
+    families: {
+      summary: { label: "Summary & callouts", hint: "Key numbers, progress bars, badges and notices" },
+      charts: { label: "Charts & comparisons", hint: "Bar charts and side-by-side comparisons" },
+      data: { label: "Tables & schedules", hint: "Tables, timelines, calendars and boards" },
+      work: { label: "Tasks & plans", hint: "Checklists, plans, kanban, schedules and forms" },
     },
     paneLocations: {
-      explorer: "Explorer (right sidebar)",
-      workspace: "Split pane (beside chat)",
+      explorer: "Right sidebar",
+      workspace: "Beside chat",
     },
     languages: {
       paseo: "Follow Paseo",
@@ -88,70 +148,127 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       ko: "한국어",
     },
     preview: {
-      title: "Theme preview",
-      completed: "Completed",
-      responseTime: "Response time",
-      candidateBuild: "Candidate build",
-      weeklyThroughput: "Weekly throughput",
-      throughputDays: ["Mon", "Wed", "Thu"],
-      throughputUnit: "tasks",
-      latency: "Latency (ms)",
-      baseline: "Baseline",
-      candidate: "Candidate",
-      milestones: "Milestones",
-      designReview: "Design review",
-      releaseCandidate: "Release candidate",
-      reviewComplete: "Review complete",
-      reviewCompleteBody: "No blocking issues remain.",
+      title: "Preview",
+      goalLabel: "Goal progress",
+      goalNote: "18 / 25 done",
+      budgetLabel: "Budget left",
+      budgetValue: "$4,200",
+      budgetNote: "On track",
+      weeklyChart: "Weekly activity",
+      chartDays: ["Mon", "Wed", "Fri"],
+      chartUnit: "items",
+      teamSpend: "Monthly spend",
+      teamA: "Design",
+      teamB: "Operations",
+      milestones: "Upcoming milestones",
+      milestone1: "Kickoff notes",
+      milestone2: "Team launch",
+      readyTitle: "All set",
+      readyBody: "Everything is on track for next week.",
+      tableTitle: "Quarterly summary",
+      tableCols: ["Team", "Status", "Tasks"],
+      tableRows: [
+        ["Design", "On track", 12],
+        ["Operations", "Review", 8],
+      ],
+      todoTitle: "Launch checklist",
+      todo1: "Confirm schedule",
+      todo2: "Share summary notes",
+      progressTitle: "Release preparation",
+      timelineTitle: "Recent activity",
+      timelineTimes: ["Dec 8", "Dec 10"],
+      timelineEvents: [["Draft approved", "The team confirmed the first draft."], ["Schedule confirmed", "The release date is set for Dec 18."]],
+      calculatorTitle: "Print estimate ($)",
     },
   },
   ko: {
-    appearanceSection: "Interactive UI 외관",
-    themeLabel: "테마",
-    themeHint: "이 기기의 채팅, 작업 Pane, 갤러리 전반의 레이아웃 스타일을 설정합니다.",
-    followPaseoLabel: "Paseo 색상 따르기",
-    followPaseoHint: "현재 Paseo UI 강조 색상을 자동으로 따릅니다.",
+    themeSection: "기본 스타일",
+    accentSection: "강조 색상",
+    followPaseoLabel: "Paseo 색상 사용",
+    followPaseoHint: "현재 Paseo 앱의 강조 색상을 그대로 따릅니다.",
     followPaseoShort: "Paseo 색상",
-    pickColor: "선택",
-    colorPlaceholder: "#65C9BA 또는 rgb(101, 201, 186)",
-    colorInvalid: "#RRGGBB 또는 rgb(r, g, b) 형식으로 입력하세요",
-    layoutSection: "작업 Pane 및 언어",
-    paneLocationLabel: "기본 열기 위치",
-    paneLocationHint: "영속 작업 Pane을 접고 펼칠 수 있는 오른쪽 Explorer 사이드바에 열지, 채팅 옆 분할 Pane으로 열지 선택합니다. 열린 탭은 언제든 양쪽으로 드래그할 수 있습니다.",
-    languageLabel: "언어",
-    languageHint: "기본적으로 Paseo 앱 언어를 따르며, Interactive UI 설정 화면의 언어를 직접 지정할 수 있습니다.",
-    previewSection: (themeLabel, accentLabel) => `미리보기 (${themeLabel} / ${accentLabel})`,
-    previewBanner: "실시간 테마 미리보기",
+    pickButton: "선택",
+    openColorPicker: "색상 선택기 열기",
+    colorHue: "색조",
+    colorSaturationLightness: "채도 / 명도",
+    selectedAccentColor: "선택된 강조 색상",
+    colorPresets: "추천 색상",
+    presetColorLabel: hex => hex + " 선택",
+    accentPalette: "잘 어울리는 색상",
+    paletteBackground: "배경색",
+    paletteBorder: "테두리색",
+    paletteSecondary: "보조색",
+    paletteSeries: index => "차트 색상 " + index,
+    colorInputLabel: "강조 색상 입력",
+    colorInputPlaceholder: "#65C9BA 또는 rgb(101, 201, 186)",
+    colorInvalidHint: "#RRGGBB 또는 rgb(r, g, b) 형식으로 입력하세요",
+    channelAriaLabel: channel => `${channel} 색상 값`,
+    previewSection: "미리보기",
+    componentsSection: "종류별 스타일",
+    componentsReset: "모두 초기화",
+    componentsDefault: "기본값",
+    componentsInherit: themeLabel => `기본값 (${themeLabel})`,
+    componentsPreviewSection: "스타일 미리보기",
+    panelSection: "작업 화면",
+    paneLocationLabel: "열기 위치",
+    paneLocationHint: "체크리스트나 계획표가 처음 열리는 위치입니다. 열린 탭은 언제든 드래그해 옮길 수 있습니다.",
+    languageSection: "언어",
+    languageLabel: "설정 언어",
+    languageHint: "Interactive UI 설정 화면에 표시할 언어를 고릅니다.",
     themes: {
-      fieldwork: { label: "Fieldwork", summary: "트랙 막대와 좁은 화면 표 자동 재배치" },
-      ledger: { label: "Ledger", summary: "눈금 막대와 깔끔한 2px 모서리" },
-      paseo: { label: "Paseo", summary: "Paseo 기본 UI와 어울리는 플랫 막대" },
+      fieldwork: { label: "Fieldwork", summary: "균형 잡힌 카드와 굵은 막대" },
+      ledger: { label: "Ledger", summary: "각진 모서리와 눈금 구분선" },
+      paseo: { label: "Paseo", summary: "Paseo와 어우러지는 차분한 스타일" },
+      editorial: { label: "Editorial", summary: "박스 없이 선과 여백으로 정돈한 문서형" },
+      soft: { label: "Soft", summary: "둥근 카드와 캡슐형 막대" },
+    },
+    families: {
+      summary: { label: "요약 및 알림", hint: "핵심 숫자, 진행률, 배지, 안내 박스" },
+      charts: { label: "차트 및 비교", hint: "막대 차트와 항목 비교 그래프" },
+      data: { label: "표 및 일정", hint: "표, 타임라인, 달력, 보드" },
+      work: { label: "할 일 및 계획", hint: "체크리스트, 계획표, 칸반, 입력 양식" },
     },
     paneLocations: {
-      explorer: "Explorer (오른쪽 사이드바)",
-      workspace: "분할 Pane (채팅 옆)",
+      explorer: "오른쪽 사이드바",
+      workspace: "채팅 옆 분할",
     },
     languages: {
-      paseo: "Paseo 언어 따르기",
+      paseo: "Paseo 따르기",
       en: "English",
       ko: "한국어",
     },
     preview: {
-      title: "테마 미리보기",
-      completed: "완료율",
-      responseTime: "응답 시간",
-      candidateBuild: "후보 빌드",
-      weeklyThroughput: "주간 처리량",
-      throughputDays: ["월", "수", "목"],
-      throughputUnit: "건",
-      latency: "지연 시간 (ms)",
-      baseline: "기준",
-      candidate: "후보",
-      milestones: "마일스톤",
-      designReview: "디자인 검토",
-      releaseCandidate: "릴리스 후보",
-      reviewComplete: "검토 완료",
-      reviewCompleteBody: "남아 있는 차단 이슈가 없습니다.",
+      title: "미리보기",
+      goalLabel: "목표 달성률",
+      goalNote: "18 / 25 완료",
+      budgetLabel: "남은 예산",
+      budgetValue: "₩420만",
+      budgetNote: "계획대로 진행",
+      weeklyChart: "주간 진행량",
+      chartDays: ["월", "수", "금"],
+      chartUnit: "건",
+      teamSpend: "월별 지출",
+      teamA: "디자인",
+      teamB: "운영",
+      milestones: "주요 일정",
+      milestone1: "초안 정리",
+      milestone2: "정식 오픈",
+      readyTitle: "준비 완료",
+      readyBody: "다음 주 일정에 맞춰 준비가 끝났습니다.",
+      tableTitle: "분기 요약",
+      tableCols: ["팀", "상태", "완료"],
+      tableRows: [
+        ["디자인", "순조로움", 12],
+        ["운영", "검토 중", 8],
+      ],
+      todoTitle: "출시 체크리스트",
+      todo1: "일정 최종 확인",
+      todo2: "공유 문서 정리",
+      progressTitle: "출시 준비",
+      timelineTitle: "최근 활동",
+      timelineTimes: ["12월 8일", "12월 10일"],
+      timelineEvents: [["초안 승인", "팀이 첫 초안을 확인했습니다."], ["일정 확정", "12월 18일로 출시일을 정했습니다."]],
+      calculatorTitle: "인쇄 비용 (천 원)",
     },
   },
 };

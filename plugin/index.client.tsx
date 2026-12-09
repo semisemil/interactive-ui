@@ -5,13 +5,15 @@ import { surfacePanelId, SurfacePanel, SurfaceTimeline, PaneAutoOpen } from "./c
 import { inlineMessages,inlineSchema } from "./shared/inline";
 import { InlineTimeline } from "./client/inline";
 import { GalleryScreen } from "./client/gallery";
-import { AppearanceSettings } from "./client/appearance-settings";
+import { ComponentThemeSettings, GeneralSettings, ThemeSettings } from "./client/appearance-settings";
 import { SessionMode } from "./client/session-mode";
 import { pluginMessages } from "./client/i18n";
 
 export default function contribute(client: PluginClientContext) {
   const cleanup = [
-    client.addSettingsScreen({id:"appearance",title:pluginMessages.message("settingsTitle"),icon:"Palette",Component:AppearanceSettings}),
+    client.addSettingsScreen({id:"appearance",title:pluginMessages.message("tabTheme"),icon:"Palette",Component:ThemeSettings}),
+    client.addSettingsScreen({id:"components",title:pluginMessages.message("tabComponents"),icon:"LayoutGrid",Component:ComponentThemeSettings}),
+    client.addSettingsScreen({id:"general",title:pluginMessages.message("tabGeneral"),icon:"SlidersHorizontal",Component:GeneralSettings}),
     client.addTimelineTransformer({id:"inline-openui",query:{itemType:"assistant_message"},transform({item,phase}){
       if(phase!=="complete")return;
       const blocks=inlineMessages(item.text);

@@ -1,9 +1,56 @@
 ﻿import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
-import type { Colors } from "./design";
+import type { AccentPalette, Colors } from "./design";
 
-export const themeIds = ["fieldwork", "ledger", "paseo"] as const;
+export const themeIds = ["fieldwork", "ledger", "paseo", "editorial", "soft"] as const;
 export type ThemeId = typeof themeIds[number];
+
+export const componentFamilies = ["summary", "charts", "data", "work"] as const;
+export type ComponentFamily = typeof componentFamilies[number];
+
+export const familyThemeIds = ["inherit", ...themeIds] as const;
+export type FamilyThemeSetting = typeof familyThemeIds[number];
+export type ComponentThemes = Record<ComponentFamily, FamilyThemeSetting>;
+
+export const defaultComponentThemes: ComponentThemes = {
+  summary: "inherit",
+  charts: "inherit",
+  data: "inherit",
+  work: "inherit",
+};
+
+export function componentFamily(type: string): ComponentFamily {
+  switch (type) {
+    case "Chart":
+    case "Comparison":
+      return "charts";
+    case "Table":
+    case "Timeline":
+    case "Board":
+    case "Calendar":
+    case "Diagram":
+      return "data";
+    case "Todo":
+    case "Plan":
+    case "Kanban":
+    case "Schedule":
+    case "ChoiceForm":
+    case "Form":
+    case "Calculator":
+      return "work";
+    default:
+      return "summary";
+  }
+}
+
+export function resolveComponentTheme(
+  type: string,
+  baseTheme: ThemeId,
+  overrides?: Partial<ComponentThemes>,
+): ThemeId {
+  const pick = overrides?.[componentFamily(type)];
+  return pick && pick !== "inherit" ? pick : baseTheme;
+}
 
 export const paneLocationIds = ["explorer", "workspace"] as const;
 export type PaneLocation = typeof paneLocationIds[number];
@@ -23,6 +70,10 @@ const legacyPresets: Record<string, `#${string}`> = {
   amber: "#F0B45A",
   rose: "#F28BA8",
 };
+
+export const accentPresets = [
+  "#65C9BA", "#60A5FA", "#A78BFA", "#F28BA8", "#F0B45A", "#34D399",
+] as const;
 
 function clampByte(n: number): number {
   return Math.max(0, Math.min(255, Math.round(n)));
@@ -87,6 +138,14 @@ const accentSchema = z.preprocess(
   ]),
 ).default("paseo");
 
+const familyThemeSchema = z.enum(familyThemeIds).default("inherit");
+const componentThemesSchema = z.object({
+  summary: familyThemeSchema,
+  charts: familyThemeSchema,
+  data: familyThemeSchema,
+  work: familyThemeSchema,
+}).default(defaultComponentThemes);
+
 export const appearance = defineSettings({
   id: "appearance",
   scope: "device",
@@ -96,6 +155,7 @@ export const appearance = defineSettings({
     accent: accentSchema,
     paneLocation: z.enum(paneLocationIds).default("explorer"),
     language: z.enum(languageIds).default("paseo"),
+    componentThemes: componentThemesSchema,
   }),
 });
 
@@ -104,26 +164,111 @@ export function resolveUiLanguage(setting: LanguageId, hostLocale?: string): UiL
   return hostLocale?.toLowerCase().startsWith("ko") ? "ko" : "en";
 }
 
+function luminance(rgb: Rgb): number {
+  const [r, g, b] = [rgb.r, rgb.g, rgb.b].map(channel => {
+    const s = channel / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(a: Rgb, b: Rgb): number {
+  const x = luminance(a), y = luminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
 export function contrastForeground(hex: string): string {
   const rgb = hexToRgb(hex);
   if (!rgb) return "#FFFFFF";
-  const linear = [rgb.r, rgb.g, rgb.b].map(channel => {
-    const s = channel / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  const luminance = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
-  return luminance > 0.36 ? "#101418" : "#FFFFFF";
+  const dark = { r: 16, g: 20, b: 24 }, light = { r: 255, g: 255, b: 255 };
+  return contrast(rgb, dark) >= contrast(rgb, light) ? "#101418" : "#FFFFFF";
 }
 
-export function themeColors(base: Colors, theme: ThemeId, accent: AccentSetting = "paseo"): Colors {
-  // Preserve host surfaces and readable text; follow host Paseo accent unless a custom color is chosen.
-  if (accent === "paseo") return { ...base, styleId: theme };
-  const normalized = parseColorInput(accent);
-  if (!normalized) return { ...base, styleId: theme };
+export type Hsl = { h: number; s: number; l: number };
+
+export function rgbToHsl({ r, g, b }: Rgb): Hsl {
+  const [red, green, blue] = [r / 255, g / 255, b / 255];
+  const max = Math.max(red, green, blue), min = Math.min(red, green, blue);
+  const d = max - min, l = (max + min) / 2;
+  if (d === 0) return { h: 0, s: 0, l };
+  const s = d / (1 - Math.abs(2 * l - 1));
+  const sector = max === red ? (green - blue) / d : max === green ? (blue - red) / d + 2 : (red - green) / d + 4;
+  return { h: (sector * 60 + 360) % 360, s, l };
+}
+
+export function hslToRgb({ h, s, l }: Hsl): Rgb {
+  const hue = ((h % 360) + 360) % 360 / 60;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(hue % 2 - 1));
+  const m = l - c / 2;
+  const [r, g, b] = hue < 1 ? [c, x, 0] : hue < 2 ? [x, c, 0] :
+    hue < 3 ? [0, c, x] : hue < 4 ? [0, x, c] : hue < 5 ? [x, 0, c] : [c, 0, x];
+  return { r: clampByte((r + m) * 255), g: clampByte((g + m) * 255), b: clampByte((b + m) * 255) };
+}
+
+function mix(base: Rgb, accent: Rgb, amount: number): string {
+  return rgbToHex({
+    r: base.r + (accent.r - base.r) * amount,
+    g: base.g + (accent.g - base.g) * amount,
+    b: base.b + (accent.b - base.b) * amount,
+  });
+}
+
+/** Keep the chosen hue, adjusting lightness only until chart marks are readable. */
+function readableColor(hsl: Hsl, surfaces: Rgb[]): Rgb {
+  const score = (rgb: Rgb) => Math.min(...surfaces.map(surface => contrast(rgb, surface)));
+  const black = { r: 0, g: 0, b: 0 }, white = { r: 255, g: 255, b: 255 };
+  const direction = score(white) >= score(black) ? 1 : -1;
+  let l = hsl.l;
+  let best = hslToRgb(hsl);
+  while (score(best) < 4.5 && l !== (direction === 1 ? 1 : 0)) {
+    l = Math.max(0, Math.min(1, l + direction * 0.025));
+    const candidate = hslToRgb({ ...hsl, l });
+    if (score(candidate) >= score(best)) best = candidate;
+  }
+  // If two unusual host surfaces have different polarity, use the better endpoint.
+  if (score(best) < 4.5) {
+    const endpoint = direction === 1 ? white : black;
+    if (score(endpoint) > score(best)) best = endpoint;
+  }
+  return best;
+}
+
+export function deriveAccentPalette(key: string, surface0: string, surface1: string): AccentPalette {
+  const accent = hexToRgb(key) ?? { r: 101, g: 201, b: 186 };
+  const background = hexToRgb(surface0) ?? hexToRgb(surface1) ?? { r: 20, g: 23, b: 26 };
+  const raised = hexToRgb(surface1) ?? background;
+  const hsl = rgbToHsl(accent);
+  const dark = luminance(background) < 0.18;
+  const surfaces = [background, raised];
+  const neutral = hsl.s < 0.04;
+  const hue = neutral ? 210 : hsl.h;
+  const saturation = neutral ? 0.13 : Math.max(0.28, Math.min(0.68, hsl.s * 0.85));
+  const lightness = dark ? Math.max(0.53, Math.min(0.68, hsl.l)) : Math.max(0.32, Math.min(0.46, hsl.l));
+  const first = readableColor(hsl, surfaces);
+  const related = (offset: number, shift: number) => rgbToHex(readableColor({
+    h: hue + offset, s: saturation, l: Math.max(0.12, Math.min(0.86, lightness + shift)),
+  }, surfaces));
+  const series: AccentPalette["series"] = [
+    rgbToHex(first), related(-32, 0.04), related(34, -0.025), related(-68, -0.04), related(70, 0.025),
+  ];
+  return {
+    accentSoft: mix(raised, first, dark ? 0.13 : 0.085),
+    accentBorder: mix(raised, first, dark ? 0.42 : 0.36),
+    accentSecondary: series[1],
+    series,
+  };
+}
+
+export function themeColors(base: Colors, theme: ThemeId, accent: AccentSetting = "paseo"): Colors & AccentPalette {
+  // Preserve the original host/user key color and its foreground. Only derived marks are contrast-adjusted.
+  const normalized = accent === "paseo" ? null : parseColorInput(accent);
+  const key = normalized ?? base.accent;
   return {
     ...base,
     styleId: theme,
-    accent: normalized,
-    accentForeground: contrastForeground(normalized),
+    accent: key,
+    accentForeground: normalized ? contrastForeground(normalized) : base.accentForeground,
+    ...deriveAccentPalette(key, base.surface0, base.surface1),
   };
 }

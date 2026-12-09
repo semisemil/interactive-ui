@@ -17,7 +17,8 @@ Interactive UI는 에이전트가 채팅 안에 실시간 인터랙티브 UI를 
 
 ## 설정 및 모드
 
-- **비주얼 테마 및 강조 색상**: Paseo 설정에서 레이아웃 스타일(Fieldwork, Ledger, Paseo)과 강조 색상(기본값은 Paseo UI 색상 자동 연동, 또는 별도 색상 지정)을 각각 선택할 수 있으며 라이트 모드와 다크 모드를 모두 지원합니다.
+- **비주얼 테마, 세부 스타일 및 강조 색상**: Paseo 설정에서 기본 스타일(Fieldwork, Ledger, Paseo, Editorial, Soft)과 컴포넌트 계열별 세부 스타일을 선택하고, Paseo UI 색상을 따르거나 원하는 키 컬러와 자동 파생 팔레트를 적용할 수 있습니다. 라이트 모드와 다크 모드를 모두 지원합니다.
+- **작업 화면 위치 및 언어**: 작업 Pane이 접고 펼칠 수 있는 오른쪽 Explorer 사이드바(기본값) 또는 채팅 옆 분할 Pane 중 어디에 열릴지 정하고, 설정 UI 언어를 Paseo 연동 또는 한국어/영어로 지정할 수 있습니다.
 - **컴포넌트 갤러리**: Command Center에서 **Interactive UI: Component gallery**를 열어 컴포넌트 미리보기와 좁은 Pane 레이아웃을 체험할 수 있습니다.
 - **세션 모드**: 에이전트를 시작하기 전 입력창에서 **UI: Inline + work**(기본값) 또는 **UI: Inline only**(`interactive-ui.mode=inline`)를 선택해, 작업 Pane 도구 없이 채팅 인라인 UI만 사용할 수 있습니다.
 - **에이전트별 비활성화**: 에이전트에 `interactive-ui.enabled=false` 라벨을 설정하면 해당 세션에 Interactive UI 지침과 도구가 추가되지 않습니다.

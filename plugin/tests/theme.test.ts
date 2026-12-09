@@ -3,9 +3,13 @@ import test from "node:test";
 import type { Colors } from "../client/design.ts";
 import {
   appearance,
+  componentFamily,
   contrastForeground,
+  defaultComponentThemes,
+  deriveAccentPalette,
   hexToRgb,
   parseColorInput,
+  resolveComponentTheme,
   resolveUiLanguage,
   rgbToHex,
   themeColors,
@@ -34,18 +38,27 @@ test("appearance settings default cleanly and migrate legacy preset values", () 
     accent: "paseo",
     paneLocation: "explorer",
     language: "paseo",
+    componentThemes: defaultComponentThemes,
   });
   assert.deepEqual(appearance.schema.parse({ theme: "ledger", accent: "teal" }), {
     theme: "ledger",
     accent: "#65C9BA",
     paneLocation: "explorer",
     language: "paseo",
+    componentThemes: defaultComponentThemes,
   });
-  assert.deepEqual(appearance.schema.parse({ theme: "paseo", accent: "rgb(101, 201, 186)", paneLocation: "workspace", language: "ko" }), {
-    theme: "paseo",
+  assert.deepEqual(appearance.schema.parse({
+    theme: "editorial",
+    accent: "rgb(101, 201, 186)",
+    paneLocation: "workspace",
+    language: "ko",
+    componentThemes: { charts: "ledger", work: "soft" },
+  }), {
+    theme: "editorial",
     accent: "#65C9BA",
     paneLocation: "workspace",
     language: "ko",
+    componentThemes: { summary: "inherit", charts: "ledger", data: "inherit", work: "soft" },
   });
 });
 
@@ -60,7 +73,8 @@ test("parseColorInput accepts hex and RGB forms and rejects out-of-range values"
   assert.equal(parseColorInput("not-a-color"), null);
 });
 
-test("all layout themes follow host Paseo accent color by default", () => {
+test("all 5 layout themes follow host Paseo accent color by default", () => {
+  assert.deepEqual(themeIds, ["fieldwork", "ledger", "paseo", "editorial", "soft"]);
   const host = hostColors("#14171A", "#22C55E", "#052E16");
   for (const theme of themeIds) {
     const resolved = themeColors(host, theme);
@@ -68,6 +82,25 @@ test("all layout themes follow host Paseo accent color by default", () => {
     assert.equal(resolved.accent, "#22C55E");
     assert.equal(resolved.accentForeground, "#052E16");
   }
+});
+
+test("component family overrides resolve per family and fall back to base theme", () => {
+  assert.equal(componentFamily("Metric"), "summary");
+  assert.equal(componentFamily("Callout"), "summary");
+  assert.equal(componentFamily("Chart"), "charts");
+  assert.equal(componentFamily("Comparison"), "charts");
+  assert.equal(componentFamily("Table"), "data");
+  assert.equal(componentFamily("Calendar"), "data");
+  assert.equal(componentFamily("Todo"), "work");
+  assert.equal(componentFamily("Plan"), "work");
+  assert.equal(componentFamily("Calculator"), "work");
+
+  const overrides = { summary: "inherit" as const, charts: "ledger" as const, data: "editorial" as const, work: "soft" as const };
+  assert.equal(resolveComponentTheme("Metric", "paseo", overrides), "paseo");
+  assert.equal(resolveComponentTheme("Chart", "paseo", overrides), "ledger");
+  assert.equal(resolveComponentTheme("Table", "paseo", overrides), "editorial");
+  assert.equal(resolveComponentTheme("Todo", "paseo", overrides), "soft");
+  assert.equal(resolveComponentTheme("Chart", "editorial"), "editorial");
 });
 
 test("custom hex accent applies independently of layout theme with accessible foreground contrast", () => {
@@ -89,4 +122,61 @@ test("resolveUiLanguage follows host locale by default and respects explicit ove
   assert.equal(resolveUiLanguage("paseo", "en-US"), "en");
   assert.equal(resolveUiLanguage("ko", "en-US"), "ko");
   assert.equal(resolveUiLanguage("en", "ko-KR"), "en");
+});
+
+// Independent contrast calculation checks rendered colors against both host surfaces.
+function wcagContrast(a: string, b: string): number {
+  const lum = (hex: string) => {
+    const rgb = hexToRgb(hex)!;
+    const [r, g, b] = [rgb.r, rgb.g, rgb.b].map(value => {
+      const c = value / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const x = lum(a), y = lum(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+test("derived palette is distinct, valid hex and readable on light and dark surfaces", () => {
+  for (const [background, raised] of [["#FFFFFF", "#F5F5F5"], ["#14171A", "#24282D"]]) {
+    for (const key of ["#65C9BA", "#60A5FA", "#A78BFA", "#F28BA8", "#F0B45A", "#34D399", "#000000", "#FFFFFF", "#808080"]) {
+      const palette = deriveAccentPalette(key, background, raised);
+      const { accentSoft, accentBorder, accentSecondary, series } = palette;
+      assert.equal(series.length, 5);
+      assert.equal(new Set(series).size, 5, key);
+      for (const color of [accentSoft, accentBorder, accentSecondary, ...series]) {
+        assert.match(color, /^#[0-9A-F]{6}$/);
+      }
+      for (const color of series) {
+        assert.ok(wcagContrast(color, background) >= 4.5, `${color} on ${background}, key ${key}`);
+        assert.ok(wcagContrast(color, raised) >= 4.5, `${color} on ${raised}, key ${key}`);
+        assert.ok(wcagContrast(color, accentSoft) >= 3, `${color} on ${accentSoft}, key ${key}`);
+      }
+      assert.ok(wcagContrast(accentSoft, raised) < wcagContrast(accentBorder, raised));
+      assert.equal(accentSecondary, series[1]);
+    }
+  }
+});
+
+test("derived palette follows the selected key and background without changing the host tokens", () => {
+  const host = hostColors("#14171A", "#22C55E", "#052E16");
+  const paseo = themeColors(host, "fieldwork");
+  const custom = themeColors(host, "soft", "#F28BA8");
+  assert.equal(paseo.accent, host.accent);
+  assert.equal(paseo.accentForeground, host.accentForeground);
+  assert.equal(custom.accent, "#F28BA8");
+  assert.equal(custom.surface0, host.surface0);
+  assert.equal(custom.statusSuccess, host.statusSuccess);
+  assert.notDeepEqual(paseo.series, custom.series);
+  assert.notEqual(paseo.accentSoft, custom.accentSoft);
+  assert.equal(custom.series[0], "#F28BA8");
+  const light = themeColors(hostColors("#FFFFFF", "#22C55E", "#052E16"), "soft", "#F28BA8");
+  assert.notDeepEqual(light.series, custom.series);
+  assert.notEqual(light.accentSoft, custom.accentSoft);
+  for (const style of themeIds) {
+    const resolved = themeColors(host, style, "#F28BA8");
+    assert.deepEqual(resolved.series, custom.series);
+    assert.equal(resolved.accentSoft, custom.accentSoft);
+  }
 });

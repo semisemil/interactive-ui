@@ -1,7 +1,7 @@
 ﻿import { useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { useSettings, useTranslation, type PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { SettingsCard, SettingsSection, SettingsSelect, SettingsSwitch, TextInput } from "@getpaseo/plugin/client/ui";
-import { Pressable, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import {
   appearance,
   accentPresets,
@@ -87,11 +87,23 @@ function SettingsColumns({ compact, controls, preview }: { compact: boolean; con
   const wide = !compact && containerWidth >= 760;
   return (
     <View onLayout={event => setContainerWidth(event.nativeEvent.layout.width)}
-      style={{ alignSelf: "stretch", flexDirection: wide ? "row" : "column", alignItems: wide ? "flex-start" : "stretch", gap: 24 }}>
+      style={{ alignSelf: "stretch", flexShrink: 0, flexDirection: wide ? "row" : "column", alignItems: wide ? "flex-start" : "stretch", gap: 24 }}>
       <View style={{ flex: wide ? 1 : undefined, minWidth: 0, gap: 20 }}>{controls}</View>
       <View style={{ flex: wide ? 1.15 : undefined, minWidth: 0, gap: 16 }}>{preview}</View>
     </View>
   );
+}
+
+const maxPreviewHeight = 420;
+function PreviewViewport({ children }: { children: ReactNode }) {
+  const [contentHeight, setContentHeight] = useState(maxPreviewHeight);
+  const height = Math.min(maxPreviewHeight, Math.max(1, Math.ceil(contentHeight)));
+  return <View style={{ height, flexShrink: 0, overflow: "hidden" }}>
+    <ScrollView testID="appearance-preview-scroll" style={{ flex: 1 }} nestedScrollEnabled
+      keyboardShouldPersistTaps="handled" onContentSizeChange={(_, nextHeight) => setContentHeight(nextHeight)}>
+      {children}
+    </ScrollView>
+  </View>;
 }
 
 function Thumbnail({ id, colors, family }: { id: ThemeId; colors: Colors; family?: ComponentFamily }) {
@@ -581,7 +593,7 @@ export function ThemeSettings({ theme, layout }: PluginSurfaceProps) {
         }
       >
         <View style={{ borderWidth: 1, borderColor: activeColors.border, borderRadius: cardRadius(activeColors), backgroundColor: activeColors.surface0, padding: 12 }}>
-          <SurfaceContent
+          <PreviewViewport><SurfaceContent
             surface={preview}
             themeOverride={selectedTheme}
             accentOverride={effectiveAccent}
@@ -596,7 +608,7 @@ export function ThemeSettings({ theme, layout }: PluginSurfaceProps) {
               preview:true,
               async submit() { return true; },
             }}
-          />
+          /></PreviewViewport>
         </View>
       </SettingsSection>
     } />
@@ -692,7 +704,7 @@ export function ComponentThemeSettings({ theme, layout }: PluginSurfaceProps) {
               <Text style={[caption(activeColors), { color: activeColors.foreground, fontWeight: "600" }]}>{previewThemeLabel}</Text>
             </View>
           </View>
-          <SurfaceContent
+          <PreviewViewport><SurfaceContent
             surface={preview}
             themeOverride={baseTheme}
             accentOverride={selectedAccent}
@@ -707,7 +719,7 @@ export function ComponentThemeSettings({ theme, layout }: PluginSurfaceProps) {
               preview:true,
               async submit() { return true; },
             }}
-          />
+          /></PreviewViewport>
         </View>
       </SettingsSection>
     } />
@@ -722,6 +734,19 @@ export function GeneralSettings({ theme }: PluginSurfaceProps) {
 
   return (
     <View style={{ gap: 24 }}>
+      <SettingsSection title={copy.languageSection}>
+        <SettingsCard>
+          <SettingsSelect
+            label={copy.languageLabel}
+            hint={copy.languageHint}
+            value={values.language}
+            options={languageOptions}
+            disabled={disabled}
+            onValueChange={value => { if (languageIds.includes(value as LanguageId)) save({ language: value as LanguageId }); }}
+          />
+        </SettingsCard>
+        <SettingsErrors settings={settings} colors={theme.colors} />
+      </SettingsSection>
       <SettingsSection title={copy.sessionSection}>
         <SettingsCard>
           <SettingsSelect label={copy.defaultModeLabel} hint={copy.defaultModeHint}
@@ -753,19 +778,6 @@ export function GeneralSettings({ theme }: PluginSurfaceProps) {
         </SettingsCard>
       </SettingsSection>
 
-      <SettingsSection title={copy.languageSection}>
-        <SettingsCard>
-          <SettingsSelect
-            label={copy.languageLabel}
-            hint={copy.languageHint}
-            value={values.language}
-            options={languageOptions}
-            disabled={disabled}
-            onValueChange={value => { if (languageIds.includes(value as LanguageId)) save({ language: value as LanguageId }); }}
-          />
-        </SettingsCard>
-        <SettingsErrors settings={settings} colors={theme.colors} />
-      </SettingsSection>
     </View>
   );
 }

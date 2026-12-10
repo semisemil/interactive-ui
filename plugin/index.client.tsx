@@ -13,9 +13,9 @@ import { pluginMessages } from "./client/i18n";
 
 export default function contribute(client: PluginClientContext) {
   const cleanup = [
+    client.addSettingsScreen({id:"general",title:pluginMessages.message("tabGeneral"),icon:"SlidersHorizontal",Component:GeneralSettings}),
     client.addSettingsScreen({id:"appearance",title:pluginMessages.message("tabTheme"),icon:"Palette",Component:ThemeSettings}),
     client.addSettingsScreen({id:"components",title:pluginMessages.message("tabComponents"),icon:"LayoutGrid",Component:ComponentThemeSettings}),
-    client.addSettingsScreen({id:"general",title:pluginMessages.message("tabGeneral"),icon:"SlidersHorizontal",Component:GeneralSettings}),
     client.addTimelineTransformer({id:"inline-openui",query:{itemType:"assistant_message"},transform({item,phase}){
       if(phase!=="complete")return;
       const pane=paneFence(item.text).block;

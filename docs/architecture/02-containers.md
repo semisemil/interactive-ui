@@ -12,4 +12,4 @@ CNT-01(Paseo 플러그인 클라이언트)은 타임라인 변환, React Native 
 
 **confirmed/current**
 
-일회성 인라인은 완료된 응답의 openui-lang 코드 블록을 변환하고 ephemeral RPC로 투영한다. 로컬 편집은 지속 저장하지 않는다. 지속 작업물은 에이전트별 surface ID로 식별하며 revision 충돌 시 갱신을 거부하고 현재 상태를 기준으로 재적용한다. agent tool은 changed declarations와 stateEdits를 지원하며 명시적 폼 제출만 대화 입력으로 전달한다. Pane을 닫아도 저장된 작업물이 남는다.
+일회성 인라인은 완료된 응답의 openui-lang 코드 블록을 변환하고 ephemeral RPC로 투영한다. 로컬 편집은 지속 저장하지 않는다. 지속 작업물은 에이전트별 surface ID로 식별하며 revision 충돌 시 갱신을 거부하고 현재 상태를 기준으로 재적용한다. 일반 생성·수정은 완료된 응답의 openui-pane JSON 블록을 서버 훅에서 처리하며 기존 저장소와 revision 검사를 재사용한다. 충돌은 기존 편집을 보존하고 오류를 타임라인에 표시한다. 클라이언트는 명령 블록을 제외한 설명만 렌더링하며, 기존 agent tool은 changed declarations와 stateEdits를 지원한다. 명시적 폼 제출만 대화 입력으로 전달한다. Pane을 닫아도 저장된 작업물이 남는다.

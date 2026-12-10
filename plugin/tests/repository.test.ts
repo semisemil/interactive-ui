@@ -701,3 +701,20 @@ test("stateEdits add validates Kanban column membership and Schedule ISO dates",
   }));
   assert.equal((component(okDate,"root").props.items as unknown[]).length,2);
 });
+
+test("declarative mutations reject stale revisions without overwriting local edits and can retry",async t=>{
+  const {repo}=await fixture(t);
+  const {paneCommand}=await import("../server/declarative");
+  const command=(input:unknown,turn:string)=>paneCommand('```openui-pane\n'+JSON.stringify(input)+'\n```',turn)!;
+  const first=command({operation:"create",surfaceId,title:"Plan",source:todoSource},"first");
+  const initial=success(await repo.mutate(agentId,first));
+  assert.equal((await repo.mutate(agentId,first)).surface?.revision,initial.revision);
+  const local=success(await repo.edit(edit(initial.revision,"local-edit",{itemId:"t1",field:"done",value:true})));
+  const input={operation:"update",surfaceId,expectedRevision:initial.revision,stateEdits:[{state:"tasks",itemId:"t2",field:"text",value:"New task"}]};
+  const rejected=await repo.mutate(agentId,command(input,"second"));
+  assert.equal(rejected.ok,false);
+  assert.equal(rejected.snapshot?.revision,local.revision);
+  assert.deepEqual(success(await repo.get(agentId,surfaceId)),local);
+  const retried=success(await repo.mutate(agentId,command({...input,expectedRevision:local.revision},"third")));
+  assert.deepEqual(component(retried,"todo").props.items,[{id:"t1",text:"Research",done:true},{id:"t2",text:"New task",done:false}]);
+});

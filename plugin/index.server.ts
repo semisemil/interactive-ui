@@ -10,6 +10,8 @@ import { inlineProjectRpc } from "./shared/inline";
 import { gallery } from "./shared/gallery";
 import { diagramRpc } from "./shared/diagram";
 import { renderDiagram } from "./server/diagram-renderer";
+import { paneFence } from "./shared/pane-fence";
+import { paneCommand,declarativeId } from "./server/declarative";
 import { sessionContribution } from "./server/session";
 import { sessionPreferences,withDefaultMode } from "./shared/session-mode";
 import {
@@ -30,6 +32,7 @@ export default function contribute(server:PluginServerContext){
   const repository=new SurfaceRepository(root);
   const projection=new TimelineProjection(root);
   const turns=new Map<string,string>();
+  const declarativeAgents=new Set<string>();
   const pending=new Set<()=>void>();
   const publish=async(paseo:PluginHandlerContext["paseo"],surface:SurfaceView,operationId:string,turnId:string|null)=>{
     try{await projection.publish(paseo,surface,turnId,operationId);return true;}
@@ -71,13 +74,39 @@ export default function contribute(server:PluginServerContext){
     if(settings.status!=="ready")throw Error("Interactive UI session settings: "+settings.error);
     return withDefaultMode(request,settings.values.defaultMode);
   });
-  server.addHook("agent.open.before",async({request})=>sessionContribution(request,[catalog,list,read,render]));
+  server.addHook("agent.open.before",async({request})=>{
+    const result=sessionContribution(request,[catalog,list,read,render]);
+    if(result?.tools.includes(render))declarativeAgents.add(request.agentId);else declarativeAgents.delete(request.agentId);
+    return result;
+  });
   server.addHook("agent.turn.before",async({agent,turnId})=>{if(turnId)turns.set(agent.id,turnId);});
-  server.addHook("agent.turn.after",async({agent,turnId},{paseo})=>{
+  server.addHook("agent.turn.after",async({agent,turnId,outcome},{paseo})=>{
+    if(turnId&&outcome.kind==="completed"&&declarativeAgents.has(agent.id)){
+      let attempted=false;
+      let current:{surfaceId:string;revision:number}|undefined;
+      try{
+        const history=await paseo.agents.ref(agent.id).timeline.refetch({direction:"tail",limit:1,wholeTurns:true});
+        const last=history.entries.filter(entry=>entry.turnId===turnId&&entry.item.type==="assistant_message").at(-1);
+        if(last?.item.type==="assistant_message"){
+          attempted=paneFence(last.item.text).count>0;
+          const input=paneCommand(last.item.text,turnId);
+          if(attempted&&!input)throw Error("Incomplete or multiple pane commands; no changes applied");
+          if(input){
+            const result=await repository.mutate(agent.id,input);
+            if(!result.ok){current=result.snapshot;throw Error(result.error);}
+            if(result.surface)await publish(paseo,result.surface,input.operationId,turnId);
+          }
+        }
+      }catch(error){
+        const message=projectionError(error);
+        console.error("Declarative pane failed:",message);
+        if(attempted)try{await paseo.agents.ref(agent.id).timeline.append({type:"plugin",id:declarativeId(turnId)+"-failure",kind:"pane-failure",version:1,data:{message,...(current?{surfaceId:current.surfaceId,revision:current.revision}:{})}});}catch(failure){console.error("Pane failure notice:",projectionError(failure));}
+      }
+    }
     if(turns.get(agent.id)===turnId)turns.delete(agent.id);
     try{await projection.settle(paseo,agent.id,turnId);}catch(error){console.error("Interactive UI settle pending:",projectionError(error));}
   });
-  server.addHook("agent.archive.after",async({agent})=>{turns.delete(agent.id);});
+  server.addHook("agent.archive.after",async({agent})=>{turns.delete(agent.id);declarativeAgents.delete(agent.id);});
   server.handle(diagramRpc,input=>renderDiagram(input));
   server.handle(inlineProjectRpc,({source,dataModel,edit})=>{
     if(Buffer.byteLength(JSON.stringify({source,dataModel,edit}),"utf8")>61440)throw Error("Inline work exceeds size limit");

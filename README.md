@@ -49,11 +49,11 @@ Measured with identical prompts before and after installing Interactive UI (`cod
 | Visual & interactive reply (1 turn) | Before install | 8.52s | 21,008 (20,864) | 222 | Static Markdown |
 | Visual & interactive reply (1 turn) | After install | 7.30s | 22,307 (22,144) | 149 | Inline UI |
 | Multi-turn plan + 2 edits (3 turns) | Before install | 22.98s | 67,093 (65,792) | 607 | Static Markdown |
-| Multi-turn plan + 2 edits (3 turns) | After install | 39.58s | 166,113 (152,320) | 700 | Persistent work pane updated in place |
+| Multi-turn plan + 2 edits (3 turns) | After install (declarative) | 27.25s | 69,402 (45,899) | 767 | Persistent work pane updated in place |
 
 - **Ordinary Q&A**: Normal questions still return plain text with no added delay or extra output.
 - **Visual & interactive reply**: Cuts output tokens by **33%** (149 vs 222) and responds **1.2s faster** while rendering interactive charts and calculators.
-- **Multi-turn plan + edits**: Updating a live work pane beside chat takes longer across turns (about 1.7x), while ~92% of median input tokens (152,320 of 166,113) are served from prompt cache.
+- **Multi-turn plan + edits**: Declarative pane updates use one model call per turn. Compared with the earlier tool-based pane benchmark (166,113 input tokens, 39.58s, seven model calls), input tokens fell by **58.2%** and response time by **31.2%**. Cache hits varied across runs.
 
 ### Display speed
 

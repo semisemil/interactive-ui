@@ -37,9 +37,9 @@ export const editInput = surfaceKey.extend({
   componentId:z.string(),prop:z.string(),value:jsonValue,itemId:z.string().optional(),field:z.string().optional(),
   resolve:z.enum(["user","server"]).optional(),
 });
-export const submitInput = surfaceKey.extend({operationId:z.string().min(1).max(128),expectedRevision:z.number().int().positive(),componentId:z.string()});
+export const submitInput = surfaceKey.extend({operationId:z.string().min(1).max(128),expectedRevision:z.number().int().positive(),componentId:z.string(),destination:z.enum(["send","composer"]).optional()});
 export const readSnapshotSchema=z.object({surfaceId:surfaceIdSchema,title:z.string(),presentation:z.enum(["inline","pane"]),revision:z.number().int().positive(),source:z.string()});
-export const resultSchema = z.object({ok:z.boolean(),surface:surfaceSchema.optional(),error:z.string().optional(),snapshot:readSnapshotSchema.optional()});
+export const resultSchema = z.object({ok:z.boolean(),surface:surfaceSchema.optional(),error:z.string().optional(),snapshot:readSnapshotSchema.optional(),message:z.string().optional()});
 export const galleryRpc=defineRpc({name:"gallery.preview",input:z.object({id:z.string().max(64)}),output:surfaceSchema});
 export const getRpc=defineRpc({name:"surface.get",input:surfaceKey,output:resultSchema});
 export const editRpc=defineRpc({name:"surface.edit",input:editInput,output:resultSchema});

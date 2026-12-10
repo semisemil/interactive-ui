@@ -8,6 +8,8 @@ import type { SurfaceView } from "../shared/surface";
 import { SurfaceContent } from "./surface-content";
 import { errorText } from "./surface-controller";
 import { card,caption } from "./design";
+import { formMessage } from "../shared/forms";
+import { useFormDelivery } from "./form-delivery";
 
 type InlineData=z.infer<typeof inlineSchema>;
 type Projection=z.infer<typeof inlineProjectRpc.output>;
@@ -22,6 +24,7 @@ export function InlineTimeline(props:PluginTimelineItemProps<InlineData>) {
   </View>;
 }
 function InlineProgram({item,theme,agentId,host}:PluginTimelineItemProps<InlineData>){
+  const delivery=useFormDelivery(agentId);
   const {colors}=theme,source=item.data.source,key=JSON.stringify([host.id,source]);
   const paseo=usePaseo(),project=useRpc(inlineProjectRpc);
   const [value,setValue]=useState<Projection|undefined>(()=>previews.get(key));
@@ -52,9 +55,15 @@ function InlineProgram({item,theme,agentId,host}:PluginTimelineItemProps<InlineD
       async submit(componentId){
         if(busy.current)return false;
         const component=current.current?.components.find(c=>c.id===componentId);
-        if(!component||!["ChoiceForm","Form"].includes(component.type))return false;
+        if(!component||!["ChoiceForm","Form","InputForm"].includes(component.type))return false;
         busy.current=true;setPending(true);
-        try{await paseo.agents.ref(agentId).send("Interactive response: "+JSON.stringify({title:component.props.title,selected:component.props.selected}));return true;}
+        try{
+          if(!delivery.ready) throw Error("Form delivery settings are not available yet.");
+          const message=formMessage(component);
+          if(delivery.destination==="composer") setFailure(await delivery.stage(message));
+          else {await paseo.agents.ref(agentId).send(message);setFailure(undefined);}
+          return true;
+        }
         catch(error){setFailure(errorText(error));return false;}
         finally{busy.current=false;setPending(false);}
       }

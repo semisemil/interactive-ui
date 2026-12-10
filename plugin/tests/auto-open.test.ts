@@ -25,9 +25,9 @@ test("a different focused agent or a hidden owning chat cannot auto-open a pane"
 });
 
 test("appearance settings default paneLocation to explorer and stay backward compatible",()=>{
-  assert.deepEqual(appearance.schema.parse({}),{theme:"fieldwork",accent:"paseo",paneLocation:"explorer",language:"paseo",componentThemes:defaultComponentThemes});
-  assert.deepEqual(appearance.schema.parse({theme:"ledger",accent:"teal"}),{theme:"ledger",accent:"#65C9BA",paneLocation:"explorer",language:"paseo",componentThemes:defaultComponentThemes});
-  assert.deepEqual(appearance.schema.parse({paneLocation:"workspace",language:"ko"}),{theme:"fieldwork",accent:"paseo",paneLocation:"workspace",language:"ko",componentThemes:defaultComponentThemes});
+  assert.deepEqual(appearance.schema.parse({}),{theme:"fieldwork",accent:"paseo",paneLocation:"explorer",language:"paseo",formDestination:"send",componentThemes:defaultComponentThemes});
+  assert.deepEqual(appearance.schema.parse({theme:"ledger",accent:"teal"}),{theme:"ledger",accent:"#65C9BA",paneLocation:"explorer",language:"paseo",formDestination:"send",componentThemes:defaultComponentThemes});
+  assert.deepEqual(appearance.schema.parse({paneLocation:"workspace",language:"ko"}),{theme:"fieldwork",accent:"paseo",paneLocation:"workspace",language:"ko",formDestination:"send",componentThemes:defaultComponentThemes});
 });
 
 test("openSurface places panes in explorer by default, reveals hidden explorer, and honors workspace setting",()=>{

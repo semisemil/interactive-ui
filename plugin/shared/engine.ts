@@ -8,6 +8,7 @@ import {
 import { reactive } from "@openuidev/lang-core/runtime";
 import { componentSchema, jsonValue, type Json, type StateEdit } from "./surface";
 import { isIsoDate } from "./date";
+import { formFields, answerErrors } from "./forms";
 
 type Component = z.infer<typeof componentSchema>;
 export type State = Record<string, Json>;
@@ -42,6 +43,7 @@ const schemas = {
   Comparison: z.object({ title, rows: z.array(z.object({ name: z.string(), value: z.number() }).strict()) }).strict(),
   ChoiceForm: choice(),
   Form: choice(),
+  InputForm: z.object({title, fields: formFields, answers: reactive(z.record(z.string(), jsonValue)), submitLabel: z.string().min(1).max(100).default("Submit answers")}).strict(),
   Todo: z.object({ title, items: reactive(z.array(todoItem)) }).strict(),
   Plan: z.object({ title, items: reactive(z.array(planItem)) }).strict(),
   Calculator: z.object({ title, quantity: reactive(z.number()), unitPrice: z.number() }).strict(),
@@ -50,6 +52,7 @@ type SemanticName = keyof typeof schemas;
 const editableProps: Partial<Record<SemanticName,string>> = {
   ChoiceForm: "selected", Form: "selected", Todo: "items", Plan: "items", Calculator: "quantity",
   Kanban: "items", Schedule: "items",
+  InputForm: "answers",
 };
 
 const components = Object.entries(schemas).map(([name, props]) =>
@@ -59,11 +62,12 @@ const card = defineComponent({
   name: "Card", props: z.object({title, children: semanticChildren}).strict(), description: "A titled group", component: null,
 });
 const row = defineComponent({name:"Row",props:z.object({children:z.array(z.union([...components.map(component=>component.ref),card.ref]))}).strict(),description:"Responsive horizontal group",component:null});
+const tabs = defineComponent({name:"Tabs",props:z.object({title,labels:z.array(z.string().min(1)).min(1).max(12),children:z.array(z.union([...components.map(component=>component.ref),card.ref,row.ref])).min(1).max(12)}).strict(),description:"Tabbed content; one child per label",component:null});
 const column = defineComponent({
-  name: "Column", props: z.object({children: z.array(z.union([...components.map(component => component.ref),card.ref,row.ref]))}).strict(),
+  name: "Column", props: z.object({children: z.array(z.union([...components.map(component => component.ref),card.ref,row.ref,tabs.ref]))}).strict(),
   description: "Vertical group", component: null,
 });
-const library = createLibrary({components:[...components,card,row,column],root:"Column"});
+const library = createLibrary({components:[...components,card,row,tabs,column],root:"Column"});
 const parser = createParser(library.toJSONSchema());
 const fullInstructions = () => generateSystemPrompt({
   library:library.toSpec(),
@@ -76,6 +80,8 @@ const signatures = [
   ["work",'Todo(title,$items), Plan(title,$items); Todo items: [{id,text,done:boolean}], Plan items: [{id,text,date,status}]'],
   ["charts",'Chart(title,labels:string[],values:number[],unit?), Comparison(title,rows:[{name,value:number}])'],
   ["forms",'ChoiceForm(title,options:string[],$selected), Form(title,options:string[],$selected), Calculator(title,$quantity,unitPrice:number)'],
+  ["input",'InputForm(title,fields:[{id,label,type,required?,hint?,options?:string[]}],$answers,submitLabel?); types: text,textarea,number,select,multiselect,checkbox,date. $answers = {fieldId:value}; empty {} allowed until submit.'],
+  ["tabs",'Tabs(title,labels:string[],children[]); one child per label (use Card for a group). Tabs can be root or inside Column. Switching tabs preserves inputs.'],
   ["summary",'Metric(title,value,note?,tone?), Badge(text,tone), Callout(title,text,tone), Progress(title,value,max); tone: neutral|info|good|warn|bad'],
   ["data",'Table(title,columns:string[],rows:scalar[][]), Timeline(title,items:[{time,title,text}])'],
   ["organize",'Board(title,columns:[{title,items:string[]}]), Calendar(title,month:"YYYY-MM",events:[{date:"YYYY-MM-DD",title}])'],
@@ -157,9 +163,14 @@ function evaluate(program:Program): Evaluated {
       const id=node.componentId??node.statementId;
       if(!id || visited.has(id)) throw new Error("Missing or duplicate component ID");
       visited.add(id);
-      if(node.typeName==="Column" || node.typeName==="Card" || node.typeName==="Row"){
+      if(node.typeName==="Column" || node.typeName==="Card" || node.typeName==="Row" || node.typeName==="Tabs"){
         if(!Array.isArray(node.props.children)||!node.props.children.length) throw new Error("Container must have children");
-        const entry:Component={id,type:node.typeName,props:node.typeName==="Card"?{title:title.parse(node.props.title)}:{},children:[]};
+        const props: Record<string, Json> = node.typeName==="Card"?{title:title.parse(node.props.title)}:{};
+        if(node.typeName==="Tabs") {
+          props.title=title.parse(node.props.title); props.labels=z.array(z.string().min(1)).min(1).max(12).parse(node.props.labels);
+          if(props.labels.length!==node.props.children.length || new Set(props.labels).size!==props.labels.length) throw Error("Tabs require unique labels and one child per label");
+        }
+        const entry:Component={id,type:node.typeName,props,children:[]};
         projection.push(entry);
         entry.children=node.props.children.map(child=>visit(child as ElementNode));
         return id;
@@ -180,6 +191,10 @@ function evaluate(program:Program): Evaluated {
       if(mutable && !bindings.has(bindingKey(id,mutable))) throw new Error(type+"."+mutable+" must bind a mutable variable");
       const checked=schema.parse(props);
       const plain=z.record(z.string(),jsonValue).parse(checked);
+      if(type==="InputForm") {
+        const errors=Object.values(answerErrors(formFields.parse(plain.fields),plain.answers as Record<string,Json>,false));
+        if(errors.length) throw Error(errors.join("; "));
+      }
       if(type==="Todo" || type==="Plan" || type==="Kanban" || type==="Schedule"){
         const rows=plain.items as {id:string}[];
         if(!uniqueItems(rows)) throw new Error("Duplicate item ID in "+type);

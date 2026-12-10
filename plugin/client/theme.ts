@@ -5,7 +5,7 @@ import type { AccentPalette, Colors } from "./design";
 export const themeIds = ["fieldwork", "ledger", "paseo", "editorial", "soft"] as const;
 export type ThemeId = typeof themeIds[number];
 
-export const componentFamilies = ["summary", "charts", "data", "work"] as const;
+export const componentFamilies = ["summary", "charts", "data", "work", "forms"] as const;
 export type ComponentFamily = typeof componentFamilies[number];
 
 export const familyThemeIds = ["inherit", ...themeIds] as const;
@@ -17,6 +17,7 @@ export const defaultComponentThemes: ComponentThemes = {
   charts: "inherit",
   data: "inherit",
   work: "inherit",
+  forms: "inherit",
 };
 
 export function componentFamily(type: string): ComponentFamily {
@@ -34,10 +35,13 @@ export function componentFamily(type: string): ComponentFamily {
     case "Plan":
     case "Kanban":
     case "Schedule":
-    case "ChoiceForm":
-    case "Form":
     case "Calculator":
       return "work";
+    case "ChoiceForm":
+    case "Form":
+    case "InputForm":
+    case "Tabs":
+      return "forms";
     default:
       return "summary";
   }
@@ -139,12 +143,18 @@ const accentSchema = z.preprocess(
 ).default("paseo");
 
 const familyThemeSchema = z.enum(familyThemeIds).default("inherit");
-const componentThemesSchema = z.object({
+const componentThemesSchema = z.preprocess(value => {
+  if(value && typeof value==="object" && !Array.isArray(value) && !("forms" in value)) {
+    return {...value,forms:"work" in value?value.work:"inherit"};
+  }
+  return value;
+},z.object({
   summary: familyThemeSchema,
   charts: familyThemeSchema,
   data: familyThemeSchema,
   work: familyThemeSchema,
-}).default(defaultComponentThemes);
+  forms: familyThemeSchema,
+})).default(defaultComponentThemes);
 
 export const appearance = defineSettings({
   id: "appearance",
@@ -155,6 +165,7 @@ export const appearance = defineSettings({
     accent: accentSchema,
     paneLocation: z.enum(paneLocationIds).default("explorer"),
     language: z.enum(languageIds).default("paseo"),
+    formDestination: z.enum(["send", "composer"]).default("send"),
     componentThemes: componentThemesSchema,
   }),
 });

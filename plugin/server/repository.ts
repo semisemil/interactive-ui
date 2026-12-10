@@ -8,6 +8,7 @@ import {
   type SurfaceView, type SurfaceSummary, type SurfaceEvent, type PresetId,
 } from "../shared/surface";
 import { applyProgram, boundValue, changeValue, project, readDeclarations, patchState } from "../shared/engine";
+import { formMessage } from "../shared/forms";
 
 const valueMap=z.record(z.string(),jsonValue);
 const draftSchema=z.object({
@@ -99,7 +100,7 @@ function component(surface:SurfaceRecord,id:string) {
   if(!result) throw new Error("Component not found: "+id);
   return result;
 }
-function isForm(type:string){return type==="ChoiceForm"||type==="Form";}
+function isForm(type:string){return type==="ChoiceForm"||type==="Form"||type==="InputForm";}
 function findDraft(surface:SurfaceRecord,componentId:string,prop:string):Draft|undefined {
   return surface.drafts.find(d=>d.componentId===componentId&&d.prop===prop);
 }
@@ -320,10 +321,10 @@ export class SurfaceRepository {
         current=view(record);checkRevision(record,input.expectedRevision);
         const target=component(record,input.componentId);
         if(!isForm(target.type))throw new Error("Component has no submit action");
-        const draft=findDraft(record,input.componentId,"selected");
+        const draft=findDraft(record,input.componentId,target.type==="InputForm"?"answers":"selected");
         if(draft?.conflict)throw new Error("Resolve form conflict before submitting");
-        const message=JSON.stringify({surfaceId:input.surfaceId,sourceComponentId:input.componentId,revision:record.revision,
-          event:"submit",context:{selected:target.props.selected}});
+        const message=formMessage(target,input.surfaceId,record.revision);
+        if(input.destination==="composer") return {ok:true,surface:current,message};
         book.operations.push({operationId:input.operationId,surfaceId:record.surfaceId,fingerprint:signature,status:"pending"});
         await this.save(book);
         return {message,draft:draft?structuredClone(draft):undefined,revision:record.revision};
@@ -343,7 +344,7 @@ export class SurfaceRepository {
           await this.save(book);return fail(operation.error,view(record));
         }
         operation.status="applied";
-        const draft=findDraft(record,input.componentId,"selected");
+        const draft=prepared.draft?findDraft(record,input.componentId,prepared.draft.prop):undefined;
         let changed=false;
         if(draft&&!record.deleted&&prepared.draft&&draft.version===prepared.draft.version&&!draft.conflict){
           Object.assign(record,changeValue(record,draft.componentId,draft.prop,draft.value));

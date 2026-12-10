@@ -30,13 +30,14 @@ import {
 import { pluginMessages, settingsCopy, type SettingsCopy } from "./i18n";
 import { body, caption, cardRadius, controlRadius, heading, input as inputStyle, numeric, seriesColor, type Colors } from "./design";
 import { SurfaceContent } from "./surface-content";
-import type { EditInput, SurfaceView } from "../shared/surface";
+import type { EditInput, SurfaceView, Json } from "../shared/surface";
 import { DragArea } from "./drag-area";
 import { sliderValue } from "./drag-math";
 import { dataStyle } from "./data-styles";
+import { sessionPreferences } from "../shared/session-mode";
 
 type PreviewItem = { id: string; text?: string; date?: string; status?: string; done?: boolean };
-type PreviewState = { revision: number; items: Record<string, Partial<PreviewItem>>; quantity: number };
+type PreviewState = { revision: number; items: Record<string, Partial<PreviewItem>>; quantity: number;answers:Record<string,Json>;choice:string };
 type PreviewEdit = Pick<EditInput, "componentId" | "prop" | "itemId" | "field" | "value">;
 
 function usePluginPreferences() {
@@ -49,6 +50,7 @@ function usePluginPreferences() {
         accent: "paseo" as AccentSetting,
         paneLocation: "explorer" as PaneLocation,
         language: "paseo" as LanguageId,
+        formDestination: "send" as "send" | "composer",
         componentThemes: defaultComponentThemes,
       };
   const uiLang = resolveUiLanguage(values.language, hostLocale);
@@ -62,6 +64,7 @@ function usePluginPreferences() {
       accent: patch.accent ?? values.accent,
       paneLocation: patch.paneLocation ?? values.paneLocation,
       language: patch.language ?? values.language,
+      formDestination: patch.formDestination ?? values.formDestination,
       componentThemes: patch.componentThemes ?? values.componentThemes,
     };
     return settings.save(next, settings.revision);
@@ -70,7 +73,7 @@ function usePluginPreferences() {
   return { settings, values, copy, disabled, save };
 }
 
-function SettingsErrors({ settings, colors }: { settings: ReturnType<typeof useSettings<typeof appearance.schema>>; colors: Colors }) {
+function SettingsErrors({ settings, colors }: { settings: ReturnType<typeof useSettings>; colors: Colors }) {
   return (
     <>
       {settings.status === "error" || settings.status === "invalid" ? <Text style={[body(colors), { color: colors.statusDanger }]}>{settings.error}</Text> : null}
@@ -129,6 +132,12 @@ function Thumbnail({ id, colors, family }: { id: ThemeId; colors: Colors; family
               <View style={{flex:1}}>{line(ledger?55:85,colors.foregroundMuted)}</View>
             </View>)}
           </View>
+        </View>
+      ) : family === "forms" ? (
+        <View style={{gap:2,padding:1}}>
+          <View style={{flexDirection:"row",gap:2}}>{[0,1].map(i=><View key={i} style={{width:16,height:3,borderRadius:soft?3:0,backgroundColor:i===0?colors.accent:colors.surface2}}/>)}</View>
+          {[0,1].map(i=><View key={i} style={{gap:1}}>{line(45)}<View style={{height:6,borderWidth:editorial?0:1,borderBottomWidth:1,borderColor:colors.border,borderRadius:radius,backgroundColor:editorial?"transparent":colors.surface0}}/></View>)}
+          <View style={{flexDirection:"row",gap:2}}>{[0,1,2].map(i=><View key={i} style={{width:10,height:5,borderRadius:soft?4:radius,backgroundColor:i===0?colors.accent:colors.surface2}}/>)}</View>
         </View>
       ) : family === "work" ? (
         [true, false, false].map((done, i) => (
@@ -284,7 +293,7 @@ function buildPreview(copy: SettingsCopy, state: PreviewState, surfaceId: string
     { id: "p2", text: p.milestone2, date: "2026-12-18", status: "in-progress" },
   ];
   const components: SurfaceView["components"] = [
-    { id: "root", type: "Column", props: {}, children: ["summary", "charts", "data", "work"] },
+    { id: "root", type: "Column", props: {}, children: ["summary", "charts", "data", "work", "forms"] },
     { id: "summary", type: "Card", props: { title: copy.families.summary.label }, children: ["m1", "m2", "progress", "badge", "note"] },
     { id: "m1", type: "Metric", props: { title: p.goalLabel, value: "72%", note: p.goalNote, tone: "good" } },
     { id: "m2", type: "Metric", props: { title: p.budgetLabel, value: p.budgetValue, note: p.budgetNote } },
@@ -304,9 +313,25 @@ function buildPreview(copy: SettingsCopy, state: PreviewState, surfaceId: string
     { id: "todo", type: "Todo", props: { title: p.todoTitle, items: todos.map(item => ({ ...item, ...state.items[item.id] })) }, editable: ["items"] },
     { id: "plan", type: "Plan", props: { title: p.milestones, items: milestones.map(item => ({ ...item, ...state.items[item.id] })) }, editable: ["items"] },
     { id: "calculator", type: "Calculator", props: { title: p.calculatorTitle, quantity: state.quantity, unitPrice: 12 }, editable: ["quantity"] },
+    {id:"forms",type:"Card",props:{title:copy.families.forms.label},children:["form-tabs"]},
+    {id:"form-tabs",type:"Tabs",props:{title:p.form.tabsTitle,labels:[p.form.inputTab,p.form.choiceTab]},children:["input-form","quick-choice"]},
+    {id:"input-form",type:"InputForm",props:{title:p.form.title,fields:[
+      {id:"name",label:p.form.name,type:"text",required:true},
+      {id:"note",label:p.form.note,type:"textarea"},
+      {id:"rollout",label:p.form.singleChoice,type:"select",options:p.form.singleOptions},
+      {id:"features",label:p.form.choice,type:"multiselect",options:p.form.options},
+      {id:"approved",label:p.form.approved,type:"checkbox"},
+    ],answers:state.answers,submitLabel:p.form.submit},editable:["answers"]},
+    {id:"quick-choice",type:"ChoiceForm",props:{title:p.form.choice,options:p.form.options,selected:state.choice||p.form.options[0]},editable:["selected"]},
   ];
   const children = family ? components.find(component => component.id === family)?.children ?? [] : undefined;
   const selectedIds = new Set(children);
+  function includeChildren(id:string) {
+    for(const child of components.find(component=>component.id===id)?.children??[]) {
+      if(!selectedIds.has(child)){selectedIds.add(child);includeChildren(child);}
+    }
+  }
+  children?.forEach(includeChildren);
   const visibleComponents = children
     ? [{ id: "root", type: "Column", props: {}, children }, ...components.filter(component => selectedIds.has(component.id))]
     : components;
@@ -324,11 +349,17 @@ function buildPreview(copy: SettingsCopy, state: PreviewState, surfaceId: string
 }
 
 function useAppearancePreview(copy: SettingsCopy, surfaceId: string, family?: ComponentFamily) {
-  const [state, setState] = useState<PreviewState>({ revision: 1, items: {}, quantity: 4 });
+  const [state, setState] = useState<PreviewState>({ revision: 1, items: {}, quantity: 4,answers:{},choice:"" });
   const preview = useMemo(() => buildPreview(copy, state, surfaceId, family), [copy, state, surfaceId, family]);
 
   async function change(edit: PreviewEdit): Promise<boolean> {
     const { componentId, prop, itemId, field, value } = edit;
+    if(componentId==="input-form"&&prop==="answers"&&value&&typeof value==="object"&&!Array.isArray(value)) {
+      setState(previous=>({...previous,revision:previous.revision+1,answers:value}));return true;
+    }
+    if(componentId==="quick-choice"&&prop==="selected"&&typeof value==="string") {
+      setState(previous=>({...previous,revision:previous.revision+1,choice:value}));return true;
+    }
     if (componentId === "calculator" && prop === "quantity" && typeof value === "number" && Number.isFinite(value) && value >= 0) {
       setState(previous => ({ ...previous, revision: previous.revision + 1, quantity: value }));
       return true;
@@ -380,14 +411,6 @@ export function ThemeSettings({ theme, layout }: PluginSurfaceProps) {
   const colorDisabled = disabled || followPaseo;
   const displayedHex = followPaseo ? parseColorInput(theme.colors.accent) ?? "#65C9BA" : customDraft;
   const rgb: Rgb = hexToRgb(displayedHex) ?? { r: 101, g: 201, b: 186 };
-  const paletteSwatches = [
-    { color: displayedHex, label: copy.selectedAccentColor },
-    { color: activeColors.accentSoft, label: copy.paletteBackground },
-    { color: activeColors.accentBorder, label: copy.paletteBorder },
-    ...activeColors.series.map((color, index) => ({
-      color, label: index === 1 ? copy.paletteSecondary + " / " + copy.paletteSeries(index + 1) : copy.paletteSeries(index + 1),
-    })),
-  ];
 
   function previewCustomHex(raw: string) {
     const parsed = parseColorInput(raw);
@@ -545,15 +568,6 @@ export function ThemeSettings({ theme, layout }: PluginSurfaceProps) {
               <ChannelSlider label="B" ariaLabel={copy.channelAriaLabel("B")} value={rgb.b} tint="#3B82F6" colors={activeColors} disabled={colorDisabled} onPreview={v => updateChannel("b", v, false)} onChange={v => updateChannel("b", v, true)} onCancel={cancelColorDrag} />
             </View>
           </View>
-          <View style={{ gap: 5 }}>
-            <Text style={[caption(activeColors), { fontWeight: "600" }]}>{copy.accentPalette}</Text>
-            <View style={{ flexDirection: "row", gap: 3 }}>
-              {paletteSwatches.map(({ color, label }, index) => (
-                <View key={index} accessible accessibilityLabel={label + ": " + color}
-                  style={{ flex: 1, minWidth: 0, height: 20, backgroundColor: color, borderRadius: 4, borderWidth: 1, borderColor: activeColors.border }} />
-              ))}
-            </View>
-          </View>
         </View>
       </SettingsSection>
 
@@ -579,6 +593,7 @@ export function ThemeSettings({ theme, layout }: PluginSurfaceProps) {
               dirty: () => {},
               anchor: () => {},
               change: changePreview,
+              preview:true,
               async submit() { return true; },
             }}
           />
@@ -689,6 +704,7 @@ export function ComponentThemeSettings({ theme, layout }: PluginSurfaceProps) {
               dirty: () => {},
               anchor: () => {},
               change: changePreview,
+              preview:true,
               async submit() { return true; },
             }}
           />
@@ -700,11 +716,30 @@ export function ComponentThemeSettings({ theme, layout }: PluginSurfaceProps) {
 
 export function GeneralSettings({ theme }: PluginSurfaceProps) {
   const { settings, values, copy, disabled, save } = usePluginPreferences();
+  const sessions=useSettings(sessionPreferences);
   const paneLocationOptions = useMemo(() => paneLocationIds.map(id => ({ label: copy.paneLocations[id], value: id })), [copy]);
   const languageOptions = useMemo(() => languageIds.map(id => ({ label: copy.languages[id], value: id })), [copy]);
 
   return (
     <View style={{ gap: 24 }}>
+      <SettingsSection title={copy.sessionSection}>
+        <SettingsCard>
+          <SettingsSelect label={copy.defaultModeLabel} hint={copy.defaultModeHint}
+            value={sessions.status==="ready"?sessions.values.defaultMode:""}
+            options={[{label:copy.modeChat,value:"inline"},{label:copy.modePanels,value:"panels"}]}
+            disabled={sessions.status!=="ready"||sessions.saving}
+            onValueChange={value=>{if(sessions.status==="ready"&&(value==="inline"||value==="panels"))void sessions.save({...sessions.values,defaultMode:value},sessions.revision);}}/>
+        </SettingsCard>
+        <SettingsErrors settings={sessions} colors={theme.colors}/>
+      </SettingsSection>
+      <SettingsSection title={copy.formSection}>
+        <SettingsCard>
+          <SettingsSelect label={copy.formDestinationLabel} hint={copy.formDestinationHint}
+            value={values.formDestination}
+            options={[{label:copy.formSend,value:"send"},{label:copy.formComposer,value:"composer"}]}
+            disabled={disabled} onValueChange={value => {if(value==="send"||value==="composer")save({formDestination:value});}}/>
+        </SettingsCard>
+      </SettingsSection>
       <SettingsSection title={copy.panelSection}>
         <SettingsCard>
           <SettingsSelect

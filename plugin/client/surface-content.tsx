@@ -1,7 +1,7 @@
 import { useSettings } from "@getpaseo/plugin/client";
 import { appearance,contrastForeground,resolveComponentTheme,themeColors,themeIds,type AccentSetting,type ComponentThemes,type ThemeId } from "./theme";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, Text, TextInput, View, type ViewStyle, type TextStyle } from "react-native";
 import { operationId, record } from "./surface-controller";
 import type { EditInput, Json, SurfaceView } from "../shared/surface";
 import { body, border, card, controlRadius, section, caption, displayNumber, displayValue, divider, heading, input, inset, numeric, row, seriesColor, stack as column, type Colors } from "./design";
@@ -14,12 +14,14 @@ import { Visual } from "./visuals";
 import { CalendarGrid, shiftMonth } from "./calendar-grid";
 import { Diagram } from "./diagram";
 import { isIsoDate } from "../shared/date";
+import { InputForm, Tabs } from "./form-controls";
+import { formStyle } from "./form-styles";
 
 type Component = SurfaceView["components"][number];
 type Edit = Omit<EditInput, "agentId" | "surfaceId" | "operationId" | "expectedRevision">;
 export type ViewAnchor = { componentId: string; field?: string };
 
-type Context = {
+export type Context = {
   colors: Colors;
   pending: boolean;
   change: (edit: Edit) => Promise<boolean>;
@@ -27,23 +29,26 @@ type Context = {
   dirty: (field: string, value: boolean) => void;
   anchor: (anchor: ViewAnchor) => void;
   focusField?: string;
+  formDestination?: "send" | "composer";
+  preview?: boolean;
 };
 
 const titleText = (value: Json | undefined) => typeof value === "string" || typeof value === "number" ? String(value) : "";
 const numberValue = (value: Json | undefined) => typeof value === "number" && Number.isFinite(value) ? value : 0;
 const values = (value: Json | undefined) => Array.isArray(value) ? value : [];
 
-export function Action({ label, colors, onPress, disabled, selected, primary, accessibilityLabel, accessibilityRole = "button" }:
-  { label: string; colors: Colors; onPress: () => void; disabled?: boolean; selected?: boolean; primary?: boolean; accessibilityLabel?: string; accessibilityRole?: "button" | "checkbox" }) {
+export function Action({ label, colors, onPress, disabled, selected, primary, accessibilityLabel, accessibilityRole = "button",style,textStyle }:
+  { label: string; colors: Colors; onPress: () => void; disabled?: boolean; selected?: boolean; primary?: boolean; accessibilityLabel?: string; accessibilityRole?: "button" | "checkbox";style?:ViewStyle;textStyle?:TextStyle }) {
   return (
     <Pressable disabled={disabled} accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled, selected, checked: accessibilityRole === "checkbox" ? selected : undefined }}
       onPress={onPress} style={({ pressed }) => ({
         ...border(colors), borderColor:primary?colors.accent:selected?colors.accentBorder??colors.accent:colors.border, minHeight: 38, justifyContent: "center", paddingHorizontal: 12, paddingVertical: 8,
         backgroundColor: primary ? colors.accent : selected || pressed ? colors.accentSoft ?? colors.surface2 : colors.surface0,
+        ...style,
         opacity: disabled && !selected ? 0.5 : pressed ? 0.8 : 1,
       })}>
-      <Text style={{ color: primary ? colors.accentForeground : colors.foreground, fontSize: 13, fontWeight: "600" }}>{selected&&!primary?"✓  ":""}{label}</Text>
+      <Text style={{ color: primary ? colors.accentForeground : colors.foreground, fontSize: 13, fontWeight: "600",...textStyle }}>{selected&&!primary?"✓  ":""}{label}</Text>
     </Pressable>
   );
 }
@@ -299,21 +304,22 @@ function Comparison({ component, colors }: { component: Component; colors: Color
 function ChoiceForm({ component, context }: { component: Component; context: Context }) {
   const [sent, setSent] = useState(false);
   const { colors } = context;
+  const styles=formStyle(colors);
   const selected = titleText(component.props.selected);
   const options=values(component.props.options);
   const compact=options.length<=4&&options.every(option=>titleText(option).length<=24);
-  useEffect(() => { setSent(false); }, [selected]);
+  useEffect(() => { setSent(false); }, [selected,context.formDestination]);
   return <View style={column}>
     <Title value={component.props.title} colors={colors}/>
     <View style={compact?{flexDirection:"row",flexWrap:"wrap",gap:8}:{gap:6}}>
       {options.map((option,index)=><Pressable key={index} accessibilityRole="radio" accessibilityState={{checked:option===selected,disabled:context.pending||!component.editable?.includes("selected")}} disabled={context.pending||!component.editable?.includes("selected")}
         onPress={()=>{context.anchor({componentId:component.id});void context.change({componentId:component.id,prop:"selected",value:option});}}
-        style={({pressed})=>[row,{...border(colors),borderColor:option===selected?colors.accentBorder??colors.accent:colors.border,backgroundColor:pressed||option===selected?colors.accentSoft??colors.surface2:colors.surface0,padding:12,minHeight:44,...(compact?{flexGrow:1,flexBasis:112,minWidth:0}:{})}]}>
-        <View style={{width:18,height:18,borderRadius:9,borderWidth:1,borderColor:option===selected?seriesColor(colors,0):colors.border,alignItems:"center",justifyContent:"center"}}>{option===selected?<View style={{width:10,height:10,borderRadius:5,backgroundColor:seriesColor(colors,0)}}/>:null}</View><Text style={[body(colors),{flex:1}]}>{titleText(option)}</Text>
+        style={({pressed})=>[row,styles.choice(option===selected),{opacity:pressed?0.8:1,...(compact?{flexGrow:1,flexBasis:112,minWidth:0}:{})}]}>
+        <View style={{width:18,height:18,borderRadius:9,borderWidth:1,borderColor:option===selected?seriesColor(colors,0):colors.border,alignItems:"center",justifyContent:"center"}}>{option===selected?<View style={{width:10,height:10,borderRadius:5,backgroundColor:seriesColor(colors,0)}}/>:null}</View><Text style={[styles.choiceText(option===selected),{flex:1}]}>{titleText(option)}</Text>
       </Pressable>)}
     </View>
     <View style={row}>
-      <Action label={sent?"Submitted":"Submit"} colors={colors} primary disabled={context.pending||sent} onPress={() => { void context.submit(component.id).then(setSent); }} />
+      <Action label={sent&&context.preview?"Preview completed":context.formDestination==="composer"?(sent?"Added to message input":"Add to message"):(sent?"Submitted":"Submit")} colors={colors} style={styles.button} textStyle={styles.buttonText} primary disabled={context.pending||sent} onPress={() => { void context.submit(component.id).then(setSent); }} />
 
     </View>
   </View>;
@@ -384,7 +390,7 @@ export function SurfaceContent({ surface, context, onMeasure,compact=false,theme
     if (visited.has(component.id)) return null;
     const next = new Set(visited); next.add(component.id);
     const colors = colorsFor(component.type);
-    const compContext = { ...context, colors };
+    const compContext = { ...context, colors, formDestination:preferences.status==="ready"?preferences.values.formDestination:undefined };
     let content: ReactNode;
     switch (component.type) {
       case "Todo": content = <Todo component={component} context={compContext}/>; break;
@@ -394,6 +400,8 @@ export function SurfaceContent({ surface, context, onMeasure,compact=false,theme
       case "Diagram": content = <Diagram component={component} colors={colors}/>; break;
       case "Chart": content = <Chart component={component} colors={colors}/>; break;
       case "Comparison": content = <Comparison component={component} colors={colors}/>; break;
+      case "InputForm": content = <InputForm component={component} context={compContext}/>; break;
+      case "Tabs": content = <Tabs component={component} colors={colors}>{(component.children??[]).map(id => render(components.get(id)!,next))}</Tabs>; break;
       case "ChoiceForm":
       case "Form": content = <ChoiceForm component={component} context={compContext}/>; break;
       case "Calculator": content = <Calculator component={component} context={compContext}/>; break;

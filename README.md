@@ -9,6 +9,8 @@ A Paseo plugin for interactive generated user interfaces in chat and dedicated w
 - Direct one-off inline UI in chat and persistent native work panes beside the conversation
 - Partial declaration and targeted item updates with revision checks and stable identities
 - Editable Todo lists, plans, Kanban boards, schedules, forms and calculators
+- Multi-field input forms with draft saving and direct-send or message-input delivery
+- Tabs inside inline UI and work panes, preserving inputs while switching tabs
 - Metrics, progress, tables, charts, timelines, calendars, callouts and diagrams
 - Three built-in visual themes (**Fieldwork**, **Ledger**, **Paseo**) with live preview in Settings, supporting both light and dark modes
 - Narrow-pane responsive layouts, including automatic table reflow in Fieldwork

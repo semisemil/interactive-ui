@@ -9,6 +9,7 @@ export const pluginMessages = defineTranslations({
       tabGeneral: "General",
       galleryTitle: "Interactive UI gallery",
       openGallery: "Interactive UI: Component gallery",
+      toggleMode:"Change UI mode",modeLoading:"UI: Loading…",modeChat:"UI: Chat only",modePanels:"UI: Chat + panels",
     },
     ko: {
       tabTheme: "테마",
@@ -16,6 +17,7 @@ export const pluginMessages = defineTranslations({
       tabGeneral: "일반",
       galleryTitle: "Interactive UI 갤러리",
       openGallery: "Interactive UI: 컴포넌트 갤러리",
+      toggleMode:"UI 모드 변경",modeLoading:"UI: 불러오는 중…",modeChat:"UI: 채팅만",modePanels:"UI: 채팅 + 패널",
     },
   },
 });
@@ -33,11 +35,7 @@ export type SettingsCopy = {
   selectedAccentColor: string;
   colorPresets: string;
   presetColorLabel: (hex: string) => string;
-  accentPalette: string;
-  paletteBackground: string;
-  paletteBorder: string;
-  paletteSecondary: string;
-  paletteSeries: (index: number) => string;
+  sessionSection:string;defaultModeLabel:string;defaultModeHint:string;modeChat:string;modePanels:string;
   colorInputLabel: string;
   colorInputPlaceholder: string;
   colorInvalidHint: string;
@@ -49,6 +47,11 @@ export type SettingsCopy = {
   componentsInherit: (themeLabel: string) => string;
   componentsPreviewSection: string;
   panelSection: string;
+  formSection: string;
+  formDestinationLabel: string;
+  formDestinationHint: string;
+  formSend: string;
+  formComposer: string;
   paneLocationLabel: string;
   paneLocationHint: string;
   languageSection: string;
@@ -87,6 +90,7 @@ export type SettingsCopy = {
     timelineTimes: [string, string];
     timelineEvents: [[string, string], [string, string]];
     calculatorTitle: string;
+    form: { title:string; name:string; note:string; choice:string; options:string[]; singleChoice:string;singleOptions:string[];approved:string; submit:string; tabsTitle:string; inputTab:string; choiceTab:string };
   };
 };
 
@@ -104,11 +108,7 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     selectedAccentColor: "Selected accent color",
     colorPresets: "Color choices",
     presetColorLabel: hex => "Choose " + hex,
-    accentPalette: "Matching colors",
-    paletteBackground: "Tinted background",
-    paletteBorder: "Accent border",
-    paletteSecondary: "Secondary color",
-    paletteSeries: index => "Chart color " + index,
+    sessionSection:"New conversations",defaultModeLabel:"Default UI mode",defaultModeHint:"Choose the default for new conversations on this host. You can override it in the composer before starting; existing conversations keep their mode.",modeChat:"Chat UI only",modePanels:"Chat UI + panels",
     colorInputLabel: "Custom accent color",
     colorInputPlaceholder: "#65C9BA or rgb(101, 201, 186)",
     colorInvalidHint: "Enter a hex (#RRGGBB) or rgb(r, g, b) color",
@@ -120,6 +120,11 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     componentsInherit: themeLabel => `Default (${themeLabel})`,
     componentsPreviewSection: "Style preview",
     panelSection: "Work panel",
+    formSection: "Form responses",
+    formDestinationLabel: "Deliver answers to",
+    formDestinationHint: "Send answers immediately, or append them to the message input to review and edit before sending. Existing message text is kept.",
+    formSend: "Send directly to the agent",
+    formComposer: "Add to message input",
     paneLocationLabel: "Open in",
     paneLocationHint: "Choose where checklists and plans open. You can drag open tabs anytime.",
     languageSection: "Language",
@@ -136,7 +141,8 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       summary: { label: "Summary & callouts", hint: "Key numbers, progress bars, badges and notices" },
       charts: { label: "Charts & comparisons", hint: "Bar charts and side-by-side comparisons" },
       data: { label: "Tables & schedules", hint: "Tables, timelines, calendars and boards" },
-      work: { label: "Tasks & plans", hint: "Checklists, plans, kanban, schedules and forms" },
+      work: { label: "Tasks & plans", hint: "Checklists, plans, kanban, schedules and calculators" },
+      forms: { label: "Input forms & tabs", hint: "Input fields, choices, checkboxes, submit buttons and tabs" },
     },
     paneLocations: {
       explorer: "Right sidebar",
@@ -149,6 +155,7 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     },
     preview: {
       title: "Preview",
+      form:{title:"Release feedback",name:"Your name",note:"Notes for the agent",singleChoice:"Rollout strategy",singleOptions:["Gradual rollout","Full rollout"],choice:"Include features",options:["Dark mode","CSV export"],approved:"Ready for review",submit:"Try submission",tabsTitle:"Interactive form",inputTab:"Input form",choiceTab:"Quick choice"},
       goalLabel: "Goal progress",
       goalNote: "18 / 25 done",
       budgetLabel: "Budget left",
@@ -194,11 +201,7 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     selectedAccentColor: "선택된 강조 색상",
     colorPresets: "추천 색상",
     presetColorLabel: hex => hex + " 선택",
-    accentPalette: "잘 어울리는 색상",
-    paletteBackground: "배경색",
-    paletteBorder: "테두리색",
-    paletteSecondary: "보조색",
-    paletteSeries: index => "차트 색상 " + index,
+    sessionSection:"새 대화",defaultModeLabel:"기본 UI 모드",defaultModeHint:"이 호스트에서 새로 시작하는 대화의 기본값입니다. 시작 전 입력창에서 바꿀 수 있으며, 기존 대화의 모드는 유지됩니다.",modeChat:"채팅 UI만",modePanels:"채팅 UI + 패널",
     colorInputLabel: "강조 색상 입력",
     colorInputPlaceholder: "#65C9BA 또는 rgb(101, 201, 186)",
     colorInvalidHint: "#RRGGBB 또는 rgb(r, g, b) 형식으로 입력하세요",
@@ -210,6 +213,11 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     componentsInherit: themeLabel => `기본값 (${themeLabel})`,
     componentsPreviewSection: "스타일 미리보기",
     panelSection: "작업 화면",
+    formSection: "입력폼 응답",
+    formDestinationLabel: "응답 전달 위치",
+    formDestinationHint: "바로 메시지를 보내거나, 입력창에 넣어 확인·수정한 뒤 직접 전송할 수 있습니다. 기존에 작성한 메시지는 유지됩니다.",
+    formSend: "에이전트에게 바로 전송",
+    formComposer: "메시지 입력창에 넣기",
     paneLocationLabel: "열기 위치",
     paneLocationHint: "체크리스트나 계획표가 처음 열리는 위치입니다. 열린 탭은 언제든 드래그해 옮길 수 있습니다.",
     languageSection: "언어",
@@ -226,7 +234,8 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       summary: { label: "요약 및 알림", hint: "핵심 숫자, 진행률, 배지, 안내 박스" },
       charts: { label: "차트 및 비교", hint: "막대 차트와 항목 비교 그래프" },
       data: { label: "표 및 일정", hint: "표, 타임라인, 달력, 보드" },
-      work: { label: "할 일 및 계획", hint: "체크리스트, 계획표, 칸반, 입력 양식" },
+      work: { label: "할 일 및 계획", hint: "체크리스트, 계획표, 칸반, 일정과 계산기" },
+      forms: { label: "입력폼 및 탭", hint: "입력칸, 선택지, 체크박스, 제출 버튼과 탭" },
     },
     paneLocations: {
       explorer: "오른쪽 사이드바",
@@ -239,6 +248,7 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     },
     preview: {
       title: "미리보기",
+      form:{title:"출시 의견",name:"이름",note:"에이전트에게 전달할 메모",singleChoice:"배포 방식",singleOptions:["점진적 배포","전체 배포"],choice:"포함할 기능",options:["다크 모드","CSV 내보내기"],approved:"검토 준비 완료",submit:"제출 체험",tabsTitle:"인터랙티브 입력폼",inputTab:"입력폼",choiceTab:"간단한 선택"},
       goalLabel: "목표 달성률",
       goalNote: "18 / 25 완료",
       budgetLabel: "남은 예산",

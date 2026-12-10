@@ -1,6 +1,7 @@
 import { useRpc, useSubscription } from "@getpaseo/plugin/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { editRpc, getRpc, submitRpc, watchRpc, type EditInput, type Json, type SurfaceView } from "../shared/surface";
+import { useFormDelivery } from "./form-delivery";
 
 type Edit = Omit<EditInput, "agentId" | "surfaceId" | "operationId" | "expectedRevision">;
 
@@ -28,6 +29,7 @@ function remember(key:string,value:SurfaceView){
   if(recentSurfaces.size>48){const oldest=recentSurfaces.keys().next().value;if(oldest)recentSurfaces.delete(oldest);}
 }
 export function useSurface(hostId:string,agentId:string,surfaceId:string,minimumRevision=0) {
+  const delivery = useFormDelivery(agentId);
   const key=JSON.stringify([hostId,agentId,surfaceId]);
   const [initial]=useState(()=>{const cached=recentSurfaces.get(key);return cached&&cached.revision>=minimumRevision?cached:undefined;});
   const get = useRpc(getRpc);
@@ -100,9 +102,14 @@ export function useSurface(hostId:string,agentId:string,surfaceId:string,minimum
     const id = operationId();
     busy.current = true; setPending(true); setFailure(undefined);
     try {
-      const result = await submit({ agentId, surfaceId, componentId, operationId: id, expectedRevision: current.current.revision });
+      if(!delivery.ready) throw Error("Form delivery settings are not available yet.");
+      const result = await submit({ agentId, surfaceId, componentId, operationId: id, expectedRevision: current.current.revision, destination: delivery.destination });
       accept(result.surface);
       if (!result.ok) { setFailure(result.error ?? "Could not submit."); return false; }
+      if(delivery.destination==="composer") {
+        if(!result.message) throw Error("Form response was not prepared.");
+        setFailure(await delivery.stage(result.message));
+      }
       return true;
     } catch (error) { setFailure(errorText(error)); return false; }
     finally { busy.current = false; if (mounted.current) setPending(false); }

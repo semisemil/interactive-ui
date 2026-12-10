@@ -1,19 +1,24 @@
-import { useComposer, type PluginComposerItemProps } from "@getpaseo/plugin/client";
+import { useComposer,useSettings,useTranslation, type PluginComposerItemProps } from "@getpaseo/plugin/client";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { inlineMode, modeKey } from "../shared/session-mode";
+import { inlineMode, panelMode,modeKey,sessionMode,sessionPreferences } from "../shared/session-mode";
+import { pluginMessages } from "./i18n";
 
 export function SessionMode({theme}:PluginComposerItemProps) {
   const composer=useComposer();
+  const settings=useSettings(sessionPreferences);
+  const {t}=useTranslation(pluginMessages);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   if(composer.context==="agent")return null;
-  const inline=composer.agent.metadata[modeKey]===inlineMode;
+  const inline=sessionMode({},composer.agent.metadata,settings.status==="ready"?settings.values.defaultMode:panelMode)===inlineMode;
+  const ready=settings.status==="ready";
   return <View>
-    <Pressable accessibilityRole="button" accessibilityLabel="Toggle Interactive UI session mode" disabled={busy}
-      onPress={async()=>{setBusy(true);setError("");try{await composer.setMetadata({[modeKey]:inline?null:inlineMode});}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}}>
-      <Text style={{color:theme.colors.foregroundMuted,padding:4}}>{inline?"UI: Inline only":"UI: Inline + work"}</Text>
+    <Pressable accessibilityRole="button" accessibilityLabel={t("toggleMode")} disabled={busy||!ready}
+      onPress={async()=>{setBusy(true);setError("");try{await composer.setMetadata({[modeKey]:inline?panelMode:inlineMode});}catch(e){setError(e instanceof Error?e.message:String(e));}finally{setBusy(false);}}}>
+      <Text style={{color:theme.colors.foregroundMuted,padding:4}}>{!ready?t("modeLoading"):inline?t("modeChat"):t("modePanels")}</Text>
     </Pressable>
     {error?<Text style={{color:theme.colors.foreground}}>{error}</Text>:null}
+    {settings.status==="error"||settings.status==="invalid"?<Text style={{color:theme.colors.statusDanger}}>{settings.error}</Text>:null}
   </View>;
 }

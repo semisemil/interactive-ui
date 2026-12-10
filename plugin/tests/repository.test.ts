@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import test, { type TestContext } from "node:test";
-import type { EditInput, RenderInput, Result, SurfaceEvent, SurfaceView } from "../shared/surface";
+import type { EditInput, RenderInput, Result, SurfaceEvent, SurfaceView, Json } from "../shared/surface";
 
 // Node's native TS runner requires an extension. The production plugin uses
 // extensionless local imports for bundler resolution, so resolve those only.
@@ -43,6 +43,61 @@ const formSource = [
   'calc = Calculator("Estimate", $quantity, 12)',
   'root = Column([choice,calc])',
 ].join("\n");
+
+const inputSource = `$answers = {}
+form = InputForm("Release",[{id:"note",label:"Notes",type:"textarea",required:true},{id:"features",label:"Features",type:"multiselect",options:["CSV","SSO"]},{id:"ready",label:"Approve",type:"checkbox",required:true}],$answers)
+summary = Card("Summary",[Text("Release overview")])
+root = Tabs("Review",["Answers","Summary"],[form,summary])`;
+
+test("input form validates, persists drafts, prepares without sending and sends exactly once",async t=>{
+  const {root,repo}=await fixture(t);
+  const created=success(await repo.mutate(agentId,{operation:"create",surfaceId,title:"Release",source:inputSource,operationId:"input-create"}));
+  assert.equal(component(created,"root").type,"Tabs");
+  const sent:string[]=[];
+  const send=async(message:string)=>{sent.push(message);};
+  const empty=await repo.submit({agentId,surfaceId,componentId:"form",operationId:"empty",expectedRevision:created.revision},send);
+  failure(empty);assert.match(empty.error!,/required/);assert.equal(sent.length,0);
+  const answers={note:"Keep my Korean note 한글\nSecond line",features:["CSV"],ready:true};
+  const edited=success(await repo.edit({agentId,surfaceId,componentId:"form",prop:"answers",value:answers,operationId:"input-edit",expectedRevision:created.revision}));
+  const stale=await repo.submit({agentId,surfaceId,componentId:"form",operationId:"stale-compose",expectedRevision:created.revision,destination:"composer"},send);
+  failure(stale);assert.equal(stale.message,undefined);assert.equal(sent.length,0);
+  const restored=new SurfaceRepository(root);
+  assert.deepEqual(component(success(await restored.get(agentId,surfaceId)),"form").props.answers,answers);
+  const prepared=await restored.submit({agentId,surfaceId,componentId:"form",operationId:"compose",expectedRevision:edited.revision,destination:"composer"},send);
+  assert.equal(prepared.ok,true,prepared.error);assert.equal(sent.length,0);assert.match(prepared.message!,/한글\nSecond line/);
+  const request={agentId,surfaceId,componentId:"form",operationId:"send-answers",expectedRevision:edited.revision};
+  success(await restored.submit(request,send));success(await restored.submit(request,send));
+  assert.equal(sent.length,1);assert.deepEqual(JSON.parse(sent[0].split("\n").at(-1)!).context.answers,answers);
+});
+
+test("input drafts survive delivery failure and conflicting agent updates block both destinations",async t=>{
+  const {repo}=await fixture(t);
+  let surface=success(await repo.mutate(agentId,{operation:"create",surfaceId,title:"Release",source:inputSource,operationId:"create-input"}));
+  const answers={note:"User answer",ready:true};
+  surface=success(await repo.edit({agentId,surfaceId,componentId:"form",prop:"answers",value:answers,operationId:"edit-input",expectedRevision:surface.revision}));
+  failure(await repo.submit({agentId,surfaceId,componentId:"form",operationId:"failed-send",expectedRevision:surface.revision},async()=>{throw Error("offline");}));
+  assert.deepEqual(component(success(await repo.get(agentId,surfaceId)),"form").props.answers,answers);
+  surface=success(await repo.mutate(agentId,{operation:"update",surfaceId,source:'$answers = {note:"Agent answer",ready:true}',expectedRevision:surface.revision,operationId:"agent-input"}));
+  assert.equal(surface.conflicts.length,1);
+  for(const destination of ["send","composer"] as const) {
+    const result=await repo.submit({agentId,surfaceId,componentId:"form",operationId:destination,expectedRevision:surface.revision,destination},async()=>{assert.fail("conflict must not send");});
+    failure(result);assert.match(result.error!,/conflict/);
+  }
+  surface=success(await repo.edit({agentId,surfaceId,componentId:"form",prop:"answers",value:answers,resolve:"user",operationId:"resolve-input",expectedRevision:surface.revision}));
+  const prepared=await repo.submit({agentId,surfaceId,componentId:"form",operationId:"resolved-compose",expectedRevision:surface.revision,destination:"composer"},async()=>{assert.fail("compose must not send");});
+  assert.equal(prepared.ok,true,prepared.error);assert.match(prepared.message!,/User answer/);
+});
+
+test("tabs reject mismatched labels and form edits reject unknown fields or invalid choices atomically",async t=>{
+  const {repo}=await fixture(t);
+  failure(await repo.mutate(agentId,{operation:"create",surfaceId,title:"Bad tabs",source:'root = Tabs("Bad",["One","Two"],[Text("Only one")])',operationId:"bad-tabs"}));
+  let surface=success(await repo.mutate(agentId,{operation:"create",surfaceId,title:"Form",source:inputSource,operationId:"valid-tabs"}));
+  const invalidAnswers: Json[] = [{unknown:"oops"},{features:["Missing"]},{features:["CSV","CSV"]},{ready:"true"}];
+  for(const value of invalidAnswers) {
+    failure(await repo.edit({agentId,surfaceId,componentId:"form",prop:"answers",value,operationId:JSON.stringify(value),expectedRevision:surface.revision}));
+    assert.deepEqual(component(success(await repo.get(agentId,surfaceId)),"form").props.answers,{});
+  }
+});
 
 async function fixture(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), "interactive-ui-repository-"));

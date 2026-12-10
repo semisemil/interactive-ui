@@ -1,4 +1,8 @@
 export const gallery = [
+  {id:"input-tabs",title:"Forms and tabs",description:"Multi-field answers and tab switching; preview sends nothing",source:`$answers = {}
+form = InputForm("Release decisions",[{id:"name",label:"Your name",type:"text",required:true},{id:"notes",label:"Release notes",type:"textarea"},{id:"features",label:"Features",type:"multiselect",options:["Dark mode","CSV export","SSO"]},{id:"tier",label:"Plan",type:"select",options:["Standard","Pro"]},{id:"seats",label:"Seats",type:"number"},{id:"date",label:"Target date",type:"date"},{id:"approved",label:"Ready to proceed",type:"checkbox",required:true}],$answers)
+summary = Card("Overview",[Text("Review the release and then share your decisions in the Answers tab."),Metric("Planned features",3)])
+root = Tabs("Release review",["Answers","Overview"],[form,summary])`},
   {id:"work",title:"Project workspace",description:"Editable checklist and milestones",source:`$tasks = [{id:"t1",text:"Confirm requirements",done:true},{id:"t2",text:"Build components",done:false},{id:"t3",text:"Verify in Paseo",done:false}]
 $milestones = [{id:"m1",text:"Design review",date:"2026-12-10",status:"done"},{id:"m2",text:"Release candidate",date:"2026-12-18",status:"in-progress"}]
 root = Column([Todo("Tasks",$tasks),Plan("Milestones",$milestones)])`},

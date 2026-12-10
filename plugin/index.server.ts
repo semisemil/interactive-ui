@@ -11,6 +11,7 @@ import { gallery } from "./shared/gallery";
 import { diagramRpc } from "./shared/diagram";
 import { renderDiagram } from "./server/diagram-renderer";
 import { sessionContribution } from "./server/session";
+import { sessionPreferences,withDefaultMode } from "./shared/session-mode";
 import {
   editRpc,getRpc,galleryRpc,renderInput,submitRpc,watchRpc,surfaceIdSchema,
   type Result,type SurfaceEvent,type SurfaceView,
@@ -24,6 +25,7 @@ function concise(result:Result,pending=false){
 }
 
 export default function contribute(server:PluginServerContext){
+  const preferences=server.registerSettings(sessionPreferences);
   const root=join(process.env.PASEO_HOME||join(homedir(),".paseo"),"interactive-ui-data");
   const repository=new SurfaceRepository(root);
   const projection=new TimelineProjection(root);
@@ -38,7 +40,7 @@ export default function contribute(server:PluginServerContext){
     if(!agent||agent.agent.archivedAt)throw Error("Agent is missing or archived");
   };
   const catalog=defineAgentTool({
-    name:"interactive_ui_catalog",description:"OpenUI syntax by group: layout,work,charts,forms,summary,data,organize,planning,diagram (comma-separated); full for details.",
+    name:"interactive_ui_catalog",description:"OpenUI syntax by group: layout,work,charts,forms,input,tabs,summary,data,organize,planning,diagram (comma-separated); full for details.",
     input:z.object({group:z.string().optional()}),
     execute({group}){try{return {text:catalogHelp(group)};}catch(e){return toolFailure(e);}},
   });
@@ -62,6 +64,12 @@ export default function contribute(server:PluginServerContext){
         return concise(result,!posted);
       }catch(e){return toolFailure(e);}
     },
+  });
+  server.addHook("agent.create.before",async({request})=>{
+    if(request.config.internal)return;
+    const settings=await preferences.read();
+    if(settings.status!=="ready")throw Error("Interactive UI session settings: "+settings.error);
+    return withDefaultMode(request,settings.values.defaultMode);
   });
   server.addHook("agent.open.before",async({request})=>sessionContribution(request,[catalog,list,read,render]));
   server.addHook("agent.turn.before",async({agent,turnId})=>{if(turnId)turns.set(agent.id,turnId);});

@@ -36,6 +36,7 @@ test("appearance settings default cleanly and migrate legacy preset values", () 
   assert.deepEqual(appearance.schema.parse({}), {
     theme: "fieldwork",
     accent: "paseo",
+    formDestination: "send",
     paneLocation: "explorer",
     language: "paseo",
     componentThemes: defaultComponentThemes,
@@ -43,6 +44,7 @@ test("appearance settings default cleanly and migrate legacy preset values", () 
   assert.deepEqual(appearance.schema.parse({ theme: "ledger", accent: "teal" }), {
     theme: "ledger",
     accent: "#65C9BA",
+    formDestination: "send",
     paneLocation: "explorer",
     language: "paseo",
     componentThemes: defaultComponentThemes,
@@ -56,9 +58,10 @@ test("appearance settings default cleanly and migrate legacy preset values", () 
   }), {
     theme: "editorial",
     accent: "#65C9BA",
+    formDestination: "send",
     paneLocation: "workspace",
     language: "ko",
-    componentThemes: { summary: "inherit", charts: "ledger", data: "inherit", work: "soft" },
+    componentThemes: { summary: "inherit", charts: "ledger", data: "inherit", work: "soft", forms:"soft" },
   });
 });
 
@@ -85,6 +88,14 @@ test("all 5 layout themes follow host Paseo accent color by default", () => {
 });
 
 test("component family overrides resolve per family and fall back to base theme", () => {
+  assert.equal(componentFamily("InputForm"),"forms");
+  assert.equal(componentFamily("ChoiceForm"),"forms");
+  assert.equal(componentFamily("Tabs"),"forms");
+  const migrated=appearance.schema.parse({componentThemes:{work:"soft"}}).componentThemes;
+  assert.equal(migrated.forms,"soft");
+  const separate=appearance.schema.parse({componentThemes:{work:"soft",forms:"ledger"}}).componentThemes;
+  assert.equal(resolveComponentTheme("InputForm","fieldwork",separate),"ledger");
+  assert.equal(resolveComponentTheme("Todo","fieldwork",separate),"soft");
   assert.equal(componentFamily("Metric"), "summary");
   assert.equal(componentFamily("Callout"), "summary");
   assert.equal(componentFamily("Chart"), "charts");

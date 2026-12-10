@@ -2,6 +2,31 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import type { PluginSessionOpenRequest } from "@getpaseo/plugin/server";
 import { sessionContribution, inlineHint, sessionHint } from "../server/session.ts";
+import { modeKey,sessionMode,sessionPreferences,withDefaultMode } from "../shared/session-mode.ts";
+
+test("host default is saved on new conversations and controls the actual tools",()=>{
+  assert.equal(sessionPreferences.schema.parse({}).defaultMode,"panels");
+  const created=withDefaultMode({metadata:{unrelated:"keep"}},"inline");
+  assert.deepEqual(created.metadata,{unrelated:"keep",[modeKey]:"inline"});
+  const launched=sessionContribution({...request,metadata:created.metadata},work)!;
+  assert.deepEqual(launched.tools,[other]);
+  assert.deepEqual(launched.appendSystemPrompt,["existing",inlineHint]);
+  const changedDefault=withDefaultMode(created,"panels");
+  assert.equal(changedDefault,created);
+  assert.equal(sessionMode({},changedDefault.metadata),"inline");
+});
+
+test("explicit composer and label choices override host defaults, including the old work value",()=>{
+  for(const explicit of ["panels","work"]) {
+    const created=withDefaultMode({metadata:{[modeKey]:explicit}},"inline");
+    assert.equal(sessionMode({},created.metadata),"panels");
+    assert.deepEqual(sessionContribution({...request,metadata:created.metadata},work)!.tools,[other,...work]);
+  }
+  assert.equal(sessionMode({[modeKey]:"inline"},{[modeKey]:"panels"}),"inline");
+  assert.equal(sessionMode({[modeKey]:"panels"},{[modeKey]:"inline"}),"panels");
+  assert.equal(sessionMode({}, {},"inline"),"inline");
+  assert.equal(sessionMode({}, {}),"panels");
+});
 
 const other={name:"other"} as PluginSessionOpenRequest["tools"][number];
 const work=["catalog","list","read","render"].map(name=>({name:"interactive_ui_"+name} as PluginSessionOpenRequest["tools"][number]));

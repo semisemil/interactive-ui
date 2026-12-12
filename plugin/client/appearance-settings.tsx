@@ -1,26 +1,30 @@
 ﻿import { useEffect, useMemo, useState, useRef, type ReactNode } from "react";
 import { useSettings, useTranslation, type PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { SettingsCard, SettingsSection, SettingsSelect, SettingsSwitch, TextInput } from "@getpaseo/plugin/client/ui";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View, type ViewStyle } from "react-native";
 import {
   appearance,
   accentPresets,
-  componentFamilies,
+  componentGroups,
+  componentThemeIds,
+  componentThemeSetting,
+  styledComponents,
   contrastForeground,
   defaultComponentThemes,
-  familyThemeIds,
   hexToRgb,
   rgbToHsl,
   hslToRgb,
   languageIds,
   paneLocationIds,
   parseColorInput,
+  resetComponentThemes,
   resolveUiLanguage,
   rgbToHex,
   themeColors,
   themeIds,
   type AccentSetting,
-  type ComponentFamily,
+  type ComponentGroup,
+  type StyledComponent,
   type ComponentThemes,
   type LanguageId,
   type PaneLocation,
@@ -30,15 +34,10 @@ import {
 import { pluginMessages, settingsCopy, type SettingsCopy } from "./i18n";
 import { body, caption, cardRadius, controlRadius, heading, input as inputStyle, numeric, seriesColor, type Colors } from "./design";
 import { SurfaceContent } from "./surface-content";
-import type { EditInput, SurfaceView, Json } from "../shared/surface";
 import { DragArea } from "./drag-area";
 import { sliderValue } from "./drag-math";
-import { dataStyle } from "./data-styles";
+import { buildPreview, editPreview, type PreviewEdit, type PreviewState } from "./appearance-preview";
 import { sessionPreferences } from "../shared/session-mode";
-
-type PreviewItem = { id: string; text?: string; date?: string; status?: string; done?: boolean };
-type PreviewState = { revision: number; items: Record<string, Partial<PreviewItem>>; quantity: number;answers:Record<string,Json>;choice:string };
-type PreviewEdit = Pick<EditInput, "componentId" | "prop" | "itemId" | "field" | "value">;
 
 function usePluginPreferences() {
   const settings = useSettings(appearance);
@@ -82,13 +81,13 @@ function SettingsErrors({ settings, colors }: { settings: ReturnType<typeof useS
   );
 }
 
-function SettingsColumns({ compact, controls, preview }: { compact: boolean; controls: ReactNode; preview: ReactNode }) {
+function SettingsColumns({ compact, controls, preview }: { compact: boolean; controls: (stacked: boolean, width: number) => ReactNode; preview: ReactNode }) {
   const [containerWidth, setContainerWidth] = useState(0);
   const wide = !compact && containerWidth >= 760;
   return (
     <View onLayout={event => setContainerWidth(event.nativeEvent.layout.width)}
       style={{ alignSelf: "stretch", flexShrink: 0, flexDirection: wide ? "row" : "column", alignItems: wide ? "flex-start" : "stretch", gap: 24 }}>
-      <View style={{ flex: wide ? 1 : undefined, minWidth: 0, gap: 20 }}>{controls}</View>
+      <View style={{ flex: wide ? 1 : undefined, minWidth: 0, gap: 20 }}>{controls(!wide, containerWidth)}</View>
       <View style={{ flex: wide ? 1.15 : undefined, minWidth: 0, gap: 16 }}>{preview}</View>
     </View>
   );
@@ -106,13 +105,12 @@ function PreviewViewport({ children }: { children: ReactNode }) {
   </View>;
 }
 
-function Thumbnail({ id, colors, family }: { id: ThemeId; colors: Colors; family?: ComponentFamily }) {
+function Thumbnail({ id, colors }: { id: ThemeId; colors: Colors }) {
   const ledger = id === "ledger";
   const fieldwork = id === "fieldwork";
   const editorial = id === "editorial";
   const soft = id === "soft";
   const radius = soft ? 5 : ledger || editorial ? 0 : 2;
-  const data = dataStyle(id);
   const frame = editorial
     ? { borderTopWidth: 1, borderTopColor: colors.border }
     : { borderWidth: 1, borderColor: colors.border, borderRadius: soft ? 8 : ledger ? 1 : 4 };
@@ -122,104 +120,44 @@ function Thumbnail({ id, colors, family }: { id: ThemeId; colors: Colors; family
 
   return (
     <View accessible={false} style={{ ...frame, backgroundColor: colors.surface0, height: 34, paddingHorizontal: 3, paddingVertical: 1, gap: 1, justifyContent: "center" }}>
-      {family === "data" ? (
-        <View style={{flexDirection:"row",gap:3,alignItems:"stretch"}}>
-          <View style={{flex:2,gap:soft?2:1,...(ledger?{borderWidth:1,borderColor:colors.border,borderRadius:1}: {})}}>
-            <View style={{flexDirection:"row",gap:2,padding:1,
-              backgroundColor:data.table==="rounded-header"?colors.surface2:soft?colors.accentSoft??colors.surface2:colors.surface0,
-              borderRadius:fieldwork||soft?3:0,borderBottomWidth:editorial?2:soft?0:1,
-              borderColor:editorial?seriesColor(colors,0):colors.border}}>
-              <View style={{flex:2}}>{line(75)}</View><View style={{flex:1,...(ledger?{borderLeftWidth:1,borderColor:colors.border}:{})}}>{line(85)}</View>
-            </View>
-            {[0,1,2].map(i=><View key={i} style={{flexDirection:"row",gap:2,padding:1,borderRadius:soft?3:0,
-              backgroundColor:soft?colors.surface1:colors.surface0,borderBottomWidth:!soft&&i<2?1:0,borderColor:colors.border}}>
-              <View style={{flex:2}}>{line(80,colors.foreground)}</View><View style={{flex:1,...(ledger?{borderLeftWidth:1,borderColor:colors.border}:{})}}>{line(70,colors.accentSecondary??colors.accent)}</View>
-            </View>)}
-          </View>
-          <View style={{flex:1,gap:2}}>
-            {[0,1,2].map(i=><View key={i} style={{flexDirection:"row",gap:2,alignItems:"center",
-              ...(editorial?{borderLeftWidth:1,borderLeftColor:seriesColor(colors,0),paddingLeft:2}:soft?{backgroundColor:colors.surface1,borderRadius:3,padding:1}:{})}}>
-              {!editorial?<View style={{width:fieldwork||soft?5:ledger?4:3,height:fieldwork||soft?5:ledger?4:3,
-                borderRadius:ledger?1:3,borderWidth:fieldwork?1.5:0,borderColor:seriesColor(colors,0),backgroundColor:fieldwork?colors.surface0:seriesColor(colors,0)}}/>:null}
-              <View style={{flex:1}}>{line(ledger?55:85,colors.foregroundMuted)}</View>
-            </View>)}
-          </View>
+        <View style={{gap:3}}>
+          {ledger?[0,1,2].map(i=><View key={i} style={{flexDirection:"row",justifyContent:"space-between",paddingVertical:2,borderBottomWidth:1,borderColor:colors.border}}>
+            {line(38)}{line(22,i===0?seriesColor(colors,0):colors.foreground)}
+          </View>):<View style={{flexDirection:"row",gap:3}}>
+            {["72%","38"].map((value,i)=>{
+              const bg=soft?(i?colors.secondarySoft:colors.primarySoft):fieldwork?(i?colors.surface2:colors.highlight):"transparent";
+              return <View key={value} style={{flex:1,backgroundColor:bg,borderRadius:radius,padding:3,gap:2,alignItems:soft?"center":"flex-start"}}>
+                <Text style={[numeric,{color:bg&&bg!=="transparent"?contrastForeground(bg):colors.foreground,fontSize:editorial?11:9,fontWeight:"700",lineHeight:11}]}>{value}</Text>
+                {line(58,fieldwork&&!i?contrastForeground(bg!):colors.foregroundMuted)}
+              </View>;
+            })}
+          </View>}
+          <View style={{height:soft?4:2,backgroundColor:colors.surface2,borderRadius:radius}}>{line(72,seriesColor(colors,0))}</View>
         </View>
-      ) : family === "forms" ? (
-        <View style={{gap:2,padding:1}}>
-          <View style={{flexDirection:"row",gap:2}}>{[0,1].map(i=><View key={i} style={{width:16,height:3,borderRadius:soft?3:0,backgroundColor:i===0?colors.accent:colors.surface2}}/>)}</View>
-          {[0,1].map(i=><View key={i} style={{gap:1}}>{line(45)}<View style={{height:6,borderWidth:editorial?0:1,borderBottomWidth:1,borderColor:colors.border,borderRadius:radius,backgroundColor:editorial?"transparent":colors.surface0}}/></View>)}
-          <View style={{flexDirection:"row",gap:2}}>{[0,1,2].map(i=><View key={i} style={{width:10,height:5,borderRadius:soft?4:radius,backgroundColor:i===0?colors.accent:colors.surface2}}/>)}</View>
-        </View>
-      ) : family === "work" ? (
-        [true, false, false].map((done, i) => (
-          <View key={i} style={{ flexDirection: "row", alignItems: "center", gap: 3, paddingBottom: 1,
-            borderBottomWidth: ledger || (id === "paseo" && i < 2) ? 1 : 0, borderColor: colors.border }}>
-            <View style={{ width: fieldwork || soft ? 7 : 6, height: fieldwork || soft ? 7 : 6, borderWidth: 1, borderRadius: soft ? 5 : ledger || editorial ? 1 : 2,
-              borderColor: done ? colors.accent : colors.border, backgroundColor: done ? colors.accent : colors.surface0, alignItems: "center", justifyContent: "center" }}>
-              {done ? <Text style={{ color: colors.accentForeground, fontSize: 5, lineHeight: 6 }}>&#10003;</Text> : null}
-            </View>
-            <View style={{ flex: 1 }}>{line(i === 1 ? 65 : 90, done ? colors.foregroundMuted : colors.foreground)}</View>
-          </View>
-        ))
-      ) : (
-        <>
-          {family !== "charts" ? (
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <Text style={[numeric, { color: colors.foreground, fontSize: editorial ? 11 : 9, fontWeight: editorial ? "700" : "600", lineHeight: 11 }]}>72%</Text>
-              <View style={{ width: 10, height: 2, borderRadius: radius, backgroundColor: colors.surface2 }} />
-            </View>
-          ) : null}
-          {family === "summary" ? (
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 2, padding: 2,
-              ...(editorial ? { borderLeftWidth: 2, borderLeftColor: colors.accent } :
-                ledger ? { borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border } :
-                { borderWidth: soft ? 0 : 1, borderColor: colors.border, borderRadius: soft ? 5 : 2, backgroundColor: soft ? colors.accentSoft ?? colors.surface2 : colors.surface1 }) }}>
-              {!editorial ? <View style={{ width: fieldwork ? 5 : 4, height: fieldwork ? 5 : 4, borderRadius: 3, backgroundColor: id === "paseo" ? colors.foregroundMuted : colors.accent }} /> : null}
-              <View style={{ flex: 1, gap: 2 }}>{line(80, colors.foreground)}{line(55)}</View>
-            </View>
-          ) : (
-            <View style={{ gap: family === "charts" ? 3 : 1 }}>
-              {[44, 86, 62].slice(0, family === "charts" ? 3 : 2).map((pct, index) => (
-                <View key={pct} style={{ height: soft || fieldwork ? 5 : ledger || editorial ? 5 : 3,
-                  backgroundColor: ledger || editorial ? colors.surface0 : colors.surface2, borderRadius: radius, justifyContent: "center" }}>
-                  {ledger && [0, 50, 100].map(t => (
-                    <View key={t} style={{ position: "absolute", left: (t + "%") as `${number}%`, top: 0, bottom: 0, width: 1, backgroundColor: colors.border }} />
-                  ))}
-                  {editorial ? <View style={{ height: 1, backgroundColor: colors.border }} /> : null}
-                  <View style={{ position: "absolute", left: 0, width: (pct + "%") as `${number}%`,
-                    height: ledger || editorial ? 2 : soft || fieldwork ? 5 : 3, backgroundColor: seriesColor(colors, index), borderRadius: radius }} />
-                  {ledger || editorial ? <View style={{ position: "absolute", left: (pct + "%") as `${number}%`, marginLeft: -2,
-                    width: editorial ? 4 : 2, height: 5, borderRadius: editorial ? 3 : 0, backgroundColor: seriesColor(colors, index) }} /> : null}
-                </View>
-              ))}
-            </View>
-          )}
-        </>
-      )}
+
     </View>
   );
 }
 
-function StyleCard({ label, accessibilityLabel, id, colors, family, selected, disabled, onPress }: {
-  label: string; accessibilityLabel?: string; id: ThemeId; colors: Colors; family?: ComponentFamily;
+function StyleCard({ label, accessibilityLabel, id, colors, selected, disabled, onPress }: {
+  label: string; accessibilityLabel?: string; id: ThemeId; colors: Colors;
   selected: boolean; disabled: boolean; onPress: () => void;
 }) {
   return (
     <Pressable accessibilityRole="radio" accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ checked: selected, disabled }} disabled={disabled} onPress={onPress}
       style={({ pressed }) => ({
-        flexBasis: 80, minWidth: 76, flexShrink: 1, padding: 4, gap: 2,
+        flexBasis: 88, minWidth: 82, flexShrink: 1, padding: 5, gap: 5,
         borderWidth: 1, borderColor: selected ? seriesColor(colors, 0) : colors.border, borderRadius: 6,
         backgroundColor: selected || pressed ? colors.accentSoft ?? colors.surface2 : colors.surface1, opacity: disabled ? 0.6 : 1,
       })}>
-      <Thumbnail id={id} colors={colors} family={family} />
+      <Thumbnail id={id} colors={colors} />
       <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-        <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color: colors.foreground, fontSize: 10, lineHeight: 13, fontWeight: selected ? "700" : "500" }}>{label}</Text>
-        <View style={{ width: 9, height: 9, borderRadius: 5, borderWidth: 1,
+        <Text numberOfLines={1} style={{ flex: 1, minWidth: 0, color: colors.foreground, fontSize: 12, lineHeight: 16, fontWeight: selected ? "700" : "500" }}>{label}</Text>
+        <View style={{ width: 12, height: 12, borderRadius: 6, borderWidth: 1,
           borderColor: selected ? seriesColor(colors, 0) : colors.border, backgroundColor: selected ? seriesColor(colors, 0) : colors.surface1,
           alignItems: "center", justifyContent: "center" }}>
-          {selected ? <Text style={{ color: contrastForeground(seriesColor(colors, 0)), fontSize: 7, lineHeight: 8, fontWeight: "700" }}>&#10003;</Text> : null}
+          {selected ? <Text style={{ color: contrastForeground(seriesColor(colors, 0)), fontSize: 9, lineHeight: 10, fontWeight: "700" }}>&#10003;</Text> : null}
         </View>
       </View>
     </Pressable>
@@ -294,107 +232,16 @@ function InAppColorPicker({ hex, colors, disabled, copy, onPreview, onCommit, on
 }
 
 // Both tabs show the same examples, so a style change is directly comparable.
-function buildPreview(copy: SettingsCopy, state: PreviewState, surfaceId: string, family?: ComponentFamily): SurfaceView {
-  const p = copy.preview;
-  const todos = [
-    { id: "t1", text: p.todo1, done: true },
-    { id: "t2", text: p.todo2, done: false },
-  ];
-  const milestones = [
-    { id: "p1", text: p.milestone1, date: "2026-12-10", status: "done" },
-    { id: "p2", text: p.milestone2, date: "2026-12-18", status: "in-progress" },
-  ];
-  const components: SurfaceView["components"] = [
-    { id: "root", type: "Column", props: {}, children: ["summary", "charts", "data", "work", "forms"] },
-    { id: "summary", type: "Card", props: { title: copy.families.summary.label }, children: ["m1", "m2", "progress", "badge", "note"] },
-    { id: "m1", type: "Metric", props: { title: p.goalLabel, value: "72%", note: p.goalNote, tone: "good" } },
-    { id: "m2", type: "Metric", props: { title: p.budgetLabel, value: p.budgetValue, note: p.budgetNote } },
-    { id: "progress", type: "Progress", props: { title: p.progressTitle, value: 18, max: 25 } },
-    { id: "badge", type: "Badge", props: { text: p.budgetNote, tone: "good" } },
-    { id: "note", type: "Callout", props: { title: p.readyTitle, text: p.readyBody, tone: "good" } },
-    { id: "charts", type: "Card", props: { title: copy.families.charts.label }, children: ["chart", "comp"] },
-    { id: "chart", type: "Chart", props: { title: p.weeklyChart, labels: p.chartDays, values: [4, 7, 12], unit: p.chartUnit } },
-    { id: "comp", type: "Comparison", props: { title: p.teamSpend, rows: [{ name: p.teamA, value: 320 }, { name: p.teamB, value: 190 }] } },
-    { id: "data", type: "Card", props: { title: copy.families.data.label }, children: ["table", "timeline"] },
-    { id: "table", type: "Table", props: { title: p.tableTitle, columns: p.tableCols, rows: p.tableRows } },
-    { id: "timeline", type: "Timeline", props: { title: p.timelineTitle, items: [
-      { time: p.timelineTimes[0], title: p.timelineEvents[0][0], text: p.timelineEvents[0][1] },
-      { time: p.timelineTimes[1], title: p.timelineEvents[1][0], text: p.timelineEvents[1][1] },
-    ] } },
-    { id: "work", type: "Card", props: { title: copy.families.work.label }, children: ["todo", "plan", "calculator"] },
-    { id: "todo", type: "Todo", props: { title: p.todoTitle, items: todos.map(item => ({ ...item, ...state.items[item.id] })) }, editable: ["items"] },
-    { id: "plan", type: "Plan", props: { title: p.milestones, items: milestones.map(item => ({ ...item, ...state.items[item.id] })) }, editable: ["items"] },
-    { id: "calculator", type: "Calculator", props: { title: p.calculatorTitle, quantity: state.quantity, unitPrice: 12 }, editable: ["quantity"] },
-    {id:"forms",type:"Card",props:{title:copy.families.forms.label},children:["form-tabs"]},
-    {id:"form-tabs",type:"Tabs",props:{title:p.form.tabsTitle,labels:[p.form.inputTab,p.form.choiceTab]},children:["input-form","quick-choice"]},
-    {id:"input-form",type:"InputForm",props:{title:p.form.title,fields:[
-      {id:"name",label:p.form.name,type:"text",required:true},
-      {id:"note",label:p.form.note,type:"textarea"},
-      {id:"rollout",label:p.form.singleChoice,type:"select",options:p.form.singleOptions},
-      {id:"features",label:p.form.choice,type:"multiselect",options:p.form.options},
-      {id:"approved",label:p.form.approved,type:"checkbox"},
-    ],answers:state.answers,submitLabel:p.form.submit},editable:["answers"]},
-    {id:"quick-choice",type:"ChoiceForm",props:{title:p.form.choice,options:p.form.options,selected:state.choice||p.form.options[0]},editable:["selected"]},
-  ];
-  const children = family ? components.find(component => component.id === family)?.children ?? [] : undefined;
-  const selectedIds = new Set(children);
-  function includeChildren(id:string) {
-    for(const child of components.find(component=>component.id===id)?.children??[]) {
-      if(!selectedIds.has(child)){selectedIds.add(child);includeChildren(child);}
-    }
-  }
-  children?.forEach(includeChildren);
-  const visibleComponents = children
-    ? [{ id: "root", type: "Column", props: {}, children }, ...components.filter(component => selectedIds.has(component.id))]
-    : components;
-  return {
-    agentId: "preview",
-    surfaceId,
-    title: p.title,
-    revision: state.revision,
-    presentation: "inline",
-    deleted: false,
-    conflicts: [],
-    updatedAt: "",
-    components: visibleComponents,
-  };
-}
+function useAppearancePreview(copy: SettingsCopy, surfaceId: string, type?: StyledComponent) {
+  const [state, setState] = useState<PreviewState>({revision:1, changes:{}});
+  const preview = useMemo(() => buildPreview(copy,surfaceId,state,type), [copy,surfaceId,state,type]);
 
-function useAppearancePreview(copy: SettingsCopy, surfaceId: string, family?: ComponentFamily) {
-  const [state, setState] = useState<PreviewState>({ revision: 1, items: {}, quantity: 4,answers:{},choice:"" });
-  const preview = useMemo(() => buildPreview(copy, state, surfaceId, family), [copy, state, surfaceId, family]);
-
-  async function change(edit: PreviewEdit): Promise<boolean> {
-    const { componentId, prop, itemId, field, value } = edit;
-    if(componentId==="input-form"&&prop==="answers"&&value&&typeof value==="object"&&!Array.isArray(value)) {
-      setState(previous=>({...previous,revision:previous.revision+1,answers:value}));return true;
-    }
-    if(componentId==="quick-choice"&&prop==="selected"&&typeof value==="string") {
-      setState(previous=>({...previous,revision:previous.revision+1,choice:value}));return true;
-    }
-    if (componentId === "calculator" && prop === "quantity" && typeof value === "number" && Number.isFinite(value) && value >= 0) {
-      setState(previous => ({ ...previous, revision: previous.revision + 1, quantity: value }));
-      return true;
-    }
-    if (prop !== "items") return false;
-    const patch: Partial<PreviewItem> = {};
-    if (componentId === "todo" && (itemId === "t1" || itemId === "t2") && field === "done" && typeof value === "boolean") {
-      patch.done = value;
-    } else if (componentId === "plan" && (itemId === "p1" || itemId === "p2") && typeof value === "string") {
-      if (field === "date") patch.date = value;
-      else if (field === "status") patch.status = value;
-      else return false;
-    } else return false;
-    const id = itemId;
-    setState(previous => ({
-      ...previous,
-      revision: previous.revision + 1,
-      items: { ...previous.items, [id]: { ...previous.items[id], ...patch } },
-    }));
+  async function change(edit: PreviewEdit) {
+    setState(previous => editPreview(previous, preview, edit));
     return true;
   }
 
-  return { preview, change };
+  return {preview, change};
 }
 
 export function ThemeSettings({ theme, layout }: PluginSurfaceProps) {
@@ -474,7 +321,7 @@ export function ThemeSettings({ theme, layout }: PluginSurfaceProps) {
   }
 
   return (
-    <SettingsColumns compact={layout.compact} controls={<>
+    <SettingsColumns compact={layout.compact} controls={() => <>
       <SettingsSection title={copy.themeSection}>
         <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
           {themeIds.map(id => (
@@ -617,113 +464,119 @@ export function ThemeSettings({ theme, layout }: PluginSurfaceProps) {
 
 export function ComponentThemeSettings({ theme, layout }: PluginSurfaceProps) {
   const { settings, values, copy, disabled, save } = usePluginPreferences();
-  const { theme: baseTheme, accent: selectedAccent } = values;
-  const [pendingThemes, setPendingThemes] = useState<ComponentThemes | null>(null);
-  const componentThemes = pendingThemes ?? values.componentThemes;
-  const activeColors = themeColors(theme.colors, baseTheme, selectedAccent);
+  const { theme: baseTheme, accent } = values;
+  const [pending, setPending] = useState<ComponentThemes | null>(null);
+  const [selected, setSelected] = useState<StyledComponent>("Metric");
+  const colors = themeColors(theme.colors, "paseo", accent);
+  const themes = pending ?? values.componentThemes;
+  const pick = componentThemeSetting(selected, themes);
+  const hasOverrides = styledComponents.some(type => componentThemeSetting(type, themes) !== "inherit");
+  const { preview, change } = useAppearancePreview(copy, "components-preview", selected);
+  const groups = Object.keys(componentGroups) as ComponentGroup[];
+  const activeGroup = groups.find(group => componentGroups[group].some(type => type === selected))!;
+  const locked = disabled || pending !== null;
+  const inherited = copy.componentsInherit(copy.themes[baseTheme].label);
 
-  const [previewFamily, setPreviewFamily] = useState<ComponentFamily>(componentFamilies[0]);
-  const { preview, change: changePreview } = useAppearancePreview(copy, "components-preview", previewFamily);
-  const familyTheme = componentThemes[previewFamily];
-  const previewThemeLabel = familyTheme === "inherit"
-    ? copy.componentsInherit(copy.themes[baseTheme].label)
-    : copy.themes[familyTheme].label;
-
-  const hasOverrides = componentFamilies.some(family => componentThemes[family] !== "inherit");
   async function updateThemes(next: ComponentThemes) {
-    setPendingThemes(next);
+    setPending(next);
     try {
-      await save({ componentThemes: next });
+      await save({componentThemes: next});
     } finally {
-      setPendingThemes(null);
+      setPending(null);
     }
   }
 
-  return (
-    <SettingsColumns compact={layout.compact} controls={<>
-      <SettingsSection
-        title={copy.componentsSection}
-        trailing={hasOverrides ? (
-          <Pressable
-            accessibilityRole="button"
-            disabled={disabled || pendingThemes !== null}
-            onPress={() => void updateThemes(defaultComponentThemes)}
-            style={({ pressed }) => ({ opacity: disabled ? 0.5 : pressed ? 0.7 : 1, paddingVertical: 2, paddingHorizontal: 4 })}
-          >
-            <Text style={[caption(activeColors), { color: activeColors.series[0], fontWeight: "600" }]}>{copy.componentsReset}</Text>
-          </Pressable>
-        ) : undefined}
-      >
-        <View style={{ gap: 14 }}>
-          {componentFamilies.map(family => (
-            <View key={family} style={{ gap: 5 }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityState={{ selected: previewFamily === family }}
-                onPress={() => setPreviewFamily(family)}
-                style={({ pressed }) => ({
-                  minHeight: 30, flexDirection: "row", alignItems: "center", justifyContent: "space-between",
-                  paddingHorizontal: 7, paddingVertical: 4, borderRadius: 4, borderLeftWidth: 2,
-                  borderLeftColor: previewFamily === family ? activeColors.series[0] : activeColors.border,
-                  backgroundColor: previewFamily === family || pressed ? activeColors.accentSoft : activeColors.surface0,
-                })}>
-                <Text style={[heading(activeColors), { flex: 1, fontSize: 13, lineHeight: 18,
-                  color: previewFamily === family ? activeColors.series[0] : activeColors.foreground }]}>
-                  {copy.families[family].label}
-                </Text>
-                {previewFamily === family ? <Text style={[caption(activeColors), { fontSize: 10, lineHeight: 14 }]}>{copy.previewSection}</Text> : null}
-              </Pressable>
-              <View accessibilityRole="radiogroup" accessibilityLabel={copy.families[family].label}
-                style={{ flexDirection: "row", flexWrap: "wrap", gap: 4 }}>
-                {familyThemeIds.map(value => {
-                  const id = value === "inherit" ? baseTheme : value;
-                  const label = value === "inherit" ? copy.componentsDefault : copy.themes[id].label;
-                  return <StyleCard key={value} label={label}
-                    accessibilityLabel={value === "inherit" ? copy.componentsInherit(copy.themes[id].label) : label}
-                    id={id} colors={themeColors(theme.colors, id, selectedAccent)} family={family}
-                    selected={componentThemes[family] === value} disabled={disabled || pendingThemes !== null}
-                    onPress={() => {
-                      setPreviewFamily(family);
-                      if (componentThemes[family] !== value) void updateThemes({ ...componentThemes, [family]: value });
-                    }} />;
-                })}
-              </View>
-            </View>
-          ))}
-        </View>
-        <SettingsErrors settings={settings} colors={theme.colors} />
-      </SettingsSection>
+  const items = (tileWidth?: ViewStyle["flexBasis"]) => componentGroups[activeGroup].map(type => {
+    const current = type === selected;
+    const value = componentThemeSetting(type, themes);
+    return <Pressable key={type} accessibilityRole="button" accessibilityLabel={copy.components[type]}
+      accessibilityState={{selected:current}} onPress={() => setSelected(type)}
+      style={({pressed}): ViewStyle => ({
+        ...(tileWidth ? {flexGrow:1, flexBasis:tileWidth, gap:2} : {flexDirection:"row", alignItems:"center", gap:8}),
+        minHeight:44, paddingHorizontal:12, paddingVertical:8, borderRadius:8,
+        backgroundColor:current ? colors.accentSoft : pressed ? colors.surface2 : "transparent",
+      })}>
+      <Text style={[body(colors), !tileWidth && {flex:1}, {fontWeight:current?"700":"500", color:current?colors.accentInk:colors.foreground}]}>{copy.components[type]}</Text>
+      <Text style={[caption(colors), value!=="inherit" && {fontWeight:"600",color:colors.foreground}]}>
+        {value==="inherit" ? copy.componentsDefault : copy.themes[value].label}
+      </Text>
+    </Pressable>;
+  });
 
-    </>} preview={
-      <SettingsSection title={copy.componentsPreviewSection}>
-        <View style={{ borderWidth: 1, borderColor: activeColors.border, borderRadius: cardRadius(activeColors), backgroundColor: activeColors.surface0, padding: 12, gap: 12 }}>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 6,
-            borderBottomWidth: 1, borderBottomColor: activeColors.border, paddingBottom: 9 }}>
-            <Text style={[heading(activeColors), { flexShrink: 1 }]}>{copy.families[previewFamily].label}</Text>
-            <View style={{ backgroundColor: activeColors.accentSoft, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 3 }}>
-              <Text style={[caption(activeColors), { color: activeColors.foreground, fontWeight: "600" }]}>{previewThemeLabel}</Text>
-            </View>
+  return <SettingsColumns compact={layout.compact} controls={(stacked, width) =>
+    <SettingsSection title={copy.componentsSection} trailing={hasOverrides ? (
+      <Pressable accessibilityRole="button" disabled={locked} onPress={() => void updateThemes(resetComponentThemes(themes))}
+        style={({pressed}) => ({opacity: locked || pressed ? 0.6 : 1, paddingVertical:4})}>
+        <Text style={[caption(colors), {color:colors.accentInk, fontWeight:"600"}]}>{copy.componentsReset}</Text>
+      </Pressable>
+    ) : undefined}>
+      <View style={{backgroundColor:colors.surface1,borderRadius:12,paddingHorizontal:12}}>
+        {stacked ? <>
+          <SettingsSelect label={copy.groupLabel} value={activeGroup}
+            options={groups.map(group => ({label:copy.groups[group],value:group}))}
+            onValueChange={value => { if (Object.hasOwn(componentGroups,value)) setSelected(componentGroups[value as ComponentGroup][0]); }}/>
+          <View style={{flexDirection:"row",flexWrap:"wrap",gap:4,paddingBottom:8}}>
+            {items(width < 460 && componentGroups[activeGroup].length === 4 ? "48%" : 104)}
           </View>
-          <PreviewViewport><SurfaceContent
-            surface={preview}
-            themeOverride={baseTheme}
-            accentOverride={selectedAccent}
-            componentThemesOverride={componentThemes}
-            compact
-            context={{
-              colors: theme.colors,
-              pending: false,
-              dirty: () => {},
-              anchor: () => {},
-              change: changePreview,
-              preview:true,
-              async submit() { return true; },
-            }}
-          /></PreviewViewport>
+        </> : groups.map((group,index) => {
+          const open = group === activeGroup;
+          const pinned = componentGroups[group].filter(type => componentThemeSetting(type,themes)!=="inherit").length;
+          return <View key={group} style={{borderTopWidth:index?1:0,borderColor:colors.border}}>
+            <Pressable accessibilityRole="button" accessibilityLabel={copy.groups[group]}
+              accessibilityState={{expanded:open}} aria-expanded={open}
+              onPress={() => { if(!open) setSelected(componentGroups[group][0]); }}
+              style={({pressed}) => ({minHeight:44,flexDirection:"row",alignItems:"center",gap:8,opacity:pressed?0.7:1})}>
+              <Text style={[body(colors),{flex:1,fontWeight:"600"}]}>{copy.groups[group]}</Text>
+              {pinned>0?<Text style={[caption(colors),numeric,{color:colors.accentInk}]}>{copy.customCount(pinned)}</Text>:null}
+              <Text style={{fontSize:18,color:colors.foregroundMuted,width:16,textAlign:"center",transform:[{rotate:open?"90deg":"0deg"}]}}>›</Text>
+            </Pressable>
+            {open?<View style={{paddingBottom:8,paddingLeft:4,gap:2}}>{items()}</View>:null}
+          </View>;
+        })}
+      </View>
+    </SettingsSection>
+  } preview={
+    <SettingsSection title={copy.componentsPreviewSection}>
+      <View style={{gap:16}}>
+        <View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"baseline",gap:8}}>
+          <Text style={{color:colors.foreground,fontSize:20,lineHeight:27,fontWeight:"700"}}>{copy.components[selected]}</Text>
+          {selected!==copy.components[selected]?<Text style={caption(colors)}>{selected}</Text>:null}
         </View>
-      </SettingsSection>
-    } />
-  );
+        <View accessibilityRole="radiogroup" accessibilityLabel={copy.components[selected]} style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
+          {componentThemeIds.map(value => {
+            const checked = value === pick;
+            const label = value === "inherit" ? copy.componentsDefault : copy.themes[value].label;
+            return <Pressable key={value} accessibilityRole="radio" accessibilityLabel={value==="inherit"?inherited:label}
+              aria-checked={checked} accessibilityState={{checked,disabled:locked}} disabled={locked}
+              onPress={() => { if (!checked) void updateThemes({...themes,byType:{...themes.byType,[selected]:value}}); }}
+              style={({pressed}) => ({
+                flexDirection:"row",alignItems:"center",gap:8,flexBasis:"30%",flexGrow:1,minWidth:94,minHeight:42,
+                paddingHorizontal:10,paddingVertical:8,borderWidth:1,borderRadius:8,
+                borderColor:checked?colors.accentInk:colors.border,
+                backgroundColor:checked?colors.accentSoft:pressed?colors.surface2:colors.surface1,
+                opacity:locked&&!checked?0.6:1,
+              })}>
+              <View style={{height:14,width:14,borderRadius:7,borderWidth:checked?4:1,borderColor:checked?colors.accentInk:colors.foregroundMuted}}/>
+              <Text style={[body(colors),{flexShrink:1,fontWeight:checked?"700":"500"}]}>{label}</Text>
+            </Pressable>;
+          })}
+        </View>
+        <SettingsErrors settings={settings} colors={colors}/>
+        <View style={{gap:8}}>
+          <View style={{flexDirection:"row",alignItems:"center",justifyContent:"space-between",flexWrap:"wrap",gap:4}}>
+            <Text style={caption(colors)}>{copy.previewSection}</Text>
+            <Text style={[caption(colors),{fontWeight:"600",color:colors.foreground}]}>{pick==="inherit"?inherited:copy.themes[pick].label}</Text>
+          </View>
+          <View style={{borderWidth:1,borderColor:colors.border,borderRadius:12,padding:12,backgroundColor:colors.surface0}}>
+            <PreviewViewport key={selected}>
+              <SurfaceContent surface={preview} themeOverride={baseTheme} accentOverride={accent} componentThemesOverride={themes}
+                compact context={{colors:theme.colors,pending:false,dirty:()=>{},anchor:()=>{},change,preview:true,async submit(){return true;}}}/>
+            </PreviewViewport>
+          </View>
+        </View>
+      </View>
+    </SettingsSection>
+  }/>;
 }
 
 export function GeneralSettings({ theme }: PluginSurfaceProps) {

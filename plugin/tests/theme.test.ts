@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import type { Colors } from "../client/design.ts";
+import { displayNumber, heading, sectionTitle, type Colors } from "../client/design.ts";
+import { buildPreview, editPreview, type PreviewState } from "../client/appearance-preview.ts";
+import { settingsCopy } from "../client/i18n.ts";
 import {
   appearance,
+  componentGroups,
+  componentThemeSetting,
   componentFamily,
   contrastForeground,
   defaultComponentThemes,
@@ -10,7 +14,9 @@ import {
   hexToRgb,
   parseColorInput,
   resolveComponentTheme,
+  resetComponentThemes,
   resolveUiLanguage,
+  styledComponents,
   rgbToHex,
   themeColors,
   themeIds,
@@ -31,6 +37,16 @@ function hostColors(surface0: string, accent: string, accentForeground: string):
     statusDanger: "#EF4444",
   } as Colors;
 }
+
+test("theme headings and numbers leave font choice to the host", () => {
+  const host = hostColors("#191B1A", "#36A070", "#101418");
+  for (const id of themeIds) {
+    const colors = themeColors(host, id);
+    for (const style of [heading(colors), sectionTitle(colors), displayNumber(colors)]) {
+      assert.equal(style.fontFamily, undefined, id);
+    }
+  }
+});
 
 test("appearance settings default cleanly and migrate legacy preset values", () => {
   assert.deepEqual(appearance.schema.parse({}), {
@@ -114,6 +130,116 @@ test("component family overrides resolve per family and fall back to base theme"
   assert.equal(resolveComponentTheme("Chart", "editorial"), "editorial");
 });
 
+test("component choices round-trip separately from their navigation groups", () => {
+  const stored = appearance.schema.parse({theme:"paseo",componentThemes:{byType:{
+    Card:"soft", Tabs:"fieldwork", Chart:"ledger", Table:"editorial", Timeline:"ledger",
+    ChoiceForm:"soft", Calendar:"ledger", Board:"paseo", Calculator:"editorial",
+  }}});
+  const settings = appearance.schema.parse(JSON.parse(JSON.stringify(stored)));
+  const resolve = (type:string) => resolveComponentTheme(type,settings.theme,settings.componentThemes);
+  assert.equal(resolve("Tabs"),"fieldwork");
+  assert.equal(resolve("Card"),"soft");
+  assert.equal(resolve("Table"),"editorial");
+  assert.equal(resolve("Timeline"),"ledger");
+  assert.equal(resolve("Chart"),"ledger");
+  assert.equal(resolve("Comparison"),"paseo");
+  assert.equal(resolve("ChoiceForm"),"soft");
+  assert.equal(resolve("Form"),"soft");
+  assert.equal(resolve("InputForm"),"paseo");
+  assert.equal(resolve("Calendar"),"ledger");
+  assert.equal(resolve("Schedule"),"paseo");
+  assert.equal(resolve("Calculator"),"editorial");
+  assert.equal(resolve("Todo"),"paseo");
+  assert.equal(resolveComponentTheme("Board","soft",settings.componentThemes),"paseo");
+  assert.equal(resolveComponentTheme("Kanban","soft",settings.componentThemes),"soft");
+  assert.equal(componentThemeSetting("Card",defaultComponentThemes),"inherit");
+  assert.equal(appearance.schema.safeParse({componentThemes:{byType:{Table:"unknown"}}}).success,false);
+});
+
+test("a single component can follow the base theme without dropping older group choices", () => {
+  const {componentThemes} = appearance.schema.parse({componentThemes:{
+    summary:"soft",data:"ledger",work:"editorial",byType:{Metric:"ledger",Diagram:"soft",Table:"inherit",Tabs:"paseo"},
+  }});
+  const resolve = (type:string) => resolveComponentTheme(type,"fieldwork",componentThemes);
+  assert.equal(resolve("Metric"),"ledger");
+  assert.equal(resolve("Card"),"soft");
+  assert.equal(resolve("Diagram"),"soft");
+  assert.equal(resolve("Table"),"fieldwork");
+  assert.equal(resolveComponentTheme("Table","soft",componentThemes),"soft");
+  assert.equal(resolve("Timeline"),"ledger");
+  assert.equal(resolve("Tabs"),"paseo");
+  assert.equal(resolve("InputForm"),"editorial");
+  assert.equal(resolve("Plot"),"fieldwork");
+  assert.equal(resolve("DataView"),"ledger");
+  assert.equal(resolve("Slider"),"editorial");
+});
+
+test("style navigation groups match the visible components, without layout primitives or aliases", () => {
+  assert.deepEqual(componentGroups.layout,["Card","Tabs"]);
+  assert.deepEqual(componentGroups.information,["Metric","Badge","Callout","Progress"]);
+  assert.deepEqual(componentGroups.visualization,["Chart","Comparison","Diagram"]);
+  assert.deepEqual(componentGroups.exploration,["Table","Timeline"]);
+  assert.deepEqual(componentGroups.tasks,["Todo","Plan","Board","Kanban"]);
+  assert.deepEqual(componentGroups.dates,["Calendar","Schedule"]);
+  assert.deepEqual(componentGroups.input,["ChoiceForm","InputForm","Calculator"]);
+  assert.equal(styledComponents.length,20);
+  assert.equal(new Set(styledComponents).size,styledComponents.length);
+});
+
+test("resetting the 20 visible styles preserves legacy choices for the separate controls and data views", () => {
+  const {componentThemes} = appearance.schema.parse({componentThemes:{
+    summary:"soft", charts:"editorial", data:"ledger", work:"paseo", forms:"soft",
+    byType:{Card:"ledger", Chart:"paseo", Table:"soft", Tabs:"editorial"},
+  }});
+  const reset = appearance.schema.parse({componentThemes:resetComponentThemes(componentThemes)}).componentThemes;
+  for (const type of styledComponents) assert.equal(resolveComponentTheme(type,"fieldwork",reset),"fieldwork",type);
+  assert.equal(resolveComponentTheme("Form","fieldwork",reset),"fieldwork");
+  assert.equal(resolveComponentTheme("Plot","fieldwork",reset),"editorial");
+  assert.equal(resolveComponentTheme("DataView","fieldwork",reset),"ledger");
+  for (const type of ["TextInput","TextArea","NumberInput","DatePicker","Checkbox","Select","MultiSelect",
+    "Slider","Button","QuickQuestions","GuidedChoice","WeightedChoice"]) {
+    assert.equal(resolveComponentTheme(type,"fieldwork",reset),"soft",type);
+  }
+});
+
+test("each component has a localized, self-contained preview with only that type at the top level", () => {
+  for (const copy of [settingsCopy.en,settingsCopy.ko]) {
+    const initial = {revision:1,changes:{}};
+    for (const type of styledComponents) {
+      assert.ok(copy.components[type]);
+      const surface = buildPreview(copy,"preview",initial,type);
+      const byId = new Map(surface.components.map(item=>[item.id,item]));
+      const roots = byId.get("root")!.children!;
+      assert.ok(roots.length>0,type);
+      for (const id of roots) assert.equal(byId.get(id)?.type,type);
+      for (const item of surface.components) {
+        for (const id of item.children??[]) assert.ok(byId.has(id),type+" lacks "+id);
+      }
+    }
+    const full = buildPreview(copy,"preview",initial);
+    assert.ok(full.components.some(item=>item.type==="Tabs"));
+    assert.ok(full.components.some(item=>item.type==="Table"));
+    assert.ok(full.components.some(item=>item.type==="Metric"));
+  }
+});
+
+test("local form changes carry over to Tabs and unrelated previews do not discard list edits", () => {
+  let state:PreviewState = {revision:1,changes:{}};
+  const sample = (type:typeof styledComponents[number]) => buildPreview(settingsCopy.ko,"preview",state,type);
+  const input = sample("InputForm");
+  const form = input.components.find(item=>item.type==="InputForm")!;
+  state = editPreview(state,input,{componentId:form.id,prop:"answers",value:{name:"검토팀"}});
+  const kanban = sample("Kanban");
+  const board = kanban.components.find(item=>item.type==="Kanban")!;
+  const added = {id:"new",text:"릴리스 점검",status:"진행 중"};
+  state = editPreview(state,kanban,{componentId:board.id,prop:"items",value:[added]});
+  state = editPreview(state,kanban,{componentId:board.id,prop:"items",itemId:"new",field:"status",value:"완료"});
+  assert.deepEqual(sample("Kanban").components.find(item=>item.id===board.id)?.props.items,[{...added,status:"완료"}]);
+  assert.deepEqual(sample("Tabs").components.find(item=>item.id===form.id)?.props.answers,{name:"검토팀"});
+  assert.deepEqual(form.props.answers,{});
+  assert.equal(editPreview(state,input,{componentId:form.id,prop:"title",value:"changed"}),state);
+});
+
 test("custom hex accent applies independently of layout theme with accessible foreground contrast", () => {
   const host = hostColors("#14171A", "#22C55E", "#052E16");
   const lightAccent = themeColors(host, "ledger", "#FACC15");
@@ -189,5 +315,25 @@ test("derived palette follows the selected key and background without changing t
     const resolved = themeColors(host, style, "#F28BA8");
     assert.deepEqual(resolved.series, custom.series);
     assert.equal(resolved.accentSoft, custom.accentSoft);
+  }
+});
+
+test("metric labels stay legible on highlighted and pastel panels", () => {
+  for (const [surface,foreground] of [["#FFFFFF","#18181B"],["#191B1B","#F4F4F5"]]) {
+    for (const accent of ["#299967","#FFFF00","#FFFFFF","#000000","#808080","#7C3AED"]) {
+      const host = {...hostColors(surface,accent,"#FFFFFF"),foreground};
+      const field = themeColors(host,"fieldwork");
+      const soft = themeColors(host,"soft");
+      assert.ok(wcagContrast(field.highlight!,contrastForeground(field.highlight!)) >= 4.5);
+      assert.notEqual(soft.primarySoft,soft.secondarySoft);
+      for (const theme of themeIds) {
+        const colors = themeColors(host,theme);
+        assert.ok(wcagContrast(colors.accentInk!,colors.accentSoft) >= 4.5);
+      }
+      for (const panel of [soft.primarySoft!,soft.secondarySoft!]) {
+        assert.ok(wcagContrast(panel,soft.foregroundMuted) >= 4.5);
+        assert.ok(wcagContrast(panel,soft.foreground) >= 4.5);
+      }
+    }
   }
 });

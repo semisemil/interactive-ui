@@ -4,7 +4,7 @@ import type { SurfaceView, Json } from "../shared/surface";
 import { answerErrors, formFields, type Answers } from "../shared/forms";
 import { Action, type Context } from "./surface-content";
 import { caption, heading, row, stack, type Colors } from "./design";
-import { formStyle } from "./form-styles";
+import { formStyle, tabStyle } from "./form-styles";
 
 type Component = SurfaceView["components"][number];
 const object = (value: Json | undefined): Answers => value && typeof value === "object" && !Array.isArray(value) ? value : {};
@@ -59,9 +59,10 @@ export function InputForm({ component, context }: { component: Component; contex
   }
   useEffect(() => {
     if (!dirty || conflict || context.pending || sending || failed.current === JSON.stringify(answers)) return;
+    if (context.preview) { void save(); return; }
     const timer = setTimeout(() => { void save(); }, 600);
     return () => clearTimeout(timer);
-  }, [answers, dirty, conflict, context.pending, sending]);
+  }, [answers, dirty, conflict, context.pending, context.preview, sending]);
   function change(id: string, value: Json) { setSent(false); setAnswers(previous => ({ ...previous, [id]: value })); }
   const editingDisabled = sending || !component.editable?.includes("answers");
   const disabled = context.pending || editingDisabled;
@@ -110,16 +111,19 @@ export function Tabs({ component, colors, children }: { component: Component; co
   const labels = (component.props.labels as string[]);
   const [selected, setSelected] = useState(labels[0]);
   const active = labels.includes(selected) ? selected : labels[0];
-  const styles=formStyle(colors);
+  const styles = tabStyle(colors);
   return <View style={stack}>
     <Text style={heading(colors)}>{String(component.props.title)}</Text>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-      <View accessibilityRole="tablist" style={[row,styles.tabs]}>{labels.map(label => <Pressable key={label} accessibilityRole="tab" accessibilityLabel={label}
-        accessibilityState={{selected:active===label}} onPress={() => setSelected(label)}
-        style={styles.tab(active===label)}>
-        <Text style={{color:active===label?colors.accent:colors.foregroundMuted,fontWeight:"600"}}>{label}</Text>
-      </Pressable>)}</View>
-    </ScrollView>
+      <View accessibilityRole="tablist" style={[styles.list,{flexWrap:"wrap",alignItems:"stretch"}]}>
+        {labels.map(label => {
+          const current = active === label;
+          return <Pressable key={label} accessibilityRole="tab" accessibilityLabel={label}
+            aria-selected={current} accessibilityState={{selected:current}} onPress={() => setSelected(label)}
+            style={({pressed}) => [styles.item,{flexGrow:1,minWidth:60,maxWidth:"100%",paddingHorizontal:10,paddingVertical:6},current && styles.selected, pressed && {opacity:0.75}]}>
+            <Text style={{fontSize:14, fontWeight:"600",textAlign:"center", color:current ? styles.selectedText : colors.foregroundMuted}}>{label}</Text>
+          </Pressable>;
+        })}
+      </View>
     {labels.map((label,index) => <View key={component.children?.[index] ?? label} style={{display:active===label?"flex":"none"}} accessibilityElementsHidden={active!==label} importantForAccessibility={active===label?"auto":"no-hide-descendants"}>{children[index]}</View>)}
   </View>;
 }

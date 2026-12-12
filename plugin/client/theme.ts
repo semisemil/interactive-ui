@@ -5,12 +5,27 @@ import type { AccentPalette, Colors } from "./design";
 export const themeIds = ["fieldwork", "ledger", "paseo", "editorial", "soft"] as const;
 export type ThemeId = typeof themeIds[number];
 
-export const componentFamilies = ["summary", "charts", "data", "work", "forms"] as const;
-export type ComponentFamily = typeof componentFamilies[number];
+// Navigation only. Moving a component between groups must never change its saved theme.
+export const componentGroups = {
+  layout: ["Card", "Tabs"],
+  information: ["Metric", "Badge", "Callout", "Progress"],
+  visualization: ["Chart", "Comparison", "Diagram"],
+  exploration: ["Table", "Timeline"],
+  tasks: ["Todo", "Plan", "Board", "Kanban"],
+  dates: ["Calendar", "Schedule"],
+  input: ["ChoiceForm", "InputForm", "Calculator"],
+} as const;
+export type ComponentGroup = keyof typeof componentGroups;
+export type StyledComponent = typeof componentGroups[ComponentGroup][number];
+export const styledComponents = Object.values(componentGroups).flat();
+export const componentThemeIds = ["inherit", ...themeIds] as const;
+export type ComponentThemeSetting = typeof componentThemeIds[number];
 
-export const familyThemeIds = ["inherit", ...themeIds] as const;
-export type FamilyThemeSetting = typeof familyThemeIds[number];
-export type ComponentThemes = Record<ComponentFamily, FamilyThemeSetting>;
+// Existing device settings are the fallback until a type is explicitly changed.
+type LegacyFamily = "summary" | "charts" | "data" | "work" | "forms";
+export type ComponentThemes = Record<LegacyFamily, ComponentThemeSetting> & {
+  byType?: Partial<Record<StyledComponent, ComponentThemeSetting>>;
+};
 
 export const defaultComponentThemes: ComponentThemes = {
   summary: "inherit",
@@ -20,12 +35,14 @@ export const defaultComponentThemes: ComponentThemes = {
   forms: "inherit",
 };
 
-export function componentFamily(type: string): ComponentFamily {
+export function componentFamily(type: string): LegacyFamily {
   switch (type) {
     case "Chart":
+    case "Plot":
     case "Comparison":
       return "charts";
     case "Table":
+    case "DataView":
     case "Timeline":
     case "Board":
     case "Calendar":
@@ -40,6 +57,9 @@ export function componentFamily(type: string): ComponentFamily {
     case "ChoiceForm":
     case "Form":
     case "InputForm":
+    case "TextInput": case "TextArea": case "NumberInput": case "DatePicker":
+    case "Checkbox": case "Select": case "MultiSelect": case "Slider": case "Button":
+    case "QuickQuestions": case "GuidedChoice": case "WeightedChoice":
     case "Tabs":
       return "forms";
     default:
@@ -47,13 +67,23 @@ export function componentFamily(type: string): ComponentFamily {
   }
 }
 
-export function resolveComponentTheme(
-  type: string,
-  baseTheme: ThemeId,
-  overrides?: Partial<ComponentThemes>,
-): ThemeId {
-  const pick = overrides?.[componentFamily(type)];
-  return pick && pick !== "inherit" ? pick : baseTheme;
+export function componentThemeSetting(type: string, overrides?: Partial<ComponentThemes>): ComponentThemeSetting {
+  const key = type === "Form" ? "ChoiceForm" : type;
+  return overrides?.byType?.[key as StyledComponent] ?? overrides?.[componentFamily(key)] ?? "inherit";
+}
+
+export function resolveComponentTheme(type: string, baseTheme: ThemeId, overrides?: Partial<ComponentThemes>): ThemeId {
+  const pick = componentThemeSetting(type, overrides);
+  return pick === "inherit" ? baseTheme : pick;
+}
+
+export function resetComponentThemes(themes: ComponentThemes): ComponentThemes {
+  // Legacy choices still apply to controls outside the style picker.
+  const byType: NonNullable<ComponentThemes["byType"]> = {};
+  for (const type of styledComponents) {
+    if (themes[componentFamily(type)] !== "inherit") byType[type] = "inherit";
+  }
+  return {...themes, byType};
 }
 
 export const paneLocationIds = ["explorer", "workspace"] as const;
@@ -142,7 +172,8 @@ const accentSchema = z.preprocess(
   ]),
 ).default("paseo");
 
-const familyThemeSchema = z.enum(familyThemeIds).default("inherit");
+const themeSetting = z.enum(componentThemeIds);
+const familyThemeSchema = themeSetting.default("inherit");
 const componentThemesSchema = z.preprocess(value => {
   if(value && typeof value==="object" && !Array.isArray(value) && !("forms" in value)) {
     return {...value,forms:"work" in value?value.work:"inherit"};
@@ -154,6 +185,7 @@ const componentThemesSchema = z.preprocess(value => {
   data: familyThemeSchema,
   work: familyThemeSchema,
   forms: familyThemeSchema,
+  byType: z.partialRecord(z.enum(styledComponents), themeSetting).optional(),
 })).default(defaultComponentThemes);
 
 export const appearance = defineSettings({
@@ -275,11 +307,31 @@ export function themeColors(base: Colors, theme: ThemeId, accent: AccentSetting 
   // Preserve the original host/user key color and its foreground. Only derived marks are contrast-adjusted.
   const normalized = accent === "paseo" ? null : parseColorInput(accent);
   const key = normalized ?? base.accent;
+  const palette = deriveAccentPalette(key, base.surface0, base.surface1);
+  const background = hexToRgb(base.surface1);
+  const text = hexToRgb(base.foreground);
+  const ink = hexToRgb(palette.series[0])!;
+  const highlight = text ? mix(ink,text,0.32) : palette.series[0];
+  const wash = (offset:number) => {
+    if (!background) return base.surface2;
+    const hsl = rgbToHsl(ink);
+    return mix(background, hslToRgb({h:hsl.h+offset,s:Math.max(0.48,hsl.s),l:0.65}),luminance(background)<0.18?0.24:0.18);
+  };
+  const primarySoft = theme==="soft" ? wash(-50) : undefined;
+  const secondarySoft = theme==="soft" ? wash(105) : undefined;
+  const surfaces = [base.surface0,base.surface1,primarySoft,secondarySoft,palette.accentSoft]
+    .map(color=>color ? hexToRgb(color) : null).filter((color): color is Rgb => color !== null);
+  const muted = background && text ? mix(background,text,0.72) : base.foregroundMuted;
+  const mutedRgb = hexToRgb(muted);
   return {
     ...base,
     styleId: theme,
     accent: key,
     accentForeground: normalized ? contrastForeground(normalized) : base.accentForeground,
-    ...deriveAccentPalette(key, base.surface0, base.surface1),
+    ...palette,
+    highlight, primarySoft, secondarySoft,
+    accentInk: surfaces.length ? rgbToHex(readableColor(rgbToHsl(ink),surfaces)) : palette.series[0],
+    foregroundMuted: theme==="paseo" || !mutedRgb || !surfaces.length ? base.foregroundMuted
+      : rgbToHex(readableColor(rgbToHsl(mutedRgb),surfaces)),
   };
 }

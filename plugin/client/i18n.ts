@@ -1,5 +1,5 @@
 import { defineTranslations } from "@getpaseo/plugin/client";
-import type { ComponentFamily, LanguageId, PaneLocation, ThemeId, UiLanguage } from "./theme";
+import type { ComponentGroup, LanguageId, PaneLocation, StyledComponent, ThemeId, UiLanguage } from "./theme";
 
 export const pluginMessages = defineTranslations({
   resources: {
@@ -42,6 +42,8 @@ export type SettingsCopy = {
   channelAriaLabel: (channel: string) => string;
   previewSection: string;
   componentsSection: string;
+  groupLabel: string;
+  customCount: (count:number) => string;
   componentsReset: string;
   componentsDefault: string;
   componentsInherit: (themeLabel: string) => string;
@@ -58,16 +60,20 @@ export type SettingsCopy = {
   languageLabel: string;
   languageHint: string;
   themes: Record<ThemeId, { label: string; summary: string }>;
-  families: Record<ComponentFamily, { label: string; hint: string }>;
+  groups: Record<ComponentGroup, string>;
+  components: Record<StyledComponent, string>;
   paneLocations: Record<PaneLocation, string>;
   languages: Record<LanguageId, string>;
   preview: {
+    sections: { charts: string; data: string; work: string; forms: string };
+    stages: [string, string];
     title: string;
     goalLabel: string;
     goalNote: string;
     budgetLabel: string;
     budgetValue: string;
     budgetNote: string;
+    budgetDetail: string;
     weeklyChart: string;
     chartDays: [string, string, string];
     chartUnit: string;
@@ -114,11 +120,13 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     colorInvalidHint: "Enter a hex (#RRGGBB) or rgb(r, g, b) color",
     channelAriaLabel: channel => `${channel} color channel`,
     previewSection: "Preview",
-    componentsSection: "Style by section",
+    componentsSection: "Components",
+    groupLabel: "Group",
+    customCount: count => `${count} custom`,
     componentsReset: "Reset all",
     componentsDefault: "Default",
     componentsInherit: themeLabel => `Default (${themeLabel})`,
-    componentsPreviewSection: "Style preview",
+    componentsPreviewSection: "Component style",
     panelSection: "Work panel",
     formSection: "Form responses",
     formDestinationLabel: "Deliver answers to",
@@ -131,18 +139,21 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     languageLabel: "Settings language",
     languageHint: "Choose the language for Interactive UI settings.",
     themes: {
-      fieldwork: { label: "Fieldwork", summary: "Balanced cards and wide bars" },
-      ledger: { label: "Ledger", summary: "Sharp corners and ruled lines" },
+      fieldwork: { label: "Fieldwork", summary: "Highlighted metrics and column charts" },
+      ledger: { label: "Ledger", summary: "Aligned figures and ruled rows" },
       paseo: { label: "Paseo", summary: "Quiet style matching Paseo" },
       editorial: { label: "Editorial", summary: "Open document rules and headlines" },
-      soft: { label: "Soft", summary: "Rounded cards and capsule bars" },
+      soft: { label: "Soft", summary: "Pastel panels and rounded bars" },
     },
-    families: {
-      summary: { label: "Summary & callouts", hint: "Key numbers, progress bars, badges and notices" },
-      charts: { label: "Charts & comparisons", hint: "Bar charts and side-by-side comparisons" },
-      data: { label: "Tables & schedules", hint: "Tables, timelines, calendars and boards" },
-      work: { label: "Tasks & plans", hint: "Checklists, plans, kanban, schedules and calculators" },
-      forms: { label: "Input forms & tabs", hint: "Input fields, choices, checkboxes, submit buttons and tabs" },
+    groups: {
+      layout: "Layout & navigation", information: "Information", visualization: "Visualization",
+      exploration: "Data exploration", tasks: "Task management", dates: "Dates & scheduling", input: "User input",
+    },
+    components: {
+      Card: "Card", Tabs: "Tabs", Metric: "Metric", Badge: "Badge", Callout: "Callout", Progress: "Progress",
+      Chart: "Bar chart", Comparison: "Comparison", Diagram: "Diagram", Table: "Table", Timeline: "Timeline",
+      Todo: "Checklist", Plan: "Plan", Board: "Board", Kanban: "Kanban", Calendar: "Calendar", Schedule: "Schedule",
+      ChoiceForm: "Choice form", InputForm: "Input form", Calculator: "Calculator",
     },
     paneLocations: {
       explorer: "Right sidebar",
@@ -154,13 +165,15 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       ko: "한국어",
     },
     preview: {
-      title: "Preview",
+      sections: { charts: "Charts & comparisons", data: "Tables & timelines", work: "Tasks & plans", forms: "Forms & tabs" },
+      stages: ["In progress", "Done"],
+      title: "Launch overview",
       form:{title:"Release feedback",name:"Your name",note:"Notes for the agent",singleChoice:"Rollout strategy",singleOptions:["Gradual rollout","Full rollout"],choice:"Include features",options:["Dark mode","CSV export"],approved:"Ready for review",submit:"Try submission",tabsTitle:"Interactive form",inputTab:"Input form",choiceTab:"Quick choice"},
-      goalLabel: "Goal progress",
-      goalNote: "18 / 25 done",
+      goalLabel: "Signups",
+      goalNote: "+16% this week",
       budgetLabel: "Budget left",
       budgetValue: "$4,200",
-      budgetNote: "On track",
+      budgetNote: "On track", budgetDetail: "42% remaining",
       weeklyChart: "Weekly activity",
       chartDays: ["Mon", "Wed", "Fri"],
       chartUnit: "items",
@@ -170,8 +183,8 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       milestones: "Upcoming milestones",
       milestone1: "Kickoff notes",
       milestone2: "Team launch",
-      readyTitle: "All set",
-      readyBody: "Everything is on track for next week.",
+      readyTitle: "Up next",
+      readyBody: "Send invitations to early signups on December 18.",
       tableTitle: "Quarterly summary",
       tableCols: ["Team", "Status", "Tasks"],
       tableRows: [
@@ -207,11 +220,13 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     colorInvalidHint: "#RRGGBB 또는 rgb(r, g, b) 형식으로 입력하세요",
     channelAriaLabel: channel => `${channel} 색상 값`,
     previewSection: "미리보기",
-    componentsSection: "종류별 스타일",
+    componentsSection: "컴포넌트",
+    groupLabel: "분류",
+    customCount: count => `개별 설정 ${count}개`,
     componentsReset: "모두 초기화",
     componentsDefault: "기본값",
     componentsInherit: themeLabel => `기본값 (${themeLabel})`,
-    componentsPreviewSection: "스타일 미리보기",
+    componentsPreviewSection: "컴포넌트 스타일",
     panelSection: "작업 화면",
     formSection: "입력폼 응답",
     formDestinationLabel: "응답 전달 위치",
@@ -224,18 +239,21 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     languageLabel: "설정 언어",
     languageHint: "Interactive UI 설정 화면에 표시할 언어를 고릅니다.",
     themes: {
-      fieldwork: { label: "Fieldwork", summary: "균형 잡힌 카드와 굵은 막대" },
-      ledger: { label: "Ledger", summary: "각진 모서리와 눈금 구분선" },
+      fieldwork: { label: "Fieldwork", summary: "강조한 지표와 세로 막대 차트" },
+      ledger: { label: "Ledger", summary: "숫자를 오른쪽에 맞춘 장부형" },
       paseo: { label: "Paseo", summary: "Paseo와 어우러지는 차분한 스타일" },
       editorial: { label: "Editorial", summary: "박스 없이 선과 여백으로 정돈한 문서형" },
-      soft: { label: "Soft", summary: "둥근 카드와 캡슐형 막대" },
+      soft: { label: "Soft", summary: "파스텔 색면과 둥근 막대" },
     },
-    families: {
-      summary: { label: "요약 및 알림", hint: "핵심 숫자, 진행률, 배지, 안내 박스" },
-      charts: { label: "차트 및 비교", hint: "막대 차트와 항목 비교 그래프" },
-      data: { label: "표 및 일정", hint: "표, 타임라인, 달력, 보드" },
-      work: { label: "할 일 및 계획", hint: "체크리스트, 계획표, 칸반, 일정과 계산기" },
-      forms: { label: "입력폼 및 탭", hint: "입력칸, 선택지, 체크박스, 제출 버튼과 탭" },
+    groups: {
+      layout: "레이아웃 및 탐색", information: "정보 표시", visualization: "데이터 시각화",
+      exploration: "데이터 탐색", tasks: "작업 관리", dates: "날짜 및 일정", input: "사용자 입력",
+    },
+    components: {
+      Card: "카드", Tabs: "탭", Metric: "핵심 수치", Badge: "배지", Callout: "안내 상자", Progress: "진행률",
+      Chart: "막대 차트", Comparison: "비교", Diagram: "다이어그램", Table: "표", Timeline: "타임라인",
+      Todo: "체크리스트", Plan: "계획표", Board: "보드", Kanban: "칸반", Calendar: "달력", Schedule: "일정",
+      ChoiceForm: "선택 폼", InputForm: "입력 폼", Calculator: "계산기",
     },
     paneLocations: {
       explorer: "오른쪽 사이드바",
@@ -247,13 +265,15 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       ko: "한국어",
     },
     preview: {
-      title: "미리보기",
+      sections: { charts: "차트 및 비교", data: "표 및 타임라인", work: "할 일 및 계획", forms: "입력폼 및 탭" },
+      stages: ["진행 중", "완료"],
+      title: "출시 현황",
       form:{title:"출시 의견",name:"이름",note:"에이전트에게 전달할 메모",singleChoice:"배포 방식",singleOptions:["점진적 배포","전체 배포"],choice:"포함할 기능",options:["다크 모드","CSV 내보내기"],approved:"검토 준비 완료",submit:"제출 체험",tabsTitle:"인터랙티브 입력폼",inputTab:"입력폼",choiceTab:"간단한 선택"},
-      goalLabel: "목표 달성률",
-      goalNote: "18 / 25 완료",
+      goalLabel: "사전 신청",
+      goalNote: "지난주 대비 +16%",
       budgetLabel: "남은 예산",
       budgetValue: "₩420만",
-      budgetNote: "계획대로 진행",
+      budgetNote: "계획대로 진행", budgetDetail: "전체 예산의 42%",
       weeklyChart: "주간 진행량",
       chartDays: ["월", "수", "금"],
       chartUnit: "건",
@@ -263,8 +283,8 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       milestones: "주요 일정",
       milestone1: "초안 정리",
       milestone2: "정식 오픈",
-      readyTitle: "준비 완료",
-      readyBody: "다음 주 일정에 맞춰 준비가 끝났습니다.",
+      readyTitle: "다음 일정",
+      readyBody: "12월 18일에 사전 신청자에게 초대장을 보냅니다.",
       tableTitle: "분기 요약",
       tableCols: ["팀", "상태", "완료"],
       tableRows: [

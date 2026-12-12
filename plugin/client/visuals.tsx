@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import type { SurfaceView, Json } from "../shared/surface";
 import { body,border,caption,cardRadius,displayNumber,displayValue,divider,heading,inset,numeric,row,space,stack,toneColor,seriesColor,type Colors } from "./design";
+import { contrastForeground } from "./theme";
 import { record } from "./surface-controller";
 import { CalendarGrid } from "./calendar-grid";
 import { ProgressTrack,StatusPill } from "./presentation";
@@ -18,14 +19,33 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
   const [available,setAvailable]=useState(0);
   const title=<Text style={heading(colors)}>{display(p.title)}</Text>;
   switch(component.type) {
-    case "Metric":
-      return <View style={{gap:3}}>
-        <Text style={[displayNumber(colors),p.tone&&p.tone!=="neutral"?{color:toneColor(colors,p.tone)}:undefined]}>{display(p.value)}</Text>
-        <Text style={caption(colors)}>{display(p.title)}</Text>
-        {p.note?<Text style={body(colors)}>{display(p.note)}</Text>:null}
+    case "Metric": {
+      const ledger=colors.styleId==="ledger", soft=colors.styleId==="soft", editorial=colors.styleId==="editorial";
+      const field=colors.styleId==="fieldwork";
+      const tone=p.tone && p.tone!=="neutral" ? toneColor(colors,p.tone) : undefined;
+      const highlighted=field && p.tone==="info";
+      const panel=highlighted?colors.highlight??colors.accent:colors.surface0;
+      const ink=highlighted?contrastForeground(panel):colors.foreground;
+      const label=<Text style={[caption(colors),{fontWeight:"600"},field||soft||ledger?{color:ink}:undefined]}>{display(p.title)}</Text>;
+      const value=<Text style={[displayNumber(colors),highlighted||soft&&p.tone==="info"?{color:ink}:tone?{color:tone}:undefined]}>{display(p.value)}</Text>;
+      const note=p.note?<Text style={[caption(colors),highlighted?{color:ink}:undefined]}>{display(p.note)}</Text>:null;
+      if(ledger)return <View style={[row,{paddingVertical:9,justifyContent:"space-between",flexWrap:"nowrap"}]}>
+        <View style={[row,{flex:1,columnGap:10,rowGap:2}]}>
+          <View style={{flexGrow:1,flexBasis:104}}>{label}</View>
+          {note?<View style={{flexGrow:1,flexBasis:126}}>{note}</View>:null}
+        </View>
+        <View style={{minWidth:72,alignItems:"flex-end",maxWidth:"55%"}}>{value}</View>
       </View>;
+      if(editorial)return <View style={{gap:4,borderTopWidth:1,borderTopColor:colors.border,paddingTop:8}}>
+        {value}<Text style={[body(colors),{fontWeight:"700"}]}>{display(p.title)}</Text>{note}
+      </View>;
+      return <View style={[{gap:4},field?{padding:14,borderRadius:10,backgroundColor:panel,borderWidth:1,borderColor:highlighted?panel:colors.border}:
+        soft?{padding:16,borderRadius:20,backgroundColor:tone?colors.primarySoft:colors.secondarySoft,alignItems:"center"}:undefined]}>
+        {label}{value}{note}
+      </View>;
+    }
     case "Badge":
-      return <StatusPill colors={colors} tone={p.tone} label={display(p.text)}/>;
+      return <View style={row}><StatusPill colors={colors} tone={p.tone} label={display(p.text)}/></View>;
     case "Callout": {
       const color=toneColor(colors,p.tone);
       const accentNotice=p.tone!=="bad"&&p.tone!=="warn";
@@ -34,12 +54,14 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
       const soft=colors.styleId==="soft";
       const glyph=p.tone==="good"?"✓":p.tone==="warn"?"!":p.tone==="bad"?"×":p.tone==="info"?"i":"—";
       const square=p.tone==="warn"||p.tone==="bad";
-      const frameStyle = ledger
+      const frameStyle = colors.styleId==="paseo"
+        ? {flexDirection:"row" as const,gap:10,paddingVertical:4}
+        : ledger
         ? {borderTopWidth:1,borderBottomWidth:1,borderColor:accentNotice?colors.accentBorder??colors.border:colors.border,paddingVertical:10,paddingHorizontal:2,flexDirection:"row" as const,alignItems:"flex-start" as const,gap:10}
         : editorial
           ? {borderLeftWidth:3,borderLeftColor:color,paddingLeft:12,paddingVertical:6,backgroundColor:"transparent",flexDirection:"row" as const,alignItems:"flex-start" as const,gap:10}
           : soft
-            ? {borderRadius:14,backgroundColor:accentNotice?colors.accentSoft??colors.surface2:colors.surface2,paddingHorizontal:14,paddingVertical:12,flexDirection:"row" as const,alignItems:"flex-start" as const,gap:10}
+            ? {borderRadius:14,backgroundColor:colors.surface0,paddingHorizontal:14,paddingVertical:12,flexDirection:"row" as const,alignItems:"flex-start" as const,gap:10}
             : {borderWidth:1,borderColor:accentNotice?colors.accentBorder??colors.border:colors.border,borderRadius:cardRadius(colors),backgroundColor:accentNotice?colors.accentSoft??colors.surface1:colors.surface1,paddingHorizontal:14,paddingVertical:11,flexDirection:"row" as const,alignItems:"flex-start" as const,gap:10};
       return <View style={frameStyle}>
         {!editorial ? (
@@ -54,14 +76,27 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
       </View>;
     }
     case "Progress": {
-      const pct=Math.min(100,Math.max(0,number(p.value)/number(p.max)*100));
-      return <View style={stack}>
-        {title}
-        <View style={[row,{justifyContent:"space-between",alignItems:"baseline"}]}>
-          <Text style={displayNumber(colors)}>{Math.round(pct)}%</Text>
-          <Text style={[caption(colors),numeric]}>{display(p.value)} / {display(p.max)}</Text>
+      const max=number(p.max), value=number(p.value);
+      const pct=max>0?Math.min(100,Math.max(0,value/max*100)):0;
+      const editorial=colors.styleId==="editorial", field=colors.styleId==="fieldwork";
+      const count=<Text style={[caption(colors),numeric]}>{display(p.value)} / {display(p.max)}</Text>;
+      const percent=<Text style={[editorial||field?displayNumber(colors):heading(colors),numeric]}>{Math.round(pct)}%</Text>;
+      const track=<ProgressTrack colors={colors} value={value} max={max} tone={pct===100?"good":"info"}/>;
+      if(field)return <View style={[row,{gap:16}]}>
+        {percent}
+        <View style={{flex:1,minWidth:120,gap:7}}>
+          <View style={[row,{justifyContent:"space-between"}]}>{title}{count}</View>{track}
         </View>
-        <ProgressTrack colors={colors} value={number(p.value)} max={number(p.max)} tone={pct===100?"good":"info"}/>
+      </View>;
+      if(editorial)return <View style={{gap:6}}>
+        <View style={[row,{justifyContent:"space-between",alignItems:"baseline"}]}>
+          {title}<View style={[row,{alignItems:"baseline"}]}>{count}{percent}</View>
+        </View>{track}
+      </View>;
+      return <View style={{gap:8}}>
+        <View style={[row,{justifyContent:"space-between"}]}>
+          {title}<View style={[row,{gap:12}]}>{count}{percent}</View>
+        </View>{track}
       </View>;
     }
     case "Table": {
@@ -83,9 +118,9 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
       return <View style={stack} onLayout={event=>setAvailable(event.nativeEvent.layout.width)}>
         {title}
         {reflow?<View style={{gap:soft?6:0}}>{rows.map((cells,index)=><View key={index}
-          style={soft?{backgroundColor:colors.surface1,borderRadius:10,padding:10,gap:5}:{...divider(colors),paddingVertical:10,gap:5}}>
+          style={soft?{backgroundColor:colors.surface0,borderRadius:10,padding:10,gap:5}:{...divider(colors),paddingVertical:10,gap:5}}>
           <Text style={[heading(colors),fieldwork?{backgroundColor:colors.surface2,borderRadius:6,padding:6}:undefined]}>{display(cells[0])}</Text>
-          {columns.slice(1).map((label,i)=><View key={i} style={{flexDirection:"row",gap:12,alignItems:"baseline",justifyContent:"space-between"}}><Text style={[caption(colors),{flexShrink:1}]}>{display(label)}</Text><Text style={[body(colors),numeric,{textAlign:"right",flexShrink:0}]}>{display(cells[i+1])}</Text></View>)}
+          {columns.slice(1).map((label,i)=><View key={i} style={{flexDirection:"row",gap:12,alignItems:"baseline",justifyContent:"space-between"}}><Text style={[caption(colors),{flexShrink:1}]}>{display(label)}</Text><Text style={[body(colors),numeric,{textAlign:"right",flexShrink:1,minWidth:0}]}>{display(cells[i+1])}</Text></View>)}
         </View>)}</View>:<ScrollView horizontal showsHorizontalScrollIndicator={widths.reduce((total,width)=>total+width,ledger?2:0)>available+1}>
           <View style={ledger?{borderWidth:1,borderColor:colors.border,borderRadius:2,overflow:"hidden"}:{gap:soft?6:0}}>
             <View style={headerStyle}>
@@ -123,7 +158,7 @@ export function Visual({component,colors}:{component:Component;colors:Colors}) {
               <View style={{width:style.marker,height:style.marker,borderRadius:style.marker/2,borderWidth:fieldwork?3:0,borderColor:accent,backgroundColor:fieldwork?colors.surface0:accent,marginTop:soft?13:4}}/>
               {index<items.length-1?<View style={{width:style.line,flex:1,marginBottom:soft?-13:-4,backgroundColor:colors.accentBorder??colors.border}}/>:null}
             </View>
-            <View style={soft?{flex:1,minWidth:0,backgroundColor:colors.surface1,borderRadius:12,padding:10,marginBottom:4}:{flex:1,minWidth:0,paddingBottom:8}}>{content}</View>
+            <View style={soft?{flex:1,minWidth:0,backgroundColor:colors.surface0,borderRadius:12,padding:12,marginBottom:4}:{flex:1,minWidth:0,paddingBottom:8}}>{content}</View>
           </View>;
         })}</View>
         {!items.length?<Text style={caption(colors)}>No activity yet.</Text>:null}

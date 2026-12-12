@@ -12,7 +12,7 @@ A Paseo plugin for interactive generated user interfaces in chat and dedicated w
 - Multi-field input forms with draft saving and direct-send or message-input delivery
 - Tabs inside inline UI and work panes, preserving inputs while switching tabs
 - Metrics, progress, tables, charts, timelines, calendars, callouts and diagrams
-- Three built-in visual themes (**Fieldwork**, **Ledger**, **Paseo**) with live preview in Settings, supporting both light and dark modes
+- Five light and dark themes with a live preview and per-component overrides in Settings
 - Narrow-pane responsive layouts, including automatic table reflow in Fieldwork
 - Built-in Component gallery with interactive previews and narrow-pane toggling
 
@@ -30,9 +30,13 @@ Editable checklists and milestones stay open beside the conversation and update 
 
 ![Persistent work pane beside chat](docs/images/benchmark-work-pane.png)
 
-### Appearance themes (`Fieldwork`, `Ledger`, `Paseo`)
+### Appearance themes
 
-Choose a visual presentation per device in Paseo Settings with clickable theme thumbnails and a live interactive preview:
+Choose Fieldwork, Ledger, Paseo, Editorial or Soft in **Theme**.
+In **Components**, use the seven groups to find one of 20 component types and set its theme.
+For example, choose Ledger for tables and Editorial for timelines.
+Select **Default** to make just that type follow the device theme again.
+**Reset all** applies only to the 20 types in this list.
 
 ![Interactive UI appearance settings](docs/images/appearance-settings.png)
 

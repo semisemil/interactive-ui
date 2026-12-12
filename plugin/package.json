@@ -30,7 +30,7 @@
                             "@types/node":  "^22.0.0"
                         },
     "dependencies":  {
-                         "@openuidev/lang-core":  "1.3.0",
+                         "@openuidev/lang-core":  "https://codeload.github.com/semisemil/openui/tar.gz/6e7c1c3a8b2daa2d33419e466137cefadf05ab7b",
                          "pele":  "1.13.0"
                      },
     "type":  "module"

@@ -5,6 +5,7 @@ Run from the repository root with Node 22.17, the plugin dependencies and Python
 ```sh
 node --experimental-transform-types benchmark/compact-ui.mjs benchmark/results/compact-ui/before.jsonl benchmark/results/compact-ui/after.jsonl
 node --experimental-transform-types benchmark/compact-ui.mjs benchmark/results/compact-ui/instructions/before.jsonl benchmark/results/compact-ui/instructions/after.jsonl
+node --experimental-transform-types benchmark/compact-ui.mjs benchmark/results/compact-ui/instructions/recheck-20261214.jsonl
 ```
 
 ## Session instructions
@@ -26,6 +27,9 @@ With the settings below, both [before](instructions/before.jsonl) and [after](in
 Gemini reported 13,173 vs 10,698 input tokens across the 15 requests (165 fewer per request), and 654 vs 661 output tokens.
 These counts include the task text but no tool calls, so they do not measure total Paseo session cost.
 The tasks were reused during tuning, not held out.
+
+On 2026-12-14, [15 fresh generations](instructions/recheck-20261214.jsonl) at `297ac5a` passed all 15 checks. Gemini reported 10,698 input and 661 output tokens.
+For full sessions and API-equivalent costs, see the [Paseo benchmark](../paseo-tokens-20261214/README.md).
 
 ## Same UI, different syntax
 

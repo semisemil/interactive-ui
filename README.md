@@ -76,34 +76,34 @@ Select **Default** to make just that type follow the device theme again.
 
 ## Benchmark (Before vs After Install)
 
-These historical measurements predate the decision controls and their session instructions.
-They compare identical prompts before and after installing Interactive UI (`codex/gpt-6.2-sol`, median of 3 runs).
+On 2026-12-14, we ran the same prompts with and without Interactive UI in Paseo 0.21.1 (`codex/gpt-6.2-sol`, low reasoning).
+Each value is the median of three fresh sessions.
+For the launch plan, each session includes all three turns.
 
-### Response time and token usage
+### Response time, token usage and API-equivalent cost
 
-| Scenario | State | Response time | Input tokens (cached) | Output tokens | Result |
-| --- | --- | ---: | ---: | ---: | --- |
-| Ordinary Q&A (1 turn) | Before install | 5.82s | 20,978 (20,864) | 73 | Plain text |
-| Ordinary Q&A (1 turn) | After install | 5.51s | 22,277 (11,904) | 73 | Plain text |
-| Visual & interactive reply (1 turn) | Before install | 8.52s | 21,008 (20,864) | 222 | Static Markdown |
-| Visual & interactive reply (1 turn) | After install | 7.30s | 22,307 (22,144) | 149 | Inline UI |
-| Multi-turn plan + 2 edits (3 turns) | Before install | 22.98s | 67,093 (65,792) | 607 | Static Markdown |
-| Multi-turn plan + 2 edits (3 turns) | After install (declarative) | 27.25s | 69,402 (45,899) | 767 | Persistent work pane updated in place |
+| Scenario | State | Time | Input tokens (cached) | Output tokens | API equivalent (USD) | Result |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| General question (1 turn) | Before install | 7.46 s | 16,638 (6,016) | 68 | $0.0226 | Text |
+| General question (1 turn) | After install | 7.18 s | 17,248 (7,552) | 67 | $0.0199 | Text |
+| Cost comparison (1 turn) | Before install | 9.05 s | 16,668 (7,552) | 172 | $0.0205 | Static Markdown |
+| Cost comparison (1 turn) | After install | 8.78 s | 17,278 (7,552) | 137 | $0.0215 | Chart and calculator |
+| Launch plan and two edits (3 turns) | Before install | 20.01 s | 50,783 (32,000) | 466 | $0.0455 | Static Markdown |
+| Launch plan and two edits (3 turns) | After install | 16.80 s | 52,409 (34,688) | 276 | $0.0416 | One work pane updated twice |
 
-- **Ordinary Q&A**: Normal questions still return plain text with no added delay or extra output.
-- **Visual & interactive reply**: Cuts output tokens by **33%** (149 vs 222) and responds **1.2s faster** while rendering interactive charts and calculators.
-- **Multi-turn plan + edits**: Declarative pane updates use one model call per turn. Compared with the earlier tool-based pane benchmark (166,113 input tokens, 39.58s, seven model calls), input tokens fell by **58.2%** and response time by **31.2%**. Cache hits varied across runs.
+Cached tokens are part of the input total.
+API-equivalent cost uses [GPT-6.2 Sol Standard rates](https://developers.openai.com/api/docs/models/gpt-6.2-sol) per million tokens: $2.00 for uncached input, $0.10 for cached input and $10.00 for output.
+We calculated [each session's cost](benchmark/results/paseo-tokens-20261214/README.md) before taking the median.
+These estimates are not actual charges.
 
 ### Display speed
 
-Time to display the completed visual & interactive response when opening its tab (median across 18 runs):
+Time to display a completed cost comparison when opening its tab, measured separately on 2026-12-09 (median of 18 measurements per state):
 
 | State | Display time |
 | --- | ---: |
 | Before install (Markdown table) | 159.6 ms |
 | After install (Interactive UI chart, metrics, calculator) | 145.4 ms |
-
-Interactive UI renders just as fast as standard Markdown, with no noticeable lag.
 
 ## Install in Paseo
 

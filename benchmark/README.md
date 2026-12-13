@@ -28,6 +28,11 @@ node benchmark/replay.mjs benchmark/results/protocol-new/result.json
 실제 결과와 기술 선정 근거는 [REPORT.md](REPORT.md)에 있다.
 
 
+## Paseo 토큰 사용량
+
+[2026-12-14 측정 결과](results/paseo-tokens-20261214/README.md)는 Interactive UI 설치 전후의 응답 시간, 토큰 사용량, API 환산 비용을 다룬다.
+[18개 세션의 측정 데이터](results/paseo-tokens-20261214/runs.json)에는 질문, 턴별 응답과 토큰 수, 세션별 환산 비용이 있다.
+
 ## Compact OpenUI
 
 [Compact OpenUI comparison](results/compact-ui/README.md) measures session instructions separately from generated chat and pane code, with recorded responses for offline replay.

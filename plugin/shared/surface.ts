@@ -10,12 +10,19 @@ export const componentSchema = z.object({
   id: z.string(), type: z.string(), props: z.record(z.string(), jsonValue),
   children: z.array(z.string()).optional(), editable: z.array(z.string()).optional(), binding: z.string().optional(),
 });
+const selection = z.object({
+  promptIndex: z.number().int().nonnegative().optional(),
+  promptIndices: z.array(z.number().int().nonnegative()).optional(),
+  optionId: z.string().min(1).optional(),
+  weights: z.record(z.string(), z.number().int().min(0).max(5)).optional(),
+}).strict();
+export const selectionsSchema=z.record(z.string(),selection);
 export const surfaceSchema = z.object({
   agentId: agentIdSchema, surfaceId: surfaceIdSchema, title: z.string(),
   revision: z.number().int().positive(), presentation: z.enum(["inline","pane"]),
   deleted: z.boolean(), components: z.array(componentSchema),
   conflicts: z.array(z.object({componentId:z.string(),prop:z.string(),value:jsonValue,serverValue:jsonValue})),
-  history: historySchema.optional(),
+  history: historySchema.optional(),selections:selectionsSchema.optional(),
   updatedAt: z.string(),
 });
 export const summarySchema = surfaceSchema.pick({agentId:true,surfaceId:true,title:true,revision:true,presentation:true,deleted:true,updatedAt:true});
@@ -39,12 +46,6 @@ export const editInput = surfaceKey.extend({
   componentId:z.string(),prop:z.string(),value:jsonValue,itemId:z.string().optional(),field:z.string().optional(),
   resolve:z.enum(["user","server"]).optional(),
 });
-const selection = z.object({
-  promptIndex: z.number().int().nonnegative().optional(),
-  promptIndices: z.array(z.number().int().nonnegative()).optional(),
-  optionId: z.string().min(1).optional(),
-  weights: z.record(z.string(), z.number().int().min(0).max(5)).optional(),
-}).strict();
 export type Submission = z.infer<typeof selection>;
 export const submitInput = surfaceKey.extend({
   operationId:z.string().min(1).max(128),expectedRevision:z.number().int().positive(),

@@ -6,7 +6,28 @@ export const declarativeId=(turnId:string)=>"decl-"+createHash("sha256").update(
 export function paneCommand(text:string,turnId:string):RenderInput|undefined {
   const {block}=paneFence(text);
   if(!block)return;
-  const raw=JSON.parse(block.source);
+  const body=block.source.trim();
+  let raw;
+  if(body.startsWith("[")){
+    const newline=body.indexOf("\n");
+    const first=newline<0?body:body.slice(0,newline).trim();
+    const source=newline>=0&&first.endsWith("]")?body.slice(newline+1).trim():"";
+    const header:unknown[]=JSON.parse(source?first:body);
+    const [surfaceId,version,...rows]=header;
+    if(rows.length && source)throw Error("Use either a source patch or item edits");
+    if(typeof version==="string"){
+      if(!source||rows.length)throw Error("Pane creation requires a title and source");
+      raw={operation:"create",surfaceId,title:version,source};
+    }else{
+      if(!Number.isInteger(version)||(!rows.length&&!source))throw Error("Pane update requires a revision and changes");
+      const stateEdits=rows.map(row=>{
+        if(!Array.isArray(row)||row.length!==4)throw Error("Expected [state,itemId,field,value]");
+        const [state,itemId,field,value]=row;
+        return {state,itemId,field,value};
+      });
+      raw={operation:"update",surfaceId,expectedRevision:version,...(source?{source}:{stateEdits})};
+    }
+  }else raw=JSON.parse(body);
   const input=renderInput.parse({...raw,operationId:declarativeId(turnId),presentation:"pane"});
   if(input.operation==="delete")throw Error("Declarative delete is not supported");
   return input;

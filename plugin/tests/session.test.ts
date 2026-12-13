@@ -39,6 +39,19 @@ test("default sessions preserve persistent tools and existing contributions",()=
   assert.match(sessionHint,/expectedRevision/);
 });
 
+test("follow-ups reuse the pane even when the previous reply was inline",()=>{
+  const prompt=sessionContribution(request,work)!.appendSystemPrompt!.at(-1)!;
+  assert.match(prompt,/same pane.*without.*mention/i);
+  assert.match(prompt,/inline UI.*interactive_ui_list/i);
+  assert.match(prompt,/interactive_ui_read/);
+  assert.doesNotMatch(prompt,/Only when the user wants UI beside chat/);
+});
+
+test("user choices and questions stay in chat even when the work pane changes",()=>{
+  const prompt=sessionContribution(request,work)!.appendSystemPrompt!.at(-1)!;
+  assert.match(prompt,/choices and questions .*openui-pane.*separate openui-lang/i);
+});
+
 test("explicit inline mode omits all work tools and editing instructions",()=>{
   for(const override of [{labels:{"interactive-ui.mode":"inline"}},{metadata:{"interactive-ui.mode":"inline"}}]){
     const result=sessionContribution({...request,...override},work)!;

@@ -36,6 +36,9 @@ const fields = z.array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/)).default([])
 const option = z.object({id:nonempty,title:nonempty,detail:nonempty}).strict();
 const criterion = z.object({id:nonempty,title:nonempty,weight:z.number().int().min(0).max(5).default(1)}).strict();
 const scoredOption = option.extend({scores:z.record(z.string(),z.number().int().min(1).max(5)).optional()});
+const optionRow=z.tuple([nonempty,nonempty,nonempty]);
+const scoreRow=z.tuple([nonempty,nonempty,nonempty,z.array(z.number().int().min(1).max(5)).max(4)]);
+const numbers=z.array(z.number());
 const kind = z.enum(["line","stacked","scatter","heatmap"]);
 const schemas = {
   RenderError: z.object({component:z.string().regex(/^[A-Za-z]+$/).max(64)}).strict(),
@@ -53,7 +56,7 @@ const schemas = {
   Diagram: z.object({title,nodes:z.array(z.object({id:itemId,text,detail:text.optional()}).strict()).min(1).max(32),edges:z.array(z.object({from:itemId,to:itemId}).strict()).max(80)}).strict(),
   Chart: z.object({ title, labels: z.array(z.string()), values: z.array(z.number()),unit:z.string().default("") }).strict(),
   Plot: z.object({ title, kind, labels:z.array(z.union([z.string(),z.number()])).min(1),
-    series:z.array(z.object({name:nonempty, values:z.array(z.number())}).strict()).min(1),unit:z.string().default("") }).strict(),
+    series:z.array(z.union([z.object({name:nonempty,values:numbers}).strict(),z.tuple([nonempty,numbers])])).min(1),unit:z.string().default("") }).strict(),
   DataView: z.object({ title,path:nonempty,x:z.string().optional(),series:z.array(nonempty).optional(),kind:kind.default("line"),filter:z.string().default("") }).strict(),
   Comparison: z.object({ title, rows: z.array(z.object({ name: z.string(), value: z.number() }).strict()) }).strict(),
   ChoiceForm: choice(),
@@ -69,10 +72,10 @@ const schemas = {
   Slider: z.object({label,value:reactive(z.number()),min:z.number(),max:z.number(),step:z.number().positive().default(1)}).strict(),
   Button: z.object({label,fields}).strict(),
   QuickQuestions: z.object({prompts:optionList}).strict(),
-  GuidedChoice: z.object({topic:nonempty,options:z.array(option).min(2).max(5),recommendedId:nonempty.nullish(),fields}).strict(),
-  WeightedChoice: z.object({topic:nonempty,criteria:z.array(criterion).min(2).max(4),options:z.array(scoredOption).min(2).max(5),basis:z.string().trim().default(""),fields}).strict(),
-  Todo: z.object({ title, items: reactive(z.array(todoItem)) }).strict(),
-  Plan: z.object({ title, items: reactive(z.array(planItem)) }).strict(),
+  GuidedChoice: z.object({topic:nonempty,options:z.array(z.union([option,optionRow])).min(2).max(5),recommendedId:nonempty.nullish(),fields}).strict(),
+  WeightedChoice: z.object({topic:nonempty,criteria:z.array(z.union([criterion,z.tuple([nonempty,nonempty,criterion.shape.weight])])).min(2).max(4),options:z.array(z.union([scoredOption,scoreRow])).min(2).max(5),basis:z.string().trim().default(""),fields}).strict(),
+  Todo: z.object({ title, items: reactive(z.array(z.union([todoItem,z.tuple([itemId,text,z.boolean().optional()])]))) }).strict(),
+  Plan: z.object({ title, items: reactive(z.array(z.union([planItem,z.tuple([itemId,text,z.string(),z.string()])]))) }).strict(),
   Calculator: z.object({ title, quantity: reactive(z.number()), unitPrice: z.number() }).strict(),
 };
 type SemanticName = keyof typeof schemas;
@@ -106,15 +109,20 @@ const fullInstructions = () => generateSystemPrompt({
 
 const signatures = [
   ["layout","Column(children[]), Row(children[]), Card(title, children[]), Text(text)"],
-  ["work",'Todo(title,$items), Plan(title,$items); Todo items: [{id,text,done:boolean}], Plan items: [{id,text,date,status}]'],
-  ["charts",'Chart(title,labels:string[],values:number[],unit?), Comparison(title,rows:[{name,value:number}]); Plot(title,kind,labels,[{name,values:number[]}],unit?). kind: "line", "stacked", "scatter" (numeric x labels) or "heatmap". Use equal lengths, distinct series names.'],
-  ["forms",'ChoiceForm(title,options:string[],$selected), Form(title,options:string[],$selected); $selected = "" for no initial choice or an exact option. Calculator(title,$quantity,unitPrice:number)'],
+  ["work",'Todo(title,$items) [[id,text,done?]] default false; Plan(title,$items) [[id,text,date,status]]. Pane add/remove: {"operation":"update","surfaceId":"plan","expectedRevision":1,"stateEdits":[{"state":"tasks","op":"add","item":{"id":"b","text":"Publish","done":false}},{"state":"tasks","op":"remove","itemId":"a"}]}'],
+  ["charts",'Chart(title,labels:string[],values:number[],unit?), Comparison(title,rows:[{name,value:number}]); Plot(title,kind,labels,[[name,values:number[]]],unit?). kind: "line", "stacked", "scatter" (numeric x labels) or "heatmap". Use equal lengths, distinct series names.'],
+  ["forms",'ChoiceForm(title,options:string[],$selected) alias Form; $selected="" or exact option. Calculator(title,$quantity,unitPrice:number)'],
   ["input",'InputForm(title,fields:[{id,label,type,required?,hint?,options?:string[]}],$answers,submitLabel?); types: text,textarea,number,select,multiselect,checkbox,date. $answers = {fieldId:value}; empty {} allowed until submit.'],
-  ["controls",'Standalone TextInput(label,$text), TextArea(label,$text), DatePicker(label,$date) use strings; date YYYY-MM-DD or "". Checkbox(label,$checked) boolean. NumberInput(label,$number), Slider(label,$value,min,max,step?) numbers, step defaults to 1. Select(label,options,$single) option or "", MultiSelect(label,options,$many) unique options or []. Share a $variable to link controls. Button(label,fields?) accepts input IDs or a sibling decision, QuickQuestions and inputs e.g. ["choice","questions","note"]. For inputs only: note = TextArea("Note",$note) then root = Column([note,Button("Apply",["note"])]).'],
-  ["decisions",'QuickQuestions(prompts) distinct visible questions; no count limit. One click alone; beside one decision, form or Button in a Column, Card or Row, check any questions and submit together. GuidedChoice(topic,options,recommendedId?,fields?) where options are 2-5 {id,title,detail} with distinct IDs and titles. Describe trade-offs. WeightedChoice(topic,criteria,options,basis,fields?) only with evidence. 2-4 criteria {id,title,weight?:0..5}, default 1; add scores:{criterionId:1..5} to each option. Higher is better. Include each criterion. No scores or basis: no ranking. fields lists named standalone input IDs. No hidden prompts or preselection.'],
+  ["controls",'TextInput/TextArea/DatePicker(label,$string) date YYYY-MM-DD or "". Checkbox(label,$boolean) NumberInput(label,$number) Slider(label,$number,min,max,step?) default step 1. Select/MultiSelect(label,options,$value) option or "" / unique options or []. Shared state links controls. Button(label,fields?) input IDs or sibling decision/QuickQuestions/input IDs. Example: note=TextArea("Note",$v) then root=Column([note,Button("Apply",["note"])])'],
+  ["decisions",`QuickQuestions(prompts): unique visible questions, no count limit. Single alone; multi-select and submit with one sibling decision/form/Button in Column/Card/Row.
+GuidedChoice(topic,[[id,title,detail]],recommendedId?,fields?): 2-5 trade-offs, unique IDs and titles. No hidden prompts or preselection. fields: named input IDs only.
+WeightedChoice(topic,[[id,title,weight]],[[id,title,detail,[scores]]],basis,fields?): 2-4 weights 0-5. Scores 1-5 in criterion order, higher better. No evidence or incomplete scores: no ranking.
+\`\`\`openui-lang
+root=Column([GuidedChoice("Plan",[["a","Basic","Cheaper"],["b","Pro","Faster"]]),QuickQuestions(["Cost?","Limits?"])])
+\`\`\``],
   ["tabs",'Tabs(title,labels:string[],children[]); one child per label (use Card for a group). Tabs can be root or inside Column. Switching tabs preserves inputs.'],
   ["summary",'Metric(title,value,note?,tone?), Badge(text,tone), Callout(title,text,tone), Progress(title,value,max); tone: neutral|info|good|warn|bad'],
-  ["data",'Table(title,columns:string[],rows:scalar[][]), e.g. Table("Cost",["Item","USD"],[["Basic",3]]); Timeline(title,items:[{time,title,text}]). DataView(title,path,x?,series?,kind?,filter?): user loads a workspace-relative UTF-8 .csv or .json (array of scalar objects); name the x column and numeric columns in series:string[]. kind as Plot, default line. Bind filter to the same text $state as TextInput or Select.'],
+  ["data",'Table(title,columns:string[],rows:scalar[][]) Timeline(title,[{time,title,text}]) DataView(title,path,x?,series?,kind?,filter?): user loads workspace-relative UTF-8 .csv or .json (scalar object rows). x column, series=[numeric column names], Plot kind (default line). Share filter $state with TextInput/Select.'],
   ["organize",'Board(title,columns:[{title,items:string[]}]), Calendar(title,month:"YYYY-MM",events:[{date:"YYYY-MM-DD",title}])'],
   ["planning",'Kanban(title,columns:string[],$items), Schedule(title,month:"YYYY-MM",$items); Kanban items: [{id,text,status}] (status must match a column); Schedule items: [{id,text,date:"YYYY-MM-DD"}]'],
   ["diagram",'Diagram(title,nodes:[{id,text,detail?}],edges:[{from,to}]); nodes in walkthrough order, detail explains a step.'],
@@ -123,13 +131,11 @@ const signatures = [
 export function catalogHelp(group?: string): string {
   if (group?.toLowerCase()==="full") return fullInstructions();
   const names=group?.toLowerCase().split(",").map(name=>name.trim());
-  const selected = names ? signatures.filter(([key]) => names.includes(key)) : signatures;
+  const selected=signatures.filter(([key])=>names?.includes(key));
+  if(selected.length)return selected.map(([,description])=>description).join("\n");
   return [
-    "OpenUI Lang: stable named declarations, root = Component(...), mutable state $name = JSON; refer as $name. No JS or tool calls.",
-    ...(selected.length ? selected : signatures).map(([, description])=>description),
-    'Create: $tasks = [{id:"t1",text:"Review",done:false}]\nroot = Todo("Tasks",$tasks)',
-    'Patch: $tasks = [{id:"t1",text:"Review",done:true}] (omit unchanged declarations and keep IDs)',
-    "For complete SDK syntax request group=full.",
+    "OpenUI: root=Component(...), $state=JSON. Patch changed declarations only; keep IDs. No JS/tools. SDK: group=full.",
+    ...signatures.map(([,description])=>description),
   ].join("\n");
 }
 
@@ -223,6 +229,28 @@ function evaluate(program:Program): Evaluated {
       if(mutable && !binding) throw new Error(type+"."+mutable+" must bind a mutable variable");
       const checked=schema.parse(props);
       const plain=z.record(z.string(),jsonValue).parse(checked);
+      // Expand positional rows once at the boundary. Item edits and reads use stable, named fields.
+      if(type==="Todo"||type==="Plan"){
+        const items=plain.items as Json[];
+        if(items.some(Array.isArray)){
+          plain.items=items.map(row=>!Array.isArray(row)?row:type==="Todo"
+            ? {id:row[0],text:row[1],done:row[2]??false}
+            : {id:row[0],text:row[1],date:row[2],status:row[3]});
+          binding!.field.setValue(plain.items);
+        }
+      }
+      if(type==="Plot")plain.series=(plain.series as Json[]).map(row=>Array.isArray(row)?{name:row[0],values:row[1]}:row);
+      if(type==="GuidedChoice"||type==="WeightedChoice"){
+        if(type==="WeightedChoice")plain.criteria=(plain.criteria as Json[]).map(row=>Array.isArray(row)?{id:row[0],title:row[1],weight:row[2]}:row);
+        plain.options=(plain.options as Json[]).map(row=>{
+          if(!Array.isArray(row))return row;
+          const [id,title,detail,scores]=row;
+          if(!Array.isArray(scores))return {id,title,detail};
+          const criteria=plain.criteria as {id:string}[];
+          if(scores.length!==criteria.length)throw Error("Expected one score per criterion");
+          return {id,title,detail,scores:Object.fromEntries(criteria.map((c,i)=>[c.id,scores[i]]))};
+        });
+      }
       if(mutable==="value" && !validControl(type,plain))throw Error("Invalid "+type+" value or options for "+plain.label);
       if(type==="InputForm") {
         const errors=Object.values(answerErrors(formFields.parse(plain.fields),plain.answers as Record<string,Json>,false));

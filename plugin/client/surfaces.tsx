@@ -1,16 +1,16 @@
 import type { PluginAgentPanelProps, PluginComposerPillItemProps, PluginTimelineItemProps, PluginWorkspaceLayout } from "@getpaseo/plugin/client";
-import { useAgent, useSettings, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
+import { useAgent, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { timelineSchema, watchRpc } from "../shared/surface";
 import type { z } from "zod";
-import { Action, SurfaceContent, type ViewAnchor } from "./surface-content";
+import { Action, SurfaceContent, useUiPreferences, type ViewAnchor } from "./surface-content";
 import { errorText, useDirtyFields, useSurface } from "./surface-controller";
 import { canAutoOpen, openSurface, qualifiedSurfacePanelId, surfacePanelId } from "./auto-open";
 import { card, caption, heading, row } from "./design";
 import { StatusPill } from "./presentation";
-import { appearance, type PaneLocation } from "./theme";
+import type { PaneLocation } from "./theme";
 
 export { surfacePanelId };
 const handoffs = new Map<string, ViewAnchor>();
@@ -19,11 +19,6 @@ const keyFor = (hostId: string, agentId: string, surfaceId: string) => JSON.stri
 
 function existingSurface(layout: PluginWorkspaceLayout, agentId: string, surfaceId: string) {
   return layout.get().tabs.find(tab => tab.panelId === qualifiedSurfacePanelId && tab.params.agentId === agentId && tab.params.surfaceId === surfaceId);
-}
-
-function usePaneLocation(): PaneLocation {
-  const preferences = useSettings(appearance);
-  return preferences.status === "ready" ? preferences.values.paneLocation : "explorer";
 }
 
 type SurfacePanelProps = PluginAgentPanelProps<{surfaceId:string}>;
@@ -41,6 +36,7 @@ function Notice({ text, colors }: { text: string; colors: PluginTheme["colors"] 
 function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, workspaceLayout, tab, initialAnchor, onMeasure, reconnect,minimumRevision }:
   ViewerProps & { reconnect: () => void }) {
   const {colors} = theme;
+  const {ko,paneLocation} = useUiPreferences();
   const controller = useSurface(hostId,agentId,surfaceId,minimumRevision);
   const { surface, pending, failure, ready } = controller;
   const {dirtyFields,setDirty} = useDirtyFields();
@@ -50,7 +46,6 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
   const {setModified,setTitle} = tab ?? {};
   useEffect(() => { setModified?.(dirty); return () => setModified?.(false); }, [dirty,setModified]);
   useEffect(() => { if (surface) setTitle?.(surface.title); }, [surface?.title,setTitle]);
-  const paneLocation = usePaneLocation();
   const showPane = () => {
     if (!workspaceLayout || dirty) return;
     try {
@@ -77,7 +72,7 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
         <Text style={{...heading(colors),fontSize:18,lineHeight:25}}>{surface.title}</Text>
         {surface.deleted||pending||!ready||disconnected?<StatusPill colors={colors} label={surface.deleted?"Deleted":pending?"Saving":!ready?"Refreshing":"Disconnected"} tone={surface.deleted||disconnected?"warn":"info"}/>:null}
       </View>
-      {workspaceLayout && !surface.deleted ? <Action colors={colors} label="Open pane" disabled={dirty} onPress={showPane}/> : null}
+      {workspaceLayout && !surface.deleted ? <Action colors={colors} label={ko?"패널 열기":"Open pane"} disabled={dirty} onPress={showPane}/> : null}
     </View>
     {layoutFailure ? <Notice text={layoutFailure} colors={colors}/> : null}
     {dirtyFields.size > 0 && workspaceLayout ? <Text style={{color:colors.foregroundMuted,fontSize:12}}>Save or reset the edited fields before opening the pane.</Text> : null}
@@ -110,14 +105,14 @@ function SurfaceViewer(props:ViewerProps) {
 
 type TimelineData = z.infer<typeof timelineSchema>;
 function TimelineWithWorkspace(props: PluginTimelineItemProps<TimelineData> & { workspaceId: string }) {
+  const {ko,paneLocation} = useUiPreferences();
   const workspaceLayout = useWorkspaceLayout(props.workspaceId);
-  const paneLocation = usePaneLocation();
   const { theme,host,agentId,item } = props;
   const [openError,setOpenError] = useState<string>();
   if (item.data.retired) return <View style={{gap:6,marginVertical:6,padding:10,borderColor:theme.colors.border,borderWidth:1,borderRadius:8}}>
     <Text style={{color:theme.colors.foreground,fontWeight:"600"}}>{item.data.title}</Text>
     <Text style={{color:theme.colors.foregroundMuted,fontSize:12}}>Updated later in this conversation</Text>
-    <Action colors={theme.colors} label="Open pane" onPress={()=>{try{openSurface(workspaceLayout,agentId,item.data.surfaceId,paneLocation);setOpenError(undefined);}catch(error){setOpenError(errorText(error));}}}/>
+    <Action colors={theme.colors} label={ko?"패널 열기":"Open pane"} onPress={()=>{try{openSurface(workspaceLayout,agentId,item.data.surfaceId,paneLocation);setOpenError(undefined);}catch(error){setOpenError(errorText(error));}}}/>
     {openError?<Notice text={openError} colors={theme.colors}/>:null}
   </View>;
   return <View style={{marginVertical:6}}>
@@ -176,7 +171,7 @@ export function SurfacePanel(props:SurfacePanelProps) {
 
 export function PaneAutoOpen({agentId,workspaceId,host}:PluginComposerPillItemProps) {
   const layout=useWorkspaceLayout(workspaceId);
-  const paneLocation=usePaneLocation();
+  const {paneLocation}=useUiPreferences();
   const locationRef=useRef<PaneLocation>(paneLocation);
   locationRef.current=paneLocation;
   useSubscription(watchRpc,{agentId,eventsOnly:true},event=>{

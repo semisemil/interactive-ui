@@ -4,6 +4,17 @@ import { paneFence } from "../shared/pane-fence.ts";
 import { paneCommand } from "../server/declarative.ts";
 const block=(value:unknown)=>'```openui-pane\n'+JSON.stringify(value)+'\n```';
 const create={operation:"create",surfaceId:"plan",title:"Plan",source:'root = Text("Hello")'};
+test("compact source patches preserve the revision and never mix edits with declarations",()=>{
+  const fence=(body:string)=>'```openui-pane\n'+body+'\n```';
+  const patch='root=Text("Label with [brackets] and a comma, too")';
+  const command=paneCommand(fence('["id",3]\r\n'+patch),"turn")!;
+  assert.equal(command.operation,"update");
+  assert.equal(command.expectedRevision,3);
+  assert.equal(command.source,patch);
+  for(const body of ['["id","Title"]','["id",0,["a","b","done",true]]','["id",1,["a","b","done"]]',
+    '["id",1,["a","b","done",false]]\n'+patch,'["id","Title",1]\n'+patch,'["id",1]'])
+    assert.throws(()=>paneCommand(fence(body),"turn"));
+});
 test("complete pane commands reuse the current mutation contract and stable turn identity",()=>{
   const input=paneCommand(block(create),"t1")!;
   assert.equal(input.presentation,"pane");assert.equal(input.source,create.source);

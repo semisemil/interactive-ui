@@ -1,15 +1,42 @@
 import type { PluginSessionOpenRequest } from "@getpaseo/plugin/server";
 import { isInlineOnly } from "../shared/session-mode.ts";
 
-const direct=`Short replies plain. For chat UI emit a complete openui-lang fence, no tool or JS. Answer first. Use Tabs(title,labels,children) for independent sections of research/comparisons; one child per unique label (Card groups), no prose duplication. Keep steps together. Skip obvious control instructions unless requested.
-Decisions: prefer GuidedChoice(topic,[{id,title,detail}],recommendedId?,fields?) with 2-5 distinct trade-offs. QuickQuestions(["...?",...]) alone delivers one question; place beside one decision/form in a Column or Card for optional multi-select and one submit. Only with evidence: WeightedChoice(topic,[{id,title,weight}],options,basis,fields?): 2-4 criteria weighted 0-5; each option adds scores:{criterionId:1..5}, higher better.
-root = Component(...); named declarations; $state = JSON. Chat controls temporary. Delivery follows send/composer setting.`;
-const syntax=`Column(children), Row(children), Card(title,children), Text(text), Metric(title,value,note?,tone?), Badge(text,tone), Callout(title,text,tone), Progress(title,value,max). tone: neutral/info/good/warn/bad.
-Todo(title,$items) [{id,text,done:boolean}]; Plan(title,$items) [{id,text,date,status}]; Chart(title,labels,values,unit?); Comparison(title,[{name,value}]); Plot(title,kind,labels,[{name,values}],unit?) line/stacked/scatter/heatmap; Table(title,columns,rows:scalar[][]) (no components in cells); DataView(title,relativeCSVorJSON,x?,series?,kind?,filter?) on demand; Diagram(title,[{id,text,detail?}],[{from,to}]); Timeline(title,[{time,title,text}]).
-Independent TextInput/TextArea/NumberInput/DatePicker/Checkbox(label,$value), Select/MultiSelect(label,options,$value), Slider(label,$value,min,max,step?). Button(label,fields?) uses input IDs or sibling decision, questions and input IDs e.g. ["choice","questions","note"]. InputForm(title,fields,$answers,submitLabel?) for groups. ChoiceForm(title,options,$choice) with $choice = ""; Calculator(title,$quantity,unitPrice).`;
-const extraSyntax=`InputForm fields [{id,label,type,required?,hint?,options?}], types text/textarea/number/select/multiselect/checkbox/date; $answers = {}. Form aliases ChoiceForm. Board(title,[{title,items}]); Calendar(title,month,[{date,title}]); Kanban(title,columns,$items) [{id,text,status}]; Schedule(title,month,$items) [{id,text,date}]. Dates YYYY-MM-DD; month YYYY-MM. DataView uses x column, numeric series column names and string filter. Chat only, no panes.`;
-export const inlineHint=[direct,syntax,extraSyntax].join("\n");
-export const sessionHint=[direct,syntax,`Only when the user wants UI beside chat: one final openui-pane JSON fence instead of render tool. Create: {"operation":"create","surfaceId":"plan","title":"Plan","source":"root = ..."}. Update same ID: {"operation":"update","surfaceId":"plan","expectedRevision":1,"stateEdits":[{"state":"tasks","itemId":"t1","field":"done","value":true}]}. Revision starts at 1; +1 on success. Patch declarations via source; add {state,op:"add",item}, remove {state,op:"remove",itemId}. Applied after completion; don't preclaim success. Unknown state/version: list/read once. Catalog for missing syntax.`].join("\n");
+const taskExample=`$tasks=[["a","Draft"]]
+root=Todo("Tasks",$tasks)`;
+
+const syntax=`Short replies plain. Answer first; skip obvious tips. Chat: complete openui-lang fence, no tools/JS. Compact positional only; inline literals. Omit wrappers and unused declarations. $state=JSON editable only.
+\`\`\`openui-lang
+${taskExample}
+\`\`\`
+Column/Row(children) Card(title,children) Text(text) Tabs(title,labels,children) independent sections, one child/unique label (Card groups), no prose duplication. Keep steps together.
+Todo [[id,text,done?]] Plan(title,$items) [[id,text,date,status]] Chart(title,labels,values,unit?) Plot(title,kind,labels,[[name,values]],unit?) line/stacked/scatter/heatmap. No inferred units. Table(title,columns,rows:scalar[][]) no components in cells. DataView(title,relativeCSVorJSONPath,x?,numericColumns?,kind?,textFilter?)
+TextInput/TextArea/NumberInput/DatePicker/Checkbox(label,$value) Select/MultiSelect(label,options,$value) Slider(label,$value,min,max,step?) Button(label,siblingIDs?) names components, not state: n=TextInput("Name",$v) then root=Column([n,Button("Send",["n"])])
+InputForm(title,[{id,label,type,required?,hint?,options?}],$answers,submitLabel?) $answers={} Calculator(title,$quantity,unitPrice)`;
+
+const decisions=`Only for evidence-backed scores: WeightedChoice(topic,[[id,criterion,weight]],[[id,title,detail,[scores]]],basis,inputIDs?) 2-4 weights 0-5, ordered scores 1-5 higher better.
+Prefer GuidedChoice(topic,[[id,title,detail]],recommendedId?,inputIDs?) for 2-5 distinct trade-offs. QuickQuestions(["...?"]) sends one. Multi-select, shared submit: root=Column([GuidedChoice(...),QuickQuestions(...)]) or Card with one decision/form.
+Chat temporary; respect send/composer.`;
+
+const extraSyntax=`Types text/textarea/number/select/multiselect/checkbox/date. Form/ChoiceForm(title,strings,$value)
+Metric(title,value,note?,tone?) Badge(text,tone) Callout(title,text,tone) Progress(title,value,max) neutral/info/good/warn/bad
+Comparison(title,[{name,value:number}]) Diagram(title,[{id,text,detail?}],[{from,to}]) Timeline(title,[{time,title,text}]) Board(title,[{title,items}])
+Calendar(title,month,[{date:"YYYY-MM-DD",title:"..."}]) Kanban(title,columns,$items) [{id:"a",text:"...",status:"column"}] Schedule(title,month,$items) [{id,text,date}]. Month YYYY-MM.`;
+
+const panes=`More: interactive_ui_catalog(group). Create one pane [id,title] only on request:
+\`\`\`openui-pane
+["plan","Tasks"]
+${taskExample}
+\`\`\`
+Update same pane without re-mention unless chat-only; never repeat inline. Unknown ID (moved inline UI): interactive_ui_list once by content. Unsure state/revision: interactive_ui_read.
+Patch exact IDs, current revision: [surfaceId,expectedRevision,[state,itemId,field,value],...] or [id,revision] then changed declarations. Starts at 1; server increments after success. Don't preclaim. Add/remove: catalog(work).
+\`\`\`openui-pane
+["plan",1,["tasks","a","done",true]]
+\`\`\`
+Choices and questions never in openui-pane; separate openui-lang.
+New UI (even checklists): ONLY openui-lang unless a pane is requested.`;
+
+export const inlineHint=[syntax,extraSyntax,decisions,"Chat only. No named arguments."].join("\n");
+export const sessionHint=[syntax,decisions,panes].join("\n");
 
 export function sessionContribution(request:PluginSessionOpenRequest,tools:PluginSessionOpenRequest["tools"]) {
   if(request.background||request.purpose!=="interactive"||request.labels["interactive-ui.enabled"]==="false")return;

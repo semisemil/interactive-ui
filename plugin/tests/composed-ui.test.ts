@@ -66,6 +66,35 @@ function submission(surface: SurfaceView, operationId: string, fields: object = 
   return { agentId, surfaceId, expectedRevision: surface.revision, componentId: "root", operationId, ...fields } as SubmitInput;
 }
 
+test("the session and catalog examples update work in place and collect choices and questions only in chat", async t => {
+  const { repo } = await fixture(t);
+  const { paneCommand } = await import("../server/declarative");
+  const { inlineHint, sessionHint } = await import("../server/session");
+  const { openUiTimeline } = await import("../shared/inline");
+  const [chat, initial, patch] = sessionHint.match(/```openui-(?:lang|pane)\n[^]*?\n```/g)!;
+  const [decision] = engine.catalogHelp("decisions").match(/```openui-lang\n[^]*?\n```/g)!;
+  assert.ok(inlineHint.includes(chat));
+  assert.ok(!sessionHint.includes(decision));
+  assert.equal(paneCommand(chat, "chat"), undefined);
+  assert.deepEqual(openUiTimeline(chat, "complete")?.items.map(item => item.kind), ["inline-openui"]);
+  const created = success(await repo.mutate(agentId, paneCommand(initial, "start")!));
+  assert.deepEqual(component(created).props.items, [{id:"a",text:"Draft",done:false}]);
+  const reply = [decision, patch].join("\n");
+  const timeline = openUiTimeline(reply, "complete");
+  assert.deepEqual(timeline?.items.map(item => item.kind), ["inline-openui"]);
+  const data = timeline!.items[0].data;
+  assert.ok("source" in data);
+  assert.equal(data.before + data.after, "");
+  const inline = engine.project(engine.applyDisplay(data.source)).components;
+  const choice = inline.find(c => c.type === "GuidedChoice")!;
+  assert.equal(submissionMessage(inline, choice.id, {optionId:"a",promptIndices:[1]}), "Plan: Basic.\nLimits?");
+  const updated = success(await repo.mutate(agentId, paneCommand(reply, "next")!));
+  assert.equal(updated.surfaceId, created.surfaceId);
+  assert.equal(updated.revision, 2);
+  assert.deepEqual(updated.components.map(c => c.type), ["Todo"]);
+  assert.deepEqual(component(updated).props.items, [{id:"a",text:"Draft",done:true}]);
+});
+
 test("QuickQuestions keeps every question and delivers only the requested visible question", async t => {
   const { repo } = await fixture(t);
   const prompts = Array.from({ length: 12 }, (_, index) => `What does verification step ${index + 1} cover?`);
@@ -140,6 +169,32 @@ test("the authoring catalog offers decisions and controls without the internal e
   const decisions = engine.catalogHelp("decisions");
   assert.match(decisions,/no count limit/);
   assert.doesNotMatch(decisions,/DataView/);
+});
+
+test("scoped syntax lookups return just the requested groups, not general authoring examples", () => {
+  const scoped=engine.catalogHelp("charts, DATA, charts");
+  assert.match(scoped,/Plot\(/);
+  assert.match(scoped,/DataView\(/);
+  assert.equal(scoped.match(/Chart\(/g)?.length,1);
+  assert.doesNotMatch(scoped,/Todo\(|root\s*=|group=full/);
+  assert.match(engine.catalogHelp("work"),/stateEdits/);
+  assert.match(engine.catalogHelp(),/root\s*=/);
+  assert.equal(engine.catalogHelp("unknown"),engine.catalogHelp());
+});
+
+test("syntax available on demand in panel mode remains in the tool-free chat prompt", async () => {
+  const {inlineHint,sessionHint}=await import("../server/session");
+  assert.match(sessionHint,/interactive_ui_catalog/);
+  assert.doesNotMatch(inlineHint,/interactive_ui_/);
+  const groups={summary:["Metric","Badge","Callout","Progress"],charts:["Comparison"],data:["Timeline"],forms:["ChoiceForm"],
+    organize:["Board","Calendar"],planning:["Kanban","Schedule"],diagram:["Diagram"]};
+  for(const [group,names] of Object.entries(groups)){
+    const scoped=engine.catalogHelp(group);
+    for(const name of names){
+      assert.ok(scoped.includes(name+"("),group+": "+name);
+      assert.ok(inlineHint.includes(name+"("),name);
+    }
+  }
 });
 
 test("GuidedChoice requires a deliberate choice and delivers its visible topic and title, not its recommendation", async t => {

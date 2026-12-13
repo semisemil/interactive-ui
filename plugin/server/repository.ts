@@ -3,12 +3,13 @@ import { mkdir, readFile, rename, writeFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import {
-  jsonValue, surfaceIdSchema, agentIdSchema, renderInput, editInput, submitInput, presetIdSchema, historyInput, type HistoryInput,
+  jsonValue, selectionsSchema, surfaceIdSchema, agentIdSchema, renderInput, editInput, submitInput, presetIdSchema, historyInput, type HistoryInput,
   type Json, type Result, type RenderInput, type EditInput, type SubmitInput,
   type SurfaceView, type SurfaceSummary, type SurfaceEvent, type PresetId,
 } from "../shared/surface";
 import { applyDisplay, applyProgram, boundValue, changeValue, project, readDeclarations, patchState } from "../shared/engine";
-import { submissionMessage } from "../shared/choices";
+import { promoteInput, type PromoteInput } from "../shared/inline";
+import { submissionLayout, submissionMessage } from "../shared/choices";
 import { changeSchema, describeChange, historyLimit, historyView, type ChangeSet } from "../shared/history";
 
 const valueMap=z.record(z.string(),jsonValue);
@@ -29,7 +30,7 @@ const recordSchema=z.object({
   agentId:agentIdSchema,surfaceId:surfaceIdSchema,title:z.string(),
   presentation:z.enum(["inline","pane"]),revision:z.number().int().positive(),
   deleted:z.boolean(), updatedAt:z.string(),source:z.string(),dataModel:valueMap,
-  drafts:z.array(draftSchema),
+  drafts:z.array(draftSchema),selections:selectionsSchema.optional(),
   past:z.array(historyStep).default([]),future:z.array(historyStep).default([]),undone:z.boolean().default(false),
 });
 type SurfaceRecord=z.infer<typeof recordSchema>;
@@ -92,10 +93,10 @@ function view(surface:SurfaceRecord):SurfaceView {
     try{serverValue=boundValue(surface,draft.componentId,draft.prop).value;}catch{}
     return {componentId:draft.componentId,prop:draft.prop,value:draft.value,serverValue};
   });
-  return {...summary(surface),components,conflicts,history:historyView(surface.past,surface.future,surface.undone)};
+  return {...summary(surface),components,conflicts,...(surface.selections?{selections:surface.selections}:{}),history:historyView(surface.past,surface.future,surface.undone)};
 }
 function checkSize(surface:SurfaceRecord) {
-  const bytes=Buffer.byteLength(JSON.stringify({source:surface.source,dataModel:surface.dataModel,drafts:surface.drafts}),"utf8");
+  const bytes=Buffer.byteLength(JSON.stringify({source:surface.source,dataModel:surface.dataModel,drafts:surface.drafts,selections:surface.selections}),"utf8");
   if(bytes>byteLimit) throw new Error("Surface exceeds the 60 KiB persisted data limit");
 }
 function readSnapshot(record:SurfaceRecord,declarations?:readonly string[]) {
@@ -106,6 +107,48 @@ function checkRevision(surface:SurfaceRecord,expected:number|undefined) {
     throw new Error("Revision conflict: expected "+String(expected)+", current "+surface.revision);
 }
 function isForm(type:string){return type==="ChoiceForm"||type==="Form"||type==="InputForm";}
+function validateSelections(components:SurfaceView["components"],selections:PromoteInput["selections"]){
+  if(!selections)return;
+  const byId=new Map(components.map(c=>[c.id,c]));
+  const {attached}=submissionLayout(byId);
+  for(const [id,{optionId,weights,promptIndex,promptIndices}] of Object.entries(selections)){
+    const c=byId.get(id);
+    if(promptIndex!==undefined)throw Error("Cannot transfer an action");
+    if(c?.type==="QuickQuestions" && attached.has(id)){
+      const prompts=c.props.prompts as string[];
+      if(optionId||weights||!promptIndices||new Set(promptIndices).size!==promptIndices.length||promptIndices.some(i=>i>=prompts.length))
+        throw Error("Invalid follow-up selection");
+    }else{
+      if(!c||!["GuidedChoice","WeightedChoice"].includes(c.type)||promptIndices||
+          (optionId&&!(c.props.options as {id:string}[]).some(o=>o.id===optionId)))throw Error("Invalid decision selection");
+      if(weights){
+        const criteria=c.props.criteria as {id:string}[]|undefined;
+        if(!criteria||criteria.length!==Object.keys(weights).length||criteria.some(k=>!Object.hasOwn(weights,k.id)))
+          throw Error("Invalid decision weights");
+      }
+    }
+  }
+}
+function clearChangedSelections(record:SurfaceRecord,before:SurfaceView["components"]){
+  if(!record.selections)return;
+  const after=project(effectiveProgram(record)).components;
+  const definitions=(components:SurfaceView["components"])=>{
+    const byId=new Map(components.map(c=>[c.id,c]));
+    const {groups}=submissionLayout(byId);
+    const result=new Map<string,unknown>();
+    for(const c of components){
+      if(c.type==="GuidedChoice"||c.type==="WeightedChoice")result.set(c.id,[c.type,c.props]);
+      const questions=groups.get(c.id)?.questions;
+      if(questions)result.set(questions.id,[c.id,c.type,questions.props.prompts]);
+    }
+    return result;
+  };
+  const previous=definitions(before),next=definitions(after);
+  for(const id of Object.keys(record.selections)){
+    if(!next.has(id)||!equal(previous.get(id),next.get(id)))delete record.selections[id];
+  }
+  if(!Object.keys(record.selections).length)delete record.selections;
+}
 function findDraft(surface:SurfaceRecord,componentId:string,prop:string):Draft|undefined {
   return surface.drafts.find(d=>d.componentId===componentId&&d.prop===prop);
 }
@@ -162,8 +205,10 @@ function moveHistory(surface:SurfaceRecord,direction:HistoryInput["direction"]) 
     }
   }else{
     inverse=content(surface);
+    const before=surface.selections?project(effectiveProgram(surface)).components:undefined;
     Object.assign(surface,target);
     markConflict(surface);
+    if(before)clearChangedSelections(surface,before);
     if(surface.drafts.some(d=>d.conflict))throw Error("This change would replace an unsent input. Finish the input first.");
   }
   (undo?surface.future:surface.past).push({target:inverse,change});
@@ -268,6 +313,39 @@ export class SurfaceRepository {
     if(open)this.publish(book.agentId,{type:"open",surface,requestId:operation.operationId});
     return {ok:true,surface};
   }
+  async promote(input:PromoteInput):Promise<Result>{
+    return this.lock(input.agentId,async()=>{
+      try{
+        const {agentId,operationId,source,dataModel,selections}=promoteInput.parse(input);
+        const book=await this.load(agentId);
+        const signature=fingerprint("promote",input);
+        const prior=this.prior(book,operationId,signature);
+        if(prior)return prior;
+        const program=applyDisplay(source);
+        const original=project(program).components;
+        const live=project({...program,dataModel});
+        if(!equal(Object.keys(program.dataModel).sort(),Object.keys(dataModel).sort()))throw Error("State does not match the response");
+        validateSelections(live.components,selections);
+        const title=original.map(c=>c.props.title||c.props.topic||c.props.label).find(v=>typeof v==="string"&&v.trim());
+        const surfaceId="chat-"+hash(operationId).slice(0,16);
+        if(book.surfaces.some(s=>s.surfaceId===surfaceId))throw Error("Surface ID already exists");
+        const record:SurfaceRecord={agentId,surfaceId,title:typeof title==="string"?title.slice(0,160):"Interactive UI",
+          presentation:"pane",revision:1,deleted:false,updatedAt:new Date().toISOString(),source:program.source,
+          dataModel:live.dataModel,selections,drafts:[],past:[],future:[],undone:false};
+        // A form's unsent value must never become agent-readable through a shared input.
+        for(const c of original){
+          const target=c.binding,prop=c.editable?.[0];
+          if(!target||!prop||!isForm(c.type))continue;
+          const baseValue=program.dataModel[target],value=record.dataModel[target];
+          if(equal(baseValue,value))continue;
+          record.drafts.push({componentId:c.id,prop,target,baseValue,value,version:1,conflict:false});
+          record.dataModel[target]=baseValue;
+        }
+        book.surfaces.push(record);
+        return await this.commit(book,record,{operationId,surfaceId,fingerprint:signature,status:"applied"});
+      }catch(error){return fail(error);}
+    });
+  }
   async mutate(agentId:string,input:RenderInput):Promise<Result> {
     return this.lock(agentId,async()=>{
       try{
@@ -292,7 +370,7 @@ export class SurfaceRepository {
           if(record.revision!==input.expectedRevision)return {...fail("Revision conflict; reapply intent to current state"),snapshot:readSnapshot(record)};
           if(input.operation==="delete"){
             if(input.stateEdits||input.source)throw Error("Delete cannot include changes");
-            record.deleted=true;record.drafts=[];record.source="";record.dataModel={};
+            record.deleted=true;record.drafts=[];delete record.selections;record.source="";record.dataModel={};
             record.past=[];record.future=[];record.undone=false;
           }else{
             if(!input.source&&!input.stateEdits)throw new Error("Update requires an OpenUI patch or stateEdits");
@@ -303,6 +381,7 @@ export class SurfaceRepository {
             if(input.title!==undefined)record.title=input.title;
             if(input.presentation!==undefined)record.presentation=input.presentation;
             markConflict(record);
+            clearChangedSelections(record,before);
             remember(record,priorContent,before,"agent");
           }
           touch(record);
@@ -324,28 +403,30 @@ export class SurfaceRepository {
         const record=activeRecord(book,input.surfaceId);
         current=view(record);
         checkRevision(record,input.expectedRevision);
-        const draft=findDraft(record,input.componentId,input.prop);
+        const target=current.components.find(item=>item.id===input.componentId);
+        const form=target?.binding?current.components.find(c=>c.binding===target.binding&&isForm(c.type)):undefined;
+        const draft=findDraft(record,input.componentId,input.prop)??(form?record.drafts.find(d=>d.target===form.binding):undefined);
         if(input.resolve){
           if(!draft||!draft.conflict)throw new Error("No draft conflict to resolve");
-          forgetDraftSteps(record,input.componentId);
+          forgetDraftSteps(record,draft.componentId);
           if(input.resolve==="server") removeDraft(record,draft);
           else{
-            const base=boundValue(record,input.componentId,input.prop);
-            changeValue(record,input.componentId,input.prop,draft.value);
+            const base=boundValue(record,draft.componentId,draft.prop);
+            changeValue(record,draft.componentId,draft.prop,draft.value);
             draft.baseValue=base.value;draft.target=base.target;draft.conflict=false;draft.version=record.revision+1;
           }
         }else{
           if(draft?.conflict)throw new Error("Resolve the draft conflict before editing");
-          const target=current.components.find(item=>item.id===input.componentId);
           if(!target)throw Error("Component not found: "+input.componentId);
           if(!target.editable?.includes(input.prop))throw new Error("Property is not writable");
-          const base=boundValue(record,input.componentId,input.prop);
+          const componentId=draft?.componentId??form?.id??target.id,prop=draft?.prop??form?.editable?.[0]??input.prop;
+          const base=boundValue(record,componentId,prop);
           const next=itemValue(input,target.props[input.prop],target.type);
-          const previous=isForm(target.type)?draftTarget(record,input.componentId,input.prop):content(record);
-          if(isForm(target.type)){
+          const previous=form?draftTarget(record,componentId,prop):content(record);
+          if(form){
             changeValue(record,input.componentId,input.prop,next);
             if(draft){draft.value=next;draft.version=record.revision+1;}
-            else record.drafts.push({componentId:input.componentId,prop:input.prop,target:base.target,baseValue:base.value,
+            else record.drafts.push({componentId,prop,target:base.target,baseValue:base.value,
               value:next,version:record.revision+1,conflict:false});
           }else Object.assign(record,changeValue(record,input.componentId,input.prop,next));
           markConflict(record);
@@ -398,7 +479,7 @@ export class SurfaceRepository {
         const record=activeRecord(book,input.surfaceId);
         current=view(record);checkRevision(record,input.expectedRevision);
         const target=current.components.find(component=>component.id===input.componentId);
-        const draft=target && isForm(target.type)?findDraft(record,input.componentId,target.type==="InputForm"?"answers":"selected"):undefined;
+        const draft=target && isForm(target.type)?record.drafts.find(d=>d.target===target.binding||d.componentId===target.id):undefined;
         if(draft?.conflict)throw new Error("Resolve form conflict before submitting");
         const message=submissionMessage(current.components,input.componentId,input,input.surfaceId,record.revision);
         if(input.destination==="composer") return {ok:true,surface:current,message};
@@ -421,7 +502,7 @@ export class SurfaceRepository {
           await this.save(book);return fail(operation.error,view(record));
         }
         operation.status="applied";
-        const draft=prepared.draft?findDraft(record,input.componentId,prepared.draft.prop):undefined;
+        const draft=prepared.draft?findDraft(record,prepared.draft.componentId,prepared.draft.prop):undefined;
         let changed=false;
         if(draft&&!record.deleted&&prepared.draft&&draft.version===prepared.draft.version&&!draft.conflict){
           const previous=content(record);

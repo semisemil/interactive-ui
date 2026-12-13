@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defineRpc } from "@getpaseo/plugin";
-import { componentSchema,jsonValue } from "./surface";
+import { agentIdSchema,componentSchema,jsonValue,selectionsSchema,resultSchema } from "./surface";
 import { openUiFences } from "./pane-fence";
 
 const inlineSource=z.string().min(1).max(61440);
@@ -64,4 +64,10 @@ export function inlineMessage(text:string) {
 
 const inlineEdit=z.object({componentId:z.string(),prop:z.string(),itemId:z.string().optional(),field:z.string().optional(),value:jsonValue});
 const inlineState=z.record(z.string(),jsonValue);
+export const promoteInput=z.object({
+  agentId:agentIdSchema,operationId:z.string().min(1).max(128),source:inlineSource,
+  dataModel:inlineState,selections:selectionsSchema.optional(),
+}).strict();
+export type PromoteInput=z.infer<typeof promoteInput>;
+export const promoteRpc=defineRpc({name:"inline.promote",input:promoteInput,output:resultSchema});
 export const inlineProjectRpc=defineRpc({name:"inline.project",input:z.object({source:inlineSource,dataModel:inlineState.optional(),edit:inlineEdit.optional()}),output:z.object({components:z.array(componentSchema),dataModel:inlineState})});

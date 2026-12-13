@@ -4,7 +4,7 @@
 
 Compare options, try different priorities and ask the next question in one Paseo reply.
 Interactive UI uses OpenUI Lang to render controls and visualizations directly in chat.
-Ask for a work pane only when you want a view beside the conversation.
+Choose **Copy to work pane** to keep a checklist or comparison beside the conversation.
 
 ![A test plan and a follow-up question selected for one reply](docs/images/choose-a-plan.png)
 
@@ -52,6 +52,12 @@ Select a bar to ask about a specific month and platform, or switch to the table 
 | ![Without plugin response](docs/images/benchmark-inline-off.png) | ![Inline Interactive UI response](docs/images/benchmark-inline-on.png) |
 
 ### Persistent work pane beside chat
+
+In **Chat UI + panels** mode, copy a reply to a pane without another model call.
+The copy keeps your inputs, checkmarks, selected options, weights and follow-up questions.
+The pane and the original reply are independent after copying.
+The agent can read ordinary inputs in the pane, but unsent form responses remain drafts.
+File contents are not copied.
 
 The second message marks sign-in and checkout as done. The December 22 launch date stays in place.
 

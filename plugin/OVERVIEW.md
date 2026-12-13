@@ -26,7 +26,11 @@ If you load a CSV or JSON file from your workspace, you can use one filter for b
 
 ## Keep a plan beside the conversation
 
-> I’d like to keep the tasks for our December 22 launch visible beside the conversation.
+> What do we need to do before our December 22 launch?
+
+Check off a few tasks in chat, then choose **Copy to work pane**.
+The pane keeps your checkmarks and inputs without asking the agent to recreate the list.
+Edits in the pane leave the original reply unchanged.
 
 Later, ask the agent to mark sign-in and payment checks as done.
 It can update just those items and leave the launch date in place.

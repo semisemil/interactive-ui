@@ -19,7 +19,8 @@ export function useFollowUps(questions: Component | undefined, context: Context,
   const { colors, ko } = context;
   const prompts = questions?.props.prompts as string[] | undefined;
   const key = JSON.stringify([questions?.id, prompts]);
-  const [state, setState] = useState({ key, indices: [] as number[] });
+  const initial = questions ? context.selections?.[questions.id]?.promptIndices : undefined;
+  const [state, setState] = useState(() => ({ key, indices: initial ?? [] }));
   const indices = state.key === key ? state.indices : [];
   const selection = indices.length ? { promptIndices: indices } : undefined;
   const picker = prompts && <View style={{ gap: 8 }}>
@@ -33,7 +34,9 @@ export function useFollowUps(questions: Component | undefined, context: Context,
       const checked = indices.includes(index);
       return <View key={index} style={{ maxWidth:"100%" }}>
         <Action label={prompt} colors={colors} accessibilityRole="checkbox" selected={checked} disabled={disabled} onPress={() => {
-          setState({ key, indices: checked ? indices.filter(i => i !== index) : [...indices,index].sort((a,b) => a-b) });
+          const next=checked ? indices.filter(i => i !== index) : [...indices,index].sort((a,b) => a-b);
+          setState({ key, indices: next });
+          if(questions)context.select?.(questions.id,{promptIndices:next});
           onChange();
         }}/>
       </View>;
@@ -102,8 +105,9 @@ function Decision({ component, context, components, group, inputs }: Props) {
   const criteria = (Array.isArray(component.props.criteria) ? component.props.criteria : []) as Criterion[];
   const prompts = (Array.isArray(component.props.prompts) ? component.props.prompts : []) as string[];
   const defaults = Object.fromEntries(criteria.map(criterion => [criterion.id, criterion.weight ?? 1]));
-  const [weights, setWeights] = useState<Record<string, number>>(defaults);
-  const [selected, setSelected] = useState("");
+  const initial=context.selections?.[component.id];
+  const [weights, setWeights] = useState<Record<string, number>>(initial?.weights??defaults);
+  const [selected, setSelected] = useState(initial?.optionId??"");
   const [tab, setTab] = useState("options"), [expanded, setExpanded] = useState(false);
   const [sending, setSending] = useState(false), [sent, setSent] = useState("");
   const [error, setError] = useState("");
@@ -196,7 +200,18 @@ function Decision({ component, context, components, group, inputs }: Props) {
   </>;
   if (button) return <View style={controlStack}>{footer}</View>;
 
-  const choose = (id: string) => { if (!disabled) { setSelected(id); setError(""); } };
+  const choose = (id: string) => {
+    if(disabled)return;
+    setSelected(id);
+    context.select?.(component.id,{optionId:id});
+    setError("");
+  };
+  function changeWeights(next: Record<string,number>) {
+    if(disabled)return;
+    setWeights(next);
+    context.select?.(component.id,{weights:next});
+    setError("");
+  }
   const comparing = weighted && tab === "comparison";
   return <View style={controlStack}>
     <View style={[row, { justifyContent: "space-between" }]}>
@@ -215,11 +230,11 @@ function Decision({ component, context, components, group, inputs }: Props) {
       <View style={row}>
         <Text selectable style={[heading(colors), { flexGrow: 1 }]}>{t("Importance", "중요도")} <Text style={caption(colors)}>0–5</Text></Text>
         <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={{ ...controlBox, justifyContent: "center" }}><Text style={caption(colors)}>{expanded ? "− " : "+ "}{t("Raw scores and basis", "원점수와 평가 근거")}</Text></Pressable>
-        <Action label={t("Defaults", "기본값")} colors={colors} disabled={disabled} onPress={() => { setWeights(defaults); setError(""); }}/>
+        <Action label={t("Defaults", "기본값")} colors={colors} disabled={disabled} onPress={() => changeWeights(defaults)}/>
       </View>
       <View style={[row, { gap: 18, alignItems: "flex-end" }]}>{criteria.map(criterion => {
         const value = weights[criterion.id] ?? criterion.weight ?? 1;
-        const update = (next: number) => { if (!disabled) { setWeights(previous => ({ ...previous, [criterion.id]: next })); setError(""); } };
+        const update = (next: number) => changeWeights({...weights,[criterion.id]:next});
         return <View key={criterion.id} style={{ flexGrow: 1, flexShrink: 1, flexBasis: criteria.length === 3 ? 240 : 280, minWidth: 0, gap: 4 }}>
           <View style={[row, { justifyContent: "space-between" }]}><Text selectable style={[body(colors), { flex: 1 }]}>{criterion.title}</Text><Text selectable style={[body(colors), numeric]}>{value} / 5</Text></View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>

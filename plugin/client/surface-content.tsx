@@ -36,6 +36,8 @@ export type ViewAnchor = { componentId: string; field?: string };
 export type Context = {
   colors: Colors;
   pending: boolean;
+  selections?: SurfaceView["selections"];
+  select?: (id:string,selection:Submission)=>void;
   input?: (binding: string, value: Json, valid: boolean) => void;
   change: (edit: Edit) => Promise<boolean>;
   submit: (componentId: string, selection: Submission | undefined, destination: Destination) => Promise<boolean>;
@@ -488,11 +490,17 @@ function Calculator({ component, context }: { component: Component; context: Con
   </View>;
 }
 
-export function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverride,accentOverride,componentThemesOverride }: { surface: SurfaceView; context: Context; onMeasure?: (componentId: string, y: number) => void;compact?:boolean;themeOverride?:ThemeId;accentOverride?:AccentSetting;componentThemesOverride?:Partial<ComponentThemes> }) {
-  const mobile=useMobileLayout();
+export function useUiPreferences(){
   const preferences=useSettings(appearance);
   const {locale}=useTranslation(pluginMessages);
   const ko=resolveUiLanguage(preferences.status==="ready"?preferences.values.language:"paseo",locale)==="ko";
+  const paneLocation=preferences.status==="ready"?preferences.values.paneLocation:"explorer" as const;
+  return {preferences,ko,paneLocation};
+}
+
+export function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverride,accentOverride,componentThemesOverride }: { surface: SurfaceView; context: Context; onMeasure?: (componentId: string, y: number) => void;compact?:boolean;themeOverride?:ThemeId;accentOverride?:AccentSetting;componentThemesOverride?:Partial<ComponentThemes> }) {
+  const mobile=useMobileLayout();
+  const {preferences,ko}=useUiPreferences();
   const [showHistory,setShowHistory]=useState(false);
   const activeTheme=themeOverride??(preferences.status==="ready"?preferences.values.theme:"fieldwork");
   const activeAccent=accentOverride??(preferences.status==="ready"?preferences.values.accent:"paseo");
@@ -528,7 +536,7 @@ export function SurfaceContent({ surface, context, onMeasure,compact=false,theme
     if (visited.has(component.id)) return null;
     const next = new Set(visited); next.add(component.id);
     const colors = colorsFor(component.type);
-    const compContext = { ...context, colors, ko, dirtyIds, agentId:context.preview?undefined:surface.agentId,
+    const compContext = { ...context, selections:surface.selections, colors, ko, dirtyIds, agentId:context.preview?undefined:surface.agentId,
       formDestination:preferences.status==="ready"&&!preferences.saving?preferences.values.formDestination:undefined };
     let content: ReactNode;
     switch (component.type) {

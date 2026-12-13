@@ -28,6 +28,10 @@ node benchmark/replay.mjs benchmark/results/protocol-new/result.json
 실제 결과와 기술 선정 근거는 [REPORT.md](REPORT.md)에 있다.
 
 
+## Compact OpenUI
+
+[Compact OpenUI comparison](results/compact-ui/README.md) measures session instructions separately from generated chat and pane code, with recorded responses for offline replay.
+
 ## Scoped surface reads
 
 After installing the plugin dependencies, run "node --experimental-transform-types benchmark/scoped-read.mjs [output.json]" with GEMINI_API_KEY. This counts synthetic full and scoped tool argument/response JSON with the provider's countTokens API. It is not an end-to-end session token measurement. See results/scoped-read/summary.json (original), compact-summary.json (intermediate split JSON), and final-summary.json (current source-only snapshot).

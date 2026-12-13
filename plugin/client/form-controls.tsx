@@ -7,7 +7,7 @@ import { Action, type Context } from "./surface-content";
 import { useFollowUps } from "./decisions";
 import { caption, heading, row, type Colors } from "./design";
 import { formStyle, tabStyle } from "./form-styles";
-import { controlBox, controlStack } from "./presentation";
+import { controlBox, controlStack, useMobileLayout } from "./presentation";
 import { FieldControl } from "./field-controls";
 import { useInputDraft } from "./field-draft";
 import { validControl } from "../shared/controls";
@@ -41,10 +41,12 @@ export function InputForm({ component, context, questions }: { component: Compon
     {draft.error ? <Text selectable accessibilityRole="alert" style={{color:colors.statusDanger}}>{draft.error}</Text> : null}
     {followUps.picker}
     <View style={row}>
-      <Action label={sent ? doneLabel : String(component.props.submitLabel)} colors={colors} style={styles.button} textStyle={styles.buttonText} primary disabled={disabled||sent||draft.conflict||!destination}
+      <Action label={sent ? doneLabel : String(component.props.submitLabel)} colors={colors} style={styles.button} textStyle={styles.buttonText} primary disabled={disabled||sent||draft.conflict||!destination||Object.keys(invalid).length>0}
         onPress={() => { setAttempted(true); if(!destination||Object.keys(errors).length)return; setSending(true);
-          void draft.save().then(ok => ok && current.current.key===followUps.key ? current.current.context.submit(component.id,followUps.selection,destination) : false).then(setSent).finally(() => setSending(false)); }}/>
-      {draft.dirty ? <Action label={draft.error?"Retry save":"Save draft"} colors={colors} disabled={disabled||draft.conflict||Object.keys(invalid).length>0} onPress={() => { void draft.save(); }}/> : null}
+          const delivery = !draft.save ? context.submit(component.id,followUps.selection,destination)
+            : draft.save().then(ok => ok && current.current.key===followUps.key ? current.current.context.submit(component.id,followUps.selection,destination) : false);
+          void delivery.then(setSent).finally(() => setSending(false)); }}/>
+      {draft.error ? <Action label={context.ko?"저장 재시도":"Retry save"} colors={colors} disabled={disabled||draft.conflict||Object.keys(invalid).length>0} onPress={() => { void draft.save?.(); }}/> : null}
       {picker}
     </View>
   </View>;
@@ -74,11 +76,12 @@ export function StandaloneInput({ component, context }: { component: Component; 
       </View>
     </View> : null}
     {draft.error ? <View style={{gap:8}}><Text selectable accessibilityRole="alert" style={{color:colors.statusDanger}}>{draft.error}</Text>
-      <Action label={context.ko?"저장 재시도":"Retry save"} colors={colors} disabled={disabled||context.pending||draft.conflict||Boolean(error(draft.value))} onPress={() => { void draft.save(); }}/></View> : null}
+      <Action label={context.ko?"저장 재시도":"Retry save"} colors={colors} disabled={disabled||context.pending||draft.conflict||Boolean(error(draft.value))} onPress={() => { void draft.save?.(); }}/></View> : null}
   </View>;
 }
 
 export function Tabs({ component, colors, children }: { component: Component; colors: Colors; children: ReactNode[] }) {
+  const mobile = useMobileLayout();
   const labels = (component.props.labels as string[]);
   const [selected, setSelected] = useState(labels[0]);
   const active = labels.includes(selected) ? selected : labels[0];
@@ -90,8 +93,8 @@ export function Tabs({ component, colors, children }: { component: Component; co
           const current = active === label;
           return <Pressable key={label} accessibilityRole="tab" accessibilityLabel={label}
             aria-selected={current} accessibilityState={{selected:current}} onPress={() => setSelected(label)}
-            style={({pressed}) => [controlBox,styles.item,{flexGrow:1,minWidth:60,maxWidth:"100%"},current && styles.selected, pressed && {opacity:0.75}]}>
-            <Text style={{fontSize:14, fontWeight:"600",textAlign:"center", color:current ? styles.selectedText : colors.foregroundMuted}}>{label}</Text>
+            style={({pressed}) => [controlBox,styles.item,{flexGrow:1,minWidth:mobile?44:60,maxWidth:"100%"},mobile && {paddingHorizontal:4,minHeight:Math.max(36,controlBox.minHeight)},current && styles.selected, pressed && {opacity:0.75}]}>
+            <Text style={{fontSize:mobile?13:14, fontWeight:"600",textAlign:"center", color:current ? styles.selectedText : colors.foregroundMuted}}>{label}</Text>
           </Pressable>;
         })}
       </View>

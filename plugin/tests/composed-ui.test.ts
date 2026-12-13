@@ -300,10 +300,24 @@ test("numeric input preserves incomplete drafts and commits signed fractional nu
     assert.equal(value,text);
     assert.equal(validControl("NumberInput",{value}),false);
   }
-  assert.equal(numberDraft("-10.0"),-10);
-  assert.equal(numberDraft("-10.05"),-10.05);
-  assert.equal(numberDraft(".0018"),0.0018);
-  assert.equal(numberDraft("2e-3"),0.002);
+  for (const [text, expected] of [
+    ["-10.0", -10], ["-10.05", -10.05], [".0018", 0.0018], ["2e-3", 0.002],
+    ["9007199254740991", 9007199254740991], ["0e-324", 0], ["0.1000", 0.1], ["-1.250E-7", -1.25e-7],
+  ] as const) {
+    const value = numberDraft(text);
+    assert.equal(value, expected, text);
+    assert.equal(validControl("NumberInput", { value }), true, text);
+  }
+});
+
+test("NumberInput preserves the original draft and marks it invalid when conversion changes its value", async () => {
+  const { numberDraft, validControl } = await import("../shared/controls");
+  const drafts = ["9007199254740993", "1e-324", "0.10000000000000001", "-10000000000000001e-16"];
+  const actual = drafts.map(text => {
+    const value = numberDraft(text);
+    return { value, valid: validControl("NumberInput", { value }) };
+  });
+  assert.deepEqual(actual, drafts.map(value => ({ value, valid: false })));
 });
 
 test("a decision can include named visible control values without losing its natural-language choice", async t => {
@@ -534,6 +548,12 @@ test("plot marks expose full labels, series and units even when axis text is abb
   },colors,320);
   assert.match(html,/aria-label="2026년 11월 전체 플랫폼별 판매 실적, 모바일 &amp; 태블릿: 310 만원"/);
   assert.match(html,/role="tooltip" hidden/);
+  const gold = plotDocument({
+    kind:"line", title:"보유 골드", labels:["가","나"],
+    series:[{name:"골드",values:[6_150_000_000_000_000,8_100_000_000_000_000]}],
+  },colors,320,true);
+  assert.match(gold,/>6150조<|>6,150조</);
+  assert.match(gold,/aria-label="가, 골드: 6,150,000,000,000,000"/);
 });
 
 test("workspace file loading rejects unsafe targets before reading and constrains expanded data", async t => {
@@ -554,6 +574,46 @@ test("workspace file loading rejects unsafe targets before reading and constrain
   await assert.rejects(()=>readDataset(workspace,"large.csv"),/MiB/);
   await writeFile(join(workspace,"expanded.json"),JSON.stringify(Array.from({length:2000},(_,i)=>({["c"+i%60]:i}))));
   await assert.rejects(()=>readDataset(workspace,"expanded.json"),/cells/);
+});
+
+test("CSV preserves distinct large integers, lossy decimals and IDs without turning ordinary measurements into text", async t => {
+  const { readDataset } = await import("../server/data");
+  const { root } = await fixture(t);
+  await writeFile(join(root, "precision.csv"), [
+    "id,count,measurement",
+    "007,9007199254740992,0.10000000000000001",
+    "008,9007199254740993,1e-324",
+    "009,9007199254740991,-10000000000000001e-16",
+    "010,0,0.1000",
+    "011,1,-1.250E-7",
+  ].join("\n"));
+  assert.deepEqual((await readDataset(root, "precision.csv")).rows, [
+    ["007", "9007199254740992", "0.10000000000000001"],
+    ["008", "9007199254740993", "1e-324"],
+    ["009", 9007199254740991, "-10000000000000001e-16"],
+    ["010", 0, 0.1],
+    ["011", 1, -1.25e-7],
+  ]);
+});
+
+test("DataView sorts retained decimals by value rather than digit count or rounded ties", async () => {
+  const { compareDecimalText } = await import("../shared/decimal");
+  const values = ["0.2", "0.10000000000000001", "-1e-324", "0.1", "-0.20000000000000001", "-0.2", "0"];
+  assert.deepEqual(values.sort((a,b) => compareDecimalText(a,b) ?? assert.fail("Expected decimal values")), [
+    "-0.20000000000000001", "-0.2", "-1e-324", "0", "0.1", "0.10000000000000001", "0.2",
+  ]);
+  assert.equal(compareDecimalText("-.012500", "-1.25e-2"), 0);
+  assert.equal(compareDecimalText("2026-12-03", "2026-11-03"), undefined);
+});
+
+test("DataView keeps the numeric token when reading JSON would change a measurement", async t => {
+  const { readDataset } = await import("../server/data");
+  const { root } = await fixture(t);
+  await writeFile(join(root, "values.json"),
+    '[{"count":9007199254740993,"value":1e-324},{"count":7,"value":-1.250E-7},{"count":"007","value":0.10000000000000001}]');
+  assert.deepEqual((await readDataset(root, "values.json")).rows, [
+    ["9007199254740993", "1e-324"], [7, -1.25e-7], ["007", "0.10000000000000001"],
+  ]);
 });
 
 test("CSV quotes, UTF-8, safe number handling and JSON sparse columns are deterministic",async t=>{

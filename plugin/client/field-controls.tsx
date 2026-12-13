@@ -5,24 +5,29 @@ import type { Json } from "../shared/surface";
 import type { FormField } from "../shared/forms";
 import { isIsoDate } from "../shared/date";
 import { numberDraft } from "../shared/controls";
+import { decimalNumber } from "../shared/decimal";
 import { caption, controlRadius, row, type Colors } from "./design";
 import { contrastForeground } from "./theme";
 import { formStyle } from "./form-styles";
-import { controlBox } from "./presentation";
+import { controlBox, useMobileLayout } from "./presentation";
 import { CalendarGrid, shiftMonth } from "./calendar-grid";
 import { DragArea } from "./drag-area";
 import { Action } from "./surface-content";
 
 type Field = Omit<FormField, "id" | "type"> & { type: FormField["type"] | "slider"; min?: number; max?: number; step?: number };
 
-function ChoiceControl({ label, accessibilityLabel, selected, multiple, disabled, colors, onPress }: { label: string; accessibilityLabel: string; selected: boolean; multiple: boolean; disabled: boolean; colors: Colors; onPress: () => void }) {
+function ChoiceControl({ label, accessibilityLabel, selected, multiple, disabled, colors, onPress, columns }: { label: string; accessibilityLabel: string; selected: boolean; multiple: boolean; columns?: number; disabled: boolean; colors: Colors; onPress: () => void }) {
   const styles = formStyle(colors), color = styles.choiceText(selected).color;
+  const tile=columns?{
+    flexBasis:columns===2?"45%" as const:"28%" as const,flexGrow:1,alignSelf:"stretch" as const,
+    paddingHorizontal:5,gap:5,minHeight:Math.max(36,controlBox.minHeight),
+  }:null;
   return <Pressable accessibilityRole={multiple ? "checkbox" : "radio"} accessibilityLabel={accessibilityLabel} accessibilityState={{checked:selected,disabled}} aria-checked={selected} aria-disabled={disabled} disabled={disabled} onPress={onPress}
-    style={({pressed}) => [controlBox, styles.choice(selected), {flexDirection:"row",alignItems:"center",gap:8,opacity:disabled?0.5:pressed?0.8:1}]}>
-    <View accessible={false} style={{width:20,height:20,borderWidth:1.5,borderColor:selected?color:colors.foregroundMuted,borderRadius:multiple?(colors.styleId==="ledger"?0:4):10,backgroundColor:selected&&multiple?color:"transparent",alignItems:"center",justifyContent:"center"}}>
-      {selected ? multiple ? <Text style={{fontSize:14,lineHeight:17,fontWeight:"700",color:contrastForeground(String(color))}}>✓</Text> : <View style={{width:10,height:10,borderRadius:5,backgroundColor:color}}/> : null}
+    style={({pressed}) => [controlBox, styles.choice(selected), {flexDirection:"row",alignSelf:"flex-start",justifyContent:"flex-start",alignItems:"center",gap:8,opacity:disabled?0.5:pressed?0.8:1},tile]}>
+    <View accessible={false} style={{width:multiple?18:20,height:multiple?18:20,borderWidth:1.5,borderColor:selected?color:colors.foregroundMuted,borderRadius:multiple?(colors.styleId==="ledger"?0:4):10,backgroundColor:selected&&multiple?color:"transparent",alignItems:"center",justifyContent:"center"}}>
+      {selected ? multiple ? <Text style={{fontSize:13,lineHeight:15,fontWeight:"700",color:contrastForeground(String(color))}}>✓</Text> : <View style={{width:10,height:10,borderRadius:5,backgroundColor:color}}/> : null}
     </View>
-    <Text style={[styles.choiceText(selected), {flexShrink:1}]}>{label}</Text>
+    <Text style={[styles.choiceText(selected), {flexShrink:1},columns&&label.length>12?{fontSize:12}:null]}>{label}</Text>
   </Pressable>;
 }
 
@@ -98,11 +103,17 @@ function SliderControl({ field, value, disabled, colors, onChange, onEditing, ko
 
 export function FieldControl({ field, value, disabled, colors, onChange, error, onFocus, autoFocus, onEditing, ko }: { field: Field; value: Json | undefined; disabled: boolean; colors: Colors; onChange: (value: Json) => void; error?: string; onFocus?: () => void; autoFocus?: boolean; onEditing?: (editing: boolean) => void; ko?: boolean }) {
   const styles = formStyle(colors);
+  const mobile = useMobileLayout();
+  const columns = field.options.length>=5 && field.options.every(option=>option.length<=8)?3:2;
   const stringValue = value === undefined || value === null ? "" : String(value);
   const [numberText, setNumberText] = useState(stringValue);
   // Keep the spelling while typing: replacing "10.0" with "10" turns the
   // next keystroke "5" into 105 instead of 10.05. Remote changes still win.
   const inputText = field.type==="number" && numberDraft(numberText)===value ? numberText : stringValue;
+  if (field.type==="number" && typeof value==="string" && decimalNumber(value)==="inexact") {
+    error = ko ? "이 숫자는 정확히 표현할 수 없습니다. 자릿수를 줄이거나 단위를 바꿔 주세요."
+      : "This number cannot be represented exactly. Use fewer digits or change units.";
+  }
   const label = field.label+(field.required?" *":"");
   return <View style={styles.field}>
     {field.type!=="checkbox" && field.type!=="slider" && field.type!=="date" ? <Text selectable style={styles.label}>{label}</Text> : null}
@@ -110,7 +121,7 @@ export function FieldControl({ field, value, disabled, colors, onChange, error, 
     {field.type === "checkbox" ? <ChoiceControl label={label} accessibilityLabel={field.label} colors={colors} multiple selected={value===true} disabled={disabled} onPress={() => onChange(value!==true)}/> :
       field.type === "select" || field.type === "multiselect" ? <View style={styles.options} accessibilityRole={field.type==="select"?"radiogroup":undefined} accessibilityLabel={field.label}>{field.options.map(option => {
         const selected = field.type==="select" ? value===option : Array.isArray(value)&&value.includes(option);
-        return <ChoiceControl key={option} label={option} colors={colors} multiple={field.type==="multiselect"} accessibilityLabel={field.label+": "+option} selected={selected} disabled={disabled}
+        return <ChoiceControl key={option} columns={mobile?columns:undefined} label={option} colors={colors} multiple={field.type==="multiselect"} accessibilityLabel={field.label+": "+option} selected={selected} disabled={disabled}
           onPress={() => onChange(field.type==="select" ? option : selected ? (Array.isArray(value)?value.filter(item => item!==option):[]) : [...(Array.isArray(value)?value:[]),option])}/>;
       })}</View> : field.type === "slider" ? <SliderControl field={field} value={value} disabled={disabled} colors={colors} onChange={onChange} onEditing={onEditing} ko={ko}/> :
       field.type === "date" ? <DateControl value={stringValue} label={field.label} required={field.required} disabled={disabled} colors={colors} onChange={onChange} onFocus={onFocus} autoFocus={autoFocus} ko={ko}/> :

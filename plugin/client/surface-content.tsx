@@ -7,7 +7,7 @@ import { Pressable, ScrollView, Text, TextInput, View, type ViewStyle, type Text
 import { operationId, record } from "./surface-controller";
 import type { EditInput, Json, Submission, SurfaceView } from "../shared/surface";
 import { body, border, card, controlRadius, section, sectionTitle, caption, displayNumber, displayValue, divider, heading, input, inset, numeric, row, seriesColor, stack as column, type Colors } from "./design";
-import { controlBox, controlStack, ProgressTrack, StatusPill } from "./presentation";
+import { controlBox, controlStack, useMobileLayout, ProgressTrack, StatusPill } from "./presentation";
 import { DragArea } from "./drag-area";
 import { sliderValue } from "./drag-math";
 import { barDomain } from "./chart-domain";
@@ -15,7 +15,7 @@ import { bareControls, estimateTextWidth, spreadWidths, groupSiblings } from "./
 import { Visual } from "./visuals";
 import { HoverTip } from "./hover-tip";
 import { FieldControl } from "./field-controls";
-import { CalendarGrid, eventDateLabel, shiftMonth, useEventSelection } from "./calendar-grid";
+import { CalendarGrid, shiftMonth, useEventSelection } from "./calendar-grid";
 import { Diagram } from "./diagram";
 import { isIsoDate } from "../shared/date";
 import { InputForm, StandaloneInput, Tabs } from "./form-controls";
@@ -36,6 +36,7 @@ export type ViewAnchor = { componentId: string; field?: string };
 export type Context = {
   colors: Colors;
   pending: boolean;
+  input?: (binding: string, value: Json, valid: boolean) => void;
   change: (edit: Edit) => Promise<boolean>;
   submit: (componentId: string, selection: Submission | undefined, destination: Destination) => Promise<boolean>;
   agentId?: string;
@@ -67,7 +68,7 @@ export function Action({ label, colors, onPress, disabled, selected, primary, ac
         ...style,
         opacity: disabled && !selected ? 0.5 : pressed ? 0.8 : 1,
       })}>
-      <Text style={{ color: primary ? colors.accentForeground : colors.foreground, fontSize: 13, fontWeight: "600",...textStyle }}>{selected&&!primary?"✓  ":""}{label}</Text>
+      <Text style={{ color: primary ? colors.accentForeground : colors.foreground, fontSize: 13, fontWeight: "600",...textStyle }}>{selected&&!primary?<Text style={{fontSize:12}}>✓  </Text>:null}{label}</Text>
     </Pressable>
   );
 }
@@ -124,7 +125,7 @@ function Todo({ component, context }: { component: Component; context: Context }
   const completed=items.filter(item => item.done === true).length;
   const allDone=items.length>0&&completed===items.length;
   const ledger=colors.styleId==="ledger", soft=colors.styleId==="soft", editorial=colors.styleId==="editorial";
-  const size=soft?24:ledger?16:20;
+  const size=soft?22:ledger?16:18;
   return <View style={column}>
     <View style={[row,{justifyContent:"space-between"}]}><Title value={component.props.title} colors={colors}/><StatusPill colors={colors} label={completed+" / "+items.length} tone="neutral"/></View>
     <ProgressTrack colors={colors} value={completed} max={items.length} tone={allDone?"good":"info"}/>
@@ -138,7 +139,7 @@ function Todo({ component, context }: { component: Component; context: Context }
       {ledger?<Text style={[caption(colors),numeric]}>{String(index+1).padStart(2,"0")}</Text>:null}
       <View style={{width:size,height:size,borderRadius:soft?12:ledger||editorial?1:6,borderWidth:1.5,
         borderColor:item.done?seriesColor(colors,0):colors.foregroundMuted,backgroundColor:item.done?seriesColor(colors,0):colors.surface0,alignItems:"center",justifyContent:"center"}}>
-        {item.done?<Text style={{color:contrastForeground(seriesColor(colors,0)),fontSize:12,lineHeight:13,fontWeight:"700"}}>✓</Text>:null}
+        {item.done?<Text style={{color:contrastForeground(seriesColor(colors,0)),fontSize:11,lineHeight:13,fontWeight:"700"}}>✓</Text>:null}
       </View>
       <Text style={[body(colors),{color:item.done?colors.foregroundMuted:colors.foreground,textDecorationLine:item.done?"line-through":"none",flex:1}]}>{titleText(item.text)}</Text>
     </Pressable>)}</View>
@@ -234,8 +235,11 @@ function Schedule({component,context}:{component:Component;context:Context}) {
   const {colors,ko}=context;
   const events=values(component.props.items).map(record).map(item=>({id:titleText(item.id),date:titleText(item.date),title:titleText(item.text)}));
   const editable=component.editable?.includes("items")===true;
+  const mobile=useMobileLayout();
   const initialMonth=titleText(component.props.month);
-  const [month,setMonth]=useState(initialMonth);
+  const [view,setView]=useState({initialMonth, month:initialMonth});
+  const month=view.month;
+  function setMonth(month:string) { setView({initialMonth,month}); }
   const {day,selected,pickDay,pickEvent,setDay}=useEventSelection();
   const [editing,setEditing]=useState(false);
   const [dirtyFields,setDirtyFields]=useState<ReadonlySet<string>>(new Set());
@@ -260,7 +264,12 @@ function Schedule({component,context}:{component:Component;context:Context}) {
     browse();
     setMonth(value);
   }
-  useEffect(()=>{setMonth(initialMonth);},[initialMonth]);
+  // A pane patch replaces the calendar, not the user's unfinished text fields.
+  if(view.initialMonth!==initialMonth) {
+    setMonth(initialMonth);
+    if(dirtyFields.size) setDay(undefined);
+    else browse();
+  }
   const update=(field:string,value:Json)=>item?context.change({componentId:component.id,prop:"items",itemId:item.id,field,value}):Promise.resolve(false);
   const count=events.filter(event=>event.date.startsWith(month)).length;
   return <View style={controlStack}>
@@ -283,21 +292,20 @@ function Schedule({component,context}:{component:Component;context:Context}) {
         onPress={()=>{setEditing(false);pickEvent(event.id);setMonth(event.date.slice(0,7));context.anchor({componentId:component.id});}}
         style={({pressed})=>[row,controlBox,{...border(colors),borderColor:event.id===selected?colors.accentBorder??colors.accent:colors.border,paddingHorizontal:10,
           backgroundColor:pressed||event.id===selected?colors.accentSoft??colors.surface2:colors.surface0}]}>
-        <Text style={[caption(colors),numeric]}>{event.date}</Text>
-        <Text numberOfLines={1} style={[body(colors),{flex:1}]}>{event.title}</Text>
+        {!day||event.date!==day?<Text style={[caption(colors),numeric]}>{mobile&&event.date.slice(0,4)===month.slice(0,4)?event.date.slice(5):event.date}</Text>:null}
+        <Text selectable={event.id===selected} numberOfLines={event.id===selected?undefined:mobile?2:1} style={[body(colors),{flex:1}]}>{event.title}</Text>
         <Text style={caption(colors)}>{event.id===selected?"▴":"▾"}</Text>
       </Pressable>
-      {event.id===selected?<View style={{...inset(colors),gap:8}}>
-        <View style={[row,{justifyContent:"space-between"}]}>
-          <Text selectable style={[body(colors),{flexShrink:1}]}>{eventDateLabel(event.date,ko)}</Text>
-          {editable?<Action colors={colors} disabled={locked} label={ko?editing?"편집 닫기":"일정 편집":editing?"Close editor":"Edit event"} onPress={()=>setEditing(!editing)}/>:null}
+      {event.id===selected&&editable?<View style={controlStack}>
+        <View style={row}>
+          <Action colors={colors} disabled={locked} label={ko?editing?"편집 닫기":"일정 편집":editing?"Close editor":"Edit event"} onPress={()=>setEditing(!editing)}/>
         </View>
-        {editing&&editable?<View style={{gap:8}}>
+        {editing?<View style={controlStack}>
           <EditField fieldKey={component.id+":"+selected+":text"} value={event.title} label={ko?"일정 제목":"Event title"} save={text=>update("text",text)} context={editContext} componentId={component.id}/>
           <EditField fieldKey={component.id+":"+selected+":date"} value={event.date} label={ko?"일정 날짜":"Event date (YYYY-MM-DD)"} dateInput
             validate={date=>isIsoDate(date)?undefined:ko?"유효한 날짜를 입력하세요.":"Enter a valid date (YYYY-MM-DD)."}
             save={async date=>{const ok=await update("date",date);if(ok){setMonth(date.slice(0,7));if(day)setDay(date);}return ok;}} context={editContext} componentId={component.id}/>
-        </View>:<Text selectable style={heading(colors)}>{event.title}</Text>}
+        </View>:null}
       </View>:null}
     </View>)}
     {!visible.length?<Caption colors={colors}>{ko?"일정이 없습니다.":"No events scheduled."}</Caption>:null}
@@ -481,6 +489,7 @@ function Calculator({ component, context }: { component: Component; context: Con
 }
 
 export function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverride,accentOverride,componentThemesOverride }: { surface: SurfaceView; context: Context; onMeasure?: (componentId: string, y: number) => void;compact?:boolean;themeOverride?:ThemeId;accentOverride?:AccentSetting;componentThemesOverride?:Partial<ComponentThemes> }) {
+  const mobile=useMobileLayout();
   const preferences=useSettings(appearance);
   const {locale}=useTranslation(pluginMessages);
   const ko=resolveUiLanguage(preferences.status==="ready"?preferences.values.language:"paseo",locale)==="ko";
@@ -563,15 +572,20 @@ export function SurfaceContent({ surface, context, onMeasure,compact=false,theme
         const isCard = component.type === "Card";
         const children=(component.children??[]).filter(id=>!attached.has(id));
         const first=components.get(children[0]);
+        const metricRow=mobile && component.type==="Row" && children.every(id=>components.get(id)?.type==="Metric");
+        const metricBasis=(count:number,index:number):ViewStyle["flexBasis"]=>{
+          if(!mobile)return 124;
+          return count%2===1 && index===0?"100%":"46%";
+        };
         const badge=isCard && titleText(component.props.title) && first?.type==="Badge" ? first : undefined;
-        content = <View style={component.type==="Row"?{flexDirection:"row",flexWrap:"wrap",gap:8,alignItems:"stretch"}:
-          {gap:ledger?10:colors.styleId==="editorial"?20:16}}>
+        content = <View style={component.type==="Row"?{flexDirection:"row",flexWrap:"wrap",gap:12,alignItems:"stretch"}:
+          {gap:ledger?14:isCard?20:mobile?18:24}}>
           {isCard && titleText(component.props.title) ?
             <View style={[row,{justifyContent:"space-between"},ledger?{backgroundColor:colors.surface2,padding:9,margin:-10,marginBottom:0}:undefined]}>
               <Text selectable style={[sectionTitle(colors),{flexShrink:1}]}>{titleText(component.props.title)}</Text>
               {badge?render(badge,next,true):null}
             </View> : null}
-          {(component.type==="Row"?children.map(id=>[id]):groupSiblings(badge?children.slice(1):children,components)).map(group => {
+          {(component.type==="Row"?children.map(id=>[id]):groupSiblings(badge?children.slice(1):children,components)).map((group,index) => {
             const id=group[0];
             const child = components.get(id);
             if(!child)return null;
@@ -579,11 +593,15 @@ export function SurfaceContent({ surface, context, onMeasure,compact=false,theme
               {group.map(control=>render(components.get(control)!,next,true))}
             </View>;
             if(group.length>1) return <View key={id} style={ledgerMetrics?{}:{flexDirection:"row",flexWrap:"wrap",gap:12}}>
-              {group.map(id=><View key={id} style={ledgerMetrics?divider(metricColors):{flexGrow:1,flexBasis:124,minWidth:0}}>
+              {group.map((id,index)=><View key={id} style={ledgerMetrics?divider(metricColors):{flexGrow:1,flexBasis:metricBasis(group.length,index),minWidth:0}}>
                 {render(components.get(id)!,next,true)}
               </View>)}
             </View>;
-            if(component.type==="Row")return <View key={id} style={{flexGrow:1,flexBasis:child.type==="Metric"?124:160,minWidth:0}}>{render(child,next,false,true)}</View>;
+            if(component.type==="Row"){
+              const compactBadge=mobile&&child.type==="Badge";
+              const flexBasis=child.type==="Metric"?metricBasis(metricRow?children.length:0,index):compactBadge?"auto":160;
+              return <View key={id} style={{flexGrow:compactBadge?0:1,flexBasis,minWidth:0}}>{render(child,next,false,true)}</View>;
+            }
             if(component.type==="Card")return <View key={id}>{render(child,next,true)}</View>;
             return render(child,next);
           })}
@@ -603,7 +621,7 @@ export function SurfaceContent({ surface, context, onMeasure,compact=false,theme
       {content}
     </View>;
   }
-  return <View ref={onMeasure?rootRef:undefined} collapsable={onMeasure?false:undefined} onLayout={onMeasure?event => { rootOffset.current=event.nativeEvent.layout.y; }:undefined} style={column}>
+  return <View ref={onMeasure?rootRef:undefined} collapsable={onMeasure?false:undefined} onLayout={onMeasure?event => { rootOffset.current=event.nativeEvent.layout.y; }:undefined} style={{gap:24}}>
     {roots.map(component => render(component,new Set()))}
     <HistoryBar surface={surface} context={{...context,ko,colors:colorsFor("Text")}} expanded={showHistory} toggle={()=>setShowHistory(value=>!value)}/>
   </View>;

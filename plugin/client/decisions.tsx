@@ -139,7 +139,7 @@ function Decision({ component, context, components, group, inputs }: Props) {
   async function submit(selection?: Submission, destination = delivery) {
     const key = request(selection, destination);
     if (!destination || blocked || locked.current || completed.current === key) return false;
-    // Recheck the live field state before using the stored values in the request.
+    // Recheck the displayed values before delivery.
     const current = latest.current;
     try { fieldLines(fields, current.components); } catch { return false; }
     if (fields.some(id => current.context.dirtyIds?.has(id))) return false;
@@ -156,7 +156,7 @@ function Decision({ component, context, components, group, inputs }: Props) {
   }
 
   const notices = <>
-    {fields.length ? <View style={{...inset(colors),paddingVertical:showInputs?6:0,gap:6}}>
+    {fields.length && !context.input ? <View style={{...inset(colors),paddingVertical:showInputs?6:0,gap:6}}>
       <Pressable accessibilityRole="button" accessibilityState={{expanded:showInputs}} onPress={()=>setShowInputs(!showInputs)}
         style={{...controlBox,justifyContent:"center"}}>
         <Text style={body(colors)}>{showInputs?"▾  ":"▸  "}{ko?"전달할 입력 "+fields.length+"개":"Included inputs ("+fields.length+")"}</Text>
@@ -168,7 +168,7 @@ function Decision({ component, context, components, group, inputs }: Props) {
         return <Text selectable key={fields[index]} style={body(colors)}>{display && !invalidFields ? text(field?.props.label)+": "+display : line}</Text>;
       }) : null}
       {invalidFields ? <Text selectable accessibilityRole="alert" style={{ ...caption(colors), color: colors.statusDanger }}>{t("An included input is invalid or unavailable.", "함께 전달할 입력이 올바르지 않거나 없습니다.")}</Text> : null}
-      {dirtyFields ? <Text selectable accessibilityRole="alert" style={{ ...caption(colors), color: colors.statusWarning }}>{t("Wait until the included input is valid and saved.", "함께 전달할 입력이 올바르게 저장될 때까지 기다리세요.")}</Text> : null}
+      {dirtyFields ? <Text selectable accessibilityRole="alert" style={{ ...caption(colors), color: colors.statusWarning }}>{t("Check the input or wait for changes to finish.", "입력을 확인하거나 변경이 끝날 때까지 기다리세요.")}</Text> : null}
     </View> : null}
     {error ? <Text selectable accessibilityRole="alert" style={{ ...caption(colors), color: colors.statusDanger }}>{error}</Text> : null}
   </>;

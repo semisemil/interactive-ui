@@ -2,6 +2,7 @@ import { useEffect,useMemo,useRef,useState } from "react";
 import { Text,View } from "react-native";
 import { useRpc } from "@getpaseo/plugin/client";
 import { datasetRpc } from "../shared/dataset";
+import { decimalNumber } from "../shared/decimal";
 import type { SurfaceView } from "../shared/surface";
 import { Action,type Context } from "./surface-content";
 import { body,caption,heading,row,stack } from "./design";
@@ -12,11 +13,6 @@ import type { PlotData,PlotKind } from "./plot-document";
 
 type Component = SurfaceView["components"][number];
 const kinds:PlotKind[]=["line","stacked","scatter","heatmap"];
-const numeric=(value:Scalar):number|undefined=>{
-  if(typeof value==="number")return Number.isFinite(value)?value:undefined;
-  if(typeof value!=="string"||!value.trim()||!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(value.trim()))return undefined;
-  const result=Number(value);return Number.isFinite(result)?result:undefined;
-};
 
 export function Analytics({component,context}:{component:Component;context:Context}) {
   if(component.type==="DataView")return <FileData component={component} context={context}/>;
@@ -59,7 +55,7 @@ function FileData({component,context}:{component:Component;context:Context}) {
   }
   return <View style={stack}>
     <Text selectable style={heading(context.colors)}>{String(component.props.title??"Data")}</Text>
-    <View style={{gap:4}}><Text selectable style={caption(context.colors)}>{ko?"파일: ":"File: "}{path}</Text><Text selectable style={caption(context.colors)}>{ko?"현재 대화의 작업 폴더에서 불러옵니다.":"Read this CSV or JSON file from the current agent's workspace."}</Text></View>
+    <Text selectable style={caption(context.colors)}>{path}</Text>
     <View style={row}><Action colors={context.colors} label={loading?ko?"불러오는 중…":"Loading…":visible&&visible.path===path?ko?"새로고침":"Refresh data":ko?"데이터 불러오기":"Load data"} disabled={loading||context.preview||!context.agentId||!path} onPress={()=>{void read();}}/></View>
     {context.preview?<Text selectable style={caption(context.colors)}>{ko?"미리보기에서는 파일을 읽지 않습니다.":"File loading is unavailable in a preview."}</Text>:!context.agentId?<Text selectable style={caption(context.colors)}>Open this view in an agent conversation to load the file.</Text>:null}
     {failure?<Text accessibilityRole="alert" style={[body(context.colors),{color:context.colors.statusDanger}]}>{ko?"파일을 불러오지 못했습니다: ":"Could not load "}{path}: {failure}</Text>:null}
@@ -74,23 +70,41 @@ function DatasetExplorer({component,data,context}:{component:Component;data:Data
   const explore=useExplore(data,linkedFilter);
   const xName=typeof component.props.x==="string"?component.props.x:data.columns[0];
   const x=data.columns.indexOf(xName);
-  const selected=Array.isArray(component.props.series)?component.props.series as string[]:data.columns.filter((_,index)=>index!==x&&data.rows.some(values=>numeric(values[index])!==undefined)&&data.rows.every(values=>values[index]===null||values[index]===""||numeric(values[index])!==undefined));
+  const selected=Array.isArray(component.props.series)?component.props.series as string[]:data.columns.filter((_,index)=>
+    index!==x && data.rows.some(values=>decimalNumber(values[index])!==undefined) &&
+    data.rows.every(values=>values[index]===null||values[index]===""||decimalNumber(values[index])!==undefined));
   const indices=selected.map(name=>data.columns.indexOf(name));
   const requestedKind=component.props.kind??"line";
   const kind=kinds.includes(requestedKind as PlotKind)?requestedKind as PlotKind:"line";
-  const missing=explore.rows.reduce((count,item)=>count+indices.filter(index=>numeric(item.values[index])===undefined).length,0);
-  const numericX=kind==="scatter"&&explore.rows.every(item=>numeric(item.values[x])!==undefined);
-  const plot:PlotData={title:String(component.props.title??"Data"),kind,labels:explore.rows.map(item=>numericX?numeric(item.values[x])!:typeof item.values[x]==="number"?item.values[x] as number:String(item.values[x]??"—")),series:selected.map((name,si)=>({name,values:explore.rows.map(item=>numeric(item.values[indices[si]])??null)}))};
+  const scatterX=kind==="scatter"?explore.rows.map(item=>decimalNumber(item.values[x])):undefined;
+  const labels=scatterX?.every(value=>typeof value==="number")?scatterX:explore.rows.map(({values})=>
+    typeof values[x]==="number"?values[x]:String(values[x]??"—"));
+  let missing=0, inexact=0;
+  const series=selected.map((name,si)=>({
+    name,values:explore.rows.map(({values})=>{
+      const number=decimalNumber(values[indices[si]]);
+      if(typeof number==="number")return number;
+      if(number==="inexact")inexact++;else missing++;
+      return null;
+    }),
+  }));
+  const plot:PlotData={title:String(component.props.title??"Data"),kind,labels,series};
+  function originalValue(row:number, series:number) {
+    const cell=explore.rows[row]?.values[indices[series]];
+    return decimalNumber(cell)==="inexact"?String(cell):undefined;
+  }
   const error=x<0?(ko?"X축 열을 찾지 못했습니다: ":"X column not found: ")+xName:
     indices.some(index=>index<0)?(ko?"열을 찾지 못했습니다: ":"Series column not found: ")+selected[indices.findIndex(index=>index<0)]:
+    inexact && missing+inexact===labels.length*series.length ? ko?"정밀도 손실 없이 그릴 수 있는 값이 없어 원본을 표로 표시합니다.":"No values can be plotted without losing precision. The table shows the original values.":
     !selected.length?ko?"숫자 열이 없습니다. 표시할 수치 열을 지정하세요.":"No numeric series found. Specify numeric column names.":undefined;
   return <View style={stack}>
     {linkedFilter?<Text selectable style={caption(context.colors)}>{ko?"연결된 필터: ":"Linked filter: "}{linkedFilter}</Text>:null}
     {error?<Text selectable style={[caption(context.colors),{color:context.colors.statusWarning}]}>{error}</Text>:null}
     <ExploreTable component={component} data={data} explore={explore} context={context} plot={error?undefined:<View style={stack}>
-      <Text selectable style={caption(context.colors)}>{ko?"X축: "+xName+". 표의 검색, 필터, 정렬을 함께 적용합니다.":"X: "+xName+". Search, filters and sorting apply to both views."}</Text>
+      {scatterX?.includes("inexact")?<Text selectable style={[caption(context.colors),{color:context.colors.statusWarning}]}>{ko?"정밀도 손실을 피하려고 X축을 숫자 간격 대신 원본 라벨 순서로 표시합니다.":"To avoid losing precision, the X axis uses the original labels in row order instead of numeric spacing."}</Text>:null}
+      {inexact>0?<Text selectable style={[caption(context.colors),{color:context.colors.statusWarning}]}>{ko?"정밀도 손실을 막기 위해 값 "+inexact+"개를 그래프에서 제외했습니다. 표에서 원본을 확인하세요.":inexact+" values omitted to avoid losing precision. See the table for the original values."}</Text>:null}
       {missing>0?<Text selectable style={caption(context.colors)}>{ko?"누락되거나 숫자가 아닌 값 "+missing+"개는 비워 둡니다.":missing+" missing or nonnumeric series values are shown as gaps."}</Text>:null}
-      <Plot data={plot} context={context}/>
+      <Plot data={plot} context={context} originalValue={originalValue} xLabel={xName}/>
     </View>}/>
   </View>;
 }

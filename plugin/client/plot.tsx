@@ -6,7 +6,7 @@ import { body, border, caption, displayValue, heading, inset, numeric, row, seri
 import { DataQuestion } from "./data-question";
 import { plotDocument, type PlotData } from "./plot-document";
 
-export function Plot({data,context}:{data:PlotData;context:Context}) {
+export function Plot({data,context,originalValue,xLabel}:{data:PlotData;context:Context;xLabel?:string;originalValue?:(row:number,series:number)=>string|undefined}) {
   const {colors,ko}=context;
   const [width,setWidth]=useState(0);
   const [selected,setSelected]=useState({row:0,series:0});
@@ -27,17 +27,17 @@ export function Plot({data,context}:{data:PlotData;context:Context}) {
   const html=useMemo(()=>{
     if(!valid||!width)return "";
     const window:PlotData=paged?{...data,labels:data.labels.slice(offset,end),series:data.series.map(s=>({name:s.name,values:s.values.slice(offset,end)}))}:data;
-    return window.series.some(s=>s.values.some(v=>v!==null))?plotDocument(window,colors,width):"";
-  },[signature,colors,width,valid,offset,end,paged]);
+    return window.series.some(s=>s.values.some(v=>v!==null))?plotDocument(window,colors,width,ko):"";
+  },[signature,colors,width,valid,offset,end,paged,ko]);
   const series=data.series[active.series];
-  const value=series?.values[active.row];
+  const value=series?.values[active.row]??originalValue?.(active.row,active.series);
   const target=String(data.labels[active.row])+", "+series?.name+" = "+displayValue(value)+(data.unit?" "+data.unit:"");
   const selection={row:active.row-offset,series:active.series};
   useEffect(()=>{frame.current?.postMessage(selection);},[selection.row,selection.series,html]);
   const kinds={line:"선 그래프",stacked:"누적 막대",scatter:"산점도",heatmap:"히트맵"};
   return <View style={stack}>
     <View style={[row,{justifyContent:"space-between"}]}>
-      <Text selectable style={[heading(colors),{flexShrink:1}]}>{data.title}</Text>
+      <Text selectable style={[xLabel?caption(colors):heading(colors),{flexShrink:1}]}>{xLabel?(ko?"X축: ":"X: ")+xLabel:data.title}</Text>
       <Text selectable style={caption(colors)}>{ko?kinds[data.kind]:data.kind}{data.unit?" / "+data.unit:""}</Text>
     </View>
     {!valid?<Text selectable accessibilityRole="alert" style={[body(colors),{color:colors.statusDanger}]}>{lengthsMatch?

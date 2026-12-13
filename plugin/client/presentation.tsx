@@ -1,9 +1,13 @@
-import { Platform,Text,View } from "react-native";
+import { Platform,Text,View,useWindowDimensions } from "react-native";
 import { caption, controlRadius, numeric, space, toneColor, type Colors } from "./design";
+
+export function useMobileLayout() {
+  return useWindowDimensions().width <= 480;
+}
 
 // Keep native controls touch-sized and let long labels grow beyond the minimum.
 export const controlBox = { minHeight: Platform.OS === "web" ? 32 : 44, paddingVertical: 5 };
-export const controlStack = { gap: space.sm };
+export const controlStack = { gap: space.md };
 
 export type PillShape = "dot" | "ring" | "active" | "check";
 

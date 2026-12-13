@@ -2,8 +2,9 @@ import { useEffect,useMemo,useState,type ReactNode } from "react";
 import { ScrollView,Text,TextInput,View } from "react-native";
 import type { SurfaceView } from "../shared/surface";
 import type { Dataset } from "../shared/dataset";
+import { compareDecimalText } from "../shared/decimal";
 import { Action,type Context } from "./surface-content";
-import { body,caption,heading,input,inset,numeric,row,stack,displayValue } from "./design";
+import { body,caption,heading,input,numeric,row,stack,displayValue } from "./design";
 import { DataQuestion } from "./data-question";
 import { Visual } from "./visuals";
 
@@ -24,7 +25,8 @@ export function useExplore(data:Dataset,linkedFilter="") {
       (!query||item.values.some(value=>match(value,query)))&&(!filter||match(item.values[column],filter)));
     if(sort)result.sort((a,b)=>{
       const av=a.values[sort.column],bv=b.values[sort.column];
-      const order=av===bv?0:av===null?-1:bv===null?1:typeof av==="number"&&typeof bv==="number"?av-bv:String(av??"").localeCompare(String(bv??""),undefined,{numeric:true});
+      const order=av===bv?0:av===null?-1:bv===null?1:typeof av==="number"&&typeof bv==="number"?av-bv:
+        compareDecimalText(String(av),String(bv)) ?? String(av).localeCompare(String(bv),undefined,{numeric:true});
       return (sort.descending?-order:order)||a.index-b.index;
     });
     return result;
@@ -43,26 +45,26 @@ export function ExploreTable({component,data,explore,context,plot}:{
   const [showRows,setShowRows]=useState(false);
   const [page,setPage]=useState(0);
   const [selected,setSelected]=useState<number>();
-  const [cell,setCell]=useState(0);
   const pageSize=10;
   const pages=Math.max(1,Math.ceil(explore.rows.length/pageSize));
   const currentPage=Math.min(page,pages-1);
   const visible=explore.rows.slice(currentPage*pageSize,(currentPage+1)*pageSize);
-  const activeIndex=explore.rows.findIndex(item=>item.index===selected);
-  const active=explore.rows[activeIndex];
   const activeColumn=data.columns[explore.column];
   const filtered=!!explore.query||!!explore.filter||!!explore.sort;
   const displayChart=!!plot&&!showRows;
   useEffect(()=>setPage(0),[explore.query,explore.filter,explore.column,explore.sort,explore.linkedFilter,data]);
-  useEffect(()=>{setSelected(undefined);setCell(0);},[data]);
+  useEffect(()=>setSelected(undefined),[data]);
   function reset() {
     explore.setQuery(""); explore.setFilter(""); explore.setSort(undefined); explore.setColumn(0);
   }
-  function inspect(index:number) {
-    setSelected(explore.rows[index].index);
-    setPage(Math.floor(index/pageSize));
+  function question(index:number) {
+    const item=visible[index];
+    const label=displayValue(item.values[0]);
+    const values=data.columns.map((column,i)=>i===0?data.columns[0]+" = "+label:label+", "+column+" = "+displayValue(item.values[i]));
+    return <DataQuestion key={item.index} title={String(component.props.title??"Data")} context={context}
+      target={label} values={values} labels={data.columns}/>;
   }
-  const table={...component,type:"Table",props:{title:component.props.title,columns:data.columns,rows:visible.map(item=>item.values)}};
+  const table={...component,type:"Table",props:{columns:data.columns,rows:visible.map(item=>item.values)}};
   const count=ko?explore.rows.length+" / "+data.rows.length+"행":explore.rows.length+" of "+data.rows.length+" rows";
   const tools=<View style={[row,{justifyContent:"space-between"}]}>
     <View style={row}>
@@ -74,7 +76,8 @@ export function ExploreTable({component,data,explore,context,plot}:{
     {open||plot||filtered||pages>1?<Text selectable style={[caption(colors),numeric]}>{count}</Text>:null}
   </View>;
   return <View style={stack}>
-    {open||plot?tools:null}
+    {component.type==="Table"?<Text selectable style={heading(colors)}>{String(component.props.title)}</Text>:null}
+    {tools}
     {open?<View style={{gap:8}}>
       <TextInput accessibilityLabel={ko?"전체 열 검색":"Search all columns"} placeholder={ko?"전체 열 검색":"Search all columns"} placeholderTextColor={colors.foregroundMuted} value={explore.query} onChangeText={explore.setQuery} style={input(colors)}/>
       <Text selectable style={caption(colors)}>{ko?"필터 열":"Filter column"}</Text>
@@ -87,28 +90,15 @@ export function ExploreTable({component,data,explore,context,plot}:{
           onPress={()=>explore.toggleSort(index)}/>)}</ScrollView></>:null}
     </View>:null}
     {!visible.length?<Text selectable style={body(colors)}>{ko?"일치하는 행이 없습니다. 검색어나 필터를 바꿔 보세요.":"No matching rows. Change the search or filter."}</Text>:
-      displayChart?plot:<Visual component={table} colors={colors} ko={ko} sorting={explore}/>}
+      displayChart?plot:<Visual component={table} colors={colors} ko={ko} sorting={explore} inspect={context.ask?{
+        selected:visible.findIndex(item=>item.index===selected),
+        toggle:index=>setSelected(visible[index].index===selected?undefined:visible[index].index),
+        question,
+      }:undefined}/>}
     {!displayChart&&pages>1?<View style={[row,{justifyContent:"space-between"}]}>
       <Action colors={colors} label={ko?"이전 페이지":"Previous page"} disabled={currentPage===0} onPress={()=>{setSelected(undefined);setPage(currentPage-1);}}/>
       <Text selectable style={[caption(colors),numeric]}>{currentPage+1} / {pages}</Text>
       <Action colors={colors} label={ko?"다음 페이지":"Next page"} disabled={currentPage===pages-1} onPress={()=>{setSelected(undefined);setPage(currentPage+1);}}/>
-    </View>:null}
-    {!open&&!plot?tools:null}
-    {!displayChart && (open||component.type==="DataView") && visible.length?<View style={{gap:6}}>
-      <Text selectable style={caption(colors)}>{ko?"행 상세":"Inspect row"}</Text>
-      <ScrollView horizontal contentContainerStyle={{gap:6}}>{visible.map(item=>
-        <Action key={item.index} colors={colors} label={String(item.index+1)+": "+displayValue(item.values[0]).slice(0,36)} selected={selected===item.index}
-          onPress={()=>{setSelected(item.index);setCell(0);}}/>)}</ScrollView>
-      {active?<View style={{...inset(colors),gap:10}}>
-        <View style={[row,{justifyContent:"space-between"}]}><Text selectable style={heading(colors)}>{ko?(active.index+1)+"행":"Row "+(active.index+1)}</Text>
-          <Action colors={colors} label={ko?"상세 닫기":"Close details"} onPress={()=>setSelected(undefined)}/></View>
-        <View style={row}><Action colors={colors} label={ko?"이전 행":"Previous row"} disabled={activeIndex===0} onPress={()=>inspect(activeIndex-1)}/>
-          <Action colors={colors} label={ko?"다음 행":"Next row"} disabled={activeIndex===explore.rows.length-1} onPress={()=>inspect(activeIndex+1)}/></View>
-        {data.columns.map((label,index)=><View key={index} style={[row,{alignItems:"center"}]}>
-          <Action colors={colors} label={label} selected={cell===index} accessibilityLabel={(ko?"값 선택: ":"Select value: ")+label} onPress={()=>setCell(index)}/>
-          <Text selectable style={[body(colors),{flexGrow:1,flexShrink:1}]}>{displayValue(active.values[index])}</Text></View>)}
-        <DataQuestion title={String(component.props.title??"Data")} target={(ko?(active.index+1)+"행":"row "+(active.index+1))+", "+data.columns[cell]+" = "+displayValue(active.values[cell])} context={context}/>
-      </View>:null}
     </View>:null}
   </View>;
 }

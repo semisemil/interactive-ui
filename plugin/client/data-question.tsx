@@ -4,8 +4,8 @@ import { useDeliveryPicker } from "./delivery-picker";
 import { Action, type Context } from "./surface-content";
 import { caption, input, row } from "./design";
 
-export function DataQuestion({title, target, context, values, navigation}: {
-  title: string; target: string; context: Context; values?: string[]; navigation?: ReactNode;
+export function DataQuestion({title, target, context, values, labels, navigation}: {
+  title: string; target: string; context: Context; values?: string[]; labels?: string[]; navigation?: ReactNode;
 }) {
   const { ko, colors } = context;
   const [open, setOpen] = useState(false);
@@ -22,7 +22,7 @@ export function DataQuestion({title, target, context, values, navigation}: {
       </View>
     </View>
     {open && values ? <View style={row}>{values.map((label, index) =>
-      <Action key={index} colors={colors} label={label} selected={selected===index} onPress={()=>setSelected(index)}/>)}</View> : null}
+      <Action key={index} colors={colors} label={labels?.[index]??label} selected={selected===index} onPress={()=>setSelected(index)}/>)}</View> : null}
     {open ? <QuestionEditor key={JSON.stringify([title,point])} title={title} point={point} context={context}/> : null}
   </View>;
 }

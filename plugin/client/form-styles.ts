@@ -14,7 +14,7 @@ export function formStyle(colors: Colors) {
   }
   function choiceText(selected:boolean):TextStyle {return {fontSize:13,fontWeight:selected?"700":"500",color:selected&&soft?colors.accentForeground:selected?ink:colors.foreground};}
   return {field,label,input,choice,choiceText,
-    options:{flexDirection:"row",flexWrap:"wrap",gap:ledger?0:6,...(ledger?{padding:6}: {})} as ViewStyle,
+    options:{flexDirection:"row",flexWrap:"wrap",gap:ledger?0:8,...(ledger?{padding:6}: {})} as ViewStyle,
     button:{borderRadius:soft?24:radius,paddingHorizontal:editorial?0:14,...(editorial?{backgroundColor:"transparent",borderWidth:0,borderBottomWidth:2,borderColor:ink}:ledger?{backgroundColor:colors.foreground,borderColor:colors.foreground}: {})} as ViewStyle,
     buttonText:{...(editorial?{color:ink,letterSpacing:1,textTransform:"uppercase"}:ledger?{color:colors.surface0}: {})} as TextStyle,
   };

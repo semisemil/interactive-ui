@@ -4,7 +4,7 @@ import { Markdown } from "@getpaseo/plugin/client/ui";
 import { useRpc, useSettings, useTranslation, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import type { z } from "zod";
 import { inlineViewSchema, inlineProjectRpc } from "../shared/inline";
-import type { SurfaceView } from "../shared/surface";
+import type { Json, SurfaceView } from "../shared/surface";
 import { submissionMessage } from "../shared/choices";
 import { SurfaceContent, type Context } from "./surface-content";
 import { errorText, useDirtyFields, useEditQueue } from "./surface-controller";
@@ -62,6 +62,7 @@ export function TransientProgram({ source, colors, compact, agentId, delivery }:
   const project = useRpc(inlineProjectRpc);
   const [value, setValue] = useState<Projection | undefined>(() => previews.get(source));
   const current = useRef(value);
+  const [inputs, setInputs] = useState(new Map<string, {value: Json; valid: boolean}>());
   const [loadError, setLoadError] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const [message, setMessage] = useState<string>();
@@ -81,6 +82,38 @@ export function TransientProgram({ source, colors, compact, agentId, delivery }:
     }, error => { if (active) setLoadError(errorText(error)); });
     return () => { active = false; };
   }, [project, source, retry]);
+
+  // Only derived content (for example a linked DataView) needs a round trip.
+  // A late projection must not replace newer typing or an unrelated edit.
+  useEffect(() => {
+    if (!value || !inputs.size) return;
+    const changes = [...inputs].filter(([,entry]) => entry.valid);
+    if (!changes.length) return;
+    const dataModel = { ...value.dataModel };
+    for (const [binding, entry] of changes) dataModel[binding] = entry.value;
+    let active = true;
+    const timer = setTimeout(() => {
+      void enqueue(async () => {
+        if (!active || current.current !== value) return false;
+        try {
+          const next = await project({source, dataModel});
+          if (!active || current.current !== value) return false;
+          current.current = next;
+          setValue(next);
+          setInputs(previous => {
+            const remaining = new Map(previous);
+            for (const [key, entry] of changes) if (remaining.get(key) === entry) remaining.delete(key);
+            return remaining;
+          });
+          return true;
+        } catch (error) {
+          if (active) setFailure(errorText(error));
+          return false;
+        }
+      });
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [value, inputs, source]);
 
   async function run(work: () => Promise<void>) {
     if (busy.current) return false;
@@ -104,18 +137,25 @@ export function TransientProgram({ source, colors, compact, agentId, delivery }:
     current.current = next; setValue(next); setMessage(undefined);
   }));
 
-  const surface: SurfaceView | undefined = value ? {
+  const components = value?.components.map(component => {
+    const input = component.binding && inputs.get(component.binding);
+    const prop = component.editable?.[0];
+    if (!input || (prop !== "value" && prop !== "answers")) return component;
+    return {...component, props: {...component.props, [prop]: input.value}};
+  });
+  const surface: SurfaceView | undefined = components ? {
     agentId: agentId ?? "gallery-preview", surfaceId: "inline-response", title: "Interactive response",
-    revision: 1, presentation: "inline", deleted: false, conflicts: [], updatedAt: "", components: value.components,
+    revision: 1, presentation: "inline", deleted: false, conflicts: [], updatedAt: "", components,
   } : undefined;
   return <View style={{ gap: 8 }}>
     {surface ? <SurfaceContent surface={surface} compact={compact} context={{
       colors, pending, preview, dirty: setDirty, dirtyIds: dirtyFields, anchor: () => {}, ask, change,
-      submit: (id, selection, destination) => deliver(destination, () => {
-        if (value !== current.current && value?.components.find(item => item.id === id)?.type !== "InputForm")
-          throw Error(ko ? "내용이 달라졌습니다. 확인한 뒤 다시 보내세요." : "The content changed. Review it before sending.");
-        return submissionMessage(current.current!.components, id, selection);
-      }),
+      input: (binding, value, valid) => {
+        setInputs(previous => new Map(previous).set(binding, {value, valid}));
+        setMessage(undefined);
+        setFailure(undefined);
+      },
+      submit: (id, selection, destination) => deliver(destination, () => submissionMessage(surface.components, id, selection)),
     }}/> : loadError ? <RenderDiagnostic source={source} error={loadError} retry={() => setRetry(n => n + 1)}
       context={{ colors, ko, pending, ask, preview, formDestination: delivery?.destination }}/>
       : <InlineStatus colors={colors}/>}

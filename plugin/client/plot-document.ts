@@ -4,9 +4,12 @@ export type PlotKind = "line"|"stacked"|"scatter"|"heatmap";
 export type PlotData = {title:string;kind:PlotKind;labels:(string|number)[];series:{name:string;values:(number|null)[]}[];unit?:string};
 const escape=(value:unknown)=>String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]!));
 const short=(value:unknown)=>String(value).length>18?String(value).slice(0,16)+"…":String(value);
-const format=(value:number)=>Math.abs(value)>=1e6||value!==0&&Math.abs(value)<0.001 ? value.toExponential(2) : displayValue(Number(value.toPrecision(4)));
-
-export function plotDocument(data:PlotData,colors:Colors,width:number) {
+export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false) {
+  const compact=new Intl.NumberFormat(ko?"ko-KR":"en-US",{notation:"compact",maximumSignificantDigits:3});
+  const format=(value:number)=>{
+    if(Math.abs(value)>=1e6&&Math.abs(value)<1e18)return compact.format(value);
+    return Math.abs(value)>=1e18||value!==0&&Math.abs(value)<0.001 ? value.toExponential(2) : displayValue(Number(value.toPrecision(4)));
+  };
   const heat=data.kind==="heatmap";
   const w=Math.max(240,Math.floor(width)),left=heat?Math.min(100,w*0.28):62,right=22,top=24,bottom=heat?50:38;
   const h=heat?Math.max(180,data.series.length*38+top+bottom):270;

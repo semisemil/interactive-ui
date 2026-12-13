@@ -293,7 +293,7 @@ export function deriveAccentPalette(key: string, surface0: string, surface1: str
     h: hue + offset, s: saturation, l: Math.max(0.12, Math.min(0.86, lightness + shift)),
   }, surfaces));
   const series: AccentPalette["series"] = [
-    rgbToHex(first), related(-32, 0.04), related(34, -0.025), related(-68, -0.04), related(70, 0.025),
+    rgbToHex(first), related(100, 0.04), related(-90, -0.025), related(165, -0.04), related(45, 0.025),
   ];
   return {
     accentSoft: mix(raised, first, dark ? 0.13 : 0.085),

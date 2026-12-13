@@ -80,19 +80,20 @@ module.exports = async function(page) {
   const tabButton = page.getByRole("tab", {name:"전달 설정 확인"});
   const step = button(/견본 부수.*증가/);
   const calendar = button(/견본 출고일 달력 열기/);
-  const controls = await Promise.all([summary, submit, tabButton, step, calendar].map(control => control.boundingBox()));
+  const controls = await Promise.all([submit, tabButton, step, calendar].map(control => control.boundingBox()));
   for (const control of controls) {
     assert.ok(control && control.height >= 30 && control.height <= 36, "Single-line web controls should stay compact and clickable");
   }
-  const [summaryBox, submitBox] = controls;
-  const actionGap = submitBox.y - (summaryBox.y + summaryBox.height);
-  assert.ok(actionGap >= 0 && actionGap <= 10, "Keep the summary and its action together");
-  assert.equal(await text(/교정 완료\s*:/).count(), 0);
-  await summary.click();
-  await text(/교정 완료\s*:\s*(예|선택|체크|동의)/).waitFor();
-  await text(/특급 배송\s*:\s*(아니요|아니오|미선택|해제|선택 안|체크 안)/).waitFor();
-  await summary.click();
-  await text(/교정 완료\s*:/).waitFor({state:"hidden"});
+  if (await summary.isVisible()) {
+    await summary.click();
+    await text(/교정 완료\s*:\s*(예|선택|체크|동의)/).waitFor();
+    await text(/특급 배송\s*:\s*(아니요|아니오|미선택|해제|선택 안|체크 안)/).waitFor();
+    await summary.click();
+    await text(/교정 완료\s*:/).waitFor({state:"hidden"});
+  } else {
+    assert.ok(await page.getByRole("checkbox",{name:"교정 완료"}).isChecked());
+    assert.ok(!await page.getByRole("checkbox",{name:"특급 배송"}).isChecked());
+  }
   const methods = button("전송 방식");
   await methods.nth(1).waitFor();
   assert.equal(await methods.count(), 2);

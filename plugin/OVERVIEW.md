@@ -19,12 +19,13 @@ Changing a weight, filter or tab does not ask the model another question.
   For a custom action, name the sibling decision, questions and note in `Button("Send together",["scope","questions","note"])`.
   There is no fixed question-count limit.
 - **Compose**: Place `TextInput`, `TextArea`, `NumberInput`, `DatePicker`, `Select`, `MultiSelect`, `Checkbox` or `Slider` where needed.
-  Expand **Included inputs** to review the values attached to an action.
+  Chat actions use the current input values without a separate save. In a work pane, expand **Included inputs** to review attached values.
   Use the selector to the right of the action to send directly or append to your draft.
   This choice affects only that action, not the default or other buttons.
-  Use `InputForm` for grouped answers, draft saving and required-field checks.
+  Use `InputForm` for grouped answers and required-field checks.
 - **Explore**: Click a column heading to cycle through ascending, descending and original order.
-  Use **Explore data** to search, filter or inspect a row.
+  Use **Explore data** above the table to search or filter.
+  Select a row and open **Ask about this** to choose a column.
   Hover over a chart to see a value without changing the selection.
   Click a mark or use the arrows to select a plot value, or walk through diagram nodes.
   Review and edit a question about the selected item before sending.
@@ -81,8 +82,10 @@ Use `Plot` with inline data for a line chart, stacked bars, scatter plot or heat
 ## Data and privacy
 
 - Work-pane state is stored locally on the owning Paseo daemon and remains available after you close the pane.
+- Numeric fields block saving and sending if conversion would change the value. Use `TextInput` for identifiers such as long order numbers.
 - `DataView` reads files only after you click **Load data** or **Refresh data**. Previews cannot read files.
   Use a relative path to a regular UTF-8 CSV with a header or a JSON array of objects with scalar values.
+  If plotting a value would lose precision, the table keeps the original text and the chart warns you about the omitted point.
   Maximum: 2 MiB, 10,000 rows, 100 columns and 100,000 cells. Absolute paths, hidden paths and links outside the workspace are rejected.
   A failed refresh keeps the previous data visible with a warning.
 - The agent receives UI instructions and, in panel mode, work-pane tools.

@@ -1,12 +1,14 @@
 import { isIsoDate } from "./date";
+import { decimalNumber } from "./decimal";
 import type { Json, SurfaceView } from "./surface";
 
 export const controlNames = ["TextInput", "TextArea", "NumberInput", "DatePicker", "Checkbox", "Select", "MultiSelect", "Slider"] as const;
 
 export function numberDraft(text: string): string | number {
-  if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(text.trim())) return text;
-  const value = Number(text);
-  return Number.isFinite(value) ? value : text;
+  // A trailing decimal point is still being edited, even if Number accepts it.
+  if (/\.(?:[eE]|$)/.test(text.trim())) return text;
+  const value = decimalNumber(text);
+  return typeof value === "number" ? value : text;
 }
 
 // A button may name a different editor of the very same state, even on a hidden tab.

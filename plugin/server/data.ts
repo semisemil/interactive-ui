@@ -1,6 +1,7 @@
 import { open, realpath, stat } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, sep } from "node:path";
 import type { Dataset } from "../shared/dataset";
+import { decimalNumber } from "../shared/decimal";
 
 type Scalar = Dataset["rows"][number][number];
 const maxBytes = 2 * 1024 * 1024;
@@ -16,8 +17,8 @@ function checkSize(rows: number, columns: number) {
 function valueOf(text: string): Scalar {
   // Preserve IDs such as 007 and integers outside JS's exact range.
   if (!/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(text)) return text;
-  const n = Number(text);
-  return Number.isFinite(n) && (!Number.isInteger(n) || Number.isSafeInteger(n)) ? n : text;
+  const n = decimalNumber(text);
+  return typeof n === "number" && (!Number.isInteger(n) || Number.isSafeInteger(n)) ? n : text;
 }
 
 function parseCsv(text: string): Dataset {
@@ -67,7 +68,11 @@ function parseCsv(text: string): Dataset {
 
 function parseJson(text: string): Dataset {
   let records: unknown;
-  try { records = JSON.parse(text); }
+  try {
+    // Read the token before a rounded JSON number becomes irreversible.
+    records = JSON.parse(text, (_key, value, context?: { source?: string }) =>
+      typeof value === "number" && Number.isFinite(value) && context?.source ? valueOf(context.source) : value);
+  }
   catch { throw Error("Invalid JSON. Expected an array of objects."); }
   if (!Array.isArray(records) || !records.length) throw Error("JSON needs a non-empty array of objects.");
   const keys = new Set<string>();

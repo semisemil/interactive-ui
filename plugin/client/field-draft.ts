@@ -3,6 +3,8 @@ import type { Json, SurfaceView } from "../shared/surface";
 import type { Context } from "./surface-content";
 
 export function useInputDraft<T extends Json>({ component, context, prop, remote, invalid, paused = false }: { component: SurfaceView["components"][number]; context: Context; prop: string; remote: T; invalid: (value: T) => boolean; paused?: boolean }) {
+  const {binding} = component;
+  const inline = context.input;
   const remoteText = JSON.stringify(remote);
   const [value, setValue] = useState(remote), [savedText, setSavedText] = useState(remoteText);
   const [conflict, setConflict] = useState(false), [error, setError] = useState(""), [editing, setEditingState] = useState(false);
@@ -19,9 +21,10 @@ export function useInputDraft<T extends Json>({ component, context, prop, remote
     notify();
   }
   useEffect(() => {
-    if (observed.current===remoteText) return;
+    if (inline || observed.current===remoteText) return;
     observed.current = remoteText;
-    const clean = !transient.current&&JSON.stringify(latest.current)===saved.current;
+    // Returning to A while B is saving is a new edit, not a clean draft.
+    const clean = !flight.current && !transient.current && JSON.stringify(latest.current)===saved.current;
     if (remoteText===requested.current || clean || remoteText===JSON.stringify(latest.current)) {
       requested.current = "";
       saved.current = remoteText; setSavedText(remoteText); setConflict(false); setError("");
@@ -29,7 +32,7 @@ export function useInputDraft<T extends Json>({ component, context, prop, remote
       notify();
     } else setConflict(true);
   }, [remoteText]);
-  useEffect(() => { notify(); }, [dirty, conflict, editing, component.id]);
+  useEffect(() => { if (!inline) notify(); }, [dirty, conflict, editing, component.id]);
   useEffect(() => () => current.current.context.dirty(component.id, false), [component.id]);
   async function save(): Promise<boolean> {
     if (flight.current) { await flight.current; return save(); }
@@ -50,12 +53,17 @@ export function useInputDraft<T extends Json>({ component, context, prop, remote
     } finally { flight.current = undefined; notify(); }
   }
   useEffect(() => {
-    if (!dirty || conflict || editing || context.pending || paused || invalid(value) || failed.current===JSON.stringify(value)) return;
-    // Only settings previews lack draft tracking. The gallery uses the same
-    // projection RPC and debounce as a real message.
+    if (inline || !dirty || conflict || editing || context.pending || paused || invalid(value) || failed.current===JSON.stringify(value)) return;
+    // Settings previews have no draft tracking.
     if (context.preview && !context.dirtyIds) { void save(); return; }
     const timer = setTimeout(() => { void save(); }, 600);
     return () => clearTimeout(timer);
   }, [value, dirty, conflict, editing, context.pending, context.preview, paused]);
+  if (inline && binding) return {
+    value: remote, dirty: false, conflict: false, error: "", acceptRemote,
+    change: (next: T) => inline(binding, next, !invalid(next)),
+    setEditing: (active: boolean) => context.dirty(component.id, active),
+    save: undefined,
+  };
   return {value, change, dirty, conflict, error, save, acceptRemote, setEditing};
 }

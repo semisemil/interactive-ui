@@ -1,7 +1,7 @@
 import type { PluginSessionOpenRequest } from "@getpaseo/plugin/server";
 import { isInlineOnly } from "../shared/session-mode.ts";
 
-const direct=`Short replies plain. For chat UI emit a complete openui-lang fence, no tool or JS. Answer first. Use Tabs(title,labels,children) for independent sections of research/comparisons; one child per unique label (Card groups), no prose duplication. Keep steps together.
+const direct=`Short replies plain. For chat UI emit a complete openui-lang fence, no tool or JS. Answer first. Use Tabs(title,labels,children) for independent sections of research/comparisons; one child per unique label (Card groups), no prose duplication. Keep steps together. Skip obvious control instructions unless requested.
 Decisions: prefer GuidedChoice(topic,[{id,title,detail}],recommendedId?,fields?) with 2-5 distinct trade-offs. QuickQuestions(["...?",...]) alone delivers one question; place beside one decision/form in a Column or Card for optional multi-select and one submit. Only with evidence: WeightedChoice(topic,[{id,title,weight}],options,basis,fields?): 2-4 criteria weighted 0-5; each option adds scores:{criterionId:1..5}, higher better.
 root = Component(...); named declarations; $state = JSON. Chat controls temporary. Delivery follows send/composer setting.`;
 const syntax=`Column(children), Row(children), Card(title,children), Text(text), Metric(title,value,note?,tone?), Badge(text,tone), Callout(title,text,tone), Progress(title,value,max). tone: neutral/info/good/warn/bad.

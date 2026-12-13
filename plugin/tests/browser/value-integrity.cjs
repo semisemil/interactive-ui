@@ -1,0 +1,126 @@
+const assert = require("node:assert/strict");
+
+// For an isolated Korean Paseo web session. open(command) navigates to a new
+// pane after registering the socket route. update(command) patches it in place.
+// Use a fresh pane for each check. No test sends an agent message.
+const surfaceId = "value-check";
+const create = source => ({ operation: "create", surfaceId, title: "입력 검증", source });
+const button = (page, name) => page.getByRole("button", { name, exact: true });
+const input = (page, name) => page.getByRole("textbox", { name, exact: true });
+const text = (page, name) => page.getByText(name, { exact: true }).filter({ visible: true });
+
+exports.quantity = create('$n = 0\nnum = NumberInput("수량",$n)\nroot = Column([num,Button("수량 확인",["num"])])');
+exports.checkQuantity = async (page, open) => {
+  await open(exports.quantity);
+  const field = input(page, "수량"), submit = button(page, "수량 확인");
+  for (const draft of ["9007199254740993", "1e-324"]) {
+    await field.fill(draft);
+    await text(page, /정확히 표현할 수 없습니다/).waitFor();
+    assert.equal(await field.inputValue(), draft);
+    assert.ok(await submit.isDisabled());
+  }
+  await field.fill("-1.2500e-2");
+  await submit.click({ trial: true });
+  await button(page, /전달할 입력/).click();
+  await text(page, "수량: -0.0125").waitFor();
+};
+
+exports.draft = create('$note = "A"\nnote = TextInput("메모",$note)\nroot = Column([note,Button("확인",["note"])])');
+exports.checkDraft = async (page, open) => {
+  // Hold the two deliveries of one edit, not the user's input or the next save.
+  const changed = Promise.withResolvers(), reply = Promise.withResolvers();
+  let paused = false;
+  await page.routeWebSocket(/^wss?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\//, ws => {
+    const server = ws.connectToServer();
+    server.onMessage(async message => {
+      const data = message.toString();
+      if (paused && data.includes(surfaceId)) {
+        if (data.includes("plugin.rpc.event")) await changed.promise;
+        if (data.includes("plugin.rpc.invoke.response")) await reply.promise;
+      }
+      ws.send(message);
+    });
+  });
+  await open(exports.draft);
+  const field = input(page, "메모");
+  assert.equal(await field.inputValue(), "A");
+  paused = true;
+  try {
+    await field.fill("B");
+    await text(page, "Saving").waitFor();
+    await field.fill("A");
+    changed.resolve();
+    await button(page, "변경 이력 (1)").waitFor();
+    assert.equal(await field.inputValue(), "A", "A save notification must not replace a newer edit");
+  } finally {
+    paused = false;
+    changed.resolve();
+    reply.resolve();
+  }
+  await button(page, "변경 이력 (2)").waitFor();
+  await button(page, "확인").click({trial: true});
+  assert.equal(await field.inputValue(), "A");
+  await button(page, "변경 이력 (2)").click();
+  await text(page, /B\s*→\s*A/).first().waitFor();
+};
+
+exports.november = create([
+  '$events = [{id:"e",text:"회의",date:"2026-11-03"}]',
+  'cal = Calendar("행사","2026-11",[{date:"2026-11-03",title:"가을"}])',
+  'sched = Schedule("일정","2026-11",$events)',
+  'root = Tabs("점검",["행사 보기","일정 보기"],[cal,sched])',
+].join("\n"));
+exports.december = {
+  operation: "update", surfaceId, expectedRevision: 1,
+  source: 'cal = Calendar("행사","2026-12",[{date:"2026-12-03",title:"겨울"}])\nsched = Schedule("일정","2026-12",$events)',
+  stateEdits: [{state:"events",itemId:"e",field:"date",value:"2026-12-03"}],
+};
+exports.checkMonth = async (page, open, update) => {
+  await open(exports.november);
+  const tab = name => page.getByRole("tab", { name, exact: true }).click();
+  const third = button(page, /^2026-11-03(,|$)/);
+  await third.click();
+  await button(page, "2026-11-03 가을").click();
+  await tab("일정 보기");
+  await third.click();
+  await button(page, "2026-11-03 회의").click();
+  const title = input(page, "새 일정 제목");
+  await title.fill("월간 검토");
+  await update(exports.december);
+  await button(page, /^2026-12-03,/).waitFor();
+  await button(page, "2026-12-03 회의").waitFor();
+  assert.equal(await text(page, "2026-11-03").count(), 0);
+  assert.equal(await button(page, "일정 편집").count(), 0);
+  assert.equal(await title.inputValue(), "월간 검토");
+  await button(page, "＋ 추가").click();
+  await button(page, "2026-12-01 월간 검토").waitFor();
+  await tab("행사 보기");
+  await button(page, "2026-12-03 겨울").waitFor();
+  assert.equal(await text(page, "2026-11-03").count(), 0);
+  assert.equal(await text(page, "겨울").count(), 1);
+};
+
+exports.csv = "item,sales\nA,9007199254740992\nB,9007199254740993\nC,0.2\nD,0.10000000000000001\nE,0.1\n";
+exports.measurements = create('root = DataView("수치","measurements.csv","item",["sales"],"line")');
+exports.checkMeasurements = async (page, open) => {
+  // Put exports.csv in measurements.csv in the isolated test workspace.
+  await open(exports.measurements);
+  await button(page, "데이터 불러오기").click();
+  await button(page, "표").click();
+  await text(page, "9007199254740993").waitFor();
+  await button(page, /정렬: sales/).click();
+  const rows = text(page, /^[A-E]$/);
+  assert.deepEqual(await rows.allTextContents(), ["E", "D", "C", "A", "B"]);
+  await button(page, "차트").click();
+  await text(page, /정밀도/).first().waitFor();
+  const frame = page.locator("iframe:visible").last().contentFrame();
+  await button(frame, /E, sales: 0\.1/).waitFor();
+  assert.equal(await button(frame, /^[BD], sales:/).count(), 0, "Do not plot rounded points");
+  await text(page, "E, sales = 0.1").waitFor();
+  await button(page, "다음 값").click();
+  await text(page, "D, sales = 0.10000000000000001").waitFor();
+  for (let i = 0; i < 3; i++) await button(page, "다음 값").click();
+  await text(page, "B, sales = 9007199254740993").waitFor();
+  await button(page, "이 항목에 질문").click();
+  assert.match(await input(page, "선택한 항목에 대한 질문").inputValue(), /9007199254740993/);
+};

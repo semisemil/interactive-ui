@@ -76,6 +76,17 @@ module.exports = async function(page) {
 
   await tab("전달 설정 확인");
   const summary = button(/입력.*2개/).first();
+  const submit = button("교정 결과 전달");
+  const tabButton = page.getByRole("tab", {name:"전달 설정 확인"});
+  const step = button(/견본 부수.*증가/);
+  const calendar = button(/견본 출고일 달력 열기/);
+  const controls = await Promise.all([summary, submit, tabButton, step, calendar].map(control => control.boundingBox()));
+  for (const control of controls) {
+    assert.ok(control && control.height >= 30 && control.height <= 36, "Single-line web controls should stay compact and clickable");
+  }
+  const [summaryBox, submitBox] = controls;
+  const actionGap = submitBox.y - (summaryBox.y + summaryBox.height);
+  assert.ok(actionGap >= 0 && actionGap <= 10, "Keep the summary and its action together");
   assert.equal(await text(/교정 완료\s*:/).count(), 0);
   await summary.click();
   await text(/교정 완료\s*:\s*(예|선택|체크|동의)/).waitFor();
@@ -85,11 +96,17 @@ module.exports = async function(page) {
   const methods = button("전송 방식");
   await methods.nth(1).waitFor();
   assert.equal(await methods.count(), 2);
+  async function checkPlacement() {
+    const [action, picker] = await Promise.all([submit.boundingBox(), methods.first().boundingBox()]);
+    assert.ok(picker.x >= action.x + action.width, "Delivery belongs to the right of the submit button");
+    assert.ok(Math.abs(action.y + action.height/2 - picker.y - picker.height/2) < 3, "Keep a short action and its delivery option on one line");
+  }
+  await checkPlacement();
   const second = await methods.nth(1).innerText();
   assert.match(second, /바로 전송|직접 전송/);
   await methods.first().click();
   await text("채팅 입력창에 추가").click();
   assert.match(await methods.first().innerText(), /입력창/);
   assert.equal(await methods.nth(1).innerText(), second, "The other action must keep its configured destination");
-
+  await checkPlacement();
 };

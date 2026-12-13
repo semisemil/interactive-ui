@@ -700,11 +700,18 @@ test("optional Metric note renders direct inline programs with concise signature
   assert.equal(value.props.note,"");
 });
 
+test("compact controls stay together without absorbing surrounding report sections",async()=>{
+  const {groupSiblings}=await import("../client/responsive");
+  const types=["Text","Checkbox","Button","Chart","Metric","Metric","Select","Slider","Button","Text"];
+  const components=new Map(types.map((type,i)=>[String(i),{type}]));
+  assert.deepEqual(groupSiblings([...components.keys()],components),[["0"],["1","2"],["3"],["4","5"],["6","7","8"],["9"]]);
+});
+
 test("report metric grouping preserves declaration order and numeric display precision",async()=>{
-  const {groupMetrics}=await import("../client/responsive");
+  const {groupSiblings}=await import("../client/responsive");
   const {displayValue}=await import("../client/design");
   const components=new Map([["a",{type:"Metric"}],["b",{type:"Metric"}],["c",{type:"Chart"}],["d",{type:"Metric"}]]);
-  assert.deepEqual(groupMetrics(["a","b","c","d"],components),[["a","b"],["c"],["d"]]);
+  assert.deepEqual(groupSiblings(["a","b","c","d"],components),[["a","b"],["c"],["d"]]);
   assert.equal(displayValue(262477),"262,477");
   assert.equal(displayValue(-78243.33),"-78,243.33");
   assert.equal(displayValue("00123"),"00123");

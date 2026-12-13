@@ -66,12 +66,12 @@ export function Plot({data,context}:{data:PlotData;context:Context}) {
         <Text selectable style={[caption(colors),numeric]}>{offset+1}–{end} / {data.labels.length}</Text>
         <Action colors={colors} label={ko?"다음 구간":"Next range"} disabled={end===data.labels.length} onPress={()=>setSelected({...active,row:end})}/>
       </View>:null}
-      <View style={inset(colors)}>
+      <View style={[inset(colors),{paddingVertical:6}]}>
         <DataQuestion title={data.title} target={target} context={context} navigation={<View style={{...row,gap:6}}>
-          <Action colors={colors} label="‹" accessibilityLabel={ko?"이전 값":"Previous value"} style={{minWidth:38,alignItems:"center",paddingVertical:0}} textStyle={{fontSize:20}}
+          <Action colors={colors} label="‹" accessibilityLabel={ko?"이전 값":"Previous value"} style={{paddingVertical:0}} textStyle={{fontSize:20}}
             disabled={active.row===0} onPress={()=>setSelected({...active,row:active.row-1})}/>
           <Text selectable style={[caption(colors),numeric]}>{active.row+1} / {data.labels.length}</Text>
-          <Action colors={colors} label="›" accessibilityLabel={ko?"다음 값":"Next value"} style={{minWidth:38,alignItems:"center",paddingVertical:0}} textStyle={{fontSize:20}}
+          <Action colors={colors} label="›" accessibilityLabel={ko?"다음 값":"Next value"} style={{paddingVertical:0}} textStyle={{fontSize:20}}
             disabled={active.row===data.labels.length-1} onPress={()=>setSelected({...active,row:active.row+1})}/>
         </View>}/>
       </View>

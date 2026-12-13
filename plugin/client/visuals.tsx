@@ -6,7 +6,7 @@ import { contrastForeground } from "./theme";
 import { record } from "./surface-controller";
 import type { useExplore } from "./explore-table";
 import { CalendarGrid, eventDateLabel, useEventSelection } from "./calendar-grid";
-import { ProgressTrack,StatusPill } from "./presentation";
+import { controlBox,controlStack,ProgressTrack,StatusPill } from "./presentation";
 import { dataStyle } from "./data-styles";
 import { estimateTextWidth,spreadWidths,tableColumnWidths } from "./responsive";
 
@@ -24,7 +24,7 @@ function EventCalendar({component,colors,ko}:{component:Component;colors:Colors;
   const visible=day?events.filter(event=>event.date===day):events;
   const style=dataStyle(colors.styleId);
   const ledger=style.table==="grid", soft=style.table==="cards", editorial=style.table==="document", fieldwork=style.table==="rounded-header";
-  return <View style={stack}>
+  return <View style={controlStack}>
     <View style={[row,{justifyContent:"space-between"}]}>
       <Text selectable style={heading(colors)}>{display(component.props.title)}</Text>
       <StatusPill colors={colors} label={day??month} tone="info"/>
@@ -36,9 +36,11 @@ function EventCalendar({component,colors,ko}:{component:Component;colors:Colors;
       const open=selected===event.id;
       return <View key={event.id} style={{gap:6}}>
         <Pressable accessibilityRole="button" accessibilityLabel={event.date+" "+event.title} accessibilityState={{expanded:open,selected:open}}
-          onPress={()=>pickEvent(event.id)} style={({pressed})=>[row,soft?{backgroundColor:colors.surface1,borderRadius:10,padding:8}:ledger?{borderBottomWidth:1,borderBottomColor:colors.border,paddingVertical:6}:editorial?{borderLeftWidth:2,borderLeftColor:seriesColor(colors,0),paddingLeft:10,paddingVertical:8}:{...(index?divider(colors):{}),paddingTop:8},
+          onPress={()=>pickEvent(event.id)} style={({pressed})=>[row,controlBox,
+            soft?{backgroundColor:colors.surface1,borderRadius:10,paddingHorizontal:8}:ledger?{borderBottomWidth:1,borderBottomColor:colors.border}:
+              editorial?{borderLeftWidth:2,borderLeftColor:seriesColor(colors,0),paddingLeft:10}:index?divider(colors):undefined,
             open||pressed?{backgroundColor:colors.accentSoft??colors.surface2}:undefined]}>
-          <View style={{...inset(colors),padding:8}}><Text style={[caption(colors),numeric]}>{event.date}</Text></View>
+          <View style={{...inset(colors),paddingHorizontal:8,paddingVertical:2}}><Text style={[caption(colors),numeric]}>{event.date}</Text></View>
           <Text numberOfLines={1} style={[body(colors),{flex:1}]}>{event.title}</Text>
           <Text style={caption(colors)}>{open?"▴":"▾"}</Text>
         </Pressable>
@@ -165,7 +167,7 @@ export function Visual({component,colors,ko,sorting}:{
         return <Pressable key={index} accessibilityRole="button"
           accessibilityLabel={(ko?"정렬: ":"Sort by ")+display(label)+(active?sorting.sort?.descending?ko?", 내림차순":", descending":ko?", 오름차순":", ascending":"")}
           accessibilityState={{selected:active}} onPress={()=>sorting.toggleSort(index)}
-          style={({pressed})=>[reflow?{paddingHorizontal:10,paddingVertical:8}:cellStyle(index),{minHeight:38,justifyContent:"center"},
+          style={({pressed})=>[reflow?{paddingHorizontal:10}:cellStyle(index),controlBox,{justifyContent:"center"},
             pressed||active?{backgroundColor:colors.accentSoft??colors.surface1}:undefined]}>
           {text}
         </Pressable>;

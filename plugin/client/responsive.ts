@@ -1,3 +1,5 @@
+import { controlNames } from "../shared/controls";
+
 export function spreadWidths(minimums:readonly number[],available:number,gap=0):number[] {
   if(!minimums.length)return [];
   const used=minimums.reduce((total,width)=>total+width,0)+gap*(minimums.length-1);
@@ -34,12 +36,18 @@ export function tableColumnWidths(minimums:readonly number[],numericColumns:read
   return widths;
 }
 
-export function groupMetrics(ids:readonly string[],components:ReadonlyMap<string,{type:string}>):string[][] {
+// Standalone fields and buttons already draw their own surfaces in a work pane.
+export const bareControls: ReadonlySet<string> = new Set([...controlNames, "Button"]);
+
+export function groupSiblings(ids:readonly string[],components:ReadonlyMap<string,{type:string}>):string[][] {
   const groups:string[][]=[];
+  let previous: "metrics" | "controls" | undefined;
   for(const id of ids){
-    const previous=groups.at(-1);
-    if(components.get(id)?.type==="Metric"&&previous&&components.get(previous[0])?.type==="Metric")previous.push(id);
+    const type=components.get(id)?.type;
+    const kind = type === "Metric" ? "metrics" : type && bareControls.has(type) ? "controls" : undefined;
+    if (kind && kind === previous) groups[groups.length-1].push(id);
     else groups.push([id]);
+    previous = kind;
   }
   return groups;
 }

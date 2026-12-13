@@ -5,8 +5,9 @@ import { answerErrors, formFields, type Answers, type FormField } from "../share
 import { useDeliveryPicker } from "./delivery-picker";
 import { Action, type Context } from "./surface-content";
 import { useFollowUps } from "./decisions";
-import { caption, heading, row, stack, type Colors } from "./design";
+import { caption, heading, row, type Colors } from "./design";
 import { formStyle, tabStyle } from "./form-styles";
+import { controlBox, controlStack } from "./presentation";
 import { FieldControl } from "./field-controls";
 import { useInputDraft } from "./field-draft";
 import { validControl } from "../shared/controls";
@@ -25,7 +26,7 @@ export function InputForm({ component, context, questions }: { component: Compon
   const current = useRef({context, key:followUps.key}); current.current = {context, key:followUps.key};
   const editingDisabled = sending || !component.editable?.includes("answers"), disabled = context.pending || editingDisabled;
   const { colors } = context, styles = formStyle(colors);
-  return <View style={stack}>
+  return <View style={controlStack}>
     <Text selectable style={heading(colors)}>{String(component.props.title)}</Text>
     {fields.map(field => <FieldControl key={field.id} field={field} value={draft.value[field.id]} disabled={editingDisabled} colors={colors} error={attempted?errors[field.id]:invalid[field.id]} ko={context.ko}
       autoFocus={context.focusField===field.id} onFocus={() => context.anchor({componentId:component.id,field:field.id})}
@@ -82,14 +83,14 @@ export function Tabs({ component, colors, children }: { component: Component; co
   const [selected, setSelected] = useState(labels[0]);
   const active = labels.includes(selected) ? selected : labels[0];
   const styles = tabStyle(colors);
-  return <View style={stack}>
+  return <View style={controlStack}>
     <Text selectable style={heading(colors)}>{String(component.props.title)}</Text>
       <View accessibilityRole="tablist" style={[styles.list,{flexWrap:"wrap",alignItems:"stretch"}]}>
         {labels.map(label => {
           const current = active === label;
           return <Pressable key={label} accessibilityRole="tab" accessibilityLabel={label}
             aria-selected={current} accessibilityState={{selected:current}} onPress={() => setSelected(label)}
-            style={({pressed}) => [styles.item,{flexGrow:1,minWidth:60,maxWidth:"100%",paddingHorizontal:10,paddingVertical:6},current && styles.selected, pressed && {opacity:0.75}]}>
+            style={({pressed}) => [controlBox,styles.item,{flexGrow:1,minWidth:60,maxWidth:"100%"},current && styles.selected, pressed && {opacity:0.75}]}>
             <Text style={{fontSize:14, fontWeight:"600",textAlign:"center", color:current ? styles.selectedText : colors.foregroundMuted}}>{label}</Text>
           </Pressable>;
         })}

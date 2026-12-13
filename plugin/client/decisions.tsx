@@ -5,10 +5,11 @@ import { fieldLines, rankChoices, type ChoiceOption, type Criterion, type Submis
 import type { Destination } from "./form-delivery";
 import { useDeliveryPicker } from "./delivery-picker";
 import { Action, type Context } from "./surface-content";
-import { body, caption, heading, inset, numeric, row, seriesColor, stack, type Colors } from "./design";
+import { body, caption, heading, inset, numeric, row, seriesColor, type Colors } from "./design";
 import { DragArea } from "./drag-area";
 import { sliderValue } from "./drag-math";
 import { formStyle, tabStyle } from "./form-styles";
+import { controlBox, controlStack } from "./presentation";
 
 type Component = SurfaceView["components"][number];
 type Props = { component: Component; context: Context; components: ReadonlyMap<string, Component>; group?: SubmissionGroup; inputs?: ReactNode[] };
@@ -49,7 +50,7 @@ function ChoiceRow({ option, score, selected, recommended, tied, disabled, color
   const scoreText = score === undefined ? "" : score.toFixed(2) + " / 5";
   return <Pressable accessibilityRole="radio" accessibilityLabel={[option.title + ". " + option.detail, recommendation, scoreText].filter(Boolean).join(" ")}
     accessibilityState={{ checked: selected, disabled }} aria-checked={selected} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [styles.choice(selected), { flexDirection: "row", alignItems: "flex-start", gap: 10, opacity: disabled ? 0.6 : pressed ? 0.8 : 1 }]}>
+    style={({ pressed }) => [controlBox, styles.choice(selected), { flexDirection: "row", alignItems: "flex-start", gap: 8, opacity: disabled ? 0.6 : pressed ? 0.8 : 1 }]}>
     <View accessible={false} style={{ width: 20, height: 20, marginTop: 1, borderRadius: 10, borderWidth: 1.5, borderColor: selected ? ink : colors.foregroundMuted, alignItems: "center", justifyContent: "center" }}>
       {selected ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ink }}/> : null}
     </View>
@@ -86,7 +87,7 @@ function QuickQuestion({ prompt, context, busy, onSubmit }: {
   const [sent, setSent] = useState<Destination>();
   const done = destination && sent === destination;
   return <View style={row}>
-    <Action label={prompt} colors={context.colors} style={{maxWidth:"100%"}} disabled={busy || !destination || done}
+    <Action label={prompt} colors={context.colors} disabled={busy || !destination || done}
       onPress={() => { if(destination) void onSubmit(destination).then(ok => { if(ok) setSent(destination); }); }}/>
     {done ? <Text selectable accessibilityLiveRegion="polite" style={caption(context.colors)}>{doneLabel}</Text> : null}
     {picker}
@@ -155,9 +156,9 @@ function Decision({ component, context, components, group, inputs }: Props) {
   }
 
   const notices = <>
-    {fields.length ? <View style={{...inset(colors),paddingVertical:showInputs?10:2,gap:6}}>
+    {fields.length ? <View style={{...inset(colors),paddingVertical:showInputs?6:0,gap:6}}>
       <Pressable accessibilityRole="button" accessibilityState={{expanded:showInputs}} onPress={()=>setShowInputs(!showInputs)}
-        style={{minHeight:36,justifyContent:"center"}}>
+        style={{...controlBox,justifyContent:"center"}}>
         <Text style={body(colors)}>{showInputs?"▾  ":"▸  "}{ko?"전달할 입력 "+fields.length+"개":"Included inputs ("+fields.length+")"}</Text>
       </Pressable>
       {showInputs ? lines.map((line, index) => {
@@ -172,7 +173,7 @@ function Decision({ component, context, components, group, inputs }: Props) {
     {error ? <Text selectable accessibilityRole="alert" style={{ ...caption(colors), color: colors.statusDanger }}>{error}</Text> : null}
   </>;
 
-  if (quick) return prompts.length ? <View style={stack}>
+  if (quick) return prompts.length ? <View style={{gap:6}}>
     <Text selectable style={heading(colors)}>{t("Follow-up questions", "후속 질문")}</Text>
     {prompts.map((prompt,promptIndex) => <QuickQuestion key={promptIndex} prompt={prompt} context={context} busy={blocked}
       onSubmit={destination => submit({promptIndex}, destination)}/>)}
@@ -193,11 +194,11 @@ function Decision({ component, context, components, group, inputs }: Props) {
     </View>
     {done && customLabel ? <Text selectable accessibilityLiveRegion="polite" style={caption(colors)}>{doneLabel}</Text> : null}
   </>;
-  if (button) return <View style={stack}>{footer}</View>;
+  if (button) return <View style={controlStack}>{footer}</View>;
 
   const choose = (id: string) => { if (!disabled) { setSelected(id); setError(""); } };
   const comparing = weighted && tab === "comparison";
-  return <View style={stack}>
+  return <View style={controlStack}>
     <View style={[row, { justifyContent: "space-between" }]}>
       <Text selectable style={[heading(colors), { flexShrink: 1 }]}>{text(component.props.topic)}</Text>
       {weighted ? <Text selectable accessibilityLiveRegion="polite" style={[caption(colors), { flexShrink: 1 }]}>{leaders.length
@@ -206,14 +207,14 @@ function Decision({ component, context, components, group, inputs }: Props) {
     </View>
     {component.props.fallback ? <Text selectable style={{ ...caption(colors), color: colors.statusWarning }}>{t("Scores or their basis are incomplete. Compare the descriptions without a ranking.", "점수나 평가 근거가 부족합니다. 순위 없이 설명을 비교하세요.")}</Text> : null}
     {weighted ? <View accessibilityRole="tablist" accessibilityLabel={text(component.props.topic)} style={[tabs.list, { flexWrap: "wrap" }]}>
-      {[["options", t("Options", "선택지")], ["comparison", t("Compare criteria", "기준별 비교")]].map(([id, label]) => <Pressable key={id} accessibilityRole="tab" aria-selected={tab === id} accessibilityState={{ selected: tab === id }} onPress={() => setTab(id)} style={({ pressed }) => [tabs.item, { flexGrow: 1, minWidth: 0 }, tab === id && tabs.selected, pressed && { opacity: 0.8 }]}>
+      {[["options", t("Options", "선택지")], ["comparison", t("Compare criteria", "기준별 비교")]].map(([id, label]) => <Pressable key={id} accessibilityRole="tab" aria-selected={tab === id} accessibilityState={{ selected: tab === id }} onPress={() => setTab(id)} style={({ pressed }) => [controlBox, tabs.item, { flexGrow: 1, minWidth: 0 }, tab === id && tabs.selected, pressed && { opacity: 0.8 }]}>
         <Text style={{ color: tab === id ? tabs.selectedText : colors.foregroundMuted, fontWeight: "600", fontSize: 13 }}>{label}</Text>
       </Pressable>)}
     </View> : null}
     {comparing ? <View style={{ gap: 8 }}>
       <View style={row}>
         <Text selectable style={[heading(colors), { flexGrow: 1 }]}>{t("Importance", "중요도")} <Text style={caption(colors)}>0–5</Text></Text>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={{ minHeight: 44, justifyContent: "center" }}><Text style={caption(colors)}>{expanded ? "− " : "+ "}{t("Raw scores and basis", "원점수와 평가 근거")}</Text></Pressable>
+        <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={{ ...controlBox, justifyContent: "center" }}><Text style={caption(colors)}>{expanded ? "− " : "+ "}{t("Raw scores and basis", "원점수와 평가 근거")}</Text></Pressable>
         <Action label={t("Defaults", "기본값")} colors={colors} disabled={disabled} onPress={() => { setWeights(defaults); setError(""); }}/>
       </View>
       <View style={[row, { gap: 18, alignItems: "flex-end" }]}>{criteria.map(criterion => {
@@ -225,7 +226,7 @@ function Decision({ component, context, components, group, inputs }: Props) {
             <Action label="−" accessibilityLabel={t("Decrease importance: ", "중요도 낮추기: ") + criterion.title} colors={colors} disabled={disabled || value <= 0} onPress={() => update(Math.max(0, value - 1))}/>
             <DragArea accessibilityRole="adjustable" accessibilityLabel={criterion.title + t(" importance", " 중요도")} accessibilityValue={{ min: 0, max: 5, now: value }} accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
               onAccessibilityAction={event => update(Math.max(0, Math.min(5, value + (event.nativeEvent.actionName === "increment" ? 1 : -1))))} disabled={disabled}
-              onPreview={({ x }) => update(sliderValue(x, 5))} onCommit={({ x }) => update(sliderValue(x, 5))} style={{ flex: 1, minHeight: 44, justifyContent: "center" }}>
+              onPreview={({ x }) => update(sliderValue(x, 5))} onCommit={({ x }) => update(sliderValue(x, 5))} style={{ flex: 1, minHeight: controlBox.minHeight, justifyContent: "center" }}>
               <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surface2 }}><View style={{ height: 6, borderRadius: 3, backgroundColor: seriesColor(colors, 0), width: `${value * 20}%` }}/><View style={{ position: "absolute", left: `${value * 20}%`, marginLeft: -8, top: -5, width: 16, height: 16, borderRadius: 8, backgroundColor: seriesColor(colors, 0) }}/></View>
             </DragArea>
             <Action label="+" accessibilityLabel={t("Increase importance: ", "중요도 높이기: ") + criterion.title} colors={colors} disabled={disabled || value >= 5} onPress={() => update(Math.min(5, value + 1))}/>

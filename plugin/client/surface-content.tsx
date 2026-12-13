@@ -7,11 +7,11 @@ import { Pressable, ScrollView, Text, TextInput, View, type ViewStyle, type Text
 import { operationId, record } from "./surface-controller";
 import type { EditInput, Json, Submission, SurfaceView } from "../shared/surface";
 import { body, border, card, controlRadius, section, sectionTitle, caption, displayNumber, displayValue, divider, heading, input, inset, numeric, row, seriesColor, stack as column, type Colors } from "./design";
-import { ProgressTrack, StatusPill } from "./presentation";
+import { controlBox, controlStack, ProgressTrack, StatusPill } from "./presentation";
 import { DragArea } from "./drag-area";
 import { sliderValue } from "./drag-math";
 import { barDomain } from "./chart-domain";
-import { estimateTextWidth, spreadWidths, groupMetrics } from "./responsive";
+import { bareControls, estimateTextWidth, spreadWidths, groupSiblings } from "./responsive";
 import { Visual } from "./visuals";
 import { HoverTip } from "./hover-tip";
 import { FieldControl } from "./field-controls";
@@ -61,7 +61,8 @@ export function Action({ label, colors, onPress, disabled, selected, primary, ac
       aria-checked={accessibilityRole === "checkbox" ? selected : undefined}
       accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled, selected, checked: accessibilityRole === "checkbox" ? selected : undefined }}
       onPress={onPress} style={({ pressed }) => ({
-        ...border(colors), borderColor:primary?colors.accent:selected?colors.accentBorder??colors.accent:colors.border, minHeight: 38, justifyContent: "center", paddingHorizontal: 12, paddingVertical: 8,
+        ...border(colors), ...controlBox, borderColor:primary?colors.accent:selected?colors.accentBorder??colors.accent:colors.border,
+        minWidth:controlBox.minHeight, maxWidth:"100%", alignItems:"center", justifyContent:"center", paddingHorizontal:10,
         backgroundColor: primary ? colors.accent : selected || pressed ? colors.accentSoft ?? colors.surface2 : colors.surface0,
         ...style,
         opacity: disabled && !selected ? 0.5 : pressed ? 0.8 : 1,
@@ -131,7 +132,7 @@ function Todo({ component, context }: { component: Component; context: Context }
     <View style={{gap:soft?6:0}}>{items.map((item,index)=><Pressable key={titleText(item.id)||index} accessibilityRole="checkbox" aria-checked={item.done===true} accessibilityState={{checked:item.done===true,disabled:context.pending||!editable}}
       accessibilityLabel={titleText(item.text)} disabled={context.pending||!editable}
       onPress={()=>{context.anchor({componentId:component.id});void context.change({componentId:component.id,prop:"items",itemId:titleText(item.id),field:"done",value:item.done!==true});}}
-      style={({pressed})=>[row,{minHeight:44,paddingHorizontal:soft?14:4,paddingVertical:9,gap:12,
+      style={({pressed})=>[row,controlBox,{paddingHorizontal:soft?10:4,gap:10,
         ...(soft?{borderRadius:16}:ledger||index?divider(colors):{}),
         backgroundColor:pressed?colors.accentSoft:soft?colors.surface0:"transparent"}]}>
       {ledger?<Text style={[caption(colors),numeric]}>{String(index+1).padStart(2,"0")}</Text>:null}
@@ -262,7 +263,7 @@ function Schedule({component,context}:{component:Component;context:Context}) {
   useEffect(()=>{setMonth(initialMonth);},[initialMonth]);
   const update=(field:string,value:Json)=>item?context.change({componentId:component.id,prop:"items",itemId:item.id,field,value}):Promise.resolve(false);
   const count=events.filter(event=>event.date.startsWith(month)).length;
-  return <View style={column}>
+  return <View style={controlStack}>
     <View style={[row,{justifyContent:"space-between"}]}>
       <Title colors={colors} value={component.props.title}/>
       <StatusPill colors={colors} label={ko?"이달 일정 "+count+"개":count+" events this month"} tone="info"/>
@@ -280,7 +281,7 @@ function Schedule({component,context}:{component:Component;context:Context}) {
     {visible.map(event=><View key={event.id} style={{gap:8}}>
       <Pressable accessibilityRole="button" accessibilityLabel={event.date+" "+event.title} accessibilityState={{selected:event.id===selected,expanded:event.id===selected,disabled:locked}} disabled={locked}
         onPress={()=>{setEditing(false);pickEvent(event.id);setMonth(event.date.slice(0,7));context.anchor({componentId:component.id});}}
-        style={({pressed})=>[row,{...border(colors),borderColor:event.id===selected?colors.accentBorder??colors.accent:colors.border,padding:10,
+        style={({pressed})=>[row,controlBox,{...border(colors),borderColor:event.id===selected?colors.accentBorder??colors.accent:colors.border,paddingHorizontal:10,
           backgroundColor:pressed||event.id===selected?colors.accentSoft??colors.surface2:colors.surface0}]}>
         <Text style={[caption(colors),numeric]}>{event.date}</Text>
         <Text numberOfLines={1} style={[body(colors),{flex:1}]}>{event.title}</Text>
@@ -417,12 +418,12 @@ function ChoiceForm({ component, context, questions }: { component: Component; c
   const compact=options.length<=4&&options.every(option=>titleText(option).length<=24);
   const followUps = useFollowUps(questions,context,context.pending,() => setSent(false));
   useEffect(() => { setSent(false); }, [selected,destination,followUps.key]);
-  return <View style={column}>
+  return <View style={controlStack}>
     <Title value={component.props.title} colors={colors}/>
     <View style={compact?{flexDirection:"row",flexWrap:"wrap",gap:8}:{gap:6}}>
       {options.map((option,index)=><Pressable key={index} accessibilityRole="radio" aria-checked={option===selected} accessibilityState={{checked:option===selected,disabled:context.pending||!component.editable?.includes("selected")}} disabled={context.pending||!component.editable?.includes("selected")}
         onPress={()=>{context.anchor({componentId:component.id});void context.change({componentId:component.id,prop:"selected",value:option});}}
-        style={({pressed})=>[row,styles.choice(option===selected),{opacity:pressed?0.8:1,...(compact?{flexGrow:1,flexBasis:112,minWidth:0}:{})}]}>
+        style={({pressed})=>[row,controlBox,styles.choice(option===selected),{opacity:pressed?0.8:1,...(compact?{flexGrow:1,flexBasis:112,minWidth:0}:{})}]}>
         <View style={{width:18,height:18,borderRadius:9,borderWidth:1,borderColor:option===selected?styles.choiceText(true).color:colors.foregroundMuted,alignItems:"center",justifyContent:"center"}}>{option===selected?<View style={{width:10,height:10,borderRadius:5,backgroundColor:styles.choiceText(true).color}}/>:null}</View><Text style={[styles.choiceText(option===selected),{flex:1}]}>{titleText(option)}</Text>
       </Pressable>)}
     </View>
@@ -455,7 +456,7 @@ function Calculator({ component, context }: { component: Component; context: Con
     context.anchor({componentId:component.id});
     try { await context.change({componentId:component.id,prop:"quantity",value}); } finally { setSaving(false); }
   }
-  return <View style={column}>
+  return <View style={controlStack}>
     <Title value={component.props.title} colors={colors}/>
     <View style={{...inset(colors),gap:4}}><Caption colors={colors}>Estimated total</Caption><Text selectable style={displayNumber(colors)}>{Number((preview*price).toFixed(8))}</Text><Caption colors={colors}>{preview} × {price} per unit</Caption></View>
     <Caption colors={colors}>Quantity</Caption>
@@ -472,7 +473,7 @@ function Calculator({ component, context }: { component: Component; context: Con
       onPreview={({x}) => setPreview(sliderValue(x,max))}
       onCommit={({x}) => { setDragging(false); void change(sliderValue(x,max)); }}
       onCancel={() => { setDragging(false); setPreview(quantity); }}
-      style={{minHeight:38,justifyContent:"center"}}>
+      style={{minHeight:controlBox.minHeight,justifyContent:"center"}}>
       <View pointerEvents="none" style={{height:6,borderRadius:3,backgroundColor:colors.accentSoft??colors.border}}><View style={{height:6,borderRadius:3,backgroundColor:seriesColor(colors,0),width:(Math.max(0,Math.min(100,preview/max*100))+"%") as `${number}%`}}/><View style={{position:"absolute",left:(Math.max(0,Math.min(100,preview/max*100))+"%") as `${number}%`,top:-7,marginLeft:-10,width:20,height:20,borderRadius:10,backgroundColor:seriesColor(colors,0),borderColor:colors.surface0,borderWidth:2}}/></View>
     </DragArea>
     <View style={[row,{justifyContent:"space-between"}]}><Caption colors={colors}>0</Caption><Caption colors={colors}>{max}</Caption></View>
@@ -570,15 +571,18 @@ export function SurfaceContent({ surface, context, onMeasure,compact=false,theme
               <Text selectable style={[sectionTitle(colors),{flexShrink:1}]}>{titleText(component.props.title)}</Text>
               {badge?render(badge,next,true):null}
             </View> : null}
-          {(component.type==="Row"?children.map(id=>[id]):groupMetrics(badge?children.slice(1):children,components)).map(group => {
-            if(group.length>1) return <View key={group[0]} style={ledgerMetrics?{}:{flexDirection:"row",flexWrap:"wrap",gap:12}}>
+          {(component.type==="Row"?children.map(id=>[id]):groupSiblings(badge?children.slice(1):children,components)).map(group => {
+            const id=group[0];
+            const child = components.get(id);
+            if(!child)return null;
+            if(component.type!=="Row" && bareControls.has(child.type))return <View key={id} style={controlStack}>
+              {group.map(control=>render(components.get(control)!,next,true))}
+            </View>;
+            if(group.length>1) return <View key={id} style={ledgerMetrics?{}:{flexDirection:"row",flexWrap:"wrap",gap:12}}>
               {group.map(id=><View key={id} style={ledgerMetrics?divider(metricColors):{flexGrow:1,flexBasis:124,minWidth:0}}>
                 {render(components.get(id)!,next,true)}
               </View>)}
             </View>;
-            const id=group[0];
-            const child = components.get(id);
-            if(!child)return null;
             if(component.type==="Row")return <View key={id} style={{flexGrow:1,flexBasis:child.type==="Metric"?124:160,minWidth:0}}>{render(child,next,false,true)}</View>;
             if(component.type==="Card")return <View key={id}>{render(child,next,true)}</View>;
             return render(child,next);
@@ -594,7 +598,7 @@ export function SurfaceContent({ surface, context, onMeasure,compact=false,theme
         if (root && node) node.measureLayout(root,(_x,y) => onMeasure(component.id,rootOffset.current+y),() => onMeasure(component.id,fallback));
         else onMeasure(component.id,fallback);
       }:undefined}
-      style={[component.type==="Card"?section(colors):contained||["Column","Row","Text","Badge","Callout","Metric"].includes(component.type)||compact?undefined:card(colors),
+      style={[component.type==="Card"?section(colors):contained||bareControls.has(component.type)||["Column","Row","Text","Badge","Callout","Metric"].includes(component.type)||compact?undefined:card(colors),
         stretch?{flex:1}:undefined,showHistory&&surface.history?.highlight.includes(component.id)?{borderLeftColor:colors.accent,borderLeftWidth:3,paddingLeft:10}:undefined]}>
       {content}
     </View>;

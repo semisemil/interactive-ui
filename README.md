@@ -6,6 +6,8 @@ Compare options, try different priorities and ask the next question in one Paseo
 Interactive UI uses OpenUI Lang to render controls and visualizations directly in chat.
 Ask for a work pane only when you want a view beside the conversation.
 
+![A test plan and a follow-up question selected for one reply](docs/images/choose-a-plan.png)
+
 ## Features
 
 - Tabs for independent sections, with selectable text and inputs that survive tab switches
@@ -37,7 +39,13 @@ See the [usage and data guide](plugin/OVERVIEW.md) for file limits and examples.
 
 ## Showcase
 
-### Inline UI in chat
+### Explore sales in chat
+
+Select a bar to ask about a specific month and platform, or switch to the table to sort the same figures.
+
+![Moon Shop sales in a stacked chart with December Steam sales selected](plugin/assets/inline-ui.png)
+
+### Compare costs and try a different seat count
 
 | Without plugin (static Markdown) | With Interactive UI (inline OpenUI) |
 | --- | --- |
@@ -45,13 +53,14 @@ See the [usage and data guide](plugin/OVERVIEW.md) for file limits and examples.
 
 ### Persistent work pane beside chat
 
-Editable checklists and milestones stay open beside the conversation and update in place across turns:
+The second message marks sign-in and checkout as done. The December 22 launch date stays in place.
 
 ![Persistent work pane beside chat](docs/images/benchmark-work-pane.png)
 
 ### Appearance themes
 
 Choose Fieldwork, Ledger, Paseo, Editorial or Soft in **Theme**.
+Turn off **Match Paseo color** to pick a custom accent and preview it before returning to chat.
 In **Components**, use the seven groups to find one of 20 component types and set its theme.
 For example, choose Ledger for tables and Editorial for timelines.
 Select **Default** to make just that type follow the device theme again.

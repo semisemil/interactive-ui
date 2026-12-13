@@ -109,7 +109,7 @@ exports.checkMeasurements = async (page, open) => {
   await button(page, "표").click();
   await text(page, "9007199254740993").waitFor();
   await button(page, /정렬: sales/).click();
-  const rows = text(page, /^[A-E]$/);
+  const rows = button(page, /^행 선택: /).getByText(/^[A-E]$/, { exact: true });
   assert.deepEqual(await rows.allTextContents(), ["E", "D", "C", "A", "B"]);
   await button(page, "차트").click();
   await text(page, /정밀도/).first().waitFor();

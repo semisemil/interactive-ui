@@ -1,7 +1,7 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
-export const diagramNodeSchema=z.object({id:z.string().min(1).max(128),text:z.string().max(3000)});
+export const diagramNodeSchema=z.object({id:z.string().min(1).max(128),text:z.string().max(3000),detail:z.string().max(3000).optional()});
 export const diagramEdgeSchema=z.object({from:z.string().min(1).max(128),to:z.string().min(1).max(128)});
 export type DiagramNode=z.infer<typeof diagramNodeSchema>;
 export type DiagramEdge=z.infer<typeof diagramEdgeSchema>;

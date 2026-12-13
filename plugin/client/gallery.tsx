@@ -1,12 +1,11 @@
-import { useEffect,useMemo,useState } from "react";
+import { useMemo,useState } from "react";
 import { Pressable,ScrollView,Text,View } from "react-native";
-import { useRpc,useSettings,type PluginScreenProps } from "@getpaseo/plugin/client";
-import { galleryRpc,type SurfaceView,type Json } from "../shared/surface";
+import { useSettings,type PluginScreenProps } from "@getpaseo/plugin/client";
 import { gallery } from "../shared/gallery";
-import { Action,SurfaceContent } from "./surface-content";
+import { TransientProgram } from "./inline";
+import { Action } from "./surface-content";
 import { body,border,caption,card,controlRadius,divider,heading,space,row } from "./design";
 import { StatusPill } from "./presentation";
-import { errorText,record } from "./surface-controller";
 import { appearance,themeColors } from "./theme";
 
 export function GalleryScreen({theme,layout}:PluginScreenProps) {
@@ -14,22 +13,11 @@ export function GalleryScreen({theme,layout}:PluginScreenProps) {
   const activeTheme=preferences.status==="ready"?preferences.values.theme:"fieldwork";
   const activeAccent=preferences.status==="ready"?preferences.values.accent:"paseo";
   const colors=useMemo(()=>themeColors(theme.colors,activeTheme,activeAccent),[theme.colors,activeTheme,activeAccent]);
-  const load=useRpc(galleryRpc);
   const [selected,setSelected]=useState<string>(gallery[0].id);
-  const [surface,setSurface]=useState<SurfaceView>();
-  const [error,setError]=useState<string>();
   const [generation,setGeneration]=useState(0);
-  const [submitted,setSubmitted]=useState(false);
   const [showSource,setShowSource]=useState(false);
   const [narrow,setNarrow]=useState(false);
   const sample=gallery.find(item=>item.id===selected)!;
-  const current=surface?.surfaceId===selected?surface:undefined;
-  useEffect(()=>{
-    let active=true;
-    setSurface(undefined);setError(undefined);setSubmitted(false);
-    void load({id:selected}).then(result=>{if(active)setSurface(result);},e=>{if(active)setError(errorText(e));});
-    return ()=>{active=false;};
-  },[load,selected,generation]);
 
   return <ScrollView style={{flex:1,backgroundColor:colors.surface0}} contentContainerStyle={{padding:layout.compact?12:24}}>
     <View style={{maxWidth:1240,width:"100%",alignSelf:"center",gap:24}}>
@@ -65,28 +53,11 @@ export function GalleryScreen({theme,layout}:PluginScreenProps) {
                 <Action colors={colors} label={showSource?"Hide source":"Source"} onPress={()=>setShowSource(v=>!v)}/>
               </View>
             </View>
-            {showSource?<ScrollView horizontal><Text selectable style={{...body(colors),...border(colors),backgroundColor:colors.surface0,padding:space.md,fontFamily:"monospace"}}>{sample.source}</Text></ScrollView>:null}
+            {showSource?<ScrollView horizontal><Text selectable style={{...body(colors),...border(colors),backgroundColor:colors.surface0,padding:space.md}}>{sample.source}</Text></ScrollView>:null}
           </View>
           <View style={{...border(colors),padding:12,backgroundColor:colors.surface0,width:"100%",maxWidth:narrow?360:undefined,alignSelf:"center",gap:12}}>
             <View style={[row,{justifyContent:"space-between"}]}><Text style={caption(colors)}>LIVE PREVIEW</Text><StatusPill colors={colors} label={narrow?"Narrow":"Responsive"}/></View>
-            {error?<Text accessibilityRole="alert" style={{color:colors.statusDanger}}>Could not load preview: {error}</Text>:null}
-            {!current&&!error?<Text style={caption(colors)}>Loading preview…</Text>:null}
-            {current?<SurfaceContent key={selected+":"+generation} surface={current} compact={selected==="report"} context={{
-              colors:theme.colors,pending:false,dirty:()=>{},anchor:()=>{},
-              async change(edit){
-                setSubmitted(false);
-                setSurface(previous=>previous?{...previous,revision:previous.revision+1,components:previous.components.map(component=>{
-                  if(component.id!==edit.componentId)return component;
-                  let value:Json=edit.value;
-                  const old=component.props[edit.prop];
-                  if(edit.itemId&&edit.field&&Array.isArray(old))value=old.map(item=>record(item).id===edit.itemId?{...record(item),[edit.field!]:edit.value}:item);
-                  return {...component,props:{...component.props,[edit.prop]:value}};
-                })}:previous);
-                return true;
-              },
-              async submit(){setSubmitted(true);return true;},
-            }}/>:null}
-            {submitted?<StatusPill colors={colors} tone="good" label="Preview submission received locally"/>:null}
+            <TransientProgram key={selected+":"+generation} colors={theme.colors} source={sample.source} compact={selected==="report"}/>
           </View>
         </View>
       </View>

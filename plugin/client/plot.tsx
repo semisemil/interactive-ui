@@ -1,0 +1,80 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
+import { HtmlFrame, type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
+import { Action, type Context } from "./surface-content";
+import { body, border, caption, displayValue, heading, inset, numeric, row, seriesColor, stack } from "./design";
+import { DataQuestion } from "./data-question";
+import { plotDocument, type PlotData } from "./plot-document";
+
+export function Plot({data,context}:{data:PlotData;context:Context}) {
+  const {colors,ko}=context;
+  const [width,setWidth]=useState(0);
+  const [selected,setSelected]=useState({row:0,series:0});
+  const [failure,setFailure]=useState<string>();
+  const frame=useRef<HtmlFrameHandle>(null);
+  const signature=JSON.stringify(data);
+  useEffect(()=>{setSelected({row:0,series:0});setFailure(undefined);},[signature]);
+  const lengthsMatch=data.series.every(series=>series.values.length===data.labels.length&&series.values.every(value=>value===null||Number.isFinite(value)));
+  const valid=data.labels.length>0&&data.series.length>0&&lengthsMatch&&data.series.some(series=>series.values.some(value=>value!==null));
+  const active={row:Math.min(selected.row,data.labels.length-1),series:Math.min(selected.series,data.series.length-1)};
+  // Page dense matrices, never silently sample or drop points. The inspector
+  // uses full-dataset coordinates; the frame only sees its visible window.
+  const dense=data.kind==="heatmap"||data.kind==="stacked";
+  const size=Math.max(1,Math.floor(Math.min((width||320)/(dense?12:3),500/data.series.length)));
+  const offset=Math.max(0,Math.floor(active.row/size)*size);
+  const end=Math.min(data.labels.length,offset+size);
+  const paged=data.labels.length>size;
+  const html=useMemo(()=>{
+    if(!valid||!width)return "";
+    const window:PlotData=paged?{...data,labels:data.labels.slice(offset,end),series:data.series.map(s=>({name:s.name,values:s.values.slice(offset,end)}))}:data;
+    return window.series.some(s=>s.values.some(v=>v!==null))?plotDocument(window,colors,width):"";
+  },[signature,colors,width,valid,offset,end,paged]);
+  const series=data.series[active.series];
+  const value=series?.values[active.row];
+  const target=String(data.labels[active.row])+", "+series?.name+" = "+displayValue(value)+(data.unit?" "+data.unit:"");
+  const selection={row:active.row-offset,series:active.series};
+  useEffect(()=>{frame.current?.postMessage(selection);},[selection.row,selection.series,html]);
+  const kinds={line:"선 그래프",stacked:"누적 막대",scatter:"산점도",heatmap:"히트맵"};
+  return <View style={stack}>
+    <View style={[row,{justifyContent:"space-between"}]}>
+      <Text selectable style={[heading(colors),{flexShrink:1}]}>{data.title}</Text>
+      <Text selectable style={caption(colors)}>{ko?kinds[data.kind]:data.kind}{data.unit?" / "+data.unit:""}</Text>
+    </View>
+    {!valid?<Text selectable accessibilityRole="alert" style={[body(colors),{color:colors.statusDanger}]}>{lengthsMatch?
+      ko?"표시할 수치가 없습니다.":"No numeric values to plot.":ko?"계열 길이와 축 길이가 다릅니다.":"Each series must have one value per label."}</Text>:<>
+      <ScrollView horizontal contentContainerStyle={{gap:8}}>{data.series.map((item,index)=>
+        <View key={index} style={[row,{gap:5}]}>
+          {data.kind!=="heatmap"?<View style={{height:3,width:16,backgroundColor:seriesColor(colors,index)}}/>:null}
+          {data.series.length>1?<Action colors={colors} label={item.name} selected={active.series===index} onPress={()=>setSelected({...active,series:index})}/>:
+            <Text selectable style={caption(colors)}>{item.name}</Text>}
+        </View>)}</ScrollView>
+      {data.kind==="heatmap"?<Text selectable style={caption(colors)}>{ko?"음수는 경고색, 양수는 강조색이며 진할수록 절댓값이 큽니다.":"Negative and positive values use different colors. Darker cells have greater magnitude."}</Text>:null}
+      <View onLayout={event=>setWidth(event.nativeEvent.layout.width)} style={{...border(colors),backgroundColor:colors.surface0,overflow:"hidden",minHeight:180}}>
+        {html&&!failure?<HtmlFrame ref={frame} html={html} csp={{resourceDomains:[],connectDomains:[]}} autoHeight={{min:180,max:1400}}
+          onMessage={message=>{
+            if(message==="ready"){frame.current?.postMessage(selection);return;}
+            if(typeof message!=="object"||!message)return;
+            const point=message as {row?:unknown;series?:unknown};
+            if(typeof point.row!=="number"||typeof point.series!=="number"||!Number.isInteger(point.row)||!Number.isInteger(point.series)||point.row<0||point.series<0||point.row>=end-offset||point.series>=data.series.length)return;
+            setSelected({row:offset+point.row,series:point.series});
+          }} onError={event=>setFailure(event.message)}/>:null}
+        {width&&!html?<Text selectable style={caption(colors)}>{ko?"이 구간에는 값이 없습니다.":"No values in this window."}</Text>:null}
+        {failure?<Text selectable accessibilityRole="alert" style={[caption(colors),{padding:12,color:colors.statusDanger}]}>{ko?"차트를 그리지 못했습니다. 아래에서 값을 확인하세요.":"Chart unavailable. Use the values below."} {failure}</Text>:null}
+      </View>
+      {paged?<View style={row}>
+        <Action colors={colors} label={ko?"이전 구간":"Previous range"} disabled={!offset} onPress={()=>setSelected({...active,row:offset-size})}/>
+        <Text selectable style={[caption(colors),numeric]}>{offset+1}–{end} / {data.labels.length}</Text>
+        <Action colors={colors} label={ko?"다음 구간":"Next range"} disabled={end===data.labels.length} onPress={()=>setSelected({...active,row:end})}/>
+      </View>:null}
+      <View style={inset(colors)}>
+        <DataQuestion title={data.title} target={target} context={context} navigation={<View style={{...row,gap:6}}>
+          <Action colors={colors} label="‹" accessibilityLabel={ko?"이전 값":"Previous value"} style={{minWidth:38,alignItems:"center",paddingVertical:0}} textStyle={{fontSize:20}}
+            disabled={active.row===0} onPress={()=>setSelected({...active,row:active.row-1})}/>
+          <Text selectable style={[caption(colors),numeric]}>{active.row+1} / {data.labels.length}</Text>
+          <Action colors={colors} label="›" accessibilityLabel={ko?"다음 값":"Next value"} style={{minWidth:38,alignItems:"center",paddingVertical:0}} textStyle={{fontSize:20}}
+            disabled={active.row===data.labels.length-1} onPress={()=>setSelected({...active,row:active.row+1})}/>
+        </View>}/>
+      </View>
+    </>}
+  </View>;
+}

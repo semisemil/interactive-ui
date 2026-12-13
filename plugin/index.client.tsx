@@ -2,8 +2,8 @@ import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { z } from "zod";
 import { timelineSchema } from "./shared/surface";
 import { surfacePanelId, SurfacePanel, SurfaceTimeline, PaneAutoOpen } from "./client/surfaces";
-import { inlineMessages,inlineSchema } from "./shared/inline";
-import { paneFence,paneProseSchema,paneFailureSchema } from "./shared/pane-fence";
+import { openUiTimeline,inlineViewSchema } from "./shared/inline";
+import { paneProseSchema,paneFailureSchema } from "./shared/pane-fence";
 import { PaneProse,PaneFailure } from "./client/pane-command";
 import { InlineTimeline } from "./client/inline";
 import { GalleryScreen } from "./client/gallery";
@@ -17,19 +17,11 @@ export default function contribute(client: PluginClientContext) {
     client.addSettingsScreen({id:"appearance",title:pluginMessages.message("tabTheme"),icon:"Palette",Component:ThemeSettings}),
     client.addSettingsScreen({id:"components",title:pluginMessages.message("tabComponents"),icon:"LayoutGrid",Component:ComponentThemeSettings}),
     client.addTimelineTransformer({id:"inline-openui",query:{itemType:"assistant_message"},transform({item,phase}){
-      if(phase!=="complete")return;
-      const pane=paneFence(item.text).block;
-      if(pane){
-        const prose=[pane.before,pane.after].filter(Boolean).join("\n\n");
-        const blocks=inlineMessages(prose);
-        return {items:blocks.length?blocks.map(data=>({type:"plugin",kind:"inline-openui",version:1,data})):prose?[{type:"plugin",kind:"pane-prose",version:1,data:{before:pane.before,after:pane.after}}]:[]};
-      }
-      const blocks=inlineMessages(item.text);
-      if(blocks.length)return {items:blocks.map(data=>({type:"plugin",kind:"inline-openui",version:1,data}))};
+      return openUiTimeline(item.text,phase);
     }}),
     client.addTimelineRenderer({kind:"pane-prose",version:1,schema:paneProseSchema,Component:PaneProse}),
     client.addTimelineRenderer({kind:"pane-failure",version:1,schema:paneFailureSchema,Component:PaneFailure}),
-    client.addTimelineRenderer({kind:"inline-openui",version:1,schema:inlineSchema,Component:InlineTimeline}),
+    client.addTimelineRenderer({kind:"inline-openui",version:1,schema:inlineViewSchema,Component:InlineTimeline}),
     client.addScreen({id:"gallery",title:pluginMessages.message("galleryTitle"),Component:GalleryScreen}),
     client.addCommandCenterItem({id:"open-gallery",title:pluginMessages.message("openGallery"),icon:"Layers",context:"global",onSelect({openScreen}){openScreen({screenId:"gallery"});}}),
     client.addAgentPanel({

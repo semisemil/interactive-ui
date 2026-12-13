@@ -2,19 +2,38 @@
 
 [한국어](README.ko.md)
 
-A Paseo plugin for interactive generated user interfaces in chat and dedicated work panes. It uses OpenUI Lang to generate and update persistent surfaces while keeping rendering and local interactions inside the plugin.
+Compare options, try different priorities and ask the next question in one Paseo reply.
+Interactive UI uses OpenUI Lang to render controls and visualizations directly in chat.
+Ask for a work pane only when you want a view beside the conversation.
 
 ## Features
 
-- Direct one-off inline UI in chat and persistent native work panes beside the conversation
-- Partial declaration and targeted item updates with revision checks and stable identities
-- Editable Todo lists, plans, Kanban boards, schedules, forms and calculators
-- Multi-field input forms with draft saving and direct-send or message-input delivery
-- Tabs inside inline UI and work panes, preserving inputs while switching tabs
-- Metrics, progress, tables, charts, timelines, calendars, callouts and diagrams
+- Tabs for independent sections, with selectable text and inputs that survive tab switches
+- Choice cards with trade-offs, optional weighted comparisons and follow-up questions
+- Standalone text, number, date, choice, checkbox and slider controls, plus optional grouped forms
+- Searchable, sortable tables, line charts, stacked bars, scatter plots, heatmaps and step-by-step diagrams
+- On-demand CSV or JSON loading from the current workspace, with shared chart and table filters
+- Checklists, plans, Kanban boards, schedules, calculators, metrics, progress, timelines and calendars
+- Optional work panes with targeted updates, stale-edit checks, undo, redo and recent changes
 - Five light and dark themes with a live preview and per-component overrides in Settings
 - Narrow-pane responsive layouts, including automatic table reflow in Fieldwork
 - Built-in Component gallery with interactive previews and narrow-pane toggling
+
+## Try it in chat
+
+> Compare a one-hour smoke test, a half-day check of sign-in and payments, and a two-day regression test.
+> We launch tomorrow. Explain the trade-offs, let me pick one and suggest follow-up questions.
+
+A recommendation is not a selection.
+Choose an option, check any follow-up questions and include a note in one reply.
+Standalone questions still deliver just the question you click.
+Use the selector to the right of an action to send directly or append to your existing draft for review.
+Set the default in **Form responses**.
+Changing weights, editing a field or switching tabs does not start an agent turn.
+
+For a hands-on preview, open **Interactive UI: Component gallery** and try **Choose a scope** or **Independent inputs**.
+The gallery does not send messages or read your files.
+See the [usage and data guide](plugin/OVERVIEW.md) for file limits and examples.
 
 ## Showcase
 
@@ -42,7 +61,8 @@ Select **Default** to make just that type follow the device theme again.
 
 ## Benchmark (Before vs After Install)
 
-Measured with identical prompts before and after installing Interactive UI (`codex/gpt-6.2-sol`, median of 3 runs).
+These historical measurements predate the decision controls and their session instructions.
+They compare identical prompts before and after installing Interactive UI (`codex/gpt-6.2-sol`, median of 3 runs).
 
 ### Response time and token usage
 

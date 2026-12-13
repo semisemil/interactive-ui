@@ -13,7 +13,7 @@ export function renderDiagram({nodes,edges,width,colors}:DiagramRenderInput):Dia
   const model=parse(source,{limit:10000,maxEdges:80});
   if(model.type!=="flowchart")throw Error("Expected a flowchart");
   for(const node of nodes)model.nodes.get(ids.get(node.id)!)!.text=node.text;
-  const result=render(model,{fontFamily:"Arial, sans-serif",fontSize:14,padding:18,responsive:false,maxWidth:width,autoDirection:false,links:false,images:false,outputLimit:500000});
+  const result=render(model,{fontFamily:"inherit",fontSize:14,padding:18,responsive:false,maxWidth:width,autoDirection:false,links:false,images:false,outputLimit:500000});
   const palette={
     bg:safeColor(colors.surface0,"#ffffff"),fg:safeColor(colors.foreground,"#1f1f1f"),
     muted:safeColor(colors.foregroundMuted,"#777777"),line:safeColor(colors.foregroundMuted,"#777777"),

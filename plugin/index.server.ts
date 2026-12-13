@@ -5,8 +5,10 @@ import type { PluginHandlerContext,PluginServerContext } from "@getpaseo/plugin/
 import { defineAgentTool } from "@getpaseo/plugin/server";
 import { catalogHelp,SurfaceRepository } from "./server/repository";
 import { TimelineProjection,projectionError } from "./server/projection";
-import { applyProgram,changeValue,project } from "./shared/engine";
+import { applyDisplay,applyProgram,changeValue,project } from "./shared/engine";
 import { inlineProjectRpc } from "./shared/inline";
+import { datasetRpc } from "./shared/dataset";
+import { readDataset } from "./server/data";
 import { gallery } from "./shared/gallery";
 import { diagramRpc } from "./shared/diagram";
 import { renderDiagram } from "./server/diagram-renderer";
@@ -15,7 +17,7 @@ import { paneCommand,declarativeId } from "./server/declarative";
 import { sessionContribution } from "./server/session";
 import { sessionPreferences,withDefaultMode } from "./shared/session-mode";
 import {
-  editRpc,getRpc,galleryRpc,renderInput,submitRpc,watchRpc,surfaceIdSchema,
+  editRpc,getRpc,galleryRpc,historyRpc,renderInput,submitRpc,watchRpc,surfaceIdSchema,
   type Result,type SurfaceEvent,type SurfaceView,
 } from "./shared/surface";
 
@@ -41,9 +43,10 @@ export default function contribute(server:PluginServerContext){
   const check=async(paseo:PluginHandlerContext["paseo"],agentId:string)=>{
     const agent=await paseo.agents.ref(agentId).refresh();
     if(!agent||agent.agent.archivedAt)throw Error("Agent is missing or archived");
+    return agent.agent.cwd;
   };
   const catalog=defineAgentTool({
-    name:"interactive_ui_catalog",description:"OpenUI syntax by group: layout,work,charts,forms,input,tabs,summary,data,organize,planning,diagram (comma-separated); full for details.",
+    name:"interactive_ui_catalog",description:"OpenUI syntax: layout,work,charts,forms,input,controls,decisions,tabs,summary,data,organize,planning,diagram (comma-separated); full for details.",
     input:z.object({group:z.string().optional()}),
     execute({group}){try{return {text:catalogHelp(group)};}catch(e){return toolFailure(e);}},
   });
@@ -58,7 +61,7 @@ export default function contribute(server:PluginServerContext){
     async execute({surfaceId,declarations},{agent}){try{const value=await repository.read(agent.id,surfaceId,declarations);return value?{text:JSON.stringify(value)}:{isError:true,text:"Surface not found"};}catch(e){return toolFailure(e);}},
   });
   const render=defineAgentTool({
-    name:"interactive_ui_render",description:"Create/update/delete a session UI. Create: surfaceId, title, OpenUI source, presentation=pane for ongoing work. Update the same pane on follow-up with expectedRevision, changed source and/or stateEdits (set: {state,itemId,field,value}, add: {state,op:\"add\",item}, remove: {state,op:\"remove\",itemId}). Unique operationId per mutation; preserve other fields.",
+    name:"interactive_ui_render",description:"Create/update/delete a session UI. Create: surfaceId, title, OpenUI source, presentation=pane only when requested. Update the same pane on follow-up with expectedRevision, changed source and/or stateEdits (set: {state,itemId,field,value}, add: {state,op:\"add\",item}, remove: {state,op:\"remove\",itemId}). Unique operationId per mutation; preserve other fields.",
     input:renderInput,
     async execute(input,{agent,paseo}){
       try{
@@ -108,9 +111,10 @@ export default function contribute(server:PluginServerContext){
   });
   server.addHook("agent.archive.after",async({agent})=>{turns.delete(agent.id);declarativeAgents.delete(agent.id);});
   server.handle(diagramRpc,input=>renderDiagram(input));
+  server.handle(datasetRpc,async({agentId,path},{paseo})=>readDataset(await check(paseo,agentId),path));
   server.handle(inlineProjectRpc,({source,dataModel,edit})=>{
     if(Buffer.byteLength(JSON.stringify({source,dataModel,edit}),"utf8")>61440)throw Error("Inline work exceeds size limit");
-    let program=applyProgram(undefined,source);
+    let program=applyDisplay(source);
     if(dataModel)program={...program,dataModel};
     if(edit){
       const component=project(program).components.find(c=>c.id===edit.componentId);
@@ -135,6 +139,7 @@ export default function contribute(server:PluginServerContext){
   });
   server.handle(getRpc,async({agentId,surfaceId},{paseo})=>{await check(paseo,agentId);return repository.get(agentId,surfaceId);});
   server.handle(editRpc,async(input,{paseo})=>{await check(paseo,input.agentId);return repository.edit(input);});
+  server.handle(historyRpc,async(input,{paseo})=>{await check(paseo,input.agentId);return repository.history(input);});
   server.handle(submitRpc,async(input,{paseo})=>{await check(paseo,input.agentId);return repository.submit(input,text=>paseo.agents.ref(input.agentId).send(text));});
   server.handle(watchRpc,async({agentId,surfaceId,eventsOnly},{paseo,push,signal})=>{
     await check(paseo,agentId);

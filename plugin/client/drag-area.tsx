@@ -31,6 +31,7 @@ export function DragArea({ children, ...props }: Props) {
     style={[props.style, Platform.OS === "web" ? { touchAction: "none", userSelect: "none" } as ViewStyle : undefined]}
     accessibilityRole={props.accessibilityRole} accessibilityLabel={props.accessibilityLabel}
     accessibilityValue={props.accessibilityValue} accessibilityActions={props.accessibilityActions}
+    aria-valuemin={props.accessibilityValue?.min} aria-valuemax={props.accessibilityValue?.max} aria-valuenow={props.accessibilityValue?.now}
     accessibilityState={{ disabled: props.disabled }} onAccessibilityAction={props.onAccessibilityAction}
     onLayout={event => { size.current = event.nativeEvent.layout; }}
     onStartShouldSetResponder={() => !latest.current.disabled}

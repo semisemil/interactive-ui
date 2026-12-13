@@ -459,11 +459,30 @@ test("Pele renders directed graphs including cycles and returns SVG node identif
     assert.ok(image.width>0&&image.height>0);
     for(let index=0;index<nodes.length;index++)assert.ok(image.svg.includes('data-id="n'+index+'"'));
     assert.ok(image.svg.includes("<svg"));
+    assert.match(image.svg,/font-family:var\(--pele-font,\s*inherit\)/);
   }
   const korean=renderDiagram({nodes:[{id:"a",text:"검증 및 사용자 리뷰"},{id:"b",text:"<script>unsafe</script>"}],edges:[{from:"a",to:"b"}],width:360,colors});
   assert.ok(korean.svg.includes("검증"));
   assert.ok(!korean.svg.includes("<script>unsafe</script>"));
   assert.throws(()=>renderDiagram({nodes,edges:[{from:"a",to:"missing"}],width:320,colors}),/Invalid diagram graph/);
+});
+
+test("tab labels and rails never combine a rounded edge with a bottom-only selection line",async()=>{
+  const {tabStyle}=await import("../client/form-styles");
+  const {themeIds}=await import("../client/theme");
+  for(const styleId of themeIds){
+    const {list,item,selected}=tabStyle({styleId,foreground:"#ffffff",foregroundMuted:"#aaaaaa",accent:"#36a070",
+      accentForeground:"#101418",surface0:"#191b1a",surface1:"#202321",surface2:"#282c29",border:"#454a47",
+      statusSuccess:"#34D399",statusWarning:"#F59E0B",statusDanger:"#EF4444"});
+    const active={...item,...selected};
+    if(styleId==="fieldwork")assert.notEqual(active.backgroundColor,item.backgroundColor??list.backgroundColor);
+    for(const style of [list,item,active]){
+      const bottomOnly=(style.borderBottomWidth??0)>(style.borderWidth??0);
+      const rounded=Boolean(style.borderRadius||style.borderBottomLeftRadius||style.borderBottomRightRadius);
+      assert.ok(!(rounded&&bottomOnly),styleId+" has a curved underline");
+      if(styleId==="fieldwork")assert.ok(!bottomOnly,"Fieldwork uses a filled selection instead of an underline");
+    }
+  }
 });
 
 test("signed bar charts share a zero baseline and a finite scale",async()=>{
@@ -575,6 +594,103 @@ test("inline OpenUI preserves unclaimed fences and trailing incomplete source be
   const incomplete="```openui-lang\nroot = Text(";
   const items=inlineMessages([fence,empty,other,fence,incomplete].join("\n\n"));
   assert.deepEqual(items,[{source,before:"",after:""},{source,before:empty+"\n\n"+other,after:incomplete}]);
+});
+
+test("the timeline never prints a growing UI program and reveals a closed block before the turn ends", async () => {
+  const { openUiTimeline } = await import("../shared/inline");
+  const source='root = Tabs("개발 로드맵",["사용성","최적화"],[ux,opt])\nux = Text("스크롤 최소화")\nopt = Text("중복 정리")';
+  const start="5단계를 추가했습니다.\r\n\r\n```openui-lang";
+  const content="\r\n"+source+"\r\n```";
+  const pending={type:"plugin",kind:"inline-openui",version:1,data:{before:"5단계를 추가했습니다.",status:"pending",after:""}};
+  for(let i=0;i<content.length;i++){
+    assert.deepEqual(openUiTimeline(start+content.slice(0,i),"streaming"),{items:[pending]}, "offset "+i);
+  }
+  const expected={type:"plugin",kind:"inline-openui",version:1,data:{before:"5단계를 추가했습니다.",source,after:""}};
+  assert.deepEqual(openUiTimeline(start+content,"streaming"),{items:[expected]});
+  for(const phase of ["streaming","complete"] as const){
+    assert.deepEqual(openUiTimeline(start+content+"\n\n단, **개발 중에도**",phase),{
+      items:[{...expected,data:{...expected.data,after:"단, **개발 중에도**"}}],
+    });
+  }
+});
+
+test("the timeline keeps normal Markdown, other languages and quoted examples while a second UI is streaming", async () => {
+  const { openUiTimeline } = await import("../shared/inline");
+  const example='````markdown\n```openui-lang\nroot = Text("Example")\n```\n````';
+  const code='```ts\nconst copy = 42;\n```';
+  for (const ordinary of ["plain",code,example,"~~~md\n```openui-lang\n~~~","```openui-language\nnot our UI","> ```openui-lang\n> root = Text()"]){
+    assert.equal(openUiTimeline(ordinary,"streaming"),undefined);
+    assert.equal(openUiTimeline(ordinary,"complete"),undefined);
+  }
+  const first='```openui-lang\nroot = Text("First")\n```';
+  const text=[example,first,code,'```openui-lang\nroot = Text("Second'].join("\n\n");
+  const firstItem={type:"plugin",kind:"inline-openui",version:1,data:{before:example,source:'root = Text("First")',after:""}};
+  for(const phase of ["streaming","complete"] as const){
+    assert.deepEqual(openUiTimeline(text,phase),{items:[firstItem,{
+      type:"plugin",kind:"inline-openui",version:1,data:{before:code,status:phase==="streaming"?"pending":"incomplete",after:""}
+    }]});
+  }
+  assert.deepEqual(openUiTimeline(text+'")\n```\nDone',"streaming"),{items:[firstItem,{
+    type:"plugin",kind:"inline-openui",version:1,data:{before:code,source:'root = Text("Second")',after:"Done"}
+  }]});
+});
+
+test("the timeline withholds pane JSON and unrenderable UI instead of falling back to raw code", async () => {
+  const { openUiTimeline } = await import("../shared/inline");
+  const start='Before\n```openui-pane\n';
+  const body='{"operation":"create","surfaceId":"plan","title":"Title","source":"root = Text()"}';
+  for(let i=0;i<=body.length;i++){
+    const view=openUiTimeline(start+body.slice(0,i),"streaming");
+    assert.ok(view);
+    assert.deepEqual(view.items.map(item=>item.data),[{before:"Before",status:"pending",after:""}]);
+  }
+  const command=start+body+"\n```";
+  for(const phase of ["streaming","complete"] as const){
+    assert.deepEqual(openUiTimeline(command.slice("Before\n".length),phase),{items:[]});
+    assert.deepEqual(openUiTimeline(command+"\nAfter",phase)?.items.map(item=>item.data),[{before:"Before",after:"After"}]);
+    assert.deepEqual(openUiTimeline(command+"\nAfter\n```openui-lang\nroot = Text(1)\n```",phase)?.items.map(item=>item.data),
+      [{before:"Before\n\nAfter",source:"root = Text(1)",after:""}]);
+    for(const source of ["","x".repeat(61441)]){
+      const view=openUiTimeline("```openui-lang\n"+source+"\n```",phase);
+      assert.deepEqual(view?.items.map(item=>item.data),[{before:"",status:"incomplete",after:""}]);
+    }
+  }
+});
+
+test("a UI-only reply has a valid placeholder, independent closed blocks and no source fallback after interruption",async()=>{
+  const {openUiTimeline,inlineViewSchema}=await import("../shared/inline");
+  const program='root = Text("Ready")';
+  const first="```openui-lang\n"+program;
+  const stream=first+"\n```\n\n"+first+"\n``";
+  const views=(text:string,phase:"streaming"|"complete")=>openUiTimeline(text,phase)?.items.map(item=>inlineViewSchema.parse(item.data));
+  const ready={source:program,before:"",after:""};
+  const pending={status:"pending",before:"",after:""};
+  assert.deepEqual(views(first,"streaming"),[pending]);
+  assert.deepEqual(views(stream,"streaming"),[ready,pending]);
+  assert.deepEqual(views(stream,"complete"),[ready,{...pending,status:"incomplete"}]);
+  assert.deepEqual(views(stream+"`","complete"),[ready,ready]);
+});
+
+test("an unanswered choice renders, cannot be delivered, and accepts only listed answers",async t=>{
+  const {applyProgram,project}=await import("../shared/engine");
+  const source='root = ChoiceForm("다음 단계",["비교","설계"],$next)\n$next = ""';
+  const choice=project(applyProgram(undefined,source)).components[0];
+  assert.equal(choice.props.selected,"");
+  assert.deepEqual(choice.props.options,["비교","설계"]);
+  assert.throws(()=>project(applyProgram(undefined,source.replace('""','"기타"'))),/must be an option/);
+
+  const {repo}=await fixture(t);
+  const initial=success(await repo.mutate(agentId,create(source)));
+  const target={agentId,surfaceId,componentId:choice.id,expectedRevision:initial.revision};
+  for(const destination of ["send","composer"] as const){
+    const result=await repo.submit({...target,destination,operationId:destination},async()=>assert.fail("empty choice sent"));
+    failure(result);
+    assert.match(result.error!,/choose an option/i);
+    assert.equal(result.message,undefined);
+  }
+  const selected=success(await repo.edit(edit(initial.revision,"choose",{componentId:choice.id,prop:"selected",value:"설계"})));
+  const prepared=await repo.submit({...target,expectedRevision:selected.revision,destination:"composer",operationId:"prepare"},async()=>assert.fail("unexpected send"));
+  assert.equal(JSON.parse(prepared.message!).context.selected,"설계");
 });
 
 test("optional Metric note renders direct inline programs with concise signatures",async()=>{

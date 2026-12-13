@@ -4,11 +4,14 @@ import { HtmlFrame,type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
 import { useRpc } from "@getpaseo/plugin/client";
 import type { SurfaceView } from "../shared/surface";
 import { diagramRpc,type DiagramNode,type DiagramEdge,type DiagramSvg,type DiagramRenderInput } from "../shared/diagram";
-import { body,border,caption,heading,inset,row,stack,type Colors } from "./design";
+import { body,border,caption,heading,inset,row,stack } from "./design";
+import { Action, type Context } from "./surface-content";
+import { DataQuestion } from "./data-question";
 import { StatusPill } from "./presentation";
 import { errorText } from "./surface-controller";
 
-export function Diagram({component,colors}:{component:SurfaceView["components"][number];colors:Colors}) {
+export function Diagram({component,context}:{component:SurfaceView["components"][number];context:Context}) {
+  const {colors,ko}=context;
   const nodes=component.props.nodes as DiagramNode[],edges=component.props.edges as DiagramEdge[];
   const [selected,setSelected]=useState<string>();
   const [width,setWidth]=useState(0);
@@ -17,6 +20,7 @@ export function Diagram({component,colors}:{component:SurfaceView["components"][
   const render=useRpc(diagramRpc);
   const frame=useRef<HtmlFrameHandle>(null);
   const active=nodes.find(node=>node.id===selected);
+  const index=nodes.findIndex(node=>node.id===selected);
   const palette={surface0:colors.surface0,surface1:colors.surface1,surface2:colors.surface2,foreground:colors.foreground,foregroundMuted:colors.foregroundMuted,border:colors.border,accent:colors.accent};
   const request=JSON.stringify({nodes,edges,width:Math.max(240,Math.min(1440,Math.floor(width/20)*20)),colors:palette});
   useEffect(()=>{
@@ -29,8 +33,8 @@ export function Diagram({component,colors}:{component:SurfaceView["components"][
   useEffect(()=>{frame.current?.postMessage({selected:nodes.findIndex(node=>node.id===selected),related:nodes.map((node,index)=>edges.some(edge=>(edge.from===selected&&edge.to===node.id)||(edge.to===selected&&edge.from===node.id))?index:-1).filter(index=>index>=0)});},[selected,image]);
   return <View style={stack}>
     <View style={[row,{justifyContent:"space-between"}]}>
-      <Text style={[heading(colors),{flex:1}]}>{String(component.props.title)}</Text>
-      <StatusPill colors={colors} label={nodes.length+" nodes / "+edges.length+" links"}/>
+      <Text selectable style={[heading(colors),{flex:1}]}>{String(component.props.title)}</Text>
+      <StatusPill colors={colors} label={ko?"노드 "+nodes.length+"개 / 연결 "+edges.length+"개":nodes.length+" nodes / "+edges.length+" links"}/>
     </View>
     <View onLayout={event=>setWidth(event.nativeEvent.layout.width)} style={{...border(colors),backgroundColor:colors.surface0,minHeight:100,overflow:"hidden"}}>
       {failure?<View style={{padding:16,gap:8}}><Text accessibilityRole="alert" style={{color:colors.statusDanger}}>Could not render diagram</Text><Text style={caption(colors)}>{failure}</Text>{nodes.map(node=><Pressable key={node.id} accessibilityRole="button" accessibilityState={{selected:node.id===selected}} onPress={()=>setSelected(previous=>previous===node.id?undefined:node.id)} style={{...inset(colors),borderColor:node.id===selected?colors.accent:colors.border}}><Text style={body(colors)}>{node.text}</Text></Pressable>)}</View>:null}
@@ -43,13 +47,20 @@ export function Diagram({component,colors}:{component:SurfaceView["components"][
           setSelected(previous=>previous===id?undefined:id);
         }} onError={event=>setFailure(event.message)}/>:null}
     </View>
-    <Text style={caption(colors)}>{active?"Selected: "+active.text:"Select a node to inspect its connections."}</Text>
+    <View style={[row,{justifyContent:"space-between"}]}>
+      <Action colors={colors} label={ko?"이전 단계":"Previous step"} disabled={index<=0} onPress={()=>setSelected(nodes[index-1].id)}/>
+      <Text selectable style={caption(colors)}>{active?index+1+" / "+nodes.length:ko?"노드 선택":"Select a node"}</Text>
+      <Action colors={colors} label={index<0?ko?"단계별 보기":"Start walkthrough":ko?"다음 단계":"Next step"} disabled={index===nodes.length-1} onPress={()=>setSelected(nodes[index+1].id)}/>
+    </View>
     {active?<View style={{...inset(colors),gap:8}}>
-      {edges.some(edge=>edge.to===active.id)?<Text style={caption(colors)}>Incoming</Text>:null}
-      {edges.filter(edge=>edge.to===active.id).map(edge=><Text key={"in:"+edge.from} style={body(colors)}>← {nodes.find(node=>node.id===edge.from)?.text}</Text>)}
-      {edges.some(edge=>edge.from===active.id)?<Text style={caption(colors)}>Outgoing</Text>:null}
-      {edges.filter(edge=>edge.from===active.id).map(edge=><Text key={"out:"+edge.to} style={body(colors)}>→ {nodes.find(node=>node.id===edge.to)?.text}</Text>)}
-      {!edges.some(edge=>edge.from===active.id||edge.to===active.id)?<Text style={caption(colors)}>No connections</Text>:null}
+      <Text selectable style={heading(colors)}>{active.text}</Text>
+      {active.detail?<Text selectable style={body(colors)}>{active.detail}</Text>:null}
+      {edges.some(edge=>edge.to===active.id)?<Text selectable style={caption(colors)}>{ko?"들어오는 연결":"Incoming"}</Text>:null}
+      {edges.filter(edge=>edge.to===active.id).map(edge=><Text selectable key={"in:"+edge.from} style={body(colors)}>← {nodes.find(node=>node.id===edge.from)?.text}</Text>)}
+      {edges.some(edge=>edge.from===active.id)?<Text selectable style={caption(colors)}>{ko?"나가는 연결":"Outgoing"}</Text>:null}
+      {edges.filter(edge=>edge.from===active.id).map(edge=><Text selectable key={"out:"+edge.to} style={body(colors)}>→ {nodes.find(node=>node.id===edge.to)?.text}</Text>)}
+      {!edges.some(edge=>edge.from===active.id||edge.to===active.id)?<Text selectable style={caption(colors)}>{ko?"연결 없음":"No connections"}</Text>:null}
+      <DataQuestion title={String(component.props.title)} target={active.text} context={context}/>
     </View>:null}
   </View>;
 }

@@ -59,3 +59,16 @@ test("explicit labels take precedence over composer metadata",()=>{
   const result=sessionContribution({...request,labels:{"interactive-ui.mode":"work"},metadata:{"interactive-ui.mode":"inline"}},work)!;
   assert.deepEqual(result.tools,[other,...work]);
 });
+
+test("both modes expose purpose-led decision routing, standalone input and compact data views",()=>{
+  for(const hint of [inlineHint,sessionHint]){
+    for(const name of ["Tabs","QuickQuestions","GuidedChoice","WeightedChoice","InputForm","TextInput","DatePicker","Slider","Button","DataView","Plot","Table"])
+      assert.ok(hint.includes(name),name);
+    assert.match(hint,/independent sections/);
+    assert.match(hint,/Short replies plain/);
+    assert.match(hint,/Keep steps together/);
+    assert.match(hint,/no prose duplication/);
+    assert.match(hint,/higher better/);
+    assert.doesNotMatch(hint,/FollowUps|OptionCards|RenderError/);
+  }
+});

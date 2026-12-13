@@ -49,7 +49,10 @@ export function answerErrors(fields: FormField[], answers: Answers, required = t
 
 export function formMessage(component: { id: string; type: string; props: Record<string, Json> }, surfaceId?: string, revision?: number): string {
   const { props } = component;
-  if (component.type !== "InputForm") return JSON.stringify({ surfaceId, sourceComponentId: component.id, revision, event: "submit", context: { selected: props.selected } });
+  if (component.type !== "InputForm") {
+    if (!props.selected) throw Error("Choose an option before submitting");
+    return JSON.stringify({ surfaceId, sourceComponentId: component.id, revision, event: "submit", context: { selected: props.selected } });
+  }
   const fields = formFields.parse(props.fields);
   const answers = z.record(z.string(), z.json()).parse(props.answers);
   const errors = Object.values(answerErrors(fields, answers));

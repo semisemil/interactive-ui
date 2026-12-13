@@ -1,32 +1,59 @@
 import { z } from "zod";
 import { defineRpc } from "@getpaseo/plugin";
 import { componentSchema,jsonValue } from "./surface";
+import { openUiFences } from "./pane-fence";
 
-export const inlineSchema=z.object({source:z.string().min(1).max(61440),before:z.string(),after:z.string()});
+const inlineSource=z.string().min(1).max(61440);
+export const inlineSchema=z.object({source:inlineSource,before:z.string(),after:z.string()});
+export const inlineViewSchema=z.union([inlineSchema,z.object({
+  status:z.enum(["pending","incomplete"]),before:z.string(),after:z.string(),
+})]);
 
-// Claim only complete, top-level OpenUI fences. Preserve ordinary Markdown and
-// other code examples verbatim; a partial or invalid fence stays readable.
-export function inlineMessages(text:string):z.infer<typeof inlineSchema>[] {
+// Paseo supplies the entire accumulated message on each update. Do not project
+// or forward a partial program, even as the previous block's trailing prose.
+function readMessage(text:string,mode:"streaming"|"complete"|"source") {
+  if(!text.includes("```openui-"))return;
   const lines=text.split(/\r?\n/);
-  const items:z.infer<typeof inlineSchema>[]=[];
-  let fence:string|undefined,start=-1,cursor=0;
-  for(let i=0;i<lines.length;i++){
-    const line=lines[i];
-    if(!fence){
-      const match=line.match(/^\s*(`{3,}|~{3,})([^\s]*)[^\n]*$/);
-      if(match){fence=match[1];start=match[2]==="openui-lang"&&match[1]==="```"?i:-1;}
-    }else if(line.trim()===fence){
-      if(start>=0){
-        const source=lines.slice(start+1,i).join("\n").trim();
-        const result=inlineSchema.safeParse({source,before:lines.slice(cursor,start).join("\n").trim(),after:""});
-        if(result.success){items.push(result.data);cursor=i+1;}
-      }
-      fence=undefined;start=-1;
+  const blocks=openUiFences(lines);
+  if(!blocks.length)return;
+  const items:z.infer<typeof inlineViewSchema>[]=[];
+  let cursor=0,prose="";
+  for(const {kind,start,end} of blocks){
+    if(mode==="source"&&kind==="pane")continue;
+    const before=[prose,lines.slice(cursor,start).join("\n").trim()].filter(Boolean).join("\n\n");
+    if(kind==="pane"&&end!==undefined){
+      prose=before;
+      cursor=end+1;
+      continue;
     }
+    const source=end===undefined?undefined:lines.slice(start+1,end).join("\n").trim();
+    if(source!==undefined&&inlineSource.safeParse(source).success){
+      items.push({source,before,after:""});
+    }else{
+      if(mode==="source")continue;
+      const status=end===undefined&&mode==="streaming"?"pending":"incomplete";
+      items.push({status,before,after:""});
+    }
+    prose="";
+    cursor=end===undefined?lines.length:end+1;
   }
+  const after=lines.slice(cursor).join("\n").trim();
   const last=items.at(-1);
-  if(last)last.after=lines.slice(cursor).join("\n").trim();
-  return items;
+  if(last)last.after=[prose,after].filter(Boolean).join("\n\n");
+  return {items,before:prose,after};
+}
+
+export function openUiTimeline(text:string,phase:"streaming"|"complete") {
+  const message=readMessage(text,phase);
+  if(!message)return;
+  const {items,before,after}=message;
+  if(items.length)return {items:items.map(data=>({type:"plugin" as const,kind:"inline-openui",version:1,data}))};
+  return {items:before||after?[{type:"plugin" as const,kind:"pane-prose",version:1,data:{before,after}}]:[]};
+}
+
+// Source readers only consume complete programs, retaining unclaimed text verbatim.
+export function inlineMessages(text:string):z.infer<typeof inlineSchema>[] {
+  return readMessage(text,"source")?.items.filter(item=>"source" in item)??[];
 }
 
 // The recorded single-program benchmark readers still use this entry point.
@@ -37,4 +64,4 @@ export function inlineMessage(text:string) {
 
 const inlineEdit=z.object({componentId:z.string(),prop:z.string(),itemId:z.string().optional(),field:z.string().optional(),value:jsonValue});
 const inlineState=z.record(z.string(),jsonValue);
-export const inlineProjectRpc=defineRpc({name:"inline.project",input:z.object({source:z.string().min(1).max(61440),dataModel:inlineState.optional(),edit:inlineEdit.optional()}),output:z.object({components:z.array(componentSchema),dataModel:inlineState})});
+export const inlineProjectRpc=defineRpc({name:"inline.project",input:z.object({source:inlineSource,dataModel:inlineState.optional(),edit:inlineEdit.optional()}),output:z.object({components:z.array(componentSchema),dataModel:inlineState})});

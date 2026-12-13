@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Interactive UI — 릴리스 검증 방식 선택</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f6f8;--paper:white;--ink:#20252c;--sub:#566172;--line:#dce1e7;--mint:#006856;--tint:#e8f6f1;--wash:#f0f2f6}
+@media(prefers-color-scheme:dark){:root{--bg:#151719;--paper:#202327;--ink:#f1f4f6;--sub:#b3bec9;--line:#3c424a;--mint:#83e1c8;--tint:#193831;--wash:#2c3036}}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.55 system-ui,"Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:762px;margin:clamp(12px,5vh,46px) auto;padding:0 14px}header,.row,nav,.chips{display:flex;gap:8px;align-items:center;flex-wrap:wrap}header,.row{justify-content:space-between}header{margin-bottom:12px}small,footer,p,summary{font-size:13px;color:var(--sub)}b{font-weight:650}
+article{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:clamp(14px,3.5vw,26px);box-shadow:0 4px 18px #10182406}
+h1{font-size:clamp(19px,3vw,24px);letter-spacing:-.04em;line-height:1.4;margin:0}p{margin:4px 0 12px}
+button,select{font:inherit;font-size:14px;cursor:pointer;color:inherit;border-radius:9px;border:1px solid var(--line);background:var(--paper);padding:8px 12px}
+button:hover:not(:disabled){border-color:var(--mint)}:focus-visible{outline:3px solid #4387ed;outline-offset:2px}
+nav{border-bottom:1px solid var(--line);margin-bottom:14px}nav button{border:0;border-bottom:3px solid transparent;border-radius:0;padding:9px 7px;color:var(--sub)}[aria-selected=true]{font-weight:700;color:var(--mint);border-color:var(--mint)}
+#choices{display:grid;gap:8px}label.option{display:flex;align-items:center;gap:10px;padding:11px;border:1px solid var(--line);border-radius:11px;cursor:pointer}.option:has(:checked){background:var(--tint);border-color:var(--mint)}input[type=radio]{width:17px;height:17px;flex:none;margin:0}
+input{accent-color:var(--mint)}.option span{flex:1}.option small{display:block;margin-top:2px}
+#weights{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:8px 0 12px}#weights input{width:100%;margin:6px 0;height:18px}output,strong{color:var(--mint);font-weight:700}#score p{margin-bottom:6px}
+.track{height:6px;border-radius:4px;background:var(--wash);overflow:hidden;margin:5px 0 7px}.track i{display:block;height:100%;background:var(--mint)}.scoreRow{padding:7px 0;border-top:1px solid var(--line)}summary{cursor:pointer;padding:6px 0}
+#send{color:var(--paper);background:var(--mint);font-weight:650;border-color:transparent}#send:disabled{opacity:.42;cursor:default}.end{margin-top:15px}#selected{font-size:13px;flex:1}#reset{padding:3px 9px;font-size:12px}
+.chips{margin:12px 0}.chips button{border-radius:22px;font-size:13px}
+#receipt{padding:12px 14px;border-radius:11px;background:var(--tint);white-space:pre-wrap;font-size:14px;margin-top:12px}footer{margin:10px 0}
+@media(max-width:430px){body{font-size:14px}button,select{font-size:13px;padding:8px}#weights{gap:12px}main{padding:0 9px}.chips{gap:5px}.option small{font-size:12px}}
+</style>
+<main>
+<header><b>Interactive UI <small> / 동작 시안</small></b><select id="mode" aria-label="전달 방식"><option>바로 전송</option><option>입력창에 추가</option></select></header>
+<article>
+<h1>다음 릴리스는 어디까지 검증할까요?</h1>
+<p id="leader" aria-live="polite"></p>
+<nav role="tablist" aria-label="검증 방식"><button role="tab" id="a" aria-controls="pick" aria-selected="true">선택지</button><button role="tab" id="b" aria-controls="score" aria-selected="false" tabindex="-1">기준별 비교</button></nav>
+<section role="tabpanel" id="pick" aria-labelledby="a"><div id="choices"></div></section>
+<section role="tabpanel" id="score" aria-labelledby="b" hidden>
+<div class="row"><b>중요도 조정 <small>0~5</small></b><button id="reset">기본값</button></div>
+<div id="weights"><label>빠른 완료 <output id="speed"></output><input type="range" min="0" max="5" value="4" aria-label="빠른 완료"></label><label>결함 발견 <output id="depth"></output><input type="range" min="0" max="5" value="4" aria-label="결함 발견"></label></div>
+<div id="ranking"></div>
+<details><summary>예시 점수와 계산 근거</summary><p>실측이 아닌 설명용 가정입니다. 빠른 완료와 결함 발견 순서로 최소 검증은 5점과 1점, 핵심 경로는 4점과 4점, 전체 회귀는 1점과 5점입니다. 각 점수에 중요도를 곱해 더한 뒤 중요도 합으로 나눕니다.</p></details>
+</section>
+<div class="row end"><span id="selected" aria-live="polite"></span><button id="send" disabled></button></div>
+</article>
+<p id="hint" style="margin:12px 0 0"></p>
+<div class="chips" aria-label="후속 질문"><button>핵심 경로 검증에서 빠지는 항목은?</button><button>릴리스 검증 시간을 절반으로 줄인다면?</button></div>
+<div id="receipt" role="status" hidden></div>
+<footer>이 화면은 예시입니다. 실제 메시지를 보내거나 모델을 호출하지 않습니다.</footer>
+</main>
+<script>
+const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)];
+const opts=[['최소 검증','기동과 로그인만 확인합니다. 결제 오류는 놓칠 수 있습니다.',5,1],['핵심 경로 검증','로그인부터 결제까지 확인합니다. 드문 조합은 남습니다.',4,4],['전체 회귀 검증','예외 흐름까지 확인합니다. 마감이 늦어질 수 있습니다.',1,5]];
+const tabs=all('[role=tab]'), sliders=all('input[type=range]');let picked=-1;
+function choose(i){picked=i;draw()}
+function switchTab(i){tabs.forEach((e,j)=>{e.setAttribute('aria-selected',i===j);e.tabIndex=i===j?0:-1;$('#'+e.getAttribute('aria-controls')).hidden=i!==j});tabs[i].focus()}
+tabs.forEach((e,i)=>{e.onclick=()=>switchTab(i);e.onkeydown=x=>{if(['ArrowLeft','ArrowRight'].includes(x.key)){x.preventDefault();switchTab(1-i)}}});
+$('#choices').innerHTML=opts.map(([title,note],i)=>'<label class="option"><input type="radio" name="option" value="'+i+'"><span><b>'+title+'</b> <strong></strong><small>'+note+'</small></span></label>').join('');
+all('[name=option]').forEach((e,i)=>e.onchange=()=>choose(i));
+function draw(){
+$("#receipt").hidden=true;
+const [s,d]=sliders.map(e=>+e.value), sum=s+d;
+const totals=opts.map(o=>s*o[2]+d*o[3]), max=Math.max(...totals), best=totals.flatMap((v,i)=>v===max?[i]:[]);
+$('#speed').value=s;$('#depth').value=d;
+const lead=sum?(best.length>1?'공동 1위: ':'추천: ')+best.map(i=>opts[i][0]).join(', '):'중요도를 설정하세요';
+$('#leader').textContent=sum?lead+'  /  빠른 완료 '+s+' : 결함 발견 '+d:lead;
+$('#hint').textContent='후속 질문 → '+$('#mode').value;
+all('.option strong').forEach((e,i)=>e.textContent=sum&&best.includes(i)?(best.length>1?'공동 1위':'추천'):'');
+all('[name=option]').forEach((e,i)=>e.checked=i===picked);
+$('#ranking').innerHTML=opts.map(([name],i)=>'<div class="scoreRow"><div class="row"><label><input type="radio" name="rank" '+(picked===i?'checked':'')+'> '+name+'</label><b>'+(sum?(totals[i]/sum).toFixed(2)+' / 5':'—')+'</b></div><div class="track"><i style="width:'+(sum?totals[i]*20/sum:0)+'%"></i></div></div>').join('');
+all('[name=rank]').forEach((e,i)=>e.onchange=()=>{choose(i);all('[name=rank]')[i].focus()});
+$('#selected').textContent=picked<0?'아직 선택하지 않았습니다':'내 선택: '+opts[picked][0];
+$('#send').disabled=picked<0;$('#send').textContent=$('#mode').selectedIndex?'입력창에 추가':'선택 전달';
+all('.chips button').forEach(e=>e.title=$('#mode').value);
+}
+function deliver(t){$('#receipt').hidden=false;$('#receipt').textContent=($('#mode').selectedIndex?'입력창에 추가할 내용':'전송할 내용')+' (시안)\n'+t}
+$('#send').onclick=()=>{if(picked<0)return;const [s,d]=sliders.map(e=>+e.value);deliver('다음 릴리스 검증 범위: '+opts[picked][0]+'.'+(s===4&&d===4?'':' 중요도: 빠른 완료 '+s+', 결함 발견 '+d+'.'))};
+all('.chips button').forEach(e=>e.onclick=()=>deliver(e.textContent));
+sliders.forEach(e=>e.oninput=draw);$('#mode').onchange=draw;$('#reset').onclick=()=>{sliders.forEach(e=>e.value=4);draw()};draw();
+</script></html>

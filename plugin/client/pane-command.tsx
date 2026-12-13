@@ -3,6 +3,7 @@ import { Markdown } from "@getpaseo/plugin/client/ui";
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import type { z } from "zod";
 import { paneProseSchema,paneFailureSchema } from "../shared/pane-fence";
+import { errorText } from "./surface-controller";
 
 export function PaneProse({item}:PluginTimelineItemProps<z.infer<typeof paneProseSchema>>){
   const {before,after}=item.data;
@@ -14,7 +15,7 @@ export function PaneFailure({item,theme}:PluginTimelineItemProps<z.infer<typeof 
   const {colors}=theme;
   return <View style={{gap:6,padding:10,borderWidth:1,borderColor:colors.statusWarning,borderRadius:8}}>
     <Text style={{color:colors.foreground,fontWeight:"600"}}>Pane change not applied</Text>
-    <Text style={{color:colors.foregroundMuted}}>{message}</Text>
-    {surfaceId&&revision!==undefined?<Text style={{color:colors.foregroundMuted}}>Current pane: {surfaceId} (revision {revision}). Your existing edits are preserved. Ask the agent to reread and retry.</Text>:null}
+    <Text selectable style={{color:colors.foregroundMuted}}>{errorText(message).slice(0,260)}</Text>
+    {surfaceId&&revision!==undefined?<Text selectable style={{color:colors.foregroundMuted}}>Your changes to {surfaceId} are preserved. Ask the agent to reread and retry.</Text>:null}
   </View>;
 }

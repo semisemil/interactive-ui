@@ -9,6 +9,9 @@ import { reactive } from "@openuidev/lang-core/runtime";
 import { componentSchema, jsonValue, type Json, type StateEdit } from "./surface";
 import { isIsoDate } from "./date";
 import { formFields, answerErrors } from "./forms";
+import { controlNames, validControl } from "./controls";
+import { decisionProps, fieldLines, submissionLayout } from "./choices";
+import { isolateLeaves } from "./display-recovery";
 
 type Component = z.infer<typeof componentSchema>;
 export type State = Record<string, Json>;
@@ -26,7 +29,16 @@ function uniqueItems(items: {id:string}[]) {
 const choice = () => z.object({ title, options: z.array(z.string()).min(1), selected: reactive(z.string()) }).strict();
 const tone = z.enum(["neutral","info","good","warn","bad"]);
 const cell = z.union([z.string(),z.number(),z.boolean(),z.null()]);
+const label = z.string().trim().min(1).max(200);
+const nonempty = z.string().trim().min(1);
+const optionList = z.array(nonempty).min(1);
+const fields = z.array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/)).default([]);
+const option = z.object({id:nonempty,title:nonempty,detail:nonempty}).strict();
+const criterion = z.object({id:nonempty,title:nonempty,weight:z.number().int().min(0).max(5).default(1)}).strict();
+const scoredOption = option.extend({scores:z.record(z.string(),z.number().int().min(1).max(5)).optional()});
+const kind = z.enum(["line","stacked","scatter","heatmap"]);
 const schemas = {
+  RenderError: z.object({component:z.string().regex(/^[A-Za-z]+$/).max(64)}).strict(),
   Text: z.object({ text }).strict(),
   Metric: z.object({title,value:cell,note:z.string().default(""),tone:tone.default("neutral")}).strict(),
   Badge: z.object({text,tone}).strict(),
@@ -38,12 +50,27 @@ const schemas = {
   Calendar: z.object({title,month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),events:z.array(z.object({date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),title}).strict())}).strict(),
   Kanban: z.object({title,columns:z.array(z.string().min(1)).min(1).max(12),items:reactive(z.array(kanbanItem).max(200))}).strict(),
   Schedule: z.object({title,month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),items:reactive(z.array(scheduleItem).max(200))}).strict(),
-  Diagram: z.object({title,nodes:z.array(z.object({id:itemId,text}).strict()).min(1).max(32),edges:z.array(z.object({from:itemId,to:itemId}).strict()).max(80)}).strict(),
+  Diagram: z.object({title,nodes:z.array(z.object({id:itemId,text,detail:text.optional()}).strict()).min(1).max(32),edges:z.array(z.object({from:itemId,to:itemId}).strict()).max(80)}).strict(),
   Chart: z.object({ title, labels: z.array(z.string()), values: z.array(z.number()),unit:z.string().default("") }).strict(),
+  Plot: z.object({ title, kind, labels:z.array(z.union([z.string(),z.number()])).min(1),
+    series:z.array(z.object({name:nonempty, values:z.array(z.number())}).strict()).min(1),unit:z.string().default("") }).strict(),
+  DataView: z.object({ title,path:nonempty,x:z.string().optional(),series:z.array(nonempty).optional(),kind:kind.default("line"),filter:z.string().default("") }).strict(),
   Comparison: z.object({ title, rows: z.array(z.object({ name: z.string(), value: z.number() }).strict()) }).strict(),
   ChoiceForm: choice(),
   Form: choice(),
   InputForm: z.object({title, fields: formFields, answers: reactive(z.record(z.string(), jsonValue)), submitLabel: z.string().min(1).max(100).default("Submit answers")}).strict(),
+  TextInput: z.object({label,value:reactive(z.string())}).strict(),
+  TextArea: z.object({label,value:reactive(z.string())}).strict(),
+  DatePicker: z.object({label,value:reactive(z.string())}).strict(),
+  NumberInput: z.object({label,value:reactive(z.number())}).strict(),
+  Checkbox: z.object({label,value:reactive(z.boolean())}).strict(),
+  Select: z.object({label,options:optionList,value:reactive(z.string())}).strict(),
+  MultiSelect: z.object({label,options:optionList,value:reactive(z.array(z.string()))}).strict(),
+  Slider: z.object({label,value:reactive(z.number()),min:z.number(),max:z.number(),step:z.number().positive().default(1)}).strict(),
+  Button: z.object({label,fields}).strict(),
+  QuickQuestions: z.object({prompts:optionList}).strict(),
+  GuidedChoice: z.object({topic:nonempty,options:z.array(option).min(2).max(5),recommendedId:nonempty.nullish(),fields}).strict(),
+  WeightedChoice: z.object({topic:nonempty,criteria:z.array(criterion).min(2).max(4),options:z.array(scoredOption).min(2).max(5),basis:z.string().trim().default(""),fields}).strict(),
   Todo: z.object({ title, items: reactive(z.array(todoItem)) }).strict(),
   Plan: z.object({ title, items: reactive(z.array(planItem)) }).strict(),
   Calculator: z.object({ title, quantity: reactive(z.number()), unitPrice: z.number() }).strict(),
@@ -53,6 +80,7 @@ const editableProps: Partial<Record<SemanticName,string>> = {
   ChoiceForm: "selected", Form: "selected", Todo: "items", Plan: "items", Calculator: "quantity",
   Kanban: "items", Schedule: "items",
   InputForm: "answers",
+  ...Object.fromEntries(controlNames.map(name => [name,"value"])),
 };
 
 const components = Object.entries(schemas).map(([name, props]) =>
@@ -69,8 +97,9 @@ const column = defineComponent({
 });
 const library = createLibrary({components:[...components,card,row,tabs,column],root:"Column"});
 const parser = createParser(library.toJSONSchema());
+const authoringLibrary = library.extend({components:{remove:["RenderError"]}});
 const fullInstructions = () => generateSystemPrompt({
-  library:library.toSpec(),
+  library:authoringLibrary.toSpec(),
   promptOptions:{bindings:true,toolCalls:false,editMode:true,inlineMode:false,builtinFunctions:false,
     additionalRules:["Root may be one component or a Column.", "Bind editable properties to mutable $variables. Keep explicit ids and update only changed declarations."]},
 });
@@ -78,15 +107,17 @@ const fullInstructions = () => generateSystemPrompt({
 const signatures = [
   ["layout","Column(children[]), Row(children[]), Card(title, children[]), Text(text)"],
   ["work",'Todo(title,$items), Plan(title,$items); Todo items: [{id,text,done:boolean}], Plan items: [{id,text,date,status}]'],
-  ["charts",'Chart(title,labels:string[],values:number[],unit?), Comparison(title,rows:[{name,value:number}])'],
-  ["forms",'ChoiceForm(title,options:string[],$selected), Form(title,options:string[],$selected), Calculator(title,$quantity,unitPrice:number)'],
+  ["charts",'Chart(title,labels:string[],values:number[],unit?), Comparison(title,rows:[{name,value:number}]); Plot(title,kind,labels,[{name,values:number[]}],unit?). kind: "line", "stacked", "scatter" (numeric x labels) or "heatmap". Use equal lengths, distinct series names.'],
+  ["forms",'ChoiceForm(title,options:string[],$selected), Form(title,options:string[],$selected); $selected = "" for no initial choice or an exact option. Calculator(title,$quantity,unitPrice:number)'],
   ["input",'InputForm(title,fields:[{id,label,type,required?,hint?,options?:string[]}],$answers,submitLabel?); types: text,textarea,number,select,multiselect,checkbox,date. $answers = {fieldId:value}; empty {} allowed until submit.'],
+  ["controls",'Standalone TextInput(label,$text), TextArea(label,$text), DatePicker(label,$date) use strings; date YYYY-MM-DD or "". Checkbox(label,$checked) boolean. NumberInput(label,$number), Slider(label,$value,min,max,step?) numbers, step defaults to 1. Select(label,options,$single) option or "", MultiSelect(label,options,$many) unique options or []. Share a $variable to link controls. Button(label,fields?) accepts input IDs or a sibling decision, QuickQuestions and inputs e.g. ["choice","questions","note"]. For inputs only: note = TextArea("Note",$note) then root = Column([note,Button("Apply",["note"])]).'],
+  ["decisions",'QuickQuestions(prompts) distinct visible questions; no count limit. One click alone; beside one decision, form or Button in a Column, Card or Row, check any questions and submit together. GuidedChoice(topic,options,recommendedId?,fields?) where options are 2-5 {id,title,detail} with distinct IDs and titles. Describe trade-offs. WeightedChoice(topic,criteria,options,basis,fields?) only with evidence. 2-4 criteria {id,title,weight?:0..5}, default 1; add scores:{criterionId:1..5} to each option. Higher is better. Include each criterion. No scores or basis: no ranking. fields lists named standalone input IDs. No hidden prompts or preselection.'],
   ["tabs",'Tabs(title,labels:string[],children[]); one child per label (use Card for a group). Tabs can be root or inside Column. Switching tabs preserves inputs.'],
   ["summary",'Metric(title,value,note?,tone?), Badge(text,tone), Callout(title,text,tone), Progress(title,value,max); tone: neutral|info|good|warn|bad'],
-  ["data",'Table(title,columns:string[],rows:scalar[][]), Timeline(title,items:[{time,title,text}])'],
+  ["data",'Table(title,columns:string[],rows:scalar[][]), e.g. Table("Cost",["Item","USD"],[["Basic",3]]); Timeline(title,items:[{time,title,text}]). DataView(title,path,x?,series?,kind?,filter?): user loads a workspace-relative UTF-8 .csv or .json (array of scalar objects); name the x column and numeric columns in series:string[]. kind as Plot, default line. Bind filter to the same text $state as TextInput or Select.'],
   ["organize",'Board(title,columns:[{title,items:string[]}]), Calendar(title,month:"YYYY-MM",events:[{date:"YYYY-MM-DD",title}])'],
   ["planning",'Kanban(title,columns:string[],$items), Schedule(title,month:"YYYY-MM",$items); Kanban items: [{id,text,status}] (status must match a column); Schedule items: [{id,text,date:"YYYY-MM-DD"}]'],
-  ["diagram",'Diagram(title,nodes:[{id,text}],edges:[{from,to}])'],
+  ["diagram",'Diagram(title,nodes:[{id,text,detail?}],edges:[{from,to}]); nodes in walkthrough order, detail explains a step.'],
 ];
 
 export function catalogHelp(group?: string): string {
@@ -188,9 +219,11 @@ function evaluate(program:Program): Evaluated {
         }else props[key]=value;
       }
       const mutable=editableProps[type];
-      if(mutable && !bindings.has(bindingKey(id,mutable))) throw new Error(type+"."+mutable+" must bind a mutable variable");
+      const binding=mutable ? bindings.get(bindingKey(id,mutable)) : undefined;
+      if(mutable && !binding) throw new Error(type+"."+mutable+" must bind a mutable variable");
       const checked=schema.parse(props);
       const plain=z.record(z.string(),jsonValue).parse(checked);
+      if(mutable==="value" && !validControl(type,plain))throw Error("Invalid "+type+" value or options for "+plain.label);
       if(type==="InputForm") {
         const errors=Object.values(answerErrors(formFields.parse(plain.fields),plain.answers as Record<string,Json>,false));
         if(errors.length) throw Error(errors.join("; "));
@@ -214,16 +247,32 @@ function evaluate(program:Program): Evaluated {
         if(new Set(edges.map(edge=>JSON.stringify([edge.from,edge.to]))).size!==edges.length)throw Error("Duplicate diagram edge");
       }
       if(type==="ChoiceForm"||type==="Form"){
-        if(!(plain.options as string[]).includes(plain.selected as string)) throw new Error("Selected choice must be an option");
+        if(plain.selected!=="" && !(plain.options as string[]).includes(plain.selected as string)) throw new Error("Selected choice must be an option");
       }
       if(type==="Chart" && (plain.labels as string[]).length!==(plain.values as number[]).length) throw new Error("Chart labels and values must have equal lengths");
+      if(type==="Plot"){
+        const series=plain.series as {name:string;values:number[]}[];
+        if(new Set(series.map(s=>s.name)).size!==series.length)throw Error("Series names must be unique");
+        if(series.some(s=>s.values.length!==(plain.labels as Json[]).length))throw Error("Each series needs one value per label");
+      }
+      if(type==="DataView" && Array.isArray(plain.series) && new Set(plain.series).size!==plain.series.length)throw Error("Data columns must be unique");
       if(type==="Table" && (plain.rows as Json[][]).some(row=>row.length!==(plain.columns as string[]).length)) throw new Error("Table rows must match the column count");
       if(type==="Calculator") plain.total=jsonValue.parse(Number(plain.quantity)*Number(plain.unitPrice));
-      projection.push({id,type,props:plain,editable:mutable?[mutable]:[]});
+      projection.push({id,...decisionProps(type,plain),editable:mutable?[mutable]:[],...(binding?{binding:binding.target}:{})});
       return id;
     }
     if(!evaluated) throw new Error("No evaluated root");
     visit(evaluated);
+    const byId=new Map(projection.map(component=>[component.id,component]));
+    const {groups,attached}=submissionLayout(byId);
+    for(const {id,type,props} of projection){
+      if(type==="Button" && !attached.has(id))fieldLines(groups.get(id)?.fields ?? props.fields as string[],byId);
+      if(type==="WeightedChoice"||type==="GuidedChoice"){
+        fieldLines(props.fields as string[],byId);
+        const group=groups.get(id);
+        if(group?.button)fieldLines(group.fields,byId);
+      }
+    }
     problems.push(...runtimeErrors.map(error=>error.message));
     if(problems.length) throw new Error(problems.join("; "));
     return {components:projection,dataModel:asState(store.getSnapshot()),bindings,store};
@@ -258,6 +307,22 @@ export function applyProgram(previous:Program|undefined,raw:string):Program {
   }
   const normalized=project({source,dataModel});
   return {source,dataModel:normalized.dataModel};
+}
+
+// Never recover an edit: a partial update would overwrite previously good work.
+export function applyDisplay(raw:string):Program {
+  try { return applyProgram(undefined,raw); }
+  catch (original) {
+    const source=cleanSource(raw);
+    try {
+      const parsed=parser.parse(source);
+      if(!parsed.queryStatements.length && !parsed.mutationStatements.length) {
+        const isolated=isolateLeaves(source,name=>name!=="RenderError"&&Object.hasOwn(schemas,name),candidate=>applyProgram(undefined,candidate));
+        if(isolated)return applyProgram(undefined,isolated);
+      }
+    } catch { /* Report the original diagnostic, not a probe failure. */ }
+    throw original;
+  }
 }
 
 export function boundValue(program:Program,componentId:string,prop:string) {

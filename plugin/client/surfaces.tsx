@@ -1,12 +1,12 @@
 import type { PluginAgentPanelProps, PluginComposerPillItemProps, PluginTimelineItemProps, PluginWorkspaceLayout } from "@getpaseo/plugin/client";
 import { useAgent, useSettings, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { timelineSchema, watchRpc } from "../shared/surface";
 import type { z } from "zod";
 import { Action, SurfaceContent, type ViewAnchor } from "./surface-content";
-import { errorText, useSurface } from "./surface-controller";
+import { errorText, useDirtyFields, useSurface } from "./surface-controller";
 import { canAutoOpen, openSurface, qualifiedSurfacePanelId, surfacePanelId } from "./auto-open";
 import { card, caption, heading, row } from "./design";
 import { StatusPill } from "./presentation";
@@ -26,10 +26,11 @@ function usePaneLocation(): PaneLocation {
   return preferences.status === "ready" ? preferences.values.paneLocation : "explorer";
 }
 
+type SurfacePanelProps = PluginAgentPanelProps<{surfaceId:string}>;
 type ViewerProps = {
   theme: PluginTheme; hostId: string; agentId: string; surfaceId: string;
   retired?: boolean; reference?: boolean; workspaceLayout?: PluginWorkspaceLayout; minimumRevision?:number;
-  onModified?: (modified: boolean) => void; onTitle?: (title: string) => void;
+  tab?: SurfacePanelProps["tab"];
   initialAnchor?: ViewAnchor; onMeasure?: (componentId: string,y:number) => void;
 };
 
@@ -37,25 +38,18 @@ function Notice({ text, colors }: { text: string; colors: PluginTheme["colors"] 
   return <Text style={{color:colors.statusDanger,fontSize:13}} accessibilityRole="alert">{text}</Text>;
 }
 
-function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, workspaceLayout, onModified, onTitle, initialAnchor, onMeasure, reconnect,minimumRevision }:
+function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, workspaceLayout, tab, initialAnchor, onMeasure, reconnect,minimumRevision }:
   ViewerProps & { reconnect: () => void }) {
   const {colors} = theme;
   const controller = useSurface(hostId,agentId,surfaceId,minimumRevision);
   const { surface, pending, failure, ready } = controller;
-  const [dirtyFields,setDirtyFields] = useState<ReadonlySet<string>>(new Set());
+  const {dirtyFields,setDirty} = useDirtyFields();
   const [layoutFailure,setLayoutFailure] = useState<string>();
   const lastAnchor = useRef<ViewAnchor | undefined>(initialAnchor);
   const dirty = dirtyFields.size > 0 || pending;
-  useEffect(() => { onModified?.(dirty); return () => onModified?.(false); }, [dirty,onModified]);
-  useEffect(() => { if (surface) onTitle?.(surface.title); }, [surface?.title,onTitle]);
-  const setDirty = useCallback((id:string,value:boolean) => {
-    setDirtyFields(previous => {
-      if (previous.has(id) === value) return previous;
-      const next = new Set(previous);
-      if (value) next.add(id); else next.delete(id);
-      return next;
-    });
-  },[]);
+  const {setModified,setTitle} = tab ?? {};
+  useEffect(() => { setModified?.(dirty); return () => setModified?.(false); }, [dirty,setModified]);
+  useEffect(() => { if (surface) setTitle?.(surface.title); }, [surface?.title,setTitle]);
   const paneLocation = usePaneLocation();
   const showPane = () => {
     if (!workspaceLayout || dirty) return;
@@ -77,7 +71,7 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
     {disconnected && !failure ? <Action colors={colors} label="Reconnect" onPress={reconnect}/> : null}
   </View>;
   const isReference = retired || reference || surface.deleted;
-  return <View style={{...(onTitle?{}:card(colors)),gap:14,backgroundColor:colors.surface0}}>
+  return <View style={{...(tab?{}:card(colors)),gap:14,backgroundColor:colors.surface0}}>
     <View style={[row,{justifyContent:"space-between"}]}>
       <View style={{flex:1,minWidth:120,gap:2}}>
         <Text style={{...heading(colors),fontSize:18,lineHeight:25}}>{surface.title}</Text>
@@ -102,7 +96,8 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
     </View> : null}
     {!isReference ? <SurfaceContent surface={surface} onMeasure={onMeasure} context={{
       colors,pending:pending||!ready||disconnected,change:controller.change,submit:controller.send,
-      dirty:setDirty,anchor:anchor => { lastAnchor.current = anchor; },focusField:initialAnchor?.field,
+      dirty:setDirty,dirtyIds:dirtyFields,ask:controller.ask,navigate:tab?controller.navigate:undefined,
+      anchor:anchor => { lastAnchor.current = anchor; },focusField:initialAnchor?.field,
     }}/> : null}
   </View>;
 }
@@ -138,8 +133,6 @@ export function SurfaceTimeline(props: PluginTimelineItemProps<TimelineData>) {
   return <TimelineWithWorkspace {...props} workspaceId={agent.workspaceId}/>;
 }
 
-type SurfacePanelProps = PluginAgentPanelProps<{surfaceId:string}>;
-
 function PanelContent({theme,host,params,tab,layout}: SurfacePanelProps) {
   const surfaceKey=keyFor(host.id,params.agentId,params.surfaceId);
   const [initialAnchor] = useState(() => { const anchor=handoffs.get(surfaceKey); handoffs.delete(surfaceKey); return anchor; });
@@ -152,7 +145,7 @@ function PanelContent({theme,host,params,tab,layout}: SurfacePanelProps) {
   const anchorRestored = useRef(false);
   const scrollOffset = useRef(initialOffset);
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const {setModified,setTitle,setState} = tab;
+  const {setState} = tab;
   useEffect(() => () => { if(scrollTimer.current) clearTimeout(scrollTimer.current); },[]);
   const onMeasure = (id:string,y:number) => {
     if (initialAnchor?.componentId !== id || anchorRestored.current || !scrollRef.current) return;
@@ -173,7 +166,7 @@ function PanelContent({theme,host,params,tab,layout}: SurfacePanelProps) {
       scrollTimer.current=setTimeout(()=>setState({scrollOffset:scrollOffset.current}),180);
     }} scrollEventThrottle={60}>
     <SurfaceViewer theme={theme} hostId={host.id} agentId={params.agentId} surfaceId={params.surfaceId}
-      onTitle={setTitle} onModified={setModified} onMeasure={onMeasure} initialAnchor={initialAnchor}/>
+      tab={tab} onMeasure={onMeasure} initialAnchor={initialAnchor}/>
   </ScrollView>;
 }
 

@@ -3,12 +3,13 @@ import { mkdir, readFile, rename, writeFile, unlink } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
 import {
-  jsonValue, surfaceIdSchema, agentIdSchema, renderInput, editInput, submitInput, presetIdSchema,
+  jsonValue, surfaceIdSchema, agentIdSchema, renderInput, editInput, submitInput, presetIdSchema, historyInput, type HistoryInput,
   type Json, type Result, type RenderInput, type EditInput, type SubmitInput,
   type SurfaceView, type SurfaceSummary, type SurfaceEvent, type PresetId,
 } from "../shared/surface";
-import { applyProgram, boundValue, changeValue, project, readDeclarations, patchState } from "../shared/engine";
-import { formMessage } from "../shared/forms";
+import { applyDisplay, applyProgram, boundValue, changeValue, project, readDeclarations, patchState } from "../shared/engine";
+import { submissionMessage } from "../shared/choices";
+import { changeSchema, describeChange, historyLimit, historyView, type ChangeSet } from "../shared/history";
 
 const valueMap=z.record(z.string(),jsonValue);
 const draftSchema=z.object({
@@ -16,11 +17,20 @@ const draftSchema=z.object({
   value:jsonValue,version:z.number().int().positive(),conflict:z.boolean(),
 });
 type Draft=z.infer<typeof draftSchema>;
+const contentSchema=z.object({
+  title:z.string(),presentation:z.enum(["inline","pane"]),source:z.string(),dataModel:valueMap,
+});
+const historyStep=z.object({
+  change:changeSchema,
+  target:z.union([contentSchema,z.object({draftId:z.string(),prop:z.string(),value:jsonValue.optional()})]),
+});
+type HistoryTarget=z.infer<typeof historyStep>["target"];
 const recordSchema=z.object({
   agentId:agentIdSchema,surfaceId:surfaceIdSchema,title:z.string(),
   presentation:z.enum(["inline","pane"]),revision:z.number().int().positive(),
   deleted:z.boolean(), updatedAt:z.string(),source:z.string(),dataModel:valueMap,
   drafts:z.array(draftSchema),
+  past:z.array(historyStep).default([]),future:z.array(historyStep).default([]),undone:z.boolean().default(false),
 });
 type SurfaceRecord=z.infer<typeof recordSchema>;
 const operationSchema=z.object({
@@ -82,7 +92,7 @@ function view(surface:SurfaceRecord):SurfaceView {
     try{serverValue=boundValue(surface,draft.componentId,draft.prop).value;}catch{}
     return {componentId:draft.componentId,prop:draft.prop,value:draft.value,serverValue};
   });
-  return {...summary(surface),components,conflicts};
+  return {...summary(surface),components,conflicts,history:historyView(surface.past,surface.future,surface.undone)};
 }
 function checkSize(surface:SurfaceRecord) {
   const bytes=Buffer.byteLength(JSON.stringify({source:surface.source,dataModel:surface.dataModel,drafts:surface.drafts}),"utf8");
@@ -94,11 +104,6 @@ function readSnapshot(record:SurfaceRecord,declarations?:readonly string[]) {
 function checkRevision(surface:SurfaceRecord,expected:number|undefined) {
   if(expected===undefined || surface.revision!==expected)
     throw new Error("Revision conflict: expected "+String(expected)+", current "+surface.revision);
-}
-function component(surface:SurfaceRecord,id:string) {
-  const result=project(effectiveProgram(surface)).components.find(c=>c.id===id);
-  if(!result) throw new Error("Component not found: "+id);
-  return result;
 }
 function isForm(type:string){return type==="ChoiceForm"||type==="Form"||type==="InputForm";}
 function findDraft(surface:SurfaceRecord,componentId:string,prop:string):Draft|undefined {
@@ -115,6 +120,54 @@ function markConflict(surface:SurfaceRecord) {
       if(!draft.conflict) changeValue(surface,draft.componentId,draft.prop,draft.value);
     }catch{draft.conflict=true;}
   }
+}
+
+function content({title,presentation,source,dataModel}:SurfaceRecord) {
+  return {title,presentation,source,dataModel};
+}
+function draftTarget(surface:SurfaceRecord,draftId:string,prop:string) {
+  return {draftId,prop,value:findDraft(surface,draftId,prop)?.value};
+}
+function forgetDraftSteps(surface:SurfaceRecord,id:string) {
+  surface.past=surface.past.filter(({target})=>!("draftId" in target && target.draftId===id));
+  surface.future=[];
+}
+function remember(surface:SurfaceRecord,target:HistoryTarget,before:SurfaceView["components"],by:ChangeSet["by"]) {
+  const after=project(effectiveProgram(surface)).components;
+  const draft="draftId" in target;
+  if(draft?equal(target.value,findDraft(surface,target.draftId,target.prop)?.value):equal(target,content(surface)))return;
+  const change=describeChange(before,after,by,draft?surface.title:target.title,surface.title);
+  surface.past.push({target,change});
+  surface.past=surface.past.slice(-historyLimit);
+  surface.future=[];surface.undone=false;
+}
+// Only a draft edit can move that draft. Restoring the rest of a pane leaves
+// unsent inputs in place and never replays delivery or external file reads.
+function moveHistory(surface:SurfaceRecord,direction:HistoryInput["direction"]) {
+  if(surface.drafts.some(d=>d.conflict))throw Error("Resolve input conflicts before changing history");
+  const undo=direction==="undo";
+  const step=(undo?surface.past:surface.future).pop();
+  if(!step)throw Error("Nothing to "+direction);
+  const {target,change}=step;
+  let inverse:HistoryTarget;
+  if("draftId" in target) {
+    const {draftId:componentId,prop,value}=target;
+    inverse=draftTarget(surface,componentId,prop);
+    const current=findDraft(surface,componentId,prop);
+    if(current)removeDraft(surface,current);
+    if(value!==undefined) {
+      const base=boundValue(surface,componentId,prop);
+      changeValue(surface,componentId,prop,value);
+      surface.drafts.push({componentId,prop,target:base.target,baseValue:base.value,value,version:surface.revision+1,conflict:false});
+    }
+  }else{
+    inverse=content(surface);
+    Object.assign(surface,target);
+    markConflict(surface);
+    if(surface.drafts.some(d=>d.conflict))throw Error("This change would replace an unsent input. Finish the input first.");
+  }
+  (undo?surface.future:surface.past).push({target:inverse,change});
+  surface.undone=undo;
 }
 function itemValue(input:EditInput,current:Json,type:string):Json {
   if(input.itemId===undefined && input.field===undefined) return input.value;
@@ -230,9 +283,9 @@ export class SurfaceRepository {
         if(input.operation==="create"){
           if(book.surfaces.some(s=>s.surfaceId===input.surfaceId)) throw new Error("Surface ID already exists");
           if(!input.title||!input.source||input.expectedRevision!==undefined||input.stateEdits)throw new Error("Create requires title/source and no expectedRevision");
-          const program=applyProgram(undefined,input.source);
+          const program=applyDisplay(input.source);
           record={...program,agentId,surfaceId:input.surfaceId,title:input.title,presentation:input.presentation??"inline",revision:1,
-            deleted:false,updatedAt:new Date().toISOString(),drafts:[]};
+            deleted:false,updatedAt:new Date().toISOString(),drafts:[],past:[],future:[],undone:false};
           book.surfaces.push(record);
         }else{
           record=activeRecord(book,input.surfaceId);
@@ -240,14 +293,17 @@ export class SurfaceRepository {
           if(input.operation==="delete"){
             if(input.stateEdits||input.source)throw Error("Delete cannot include changes");
             record.deleted=true;record.drafts=[];record.source="";record.dataModel={};
+            record.past=[];record.future=[];record.undone=false;
           }else{
             if(!input.source&&!input.stateEdits)throw new Error("Update requires an OpenUI patch or stateEdits");
+            const priorContent=content(record),before=project(effectiveProgram(record)).components;
             let program=input.source?applyProgram(record,input.source):{source:record.source,dataModel:record.dataModel};
             if(input.stateEdits)program=patchState(program,input.stateEdits);
             Object.assign(record,program);
             if(input.title!==undefined)record.title=input.title;
             if(input.presentation!==undefined)record.presentation=input.presentation;
             markConflict(record);
+            remember(record,priorContent,before,"agent");
           }
           touch(record);
         }
@@ -271,6 +327,7 @@ export class SurfaceRepository {
         const draft=findDraft(record,input.componentId,input.prop);
         if(input.resolve){
           if(!draft||!draft.conflict)throw new Error("No draft conflict to resolve");
+          forgetDraftSteps(record,input.componentId);
           if(input.resolve==="server") removeDraft(record,draft);
           else{
             const base=boundValue(record,input.componentId,input.prop);
@@ -279,10 +336,12 @@ export class SurfaceRepository {
           }
         }else{
           if(draft?.conflict)throw new Error("Resolve the draft conflict before editing");
-          const target=component(record,input.componentId);
+          const target=current.components.find(item=>item.id===input.componentId);
+          if(!target)throw Error("Component not found: "+input.componentId);
           if(!target.editable?.includes(input.prop))throw new Error("Property is not writable");
           const base=boundValue(record,input.componentId,input.prop);
           const next=itemValue(input,target.props[input.prop],target.type);
+          const previous=isForm(target.type)?draftTarget(record,input.componentId,input.prop):content(record);
           if(isForm(target.type)){
             changeValue(record,input.componentId,input.prop,next);
             if(draft){draft.value=next;draft.version=record.revision+1;}
@@ -290,7 +349,26 @@ export class SurfaceRepository {
               value:next,version:record.revision+1,conflict:false});
           }else Object.assign(record,changeValue(record,input.componentId,input.prop,next));
           markConflict(record);
+          remember(record,previous,current.components,"user");
         }
+        touch(record);
+        return await this.commit(book,record,{operationId:input.operationId,surfaceId:record.surfaceId,fingerprint:signature,status:"applied"});
+      }catch(error){return fail(error,current);}
+    });
+  }
+  async history(input:HistoryInput):Promise<Result> {
+    return this.lock(input.agentId,async()=>{
+      let current:SurfaceView|undefined;
+      try{
+        input=historyInput.parse(input);
+        const book=await this.load(input.agentId);
+        const signature=fingerprint("history",input);
+        const prior=this.prior(book,input.operationId,signature);
+        if(prior)return prior;
+        const record=activeRecord(book,input.surfaceId);
+        current=view(record);
+        checkRevision(record,input.expectedRevision);
+        moveHistory(record,input.direction);
         touch(record);
         return await this.commit(book,record,{operationId:input.operationId,surfaceId:record.surfaceId,fingerprint:signature,status:"applied"});
       }catch(error){return fail(error,current);}
@@ -319,11 +397,10 @@ export class SurfaceRepository {
         if(prior)return prior;
         const record=activeRecord(book,input.surfaceId);
         current=view(record);checkRevision(record,input.expectedRevision);
-        const target=component(record,input.componentId);
-        if(!isForm(target.type))throw new Error("Component has no submit action");
-        const draft=findDraft(record,input.componentId,target.type==="InputForm"?"answers":"selected");
+        const target=current.components.find(component=>component.id===input.componentId);
+        const draft=target && isForm(target.type)?findDraft(record,input.componentId,target.type==="InputForm"?"answers":"selected"):undefined;
         if(draft?.conflict)throw new Error("Resolve form conflict before submitting");
-        const message=formMessage(target,input.surfaceId,record.revision);
+        const message=submissionMessage(current.components,input.componentId,input,input.surfaceId,record.revision);
         if(input.destination==="composer") return {ok:true,surface:current,message};
         book.operations.push({operationId:input.operationId,surfaceId:record.surfaceId,fingerprint:signature,status:"pending"});
         await this.save(book);
@@ -347,8 +424,13 @@ export class SurfaceRepository {
         const draft=prepared.draft?findDraft(record,input.componentId,prepared.draft.prop):undefined;
         let changed=false;
         if(draft&&!record.deleted&&prepared.draft&&draft.version===prepared.draft.version&&!draft.conflict){
+          const previous=content(record);
+          forgetDraftSteps(record,draft.componentId);
+          removeDraft(record,draft);
+          const before=project(effectiveProgram(record)).components;
           Object.assign(record,changeValue(record,draft.componentId,draft.prop,draft.value));
-          removeDraft(record,draft);touch(record);changed=true;
+          remember(record,previous,before,"user");
+          touch(record);changed=true;
         }
         checkSize(record);
         const surface=view(record);

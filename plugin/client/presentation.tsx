@@ -35,7 +35,7 @@ export function StatusPill({colors,label,tone="neutral",shape}:{colors:Colors;la
     alignItems:"center",
   }}>
     {bordered||editorial?<StatusGlyph colors={colors} tone={tone} shape={shape}/>:null}
-    <Text style={{...caption(colors),...numeric,flexShrink:1,color:colors.foreground,fontWeight:"600"}}>{label}</Text>
+    <Text selectable style={{...caption(colors),...numeric,flexShrink:1,color:colors.foreground,fontWeight:"600"}}>{label}</Text>
   </View>;
 }
 

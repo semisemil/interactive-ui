@@ -4,7 +4,7 @@ import { HtmlFrame, type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
 import { Action, type Context } from "./surface-content";
 import { body, border, caption, displayValue, heading, inset, numeric, row, seriesColor, stack } from "./design";
 import { DataQuestion } from "./data-question";
-import { plotDocument, type PlotData } from "./plot-document";
+import { marksPerFrame, plotDocument, type PlotData } from "./plot-document";
 
 export function Plot({data,context,originalValue,xLabel}:{data:PlotData;context:Context;xLabel?:string;originalValue?:(row:number,series:number)=>string|undefined}) {
   const {colors,ko}=context;
@@ -20,7 +20,7 @@ export function Plot({data,context,originalValue,xLabel}:{data:PlotData;context:
   // Page dense matrices, never silently sample or drop points. The inspector
   // uses full-dataset coordinates; the frame only sees its visible window.
   const dense=data.kind==="heatmap"||data.kind==="stacked";
-  const size=Math.max(1,Math.floor(Math.min((width||320)/(dense?12:3),500/data.series.length)));
+  const size=Math.max(1,Math.floor(Math.min((width||320)/(dense?12:3),marksPerFrame/data.series.length)));
   const offset=Math.max(0,Math.floor(active.row/size)*size);
   const end=Math.min(data.labels.length,offset+size);
   const paged=data.labels.length>size;

@@ -29,7 +29,8 @@ Requires **Paseo 0.20.0 or later**.
 ## Data and limits
 
 - **Workspace files:** Files are read only when you load or refresh data, and their contents are not sent to the model.
-  Only CSV and JSON files inside the workspace up to 2 MiB are accepted.
+  CSV and JSON files inside the workspace have a default limit of 2 MiB per file. You can raise it to 10 MiB in General settings.
+  Each dataset can contain up to 100,000 cells.
 
 - **Local storage:** Work-pane state and history are stored locally on the Paseo daemon.
 

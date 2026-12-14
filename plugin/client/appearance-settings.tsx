@@ -38,6 +38,7 @@ import { DragArea } from "./drag-area";
 import { sliderValue } from "./drag-math";
 import { buildPreview, editPreview, type PreviewEdit, type PreviewState } from "./appearance-preview";
 import { sessionPreferences } from "../shared/session-mode";
+import { datasetPreferences, defaultFileMiB, maximumFileMiB } from "../shared/dataset";
 
 function usePluginPreferences() {
   const settings = useSettings(appearance);
@@ -579,9 +580,14 @@ export function ComponentThemeSettings({ theme, layout }: PluginSurfaceProps) {
   }/>;
 }
 
+const fileSizeOptions = Array.from({ length: maximumFileMiB }, (_, index) => ({
+  label: (index + 1) + " MiB", value: String(index + 1),
+}));
+
 export function GeneralSettings({ theme }: PluginSurfaceProps) {
   const { settings, values, copy, disabled, save } = usePluginPreferences();
   const sessions=useSettings(sessionPreferences);
+  const files = useSettings(datasetPreferences);
   const paneLocationOptions = useMemo(() => paneLocationIds.map(id => ({ label: copy.paneLocations[id], value: id })), [copy]);
   const languageOptions = useMemo(() => languageIds.map(id => ({ label: copy.languages[id], value: id })), [copy]);
 
@@ -614,6 +620,24 @@ export function GeneralSettings({ theme }: PluginSurfaceProps) {
             onValueChange={value=>{if(sessions.status==="ready"&&(value==="openui"||value==="a2ui"))void sessions.save({...sessions.values,defaultProtocol:value},sessions.revision);}}/>
         </SettingsCard>
         <SettingsErrors settings={sessions} colors={theme.colors}/>
+      </SettingsSection>
+      <SettingsSection title={copy.filesSection}>
+        <SettingsCard>
+          <SettingsSelect
+            label={copy.fileLimitLabel}
+            hint={copy.fileLimitHint(defaultFileMiB)}
+            value={files.status === "ready" ? String(files.values.maxFileMiB) : ""}
+            options={fileSizeOptions}
+            disabled={files.status !== "ready" || files.saving}
+            onValueChange={value => {
+              if (files.status === "ready") void files.save({ maxFileMiB: Number(value) }, files.revision);
+            }}
+          />
+        </SettingsCard>
+        {files.status === "ready" && files.values.maxFileMiB > defaultFileMiB ? (
+          <Text accessibilityRole="alert" style={[body(theme.colors), { color: theme.colors.statusWarning }]}>{copy.fileLimitWarning}</Text>
+        ) : null}
+        <SettingsErrors settings={files} colors={theme.colors} />
       </SettingsSection>
       <SettingsSection title={copy.formSection}>
         <SettingsCard>

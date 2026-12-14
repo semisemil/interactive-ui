@@ -9,7 +9,7 @@ import { body,caption,heading,row,stack } from "./design";
 import { errorText } from "./surface-controller";
 import { ExploreTable,useExplore,type Dataset,type Scalar } from "./explore-table";
 import { Plot } from "./plot";
-import type { PlotData,PlotKind } from "./plot-document";
+import { fitsPlotFrame, type PlotData, type PlotKind } from "./plot-document";
 
 type Component = SurfaceView["components"][number];
 const kinds:PlotKind[]=["line","stacked","scatter","heatmap"];
@@ -69,18 +69,20 @@ function DatasetExplorer({component,data,context}:{component:Component;data:Data
   const linkedFilter=typeof component.props.filter==="string"?component.props.filter:"";
   const explore=useExplore(data,linkedFilter);
   const xName=typeof component.props.x==="string"?component.props.x:data.columns[0];
-  const x=data.columns.indexOf(xName);
+  const columnIndex=new Map(data.columns.map((name,index)=>[name,index]));
+  const x=columnIndex.get(xName)??-1;
   const selected=Array.isArray(component.props.series)?component.props.series as string[]:data.columns.filter((_,index)=>
     index!==x && data.rows.some(values=>decimalNumber(values[index])!==undefined) &&
     data.rows.every(values=>values[index]===null||values[index]===""||decimalNumber(values[index])!==undefined));
-  const indices=selected.map(name=>data.columns.indexOf(name));
+  const indices=selected.map(name=>columnIndex.get(name)??-1);
   const requestedKind=component.props.kind??"line";
   const kind=kinds.includes(requestedKind as PlotKind)?requestedKind as PlotKind:"line";
   const scatterX=kind==="scatter"?explore.rows.map(item=>decimalNumber(item.values[x])):undefined;
   const labels=scatterX?.every(value=>typeof value==="number")?scatterX:explore.rows.map(({values})=>
     typeof values[x]==="number"?values[x]:String(values[x]??"—"));
   let missing=0, inexact=0;
-  const series=selected.map((name,si)=>({
+  const fits=fitsPlotFrame(labels,selected);
+  const series=!fits?[]:selected.map((name,si)=>({
     name,values:explore.rows.map(({values})=>{
       const number=decimalNumber(values[indices[si]]);
       if(typeof number==="number")return number;
@@ -95,6 +97,7 @@ function DatasetExplorer({component,data,context}:{component:Component;data:Data
   }
   const error=x<0?(ko?"X축 열을 찾지 못했습니다: ":"X column not found: ")+xName:
     indices.some(index=>index<0)?(ko?"열을 찾지 못했습니다: ":"Series column not found: ")+selected[indices.findIndex(index=>index<0)]:
+    !fits ? ko?"차트에 표시할 계열이나 라벨이 너무 많아 원본 표를 표시합니다.":"The series or labels are too large for one chart. Showing the original table.":
     inexact && missing+inexact===labels.length*series.length ? ko?"정밀도 손실 없이 그릴 수 있는 값이 없어 원본을 표로 표시합니다.":"No values can be plotted without losing precision. The table shows the original values.":
     !selected.length?ko?"숫자 열이 없습니다. 표시할 수치 열을 지정하세요.":"No numeric series found. Specify numeric column names.":undefined;
   return <View style={stack}>

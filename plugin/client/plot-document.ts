@@ -2,6 +2,24 @@ import { displayValue,seriesColor,type Colors } from "./design";
 
 export type PlotKind = "line"|"stacked"|"scatter"|"heatmap";
 export type PlotData = {title:string;kind:PlotKind;labels:(string|number)[];series:{name:string;values:(number|null)[]}[];unit?:string};
+export const marksPerFrame = 500;
+
+// Each mark includes its full row and series names. Bound their repetition in
+// any visible frame before building the SVG, not the size of the source table.
+export function fitsPlotFrame(labels: PlotData["labels"], names: string[]): boolean {
+  if (!names.length || !labels.length) return true;
+  const rows = Math.floor(marksPerFrame / names.length);
+  if (!rows) return false;
+  const nameLength = names.reduce((total, name) => total + name.length, 0);
+  let labelLength = 0;
+  for (let i = 0; i < labels.length; i++) {
+    labelLength += String(labels[i]).length;
+    if (i >= rows) labelLength -= String(labels[i - rows]).length;
+    if (labelLength * names.length + nameLength * Math.min(i + 1, rows) > 1024 * 1024) return false;
+  }
+  return true;
+}
+
 const escape=(value:unknown)=>String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]!));
 const short=(value:unknown)=>String(value).length>18?String(value).slice(0,16)+"…":String(value);
 export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false) {

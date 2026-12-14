@@ -7,7 +7,7 @@ import { catalogHelp,SurfaceRepository } from "./server/repository";
 import { TimelineProjection,projectionError } from "./server/projection";
 import { createProgram,applyProgram,changeValue,project } from "./shared/engine";
 import { inlineProjectRpc,promoteRpc } from "./shared/inline";
-import { datasetRpc } from "./shared/dataset";
+import { datasetPreferences, datasetRpc } from "./shared/dataset";
 import { readDataset } from "./server/data";
 import { gallery } from "./shared/gallery";
 import { diagramRpc } from "./shared/diagram";
@@ -30,6 +30,7 @@ function concise(result:Result,pending=false){
 
 export default function contribute(server:PluginServerContext){
   const preferences=server.registerSettings(sessionPreferences);
+  const datasets=server.registerSettings(datasetPreferences);
   const root=join(process.env.PASEO_HOME||join(homedir(),".paseo"),"interactive-ui-data");
   const repository=new SurfaceRepository(root);
   const projection=new TimelineProjection(root);
@@ -113,7 +114,12 @@ export default function contribute(server:PluginServerContext){
   });
   server.addHook("agent.archive.after",async({agent})=>{turns.delete(agent.id);declarativeAgents.delete(agent.id);});
   server.handle(diagramRpc,input=>renderDiagram(input));
-  server.handle(datasetRpc,async({agentId,path},{paseo})=>readDataset((await check(paseo,agentId)).cwd,path));
+  server.handle(datasetRpc,async({agentId,path},{paseo})=>{
+    const agent=await check(paseo,agentId);
+    const settings=await datasets.read();
+    if(settings.status!=="ready")throw Error("Interactive UI file settings: "+settings.error);
+    return readDataset(agent.cwd,path,settings.values.maxFileMiB);
+  });
   server.handle(promoteRpc,async(input,{paseo})=>{
     const agent=await check(paseo,input.agentId);
     if(agent.labels["interactive-ui.enabled"]==="false"||isInlineOnly(agent.labels,agent.metadata??{}))

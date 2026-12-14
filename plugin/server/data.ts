@@ -1,17 +1,13 @@
 import { open, realpath, stat } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, sep } from "node:path";
-import type { Dataset } from "../shared/dataset";
+import { fileLimitMiB, type Dataset } from "../shared/dataset";
 import { decimalNumber } from "../shared/decimal";
 
 type Scalar = Dataset["rows"][number][number];
-const maxBytes = 2 * 1024 * 1024;
-const maxRows = 10000;
-const maxColumns = 100;
-const maxCells = 100000;
+const maxCells = 100_000;
 
-function checkSize(rows: number, columns: number) {
-  if (rows > maxRows || columns > maxColumns || rows * columns > maxCells)
-    throw Error("Dataset exceeds 10,000 rows, 100 columns or 100,000 cells.");
+function checkCells(rows: number, columns: number) {
+  if (rows * columns > maxCells) throw Error("Dataset exceeds 100,000 cells.");
 }
 
 function valueOf(text: string): Scalar {
@@ -24,22 +20,21 @@ function valueOf(text: string): Scalar {
 function parseCsv(text: string): Dataset {
   let columns: string[] = [];
   const rows: Scalar[][] = [];
-  let row: string[] = [], field = "", quoted = false, closed = false;
-  function finishField() {
-    row.push(field);
-    if (row.length > maxColumns) checkSize(rows.length, row.length);
-    field = ""; closed = false;
+  let row: string[] = [], start = 0, quoted = false, closed = false;
+  function finishField(end: number) {
+    checkCells(rows.length + 1, row.length + 1);
+    row.push(closed ? text.slice(start + 1, end - 1).replaceAll('""', '"') : text.slice(start, end));
+    closed = false;
   }
-  function finishRow() {
-    if (!row.length && !field && !closed) return;
-    finishField();
+  function finishRow(end: number) {
+    if (!row.length && start === end) return;
+    finishField(end);
     if (!columns.length) {
       columns = row.map(name => name.trim());
       if (columns.some(name => !name) || new Set(columns).size !== columns.length)
         throw Error("CSV needs unique, non-empty column names.");
     } else {
       if (row.length !== columns.length) throw Error("CSV row " + (rows.length + 2) + " does not match its header.");
-      checkSize(rows.length + 1, columns.length);
       rows.push(row.map(valueOf));
     }
     row = [];
@@ -47,21 +42,24 @@ function parseCsv(text: string): Dataset {
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (quoted) {
-      if (ch !== '"') field += ch;
-      else if (text[i + 1] === '"') { field += '"'; i++; }
+      if (ch !== '"') continue;
+      if (text[i + 1] === '"') i++;
       else { quoted = false; closed = true; }
-    } else if (ch === ",") finishField();
-    else if (ch === "\r" || ch === "\n") {
-      finishRow();
+    } else if (ch === ",") {
+      finishField(i);
+      start = i + 1;
+    } else if (ch === "\r" || ch === "\n") {
+      finishRow(i);
       if (ch === "\r" && text[i + 1] === "\n") i++;
+      start = i + 1;
     } else if (closed) throw Error("Unexpected text after a quoted CSV field.");
     else if (ch === '"') {
-      if (field) throw Error("Unexpected quote inside an unquoted CSV field.");
+      if (i !== start) throw Error("Unexpected quote inside an unquoted CSV field.");
       quoted = true;
-    } else field += ch;
+    }
   }
   if (quoted) throw Error("Unclosed quoted CSV field.");
-  finishRow();
+  finishRow(text.length);
   if (!columns.length) throw Error("CSV needs a header.");
   return { columns, rows };
 }
@@ -83,7 +81,7 @@ function parseJson(text: string): Dataset {
       if (value !== null && typeof value !== "string" && typeof value !== "boolean" && !Number.isFinite(value))
         throw Error("JSON cells must be text, finite numbers, booleans or null.");
       keys.add(key);
-      checkSize(records.length, keys.size);
+      checkCells(records.length, keys.size);
     }
   }
   if (!keys.size) throw Error("JSON rows need at least one column.");
@@ -101,7 +99,7 @@ function validatePath(path: string) {
   return parts;
 }
 
-export async function readDataset(cwd: string, path: string): Promise<Dataset> {
+export async function readDataset(cwd: string, path: string, limitMiB?: number): Promise<Dataset> {
   // Never resolve against a client-supplied root or the daemon's own cwd.
   if (!isAbsolute(cwd) || /^[\\/]{2}/.test(cwd)) throw Error("A local workspace is required.");
   const parts = validatePath(path.replace(/^\.([\\/])/, ""));
@@ -117,7 +115,8 @@ export async function readDataset(cwd: string, path: string): Promise<Dataset> {
   validatePath(resolved);
   const info = await stat(file);
   if (!info.isFile()) throw Error("The path must point to a regular file.");
-  if (info.size > maxBytes) throw Error("File exceeds 2 MiB.");
+  const maxFileMiB = fileLimitMiB.parse(limitMiB);
+  if (info.size > maxFileMiB * 1024 * 1024) throw Error("File exceeds " + maxFileMiB + " MiB.");
   const handle = await open(file, "r");
   try {
     const opened = await handle.stat();

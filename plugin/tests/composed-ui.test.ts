@@ -611,6 +611,16 @@ test("plot marks expose full labels, series and units even when axis text is abb
   assert.match(gold,/aria-label="가, 골드: 6,150,000,000,000,000"/);
 });
 
+test("file charts fall back to the table when full mark labels would overwhelm one frame", async () => {
+  const { fitsPlotFrame } = await import("../client/plot-document");
+  const names = Array.from({ length: 513 }, (_, i) => "n" + i);
+  assert.equal(fitsPlotFrame(["A".repeat(1024 * 1024)], names), false);
+  assert.equal(fitsPlotFrame(["A".repeat(32 * 1024)], names.slice(0, 100)), false);
+  assert.equal(fitsPlotFrame(Array(200).fill("date"), ["series".repeat(2000)]), false);
+  assert.equal(fitsPlotFrame(Array(12_001).fill("A".repeat(100)), ["amount"]), true);
+  assert.equal(fitsPlotFrame(["a", "b"], names.slice(0, 200)), true);
+});
+
 test("workspace file loading rejects unsafe targets before reading and constrains expanded data", async t => {
   const { readDataset } = await import("../server/data");
   const {root} = await fixture(t);

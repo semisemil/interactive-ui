@@ -39,6 +39,10 @@ export type SettingsCopy = {
   presetColorLabel: (hex: string) => string;
   sessionSection:string;defaultModeLabel:string;defaultModeHint:string;modeChat:string;modePanels:string;
   defaultProtocolLabel:string;defaultProtocolHint:string;
+  filesSection: string;
+  fileLimitLabel: string;
+  fileLimitHint: (defaultMiB: number) => string;
+  fileLimitWarning: string;
   colorInputLabel: string;
   colorInputPlaceholder: string;
   colorInvalidHint: string;
@@ -119,6 +123,10 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     presetColorLabel: hex => "Choose " + hex,
     sessionSection:"New conversations",defaultModeLabel:"Default UI mode",defaultModeHint:"Choose the default for new conversations on this host. You can override it in the composer before starting; existing conversations keep their mode.",modeChat:"Chat UI only",modePanels:"Chat UI + panels",
     defaultProtocolLabel:"Default UI runtime",defaultProtocolHint:"Both runtimes use the same compact model syntax. Choose the runtime for new conversations on this host. Existing conversations keep their runtime.",
+    filesSection: "Workspace files",
+    fileLimitLabel: "CSV and JSON file size limit",
+    fileLimitHint: size => `Default: ${size} MiB. Applies to the next load or refresh on this host. Up to 100,000 cells per file.`,
+    fileLimitWarning: "Large files use more memory and may slow down the host and connected devices.",
     colorInputLabel: "Custom accent color",
     colorInputPlaceholder: "#65C9BA or rgb(101, 201, 186)",
     colorInvalidHint: "Enter a hex (#RRGGBB) or rgb(r, g, b) color",
@@ -220,6 +228,10 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     presetColorLabel: hex => hex + " 선택",
     sessionSection:"새 대화",defaultModeLabel:"기본 UI 모드",defaultModeHint:"이 호스트에서 새로 시작하는 대화의 기본값입니다. 시작 전 입력창에서 바꿀 수 있으며, 기존 대화의 모드는 유지됩니다.",modeChat:"채팅 UI만",modePanels:"채팅 UI + 패널",
     defaultProtocolLabel:"기본 UI 실행 엔진",defaultProtocolHint:"모델은 두 엔진에서 같은 압축 문법을 사용합니다. 이 호스트의 새 대화에만 적용되며, 대화를 시작하기 전에 바꿀 수 있습니다.",
+    filesSection: "작업 폴더 파일",
+    fileLimitLabel: "CSV 및 JSON 파일 크기 제한",
+    fileLimitHint: size => `기본값은 ${size} MiB입니다. 이 호스트에서 다음에 파일을 불러오거나 새로고침할 때부터 적용됩니다. 파일당 최대 10만 셀까지 불러올 수 있습니다.`,
+    fileLimitWarning: "큰 파일을 불러오면 메모리 사용량이 늘고 호스트와 연결된 기기의 응답이 느려질 수 있습니다.",
     colorInputLabel: "강조 색상 입력",
     colorInputPlaceholder: "#65C9BA 또는 rgb(101, 201, 186)",
     colorInvalidHint: "#RRGGBB 또는 rgb(r, g, b) 형식으로 입력하세요",

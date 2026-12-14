@@ -1,70 +1,39 @@
 # Interactive UI
 
-Try a different seat count, compare the new totals and send your choice without leaving a Paseo reply.
-Changing a value or filtering a table doesn’t start another agent turn.
+Interactive UI lets agents reply with interactive views inside Paseo chat and open work panes beside the conversation.
 
-## Try a live calculation
+## How it works
 
-> Standard costs $12 per seat per month and Pro costs $18. Our monthly budget is $150.
-> Show both monthly totals side by side and keep the seat counts in sync. Start at 8 seats.
+- **In chat:** Agents render interactive views inside chat replies.
+  Submitting a form, choice, or follow-up question sends your answer to the agent or adds it to your message input.
 
-At 8 seats, both plans fit the budget: $96 for Standard and $144 for Pro.
-Change the count to 12. Standard now costs $144, while Pro costs $216.
+- **Work panes:** Agents can open a work pane beside chat and update individual items across turns.
+  You can also copy a chat view and its current edits into a separate work pane.
 
-## Choose what to send
+- **Runtimes:** Interactive UI uses **OpenUI** by default and also supports **A2UI**.
 
-> We launch tomorrow.
-> Compare a one-hour smoke test, a half-day check of sign-in and payments, and a two-day regression test.
-> Let me pick one and suggest follow-up questions.
+## Requirements
 
-Review what each test might miss and choose an option, even if it differs from the recommendation.
-When the comparison includes scores for each criterion, change the importance of time and coverage to see how the ranking changes.
+Requires **Paseo 0.20.0 or later**.
 
-Send your choice, follow-up questions and a note in one message.
-If you want to edit it first, choose the option to append it to your draft.
-This keeps what you’ve already written and sends nothing until you’re ready.
+## Capabilities
 
-## Explore the same data in a chart and a table
+- **Data and charts:** Explore interactive tables, charts, diagrams, and workspace CSV or JSON files.
 
-> How did sales change month to month on each platform?
+- **Decisions and forms:** Compare options, pick follow-up questions, fill out forms, and use calculators.
 
-Select December’s Steam sales in the chart and ask, “How much did sales grow compared with November?”
-Switch to the table to sort the same figures by revenue.
-If you load a CSV or JSON file from your workspace, you can use one filter for both views.
+- **Planning:** Track checklists, plans, Kanban boards, calendars, schedules, and timelines.
 
-## Keep a plan beside the conversation
+- **Customization:** Preview components in the gallery and customize themes, layout, and behavior in Settings.
 
-> What do we need to do before our December 22 launch?
+## Data and limits
 
-Check off a few tasks in chat, then choose **Copy to work pane**.
-The pane keeps your checkmarks and inputs without asking the agent to recreate the list.
-Edits in the pane leave the original reply unchanged.
+- **Workspace files:** Files are read only when you load or refresh data, and their contents are not sent to the model.
+  Only CSV and JSON files inside the workspace up to 2 MiB are accepted.
 
-Later, ask the agent to mark sign-in and payment checks as done.
-It can update just those items and leave the launch date in place.
-Close the pane and reopen it to pick up where you left off.
-In the pane, you can review the last 20 changes, undo edits and redo them.
+- **Local storage:** Work-pane state and history are stored locally on the Paseo daemon.
 
-## Starting a new conversation
+- **Agent provider:** Enabled sessions add UI instructions to the system prompt, and panel mode adds work-pane tools.
+  Submitted messages, tool results, and pane updates can be sent to your configured agent provider.
 
-Keep **UI: Chat + panels** if you want the agent to update a work pane. Choose **UI: Chat only** for replies without agent-managed panes.
-
-The button next to the mode selects the runtime. Leave **OpenUI** selected for everyday use, or switch to **A2UI** to try the A2UI 1.0 runtime. You can use the same examples with either one.
-Changing the defaults in **Interactive UI → General** won’t change an existing conversation.
-
-## Previews and themes
-
-Open **Interactive UI: Component gallery** in Paseo’s Command Center to try choice cards and forms without sending messages or reading files.
-In Settings, preview five themes in light or dark mode and choose a different theme just for tables or timelines.
-
-## Data and file limits
-
-- **File access:** The plugin reads a workspace file only when you select **Load data** or **Refresh data**.
-  Loading a file does not send its contents to the model.
-- **Supported files:** Use a workspace-relative path to a UTF-8 file.
-  CSV files need a header row.
-  JSON files must contain an array of objects whose values are strings, numbers, booleans or null.
-  Each file is limited to 2 MiB, 10,000 rows, 100 columns and 100,000 cells.
-- **Storage and sharing:** The Paseo daemon that manages the conversation stores work pane state.
-  Messages you send, tool results and pane updates can reach your configured agent provider.
-  The plugin does not send data separately to external services.
+- **Network:** The plugin makes no external network requests and sends no data to third-party services.

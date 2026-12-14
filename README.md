@@ -157,3 +157,9 @@ paseo plugin reload interactive-ui
 - [Plugin overview](plugin/OVERVIEW.md)
 - [Component design](plugin/COMPONENT-DESIGN.md)
 - [Architecture](docs/architecture/README.md)
+
+## Third-party licenses
+
+This plugin includes a telemetry-free build of [@openuidev/lang-core 1.3.0-no-telemetry.1](https://github.com/semisemil/openui/tree/6e7c1c3a8b2daa2d33419e466137cefadf05ab7b).
+
+Copyright (c) 2011-2024 Thesys Inc. — [MIT License](plugin/shared/vendor/lang-core/LICENSE)

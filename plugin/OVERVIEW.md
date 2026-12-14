@@ -38,3 +38,9 @@ Requires **Paseo 0.20.0 or later**.
   Submitted messages, tool results, and pane updates can be sent to your configured agent provider.
 
 - **Network:** The plugin makes no external network requests and sends no data to third-party services.
+
+## Third-party licenses
+
+This plugin includes a telemetry-free build of [@openuidev/lang-core 1.3.0-no-telemetry.1](https://github.com/semisemil/openui/tree/6e7c1c3a8b2daa2d33419e466137cefadf05ab7b).
+
+Copyright (c) 2011-2024 Thesys Inc. — [MIT License](shared/vendor/lang-core/LICENSE)

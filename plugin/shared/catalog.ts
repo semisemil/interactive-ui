@@ -1,6 +1,6 @@
 import {z} from "zod";
-import {createLibrary,createParser,defineComponent,generateSystemPrompt} from "@openuidev/lang-core";
-import {reactive} from "@openuidev/lang-core/runtime";
+import {createLibrary,createParser,defineComponent,generateSystemPrompt} from "./vendor/lang-core/index.mjs";
+import {reactive} from "./vendor/lang-core/runtime.mjs";
 import {componentSchema,jsonValue,type Json} from "./surface";
 import {bindingKey,type Binding,type UiNode} from "./program";
 import { isIsoDate } from "./date";

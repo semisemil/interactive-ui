@@ -1,4 +1,4 @@
-import { autoClose, split, tokenize } from "@openuidev/lang-core";
+import { autoClose, split, tokenize } from "./vendor/lang-core/index.mjs";
 
 type Leaf = { start: number; end: number; name: string };
 

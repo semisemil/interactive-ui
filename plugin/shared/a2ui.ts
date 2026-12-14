@@ -1,4 +1,4 @@
-import {mergeStatements,isElementNode,type ElementNode,type ParseResult} from "@openuidev/lang-core";
+import {mergeStatements,isElementNode,type ElementNode,type ParseResult} from "./vendor/lang-core/index.mjs";
 import {z} from "zod";
 import {jsonValue,surfaceIdSchema,type Json} from "./surface.ts";
 import {readTarget,targetFor,writeTarget} from "./model-path.ts";

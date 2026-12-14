@@ -1,6 +1,6 @@
 import {z} from "zod";
 import {createStore,evaluateRoot,isElementNode,isReactiveAssign,
-  resolveStateField,type ElementNode,type OpenUIError} from "@openuidev/lang-core";
+  resolveStateField,type ElementNode,type OpenUIError} from "./vendor/lang-core/index.mjs";
 import {jsonValue} from "./surface";
 import {library,projectTree} from "./catalog";
 import type {Binding,Evaluation,Program,Runtime,State,UiNode} from "./program";

@@ -26,11 +26,10 @@
                             "react":  "19.1.0",
                             "react-native":  "0.81.5",
                             "typescript":  "^5.9.3",
-                            "zod":  "^4.4.3",
                             "@types/node":  "^22.0.0"
                         },
     "dependencies":  {
-                         "@openuidev/lang-core":  "https://codeload.github.com/semisemil/openui/tar.gz/6e7c1c3a8b2daa2d33419e466137cefadf05ab7b",
+                         "zod":  "^4.4.3",
                          "pele":  "1.13.0"
                      },
     "type":  "module"

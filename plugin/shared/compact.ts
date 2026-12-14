@@ -1,4 +1,4 @@
-import {autoClose,mergeStatements,split,tokenize} from "@openuidev/lang-core";
+import {autoClose,mergeStatements,split,tokenize} from "./vendor/lang-core/index.mjs";
 import {parser} from "./catalog";
 import type {Program} from "./program";
 

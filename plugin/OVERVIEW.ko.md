@@ -38,3 +38,9 @@ Interactive UI는 Paseo 채팅 답변 안에 인터랙티브 화면을 표시하
   제출한 메시지, 도구 결과, 패널 갱신 내용은 설정된 에이전트 제공자에게 전달될 수 있습니다.
 
 - **네트워크:** 플러그인은 별도의 외부 네트워크 요청을 보내지 않으며 제3자 서비스로 데이터를 전송하지 않습니다.
+
+## 오픈 소스 라이선스
+
+이 플러그인은 텔레메트리를 제거한 [@openuidev/lang-core 1.3.0-no-telemetry.1](https://github.com/semisemil/openui/tree/6e7c1c3a8b2daa2d33419e466137cefadf05ab7b)을 포함합니다.
+
+Copyright (c) 2011-2024 Thesys Inc. — [MIT License](shared/vendor/lang-core/LICENSE)

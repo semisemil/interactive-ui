@@ -155,3 +155,9 @@ paseo plugin reload interactive-ui
 - [플러그인 소개](plugin/OVERVIEW.ko.md)
 - [컴포넌트 디자인](plugin/COMPONENT-DESIGN.md)
 - [아키텍처](docs/architecture/README.md)
+
+## 오픈 소스 라이선스
+
+이 플러그인은 텔레메트리를 제거한 [@openuidev/lang-core 1.3.0-no-telemetry.1](https://github.com/semisemil/openui/tree/6e7c1c3a8b2daa2d33419e466137cefadf05ab7b)을 포함합니다.
+
+Copyright (c) 2011-2024 Thesys Inc. — [MIT License](plugin/shared/vendor/lang-core/LICENSE)

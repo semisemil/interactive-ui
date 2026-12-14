@@ -1,13 +1,21 @@
 # Interactive UI
 
-Interactive UI turns Paseo replies into comparisons, charts and forms you can use directly in chat.
-Change the seat count to recalculate the cost of each plan, or pick a bar in a sales chart to ask about that month.
-Changing inputs or filtering a table doesn’t start another agent turn.
+Try a different seat count, compare the new totals and send your choice without leaving a Paseo reply.
+Changing a value or filtering a table doesn’t start another agent turn.
 
-## Try it in chat
+## Try a live calculation
+
+> Standard costs $12 per seat per month and Pro costs $18. Our monthly budget is $150.
+> Show both monthly totals side by side and keep the seat counts in sync. Start at 8 seats.
+
+At 8 seats, both plans fit the budget: $96 for Standard and $144 for Pro.
+Change the count to 12. Standard now costs $144, while Pro costs $216.
+
+## Choose what to send
 
 > We launch tomorrow.
-> What are the pros and cons of a one-hour smoke test, a half-day check of sign-in and payments, and a two-day regression test?
+> Compare a one-hour smoke test, a half-day check of sign-in and payments, and a two-day regression test.
+> Let me pick one and suggest follow-up questions.
 
 Review what each test might miss and choose an option, even if it differs from the recommendation.
 When the comparison includes scores for each criterion, change the importance of time and coverage to see how the ranking changes.
@@ -36,6 +44,13 @@ Later, ask the agent to mark sign-in and payment checks as done.
 It can update just those items and leave the launch date in place.
 Close the pane and reopen it to pick up where you left off.
 In the pane, you can review the last 20 changes, undo edits and redo them.
+
+## Starting a new conversation
+
+Keep **UI: Chat + panels** if you want the agent to update a work pane. Choose **UI: Chat only** for replies without agent-managed panes.
+
+The button next to the mode selects the runtime. Leave **OpenUI** selected for everyday use, or switch to **A2UI** to try the A2UI 1.0 runtime. You can use the same examples with either one.
+Changing the defaults in **Interactive UI → General** won’t change an existing conversation.
 
 ## Previews and themes
 

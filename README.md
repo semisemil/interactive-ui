@@ -2,13 +2,10 @@
 
 [한국어](README.ko.md)
 
-Compare options, try different priorities and ask the next question in one Paseo reply.
-Interactive UI renders controls and visualizations directly in chat using OpenUI Lang (default) or A2UI.
+Compare options, change the seat count to recalculate costs, or pick a follow-up question right in a Paseo reply.
 Choose **Copy to work pane** to keep a checklist or comparison beside the conversation.
 
 ![A test plan and a follow-up question selected for one reply](docs/images/choose-a-plan.png)
-
-Choose the **OpenUI** or **A2UI** runtime before starting a conversation, independently of chat/work mode. Both use the same compact model syntax. Change the host default under **Interactive UI → General**. Existing conversations keep their runtime. [A2UI compilation and compatibility](docs/a2ui.md)
 
 ## Features
 
@@ -38,6 +35,21 @@ Changing weights, editing a field or switching tabs does not start an agent turn
 For a hands-on preview, open **Interactive UI: Component gallery** and try **Choose a scope** or **Independent inputs**.
 The gallery does not send messages or read your files.
 See the [usage and data guide](plugin/OVERVIEW.md) for file limits and examples.
+
+## Choose a mode and runtime for a new conversation
+
+The defaults are **UI: Chat + panels** and **OpenUI**. The two buttons in the new conversation composer work independently.
+
+- **UI: Chat only** keeps agent-generated UI in replies. With **UI: Chat + panels**, you can also ask the agent to create a launch plan in a work pane and edit individual tasks later.
+- **OpenUI** runs OpenUI Lang directly. Choose **A2UI** to try A2UI 1.0 messages and data bindings. The plugin compiles the same OpenUI Lang into messages for its own A2UI catalog. You can use the same prompts and components with either runtime.
+
+Set defaults in **Interactive UI → General**. Changes apply to new conversations. Existing conversations and saved panes keep their runtime. Conversations without a recorded choice use OpenUI.
+
+### Why both runtimes use the same syntax
+
+In a launch-plan test, the agent had to create a plan and make two edits. When the model wrote A2UI JSON directly, all three trials saved the plan but neither edit. When the plugin compiled OpenUI Lang to A2UI, all three follow-up trials saved both edits. We did not rerun the full comparison after this change, so these results do not establish which runtime is faster.
+
+[A2UI support and compilation examples](docs/a2ui.md) · [Runtime trials and replay instructions](benchmark/results/paseo-protocols-20261214/README.md)
 
 ## Showcase
 

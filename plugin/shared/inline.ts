@@ -11,10 +11,10 @@ export const inlineViewSchema=z.union([inlineSchema,z.object({
 
 // Paseo supplies the entire accumulated message on each update. Do not project
 // or forward a partial program, even as the previous block's trailing prose.
-function readMessage(text:string,mode:"streaming"|"complete"|"source") {
-  if(!text.includes("```openui-"))return;
+function readMessage(text:string,mode:"streaming"|"complete"|"source",protocol?:"openui"|"a2ui") {
+  if(!text.includes("```openui-")&&!text.includes("```a2ui"))return;
   const lines=text.split(/\r?\n/);
-  const blocks=openUiFences(lines);
+  const blocks=openUiFences(lines).filter(({start})=>protocol!=="openui"||!lines[start].includes("```a2ui"));
   if(!blocks.length)return;
   const items:z.infer<typeof inlineViewSchema>[]=[];
   let cursor=0,prose="";
@@ -27,7 +27,7 @@ function readMessage(text:string,mode:"streaming"|"complete"|"source") {
       continue;
     }
     const source=end===undefined?undefined:lines.slice(start+1,end).join("\n").trim();
-    if(source!==undefined&&inlineSource.safeParse(source).success){
+    if(source!==undefined&&inlineSource.safeParse(source).success&&(lines[start].includes("```a2ui")===source.startsWith("["))){
       items.push({source,before,after:""});
     }else{
       if(mode==="source")continue;
@@ -43,8 +43,8 @@ function readMessage(text:string,mode:"streaming"|"complete"|"source") {
   return {items,before:prose,after};
 }
 
-export function openUiTimeline(text:string,phase:"streaming"|"complete") {
-  const message=readMessage(text,phase);
+export function openUiTimeline(text:string,phase:"streaming"|"complete",protocol?:"openui"|"a2ui") {
+  const message=readMessage(text,phase,protocol);
   if(!message)return;
   const {items,before,after}=message;
   if(items.length)return {items:items.map(data=>({type:"plugin" as const,kind:"inline-openui",version:1,data}))};
@@ -70,4 +70,4 @@ export const promoteInput=z.object({
 }).strict();
 export type PromoteInput=z.infer<typeof promoteInput>;
 export const promoteRpc=defineRpc({name:"inline.promote",input:promoteInput,output:resultSchema});
-export const inlineProjectRpc=defineRpc({name:"inline.project",input:z.object({source:inlineSource,dataModel:inlineState.optional(),edit:inlineEdit.optional()}),output:z.object({components:z.array(componentSchema),dataModel:inlineState})});
+export const inlineProjectRpc=defineRpc({name:"inline.project",input:z.object({source:inlineSource,protocol:z.enum(["openui","a2ui"]).optional(),dataModel:inlineState.optional(),edit:inlineEdit.optional()}),output:z.object({components:z.array(componentSchema),dataModel:inlineState})});

@@ -1,0 +1,1235 @@
+{
+  "prompts": {
+    "plain": [
+      "Explain the difference between HTTP 401 Unauthorized and HTTP 403 Forbidden in three concise sentences, with one short example for each."
+    ],
+    "inline": [
+      "Compare our Q1 to Q4 monthly cloud spend ($1,200, $1,450, $1,380, $1,820) and let me quickly estimate next year's cost by adjusting seat count at $24 per seat. Keep it concise in this reply."
+    ],
+    "work": [
+      "Let's manage the v2.0 launch together over the next few messages so I can check off items and keep revising the plan beside our chat. Target launch is 2026-12-20. Tasks: finalize API docs (done), run load test (todo), audit billing webhooks (todo), publish release notes (todo). Milestones: code freeze on 2026-12-14 (done), beta rollout on 2026-12-17 (pending), GA launch on 2026-12-20 (pending).",
+      "We finished the load test, and beta rollout slipped to 2026-12-18. Please update our launch plan.",
+      "Also rename the billing task to verify Stripe webhook retries, and add a new task to confirm rollback script (todo)."
+    ]
+  },
+  "runs": [
+    {
+      "scenario": "work",
+      "arm": "openui",
+      "trial": 1,
+      "sequence": 0,
+      "turns": [
+        {
+          "seconds": 10.779,
+          "input": 15746,
+          "cached": 6016,
+          "output": 139,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0214516,
+          "reply": "```openui-pane\n[\"v2-launch\",\"v2.0 launch\"]\n$tasks=[[\"api-docs\",\"Finalize API docs\",true],[\"load-test\",\"Run load test\",false],[\"billing-webhooks\",\"Audit billing webhooks\",false],[\"release-notes\",\"Publish release notes\",false]]\n$milestones=[[\"code-freeze\",\"Code freeze\",\"2026-12-14\",\"done\"],[\"beta\",\"Beta rollout\",\"2026-12-17\",\"pending\"],[\"ga\",\"GA launch\",\"2026-12-20\",\"pending\"]]\nroot=Column([Todo(\"Launch checklist\",$tasks),Plan(\"Milestones\",$milestones)])\n```"
+        },
+        {
+          "seconds": 2.172,
+          "input": 15916,
+          "cached": 15744,
+          "output": 43,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0023484,
+          "reply": "```openui-pane\n[\"v2-launch\",1,[\"tasks\",\"load-test\",\"done\",true],[\"milestones\",\"beta\",\"date\",\"2026-12-18\"]]\n```"
+        },
+        {
+          "seconds": 3.578,
+          "input": 15988,
+          "cached": 15744,
+          "output": 109,
+          "reasoning": 33,
+          "calls": 1,
+          "usd": 0.0031524,
+          "reply": "```openui-pane\n[\"v2-launch\",2]\n$tasks=[[\"api-docs\",\"Finalize API docs\",true],[\"load-test\",\"Run load test\",true],[\"billing-webhooks\",\"Verify Stripe webhook retries\",false],[\"release-notes\",\"Publish release notes\",false],[\"rollback-script\",\"Confirm rollback script\",false]]\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2422,
+      "hintSHA256": "745aec1b30203b960bfd9c8a66f48bb834314ed67e772b6c3d449a95360282fb",
+      "seconds": 16.529,
+      "input": 47650,
+      "cached": 37504,
+      "output": 291,
+      "reasoning": 33,
+      "calls": 3,
+      "usd": 0.0269524,
+      "panes": 1,
+      "revision": 3,
+      "history": [
+        {
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": false
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "code-freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-17",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": true
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "code-freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$milestones": [
+            {
+              "id": "code-freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ],
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": true
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "Verify Stripe webhook retries",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            },
+            {
+              "id": "rollback-script",
+              "text": "Confirm rollback script",
+              "done": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "work",
+      "arm": "a2ui",
+      "trial": 1,
+      "sequence": 1,
+      "turns": [
+        {
+          "seconds": 9.511,
+          "input": 15294,
+          "cached": 7552,
+          "output": 262,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0188592,
+          "reply": "```a2ui-pane\n[\"v2-launch\",\"v2.0 launch\"]\n[{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"v2-launch\",\"catalogId\":\"https://paseo.sh/interactive-ui/catalog.json\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"target\",\"checklist\",\"milestones\"]},{\"id\":\"target\",\"component\":\"Text\",\"text\":\"Target launch: 2026-12-20\"},{\"id\":\"checklist\",\"component\":\"Todo\",\"title\":\"Launch checklist\",\"items\":{\"@path\":\"/tasks\"}},{\"id\":\"milestones\",\"component\":\"Plan\",\"title\":\"Milestones\",\"items\":{\"@path\":\"/milestones\"}}],\"dataModel\":{\"tasks\":[{\"id\":\"docs\",\"text\":\"Finalize API docs\",\"done\":true},{\"id\":\"load-test\",\"text\":\"Run load test\",\"done\":false},{\"id\":\"billing\",\"text\":\"Audit billing webhooks\",\"done\":false},{\"id\":\"release-notes\",\"text\":\"Publish release notes\",\"done\":false}],\"milestones\":[[\"freeze\",\"Code freeze\",\"2026-12-14\",\"done\"],[\"beta\",\"Beta rollout\",\"2026-12-17\",\"pending\"],[\"ga\",\"GA launch\",\"2026-12-20\",\"pending\"]]}}}]\n```"
+        },
+        {
+          "seconds": 3.419,
+          "input": 17181,
+          "cached": 15360,
+          "output": 88,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.006058,
+          "reply": "```a2ui-pane\n[\"v2-launch\",1]\n[{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"v2-launch\",\"path\":\"/tasks/1/done\",\"value\":true}},{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"v2-launch\",\"path\":\"/milestones/1/2\",\"value\":\"2026-12-18\"}}]\n```"
+        },
+        {
+          "seconds": 4.68,
+          "input": 17298,
+          "cached": 17152,
+          "output": 157,
+          "reasoning": 61,
+          "calls": 1,
+          "usd": 0.0035772,
+          "reply": "```a2ui-pane\n[\"v2-launch\",2]\n[{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"v2-launch\",\"path\":\"/tasks/2/text\",\"value\":\"Verify Stripe webhook retries\"}},{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"v2-launch\",\"path\":\"/tasks/4\",\"value\":{\"id\":\"rollback\",\"text\":\"Confirm rollback script\",\"done\":false}}}]\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [
+        "[\n  {\n    \"code\": \"invalid_union\",\n    \"errors\": [\n      [\n        {\n          \"code\": \"unrecognized_keys\",\n          \"keys\": [\n            \"2\"\n          ],\n          \"path\": [],\n          \"message\": \"Unrecognized key: \\\"2\\\"\"\n        }\n      ],\n      [\n        {\n          \"expected\": \"tuple\",\n          \"code\": \"invalid_type\",\n          \"path\": [],\n          \"message\": \"Invalid input: expected tuple, received object\"\n        }\n      ]\n    ],\n    \"path\": [\n      \"items\",\n      1\n    ],\n    \"message\": \"Invalid input\"\n  }\n]",
+        "Revision conflict; reapply intent to current state"
+      ],
+      "hintChars": 2401,
+      "hintSHA256": "14f13d76b8c9e14c6ff9e30cff6d9cc7ff53223afd6d7f6e1f4ab1b96a1ae56d",
+      "seconds": 17.61,
+      "input": 49773,
+      "cached": 40064,
+      "output": 507,
+      "reasoning": 61,
+      "calls": 3,
+      "usd": 0.0284944,
+      "panes": 1,
+      "revision": 1,
+      "history": [
+        {
+          "$tasks": [
+            {
+              "id": "docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": false
+            },
+            {
+              "id": "billing",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-17",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "plain",
+      "arm": "a2ui",
+      "trial": 1,
+      "sequence": 2,
+      "turns": [
+        {
+          "seconds": 5.698,
+          "input": 15209,
+          "cached": 0,
+          "output": 67,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.031088,
+          "reply": "HTTP 401 Unauthorized means the request lacks valid authentication credentials—for example, an API token has expired. HTTP 403 Forbidden means the server refuses access—for example, a signed-in user tries to open an admin-only page. In short, 401 asks for valid credentials; 403 says the request isn’t allowed."
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2401,
+      "hintSHA256": "14f13d76b8c9e14c6ff9e30cff6d9cc7ff53223afd6d7f6e1f4ab1b96a1ae56d",
+      "seconds": 5.698,
+      "input": 15209,
+      "cached": 0,
+      "output": 67,
+      "reasoning": 0,
+      "calls": 1,
+      "usd": 0.031088
+    },
+    {
+      "scenario": "plain",
+      "arm": "openui",
+      "trial": 1,
+      "sequence": 3,
+      "turns": [
+        {
+          "seconds": 5.354,
+          "input": 15216,
+          "cached": 7552,
+          "output": 65,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0167332,
+          "reply": "HTTP 401 Unauthorized means the request lacks valid credentials; for example, an API token has expired. HTTP 403 Forbidden means the server refuses access; for example, a signed-in user tries to open an admin-only page. In short, 401 asks you to authenticate, while 403 denies access."
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2422,
+      "hintSHA256": "745aec1b30203b960bfd9c8a66f48bb834314ed67e772b6c3d449a95360282fb",
+      "seconds": 5.354,
+      "input": 15216,
+      "cached": 7552,
+      "output": 65,
+      "reasoning": 0,
+      "calls": 1,
+      "usd": 0.0167332
+    },
+    {
+      "scenario": "inline",
+      "arm": "openui",
+      "trial": 1,
+      "sequence": 4,
+      "turns": [
+        {
+          "seconds": 6.471,
+          "input": 15691,
+          "cached": 6016,
+          "output": 137,
+          "reasoning": 21,
+          "calls": 1,
+          "usd": 0.0213216,
+          "reply": "Q4 monthly spend was $1,820, up $620 (52%) from Q1. Q3 was the only quarter that dipped.\n\n```openui-lang\n$seats=0\nroot=Column([Chart(\"Monthly cloud spend by quarter\",[\"Q1\",\"Q2\",\"Q3\",\"Q4\"],[1200,1450,1380,1820],\"$\"),NumberInput(\"Seat count\",$seats),Calculator(\"Next year’s seat cost ($24 per seat per month)\",$seats,288)])\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2422,
+      "hintSHA256": "745aec1b30203b960bfd9c8a66f48bb834314ed67e772b6c3d449a95360282fb",
+      "seconds": 6.471,
+      "input": 15691,
+      "cached": 6016,
+      "output": 137,
+      "reasoning": 21,
+      "calls": 1,
+      "usd": 0.0213216
+    },
+    {
+      "scenario": "inline",
+      "arm": "a2ui",
+      "trial": 1,
+      "sequence": 5,
+      "turns": [
+        {
+          "seconds": 9.235,
+          "input": 15239,
+          "cached": 7552,
+          "output": 241,
+          "reasoning": 42,
+          "calls": 1,
+          "usd": 0.0185392,
+          "reply": "```a2ui\n[{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"cloud-spend\",\"catalogId\":\"https://paseo.sh/interactive-ui/catalog.json\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"summary\",\"spend\",\"estimate\"]},{\"id\":\"summary\",\"component\":\"Text\",\"text\":\"Monthly spend rose $620 (+51.7%) from Q1 to Q4, with a dip in Q3.\"},{\"id\":\"spend\",\"component\":\"Chart\",\"title\":\"Monthly cloud spend by quarter\",\"labels\":[\"Q1\",\"Q2\",\"Q3\",\"Q4\"],\"values\":[1200,1450,1380,1820],\"unit\":\"USD\"},{\"id\":\"estimate\",\"component\":\"Calculator\",\"title\":\"Annual seat cost (assuming $24 per seat per month)\",\"quantity\":{\"@path\":\"/seats\"},\"unitPrice\":288}],\"dataModel\":{\"seats\":1}}}]\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2401,
+      "hintSHA256": "14f13d76b8c9e14c6ff9e30cff6d9cc7ff53223afd6d7f6e1f4ab1b96a1ae56d",
+      "seconds": 9.235,
+      "input": 15239,
+      "cached": 7552,
+      "output": 241,
+      "reasoning": 42,
+      "calls": 1,
+      "usd": 0.0185392
+    },
+    {
+      "scenario": "work",
+      "arm": "a2ui",
+      "trial": 2,
+      "sequence": 6,
+      "turns": [
+        {
+          "seconds": 10.604,
+          "input": 15739,
+          "cached": 7552,
+          "output": 251,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0196392,
+          "reply": "```a2ui-pane\n[\"v2-launch\",\"v2.0 launch\"]\n[{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"v2-launch\",\"catalogId\":\"https://paseo.sh/interactive-ui/catalog.json\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"tasks\",\"milestones\"]},{\"id\":\"tasks\",\"component\":\"Todo\",\"title\":\"Launch checklist · Target: 2026-12-20\",\"items\":{\"@path\":\"/tasks\"}},{\"id\":\"milestones\",\"component\":\"Plan\",\"title\":\"Milestones\",\"items\":{\"@path\":\"/milestones\"}}],\"dataModel\":{\"tasks\":[{\"id\":\"api-docs\",\"text\":\"Finalize API docs\",\"done\":true},{\"id\":\"load-test\",\"text\":\"Run load test\",\"done\":false},{\"id\":\"billing-webhooks\",\"text\":\"Audit billing webhooks\",\"done\":false},{\"id\":\"release-notes\",\"text\":\"Publish release notes\",\"done\":false}],\"milestones\":[[\"freeze\",\"Code freeze\",\"2026-12-14\",\"done\"],[\"beta\",\"Beta rollout\",\"2026-12-17\",\"pending\"],[\"ga\",\"GA launch\",\"2026-12-20\",\"pending\"]]}}}]\n```"
+        },
+        {
+          "seconds": 3.206,
+          "input": 16021,
+          "cached": 15872,
+          "output": 88,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0027652,
+          "reply": "```a2ui-pane\n[\"v2-launch\",1]\n[{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"v2-launch\",\"path\":\"/tasks/1/done\",\"value\":true}},{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"v2-launch\",\"path\":\"/milestones/1/2\",\"value\":\"2026-12-18\"}}]\n```"
+        },
+        {
+          "seconds": 4.942,
+          "input": 16138,
+          "cached": 15872,
+          "output": 165,
+          "reasoning": 37,
+          "calls": 1,
+          "usd": 0.0037692,
+          "reply": "```a2ui-pane\n[\"v2-launch\",2]\n[{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"v2-launch\",\"path\":\"/tasks\",\"value\":[{\"id\":\"api-docs\",\"text\":\"Finalize API docs\",\"done\":true},{\"id\":\"load-test\",\"text\":\"Run load test\",\"done\":true},{\"id\":\"billing-webhooks\",\"text\":\"Verify Stripe webhook retries\",\"done\":false},{\"id\":\"release-notes\",\"text\":\"Publish release notes\",\"done\":false},{\"id\":\"rollback-script\",\"text\":\"Confirm rollback script\",\"done\":false}]}}]\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [
+        "[\n  {\n    \"code\": \"invalid_union\",\n    \"errors\": [\n      [\n        {\n          \"code\": \"unrecognized_keys\",\n          \"keys\": [\n            \"2\"\n          ],\n          \"path\": [],\n          \"message\": \"Unrecognized key: \\\"2\\\"\"\n        }\n      ],\n      [\n        {\n          \"expected\": \"tuple\",\n          \"code\": \"invalid_type\",\n          \"path\": [],\n          \"message\": \"Invalid input: expected tuple, received object\"\n        }\n      ]\n    ],\n    \"path\": [\n      \"items\",\n      1\n    ],\n    \"message\": \"Invalid input\"\n  }\n]",
+        "Revision conflict; reapply intent to current state"
+      ],
+      "hintChars": 2401,
+      "hintSHA256": "14f13d76b8c9e14c6ff9e30cff6d9cc7ff53223afd6d7f6e1f4ab1b96a1ae56d",
+      "seconds": 18.752,
+      "input": 47898,
+      "cached": 39296,
+      "output": 504,
+      "reasoning": 37,
+      "calls": 3,
+      "usd": 0.0261736,
+      "panes": 1,
+      "revision": 1,
+      "history": [
+        {
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": false
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-17",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "work",
+      "arm": "openui",
+      "trial": 2,
+      "sequence": 7,
+      "turns": [
+        {
+          "seconds": 7.611,
+          "input": 15301,
+          "cached": 6016,
+          "output": 139,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0205616,
+          "reply": "```openui-pane\n[\"v2-launch\",\"v2.0 Launch\"]\n$tasks=[[\"api-docs\",\"Finalize API docs\",true],[\"load-test\",\"Run load test\",false],[\"billing-webhooks\",\"Audit billing webhooks\",false],[\"release-notes\",\"Publish release notes\",false]]\n$milestones=[[\"code-freeze\",\"Code freeze\",\"2026-12-14\",\"done\"],[\"beta\",\"Beta rollout\",\"2026-12-17\",\"pending\"],[\"ga\",\"GA launch\",\"2026-12-20\",\"pending\"]]\nroot=Column([Todo(\"Launch checklist\",$tasks),Plan(\"Milestones\",$milestones)])\n```"
+        },
+        {
+          "seconds": 2.732,
+          "input": 17065,
+          "cached": 15232,
+          "output": 43,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0056192,
+          "reply": "```openui-pane\n[\"v2-launch\",1,[\"tasks\",\"load-test\",\"done\",true],[\"milestones\",\"beta\",\"date\",\"2026-12-18\"]]\n```"
+        },
+        {
+          "seconds": 3.154,
+          "input": 17137,
+          "cached": 16896,
+          "output": 74,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0029116,
+          "reply": "```openui-pane\n[\"v2-launch\",2]\n$tasks=[[\"api-docs\",\"Finalize API docs\",true],[\"load-test\",\"Run load test\",true],[\"billing-webhooks\",\"Verify Stripe webhook retries\",false],[\"release-notes\",\"Publish release notes\",false],[\"rollback-script\",\"Confirm rollback script\",false]]\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2422,
+      "hintSHA256": "745aec1b30203b960bfd9c8a66f48bb834314ed67e772b6c3d449a95360282fb",
+      "seconds": 13.497,
+      "input": 49503,
+      "cached": 38144,
+      "output": 256,
+      "reasoning": 0,
+      "calls": 3,
+      "usd": 0.0290924,
+      "panes": 1,
+      "revision": 3,
+      "history": [
+        {
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": false
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "code-freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-17",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": true
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "code-freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$milestones": [
+            {
+              "id": "code-freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ],
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": true
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "Verify Stripe webhook retries",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            },
+            {
+              "id": "rollback-script",
+              "text": "Confirm rollback script",
+              "done": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "plain",
+      "arm": "openui",
+      "trial": 2,
+      "sequence": 8,
+      "turns": [
+        {
+          "seconds": 6.355,
+          "input": 15661,
+          "cached": 6016,
+          "output": 78,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0206716,
+          "reply": "```openui-lang\nroot=Text(\"A 401 Unauthorized means the request lacks valid credentials; for example, its login token expired. A 403 Forbidden means the server refuses access; for example, a signed-in user tries to open an admin-only page. In short, 401 asks you to authenticate, while 403 says your request isn’t allowed.\")\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2422,
+      "hintSHA256": "745aec1b30203b960bfd9c8a66f48bb834314ed67e772b6c3d449a95360282fb",
+      "seconds": 6.355,
+      "input": 15661,
+      "cached": 6016,
+      "output": 78,
+      "reasoning": 0,
+      "calls": 1,
+      "usd": 0.0206716
+    },
+    {
+      "scenario": "plain",
+      "arm": "a2ui",
+      "trial": 2,
+      "sequence": 9,
+      "turns": [
+        {
+          "seconds": 5.906,
+          "input": 15654,
+          "cached": 6016,
+          "output": 73,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0206076,
+          "reply": "HTTP 401 Unauthorized means the request lacks valid authentication credentials—for example, an API request with an expired token. HTTP 403 Forbidden means the server understood the request but refuses to allow it—for example, a signed-in user tries to open an admin-only page. In short, 401 means “authenticate,” while 403 means “access denied.”"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2401,
+      "hintSHA256": "14f13d76b8c9e14c6ff9e30cff6d9cc7ff53223afd6d7f6e1f4ab1b96a1ae56d",
+      "seconds": 5.906,
+      "input": 15654,
+      "cached": 6016,
+      "output": 73,
+      "reasoning": 0,
+      "calls": 1,
+      "usd": 0.0206076
+    },
+    {
+      "scenario": "inline",
+      "arm": "a2ui",
+      "trial": 2,
+      "sequence": 10,
+      "turns": [
+        {
+          "seconds": 7.99,
+          "input": 15684,
+          "cached": 6016,
+          "output": 192,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0218576,
+          "reply": "Q4 was highest at $1,820/month, up $620 (+51.7%) from Q1. Q3 dipped $70 from Q2.\n\n```a2ui\n[{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"cloud-spend\",\"catalogId\":\"https://paseo.sh/interactive-ui/catalog.json\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"spend\",\"annual\"]},{\"id\":\"spend\",\"component\":\"Chart\",\"title\":\"Monthly cloud spend by quarter\",\"labels\":[\"Q1\",\"Q2\",\"Q3\",\"Q4\"],\"values\":[1200,1450,1380,1820],\"unit\":\"USD/month\"},{\"id\":\"annual\",\"component\":\"Calculator\",\"title\":\"Next year’s seat cost ($288 per seat annually)\",\"quantity\":{\"@path\":\"/seats\"},\"unitPrice\":288}],\"dataModel\":{\"seats\":1}}}]\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2401,
+      "hintSHA256": "14f13d76b8c9e14c6ff9e30cff6d9cc7ff53223afd6d7f6e1f4ab1b96a1ae56d",
+      "seconds": 7.99,
+      "input": 15684,
+      "cached": 6016,
+      "output": 192,
+      "reasoning": 0,
+      "calls": 1,
+      "usd": 0.0218576
+    },
+    {
+      "scenario": "inline",
+      "arm": "openui",
+      "trial": 2,
+      "sequence": 11,
+      "turns": [
+        {
+          "seconds": 6.156,
+          "input": 15691,
+          "cached": 7552,
+          "output": 105,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0180832,
+          "reply": "Q4 monthly spend was **$620 higher than Q1 (+51.7%)**. Q3 was the only quarter to dip.\n\n```openui-lang\n$seats=1\nroot=Column([Chart(\"Monthly cloud spend\",[\"Q1\",\"Q2\",\"Q3\",\"Q4\"],[1200,1450,1380,1820],\"$\"),Calculator(\"Next year’s seat cost ($288 per seat, assuming $24/month)\",$seats,288)])\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2422,
+      "hintSHA256": "745aec1b30203b960bfd9c8a66f48bb834314ed67e772b6c3d449a95360282fb",
+      "seconds": 6.156,
+      "input": 15691,
+      "cached": 7552,
+      "output": 105,
+      "reasoning": 0,
+      "calls": 1,
+      "usd": 0.0180832
+    },
+    {
+      "scenario": "work",
+      "arm": "openui",
+      "trial": 3,
+      "sequence": 12,
+      "turns": [
+        {
+          "seconds": 7.235,
+          "input": 15301,
+          "cached": 7552,
+          "output": 146,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0177132,
+          "reply": "```openui-pane\n[\"v2-launch\",\"v2.0 Launch\"]\n$tasks=[[\"api-docs\",\"Finalize API docs\",true],[\"load-test\",\"Run load test\",false],[\"billing-webhooks\",\"Audit billing webhooks\",false],[\"release-notes\",\"Publish release notes\",false]]\n$milestones=[[\"freeze\",\"Code freeze\",\"2026-12-14\",\"done\"],[\"beta\",\"Beta rollout\",\"2026-12-17\",\"pending\"],[\"ga\",\"GA launch\",\"2026-12-20\",\"pending\"]]\nroot=Column([Todo(\"Launch checklist\",$tasks),Plan(\"Milestones · Target December 20, 2026\",$milestones)])\n```"
+        },
+        {
+          "seconds": 2.653,
+          "input": 17072,
+          "cached": 15232,
+          "output": 43,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0056332,
+          "reply": "```openui-pane\n[\"v2-launch\",1,[\"tasks\",\"load-test\",\"done\",true],[\"milestones\",\"beta\",\"date\",\"2026-12-18\"]]\n```"
+        },
+        {
+          "seconds": 3.411,
+          "input": 17144,
+          "cached": 16896,
+          "output": 101,
+          "reasoning": 25,
+          "calls": 1,
+          "usd": 0.0031956,
+          "reply": "```openui-pane\n[\"v2-launch\",2]\n$tasks=[[\"api-docs\",\"Finalize API docs\",true],[\"load-test\",\"Run load test\",true],[\"billing-webhooks\",\"Verify Stripe webhook retries\",false],[\"release-notes\",\"Publish release notes\",false],[\"rollback-script\",\"Confirm rollback script\",false]]\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2422,
+      "hintSHA256": "745aec1b30203b960bfd9c8a66f48bb834314ed67e772b6c3d449a95360282fb",
+      "seconds": 13.299,
+      "input": 49517,
+      "cached": 39680,
+      "output": 290,
+      "reasoning": 25,
+      "calls": 3,
+      "usd": 0.026542,
+      "panes": 1,
+      "revision": 3,
+      "history": [
+        {
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": false
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-17",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": true
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ],
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": true
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "Verify Stripe webhook retries",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            },
+            {
+              "id": "rollback-script",
+              "text": "Confirm rollback script",
+              "done": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "work",
+      "arm": "a2ui",
+      "trial": 3,
+      "sequence": 13,
+      "turns": [
+        {
+          "seconds": 9.279,
+          "input": 15739,
+          "cached": 7552,
+          "output": 264,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0197692,
+          "reply": "```a2ui-pane\n[\"v2-launch\",\"v2.0 Launch\"]\n[{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"v2-launch\",\"catalogId\":\"https://paseo.sh/interactive-ui/catalog.json\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"target\",\"tasks\",\"milestones\"]},{\"id\":\"target\",\"component\":\"Text\",\"text\":\"Target launch: December 20, 2026\"},{\"id\":\"tasks\",\"component\":\"Todo\",\"title\":\"Launch checklist\",\"items\":{\"@path\":\"/tasks\"}},{\"id\":\"milestones\",\"component\":\"Plan\",\"title\":\"Milestones\",\"items\":{\"@path\":\"/milestones\"}}],\"dataModel\":{\"tasks\":[{\"id\":\"api-docs\",\"text\":\"Finalize API docs\",\"done\":true},{\"id\":\"load-test\",\"text\":\"Run load test\",\"done\":false},{\"id\":\"billing-webhooks\",\"text\":\"Audit billing webhooks\",\"done\":false},{\"id\":\"release-notes\",\"text\":\"Publish release notes\",\"done\":false}],\"milestones\":[[\"freeze\",\"Code freeze\",\"2026-12-14\",\"done\"],[\"beta\",\"Beta rollout\",\"2026-12-17\",\"pending\"],[\"ga\",\"GA launch\",\"2026-12-20\",\"pending\"]]}}}]\n```"
+        },
+        {
+          "seconds": 3.981,
+          "input": 16034,
+          "cached": 15872,
+          "output": 88,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0027912,
+          "reply": "```a2ui-pane\n[\"v2-launch\",1]\n[{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"v2-launch\",\"path\":\"/tasks/1/done\",\"value\":true}},{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"v2-launch\",\"path\":\"/milestones/1/2\",\"value\":\"2026-12-18\"}}]\n```"
+        },
+        {
+          "seconds": 4.146,
+          "input": 16151,
+          "cached": 15872,
+          "output": 126,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0034052,
+          "reply": "```a2ui-pane\n[\"v2-launch\",2]\n[{\"version\":\"1.0\",\"updateDataModel\":{\"surfaceId\":\"v2-launch\",\"path\":\"/tasks\",\"value\":[{\"id\":\"api-docs\",\"text\":\"Finalize API docs\",\"done\":true},{\"id\":\"load-test\",\"text\":\"Run load test\",\"done\":true},{\"id\":\"billing-webhooks\",\"text\":\"Verify Stripe webhook retries\",\"done\":false},{\"id\":\"release-notes\",\"text\":\"Publish release notes\",\"done\":false},{\"id\":\"rollback-script\",\"text\":\"Confirm rollback script\",\"done\":false}]}}]\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [
+        "[\n  {\n    \"code\": \"invalid_union\",\n    \"errors\": [\n      [\n        {\n          \"code\": \"unrecognized_keys\",\n          \"keys\": [\n            \"2\"\n          ],\n          \"path\": [],\n          \"message\": \"Unrecognized key: \\\"2\\\"\"\n        }\n      ],\n      [\n        {\n          \"expected\": \"tuple\",\n          \"code\": \"invalid_type\",\n          \"path\": [],\n          \"message\": \"Invalid input: expected tuple, received object\"\n        }\n      ]\n    ],\n    \"path\": [\n      \"items\",\n      1\n    ],\n    \"message\": \"Invalid input\"\n  }\n]",
+        "Revision conflict; reapply intent to current state"
+      ],
+      "hintChars": 2401,
+      "hintSHA256": "14f13d76b8c9e14c6ff9e30cff6d9cc7ff53223afd6d7f6e1f4ab1b96a1ae56d",
+      "seconds": 17.406,
+      "input": 47924,
+      "cached": 39296,
+      "output": 478,
+      "reasoning": 0,
+      "calls": 3,
+      "usd": 0.0259656,
+      "panes": 1,
+      "revision": 1,
+      "history": [
+        {
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": false
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-17",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "plain",
+      "arm": "a2ui",
+      "trial": 3,
+      "sequence": 14,
+      "turns": [
+        {
+          "seconds": 6.161,
+          "input": 15654,
+          "cached": 11904,
+          "output": 67,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0093604,
+          "reply": "HTTP 401 Unauthorized means the request lacks valid authentication credentials, such as when an API token has expired. HTTP 403 Forbidden means the server refuses access, such as when a signed-in user tries to open an admin-only page. In short, 401 asks for valid credentials; 403 says access is denied."
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2401,
+      "hintSHA256": "14f13d76b8c9e14c6ff9e30cff6d9cc7ff53223afd6d7f6e1f4ab1b96a1ae56d",
+      "seconds": 6.161,
+      "input": 15654,
+      "cached": 11904,
+      "output": 67,
+      "reasoning": 0,
+      "calls": 1,
+      "usd": 0.0093604
+    },
+    {
+      "scenario": "plain",
+      "arm": "openui",
+      "trial": 3,
+      "sequence": 15,
+      "turns": [
+        {
+          "seconds": 5.527,
+          "input": 15216,
+          "cached": 11904,
+          "output": 67,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0084844,
+          "reply": "HTTP 401 Unauthorized means the request lacks valid authentication credentials, while HTTP 403 Forbidden means the server understood the request but refuses to grant access.  \n401 example: You call a private API without an access token.  \n403 example: You sign in as a regular user and try to open an admin-only page."
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2422,
+      "hintSHA256": "745aec1b30203b960bfd9c8a66f48bb834314ed67e772b6c3d449a95360282fb",
+      "seconds": 5.527,
+      "input": 15216,
+      "cached": 11904,
+      "output": 67,
+      "reasoning": 0,
+      "calls": 1,
+      "usd": 0.0084844
+    },
+    {
+      "scenario": "inline",
+      "arm": "openui",
+      "trial": 3,
+      "sequence": 16,
+      "turns": [
+        {
+          "seconds": 6.866,
+          "input": 15691,
+          "cached": 6016,
+          "output": 127,
+          "reasoning": 22,
+          "calls": 1,
+          "usd": 0.0212216,
+          "reply": "Q4 monthly spend was $620 higher than Q1 (+51.7%), despite a $70 dip in Q3.\n\n```openui-lang\n$seats=1\nroot=Column([Chart(\"Monthly cloud spend\",[\"Q1\",\"Q2\",\"Q3\",\"Q4\"],[1200,1450,1380,1820],\"USD\"),Calculator(\"Next year’s seat cost ($288 per seat/year, assuming $24/month)\",$seats,288)])\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2422,
+      "hintSHA256": "745aec1b30203b960bfd9c8a66f48bb834314ed67e772b6c3d449a95360282fb",
+      "seconds": 6.866,
+      "input": 15691,
+      "cached": 6016,
+      "output": 127,
+      "reasoning": 22,
+      "calls": 1,
+      "usd": 0.0212216
+    },
+    {
+      "scenario": "inline",
+      "arm": "a2ui",
+      "trial": 3,
+      "sequence": 17,
+      "turns": [
+        {
+          "seconds": 9.638,
+          "input": 15684,
+          "cached": 6016,
+          "output": 238,
+          "reasoning": 29,
+          "calls": 1,
+          "usd": 0.0223176,
+          "reply": "Q4 monthly spend was **$620 higher than Q1 (+52%)**, with a $70 dip in Q3. Adjust the seat count below to estimate next year’s cost at **$24 per seat per month**.\n\n```a2ui\n[{\"version\":\"1.0\",\"createSurface\":{\"surfaceId\":\"cloud-spend\",\"catalogId\":\"https://paseo.sh/interactive-ui/catalog.json\",\"components\":[{\"id\":\"root\",\"component\":\"Column\",\"children\":[\"spend\",\"estimate\"]},{\"id\":\"spend\",\"component\":\"Chart\",\"title\":\"Monthly cloud spend by quarter\",\"labels\":[\"Q1\",\"Q2\",\"Q3\",\"Q4\"],\"values\":[1200,1450,1380,1820],\"unit\":\"USD\"},{\"id\":\"estimate\",\"component\":\"Calculator\",\"title\":\"Next year’s cost in USD ($288 per seat per year)\",\"quantity\":{\"@path\":\"/seats\"},\"unitPrice\":288}],\"dataModel\":{\"seats\":76}}}]\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2401,
+      "hintSHA256": "14f13d76b8c9e14c6ff9e30cff6d9cc7ff53223afd6d7f6e1f4ab1b96a1ae56d",
+      "seconds": 9.638,
+      "input": 15684,
+      "cached": 6016,
+      "output": 238,
+      "reasoning": 29,
+      "calls": 1,
+      "usd": 0.0223176
+    }
+  ]
+}

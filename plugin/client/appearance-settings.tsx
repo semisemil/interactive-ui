@@ -607,6 +607,11 @@ export function GeneralSettings({ theme }: PluginSurfaceProps) {
             options={[{label:copy.modeChat,value:"inline"},{label:copy.modePanels,value:"panels"}]}
             disabled={sessions.status!=="ready"||sessions.saving}
             onValueChange={value=>{if(sessions.status==="ready"&&(value==="inline"||value==="panels"))void sessions.save({...sessions.values,defaultMode:value},sessions.revision);}}/>
+          <SettingsSelect label={copy.defaultProtocolLabel} hint={copy.defaultProtocolHint}
+            value={sessions.status==="ready"?sessions.values.defaultProtocol:""}
+            options={[{label:"OpenUI",value:"openui"},{label:"A2UI",value:"a2ui"}]}
+            disabled={sessions.status!=="ready"||sessions.saving}
+            onValueChange={value=>{if(sessions.status==="ready"&&(value==="openui"||value==="a2ui"))void sessions.save({...sessions.values,defaultProtocol:value},sessions.revision);}}/>
         </SettingsCard>
         <SettingsErrors settings={sessions} colors={theme.colors}/>
       </SettingsSection>

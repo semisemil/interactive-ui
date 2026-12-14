@@ -3,7 +3,8 @@
 [English](README.md)
 
 Paseo 답변 하나에서 대안을 비교하고, 중요도를 바꿔 보고, 다음 질문을 고를 수 있습니다.
-Interactive UI는 OpenUI Lang으로 채팅 안에 입력 도구와 시각화를 표시합니다.
+Interactive UI는 OpenUI Lang(기본값) 또는 A2UI로 채팅 안에 입력 도구와 시각화를 표시합니다.
+새 대화 입력창에서 채팅·패널 모드와 별개로 **OpenUI** 또는 **A2UI** 실행 엔진을 선택하세요. 모델은 두 경우 모두 같은 압축 문법을 사용합니다. **Interactive UI → 일반**에서 기본값을 바꿔도 기존 대화의 엔진은 유지됩니다. [A2UI 변환과 지원 범위](docs/a2ui.md)
 채팅에서 쓰던 목록이나 비교표를 계속 보고 싶으면 **작업 패널에 복사**를 누르세요.
 
 ![테스트 범위와 후속 질문을 골라 한 번에 보내는 화면](docs/images/choose-a-plan.png)

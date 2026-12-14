@@ -3,8 +3,8 @@ import { renderInput, type RenderInput } from "../shared/surface.ts";
 import { paneFence } from "../shared/pane-fence.ts";
 
 export const declarativeId=(turnId:string)=>"decl-"+createHash("sha256").update(turnId).digest("hex");
-export function paneCommand(text:string,turnId:string):RenderInput|undefined {
-  const {block}=paneFence(text);
+export function paneCommand(text:string,turnId:string,protocol?:"openui"|"a2ui"):RenderInput|undefined {
+  const {block}=paneFence(text,protocol);
   if(!block)return;
   const body=block.source.trim();
   let raw;
@@ -30,5 +30,8 @@ export function paneCommand(text:string,turnId:string):RenderInput|undefined {
   }else raw=JSON.parse(body);
   const input=renderInput.parse({...raw,operationId:declarativeId(turnId),presentation:"pane"});
   if(input.operation==="delete")throw Error("Declarative delete is not supported");
+  if(block.a2ui){
+    if(!input.source?.startsWith("["))throw Error("Expected an A2UI message array");
+  }else if(input.source?.trimStart().startsWith("["))throw Error("Use an A2UI pane fence for message arrays");
   return input;
 }

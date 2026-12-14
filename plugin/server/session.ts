@@ -41,5 +41,6 @@ export const sessionHint=[syntax,decisions,panes].join("\n");
 export function sessionContribution(request:PluginSessionOpenRequest,tools:PluginSessionOpenRequest["tools"]) {
   if(request.background||request.purpose!=="interactive"||request.labels["interactive-ui.enabled"]==="false")return;
   const inline=isInlineOnly(request.labels,request.metadata);
-  return {...request,tools:inline?request.tools:[...request.tools,...tools],appendSystemPrompt:[...(request.appendSystemPrompt??[]),inline?inlineHint:sessionHint]};
+  const hint=inline?inlineHint:sessionHint;
+  return {...request,tools:inline?request.tools:[...request.tools,...tools],appendSystemPrompt:[...(request.appendSystemPrompt??[]),hint]};
 }

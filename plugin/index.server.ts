@@ -5,7 +5,7 @@ import type { PluginHandlerContext,PluginServerContext } from "@getpaseo/plugin/
 import { defineAgentTool } from "@getpaseo/plugin/server";
 import { catalogHelp,SurfaceRepository } from "./server/repository";
 import { TimelineProjection,projectionError } from "./server/projection";
-import { applyDisplay,applyProgram,changeValue,project } from "./shared/engine";
+import { createProgram,applyProgram,changeValue,project } from "./shared/engine";
 import { inlineProjectRpc,promoteRpc } from "./shared/inline";
 import { datasetRpc } from "./shared/dataset";
 import { readDataset } from "./server/data";
@@ -15,7 +15,7 @@ import { renderDiagram } from "./server/diagram-renderer";
 import { paneFence } from "./shared/pane-fence";
 import { paneCommand,declarativeId } from "./server/declarative";
 import { sessionContribution } from "./server/session";
-import { isInlineOnly,sessionPreferences,withDefaultMode } from "./shared/session-mode";
+import { sessionProtocol,isInlineOnly,sessionPreferences,withDefaultMode,withDefaultProtocol } from "./shared/session-mode";
 import {
   editRpc,getRpc,galleryRpc,historyRpc,renderInput,submitRpc,watchRpc,surfaceIdSchema,
   type Result,type SurfaceEvent,type SurfaceView,
@@ -34,7 +34,7 @@ export default function contribute(server:PluginServerContext){
   const repository=new SurfaceRepository(root);
   const projection=new TimelineProjection(root);
   const turns=new Map<string,string>();
-  const declarativeAgents=new Set<string>();
+  const declarativeAgents=new Map<string,"openui"|"a2ui">();
   const pending=new Set<()=>void>();
   const publish=async(paseo:PluginHandlerContext["paseo"],surface:SurfaceView,operationId:string,turnId:string|null)=>{
     try{await projection.publish(paseo,surface,turnId,operationId);return true;}
@@ -56,7 +56,7 @@ export default function contribute(server:PluginServerContext){
     async execute(_,{agent}){try{return {text:JSON.stringify((await repository.list(agent.id)).map(({surfaceId,title,revision,presentation})=>({surfaceId,title,revision,presentation})))};}catch(e){return toolFailure(e);}},
   });
   const read=defineAgentTool({
-    name:"interactive_ui_read",description:"Live source and revision. Batch known declarations including $state.",
+    name:"interactive_ui_read",description:"Live source and revision. Optional component IDs or state keys.",
     input:z.object({surfaceId:surfaceIdSchema,declarations:z.array(z.string().min(1).max(128)).min(1).max(16).optional()}),
     async execute({surfaceId,declarations},{agent}){try{const value=await repository.read(agent.id,surfaceId,declarations);return value?{text:JSON.stringify(value)}:{isError:true,text:"Surface not found"};}catch(e){return toolFailure(e);}},
   });
@@ -65,7 +65,7 @@ export default function contribute(server:PluginServerContext){
     input:renderInput,
     async execute(input,{agent,paseo}){
       try{
-        const result=await repository.mutate(agent.id,input);
+        const result=await repository.mutate(agent.id,input,declarativeAgents.get(agent.id));
         const posted=result.ok&&result.surface?await publish(paseo,result.surface,input.operationId,turns.get(agent.id)??null):true;
         return concise(result,!posted);
       }catch(e){return toolFailure(e);}
@@ -75,11 +75,12 @@ export default function contribute(server:PluginServerContext){
     if(request.config.internal)return;
     const settings=await preferences.read();
     if(settings.status!=="ready")throw Error("Interactive UI session settings: "+settings.error);
-    return withDefaultMode(request,settings.values.defaultMode);
+    return withDefaultProtocol(withDefaultMode(request,settings.values.defaultMode),settings.values.defaultProtocol);
   });
   server.addHook("agent.open.before",async({request})=>{
+    const protocol=sessionProtocol(request.labels,request.metadata);
     const result=sessionContribution(request,[catalog,list,read,render]);
-    if(result?.tools.includes(render))declarativeAgents.add(request.agentId);else declarativeAgents.delete(request.agentId);
+    if(result?.tools.includes(render))declarativeAgents.set(request.agentId,protocol);else declarativeAgents.delete(request.agentId);
     return result;
   });
   server.addHook("agent.turn.before",async({agent,turnId})=>{if(turnId)turns.set(agent.id,turnId);});
@@ -91,11 +92,12 @@ export default function contribute(server:PluginServerContext){
         const history=await paseo.agents.ref(agent.id).timeline.refetch({direction:"tail",limit:1,wholeTurns:true});
         const last=history.entries.filter(entry=>entry.turnId===turnId&&entry.item.type==="assistant_message").at(-1);
         if(last?.item.type==="assistant_message"){
-          attempted=paneFence(last.item.text).count>0;
-          const input=paneCommand(last.item.text,turnId);
+          const protocol=declarativeAgents.get(agent.id);
+          attempted=paneFence(last.item.text,protocol).count>0;
+          const input=attempted?paneCommand(last.item.text,turnId,protocol):undefined;
           if(attempted&&!input)throw Error("Incomplete or multiple pane commands; no changes applied");
           if(input){
-            const result=await repository.mutate(agent.id,input);
+            const result=await repository.mutate(agent.id,input,declarativeAgents.get(agent.id));
             if(!result.ok){current=result.snapshot;throw Error(result.error);}
             if(result.surface)await publish(paseo,result.surface,input.operationId,turnId);
           }
@@ -116,13 +118,13 @@ export default function contribute(server:PluginServerContext){
     const agent=await check(paseo,input.agentId);
     if(agent.labels["interactive-ui.enabled"]==="false"||isInlineOnly(agent.labels,agent.metadata??{}))
       throw Error("Work panes are disabled for this conversation");
-    const result=await repository.promote(input);
+    const result=await repository.promote(input,sessionProtocol(agent.labels,agent.metadata??{}));
     if(result.ok&&result.surface&&!result.surface.deleted)await publish(paseo,result.surface,input.operationId,null);
     return result;
   });
-  server.handle(inlineProjectRpc,({source,dataModel,edit})=>{
+  server.handle(inlineProjectRpc,({source,dataModel,edit,protocol})=>{
     if(Buffer.byteLength(JSON.stringify({source,dataModel,edit}),"utf8")>61440)throw Error("Inline work exceeds size limit");
-    let program=applyDisplay(source);
+    let program=createProgram(source,protocol);
     if(dataModel)program={...program,dataModel};
     if(edit){
       const component=project(program).components.find(c=>c.id===edit.componentId);

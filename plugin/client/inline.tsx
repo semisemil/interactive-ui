@@ -1,10 +1,11 @@
+import {writeTarget} from "../shared/model-path";
 import { useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { Markdown } from "@getpaseo/plugin/client/ui";
 import { useAgent, useWorkspaceLayout, useRpc, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import type { z } from "zod";
 import { openSurface } from "./auto-open";
-import { isInlineOnly } from "../shared/session-mode";
+import { isInlineOnly,sessionProtocol } from "../shared/session-mode";
 import { inlineViewSchema, inlineProjectRpc, promoteRpc, type PromoteInput } from "../shared/inline";
 import type { Json, SurfaceView } from "../shared/surface";
 import { submissionMessage } from "../shared/choices";
@@ -29,13 +30,14 @@ export function InlineTimeline({ item, theme, agentId, host }: PluginTimelineIte
   const { before, after } = item.data;
   const delivery = useFormDelivery(agentId);
   const agent=useAgent(agentId);
+  const protocol=agent?sessionProtocol(agent.labels,agent.metadata):"openui";
   const workspaceId=agent&&agent.labels["interactive-ui.enabled"]!=="false"&&!isInlineOnly(agent.labels,agent.metadata)
     ? agent.workspaceId : undefined;
   // Paseo owns row identity. Its timestamp can change as more prose arrives.
   return <View style={{ gap: 10 }}>
     {before ? <Markdown>{before}</Markdown> : null}
     {"source" in item.data
-      ? <TransientProgram key={JSON.stringify([host.id, agentId, item.data.source])} source={item.data.source}
+      ? <TransientProgram key={JSON.stringify([host.id, agentId, protocol, item.data.source])} protocol={protocol} source={item.data.source}
           colors={theme.colors} agentId={agentId} workspaceId={workspaceId} delivery={delivery} compact/>
       : <InlineStatus colors={theme.colors} incomplete={item.data.status==="incomplete"}/>}
     {after ? <Markdown>{after}</Markdown> : null}
@@ -62,8 +64,8 @@ function PromoteAction({workspaceId,agentId,colors,blocked,pending,save}:{
   </View>;
 }
 
-export function TransientProgram({ source, colors, compact, agentId, workspaceId, delivery }: {
-  source: string; colors: Colors; compact?: boolean; agentId?: string; workspaceId?:string; delivery?: ReturnType<typeof useFormDelivery>;
+export function TransientProgram({ source, protocol="openui", colors, compact, agentId, workspaceId, delivery }: {
+  source: string; protocol?:"openui"|"a2ui"; colors: Colors; compact?: boolean; agentId?: string; workspaceId?:string; delivery?: ReturnType<typeof useFormDelivery>;
 }) {
   const preview = !delivery;
   const {ko} = useUiPreferences();
@@ -73,7 +75,8 @@ export function TransientProgram({ source, colors, compact, agentId, workspaceId
   const promote=useRpc(promoteRpc);
   const selections=useRef<NonNullable<PromoteInput["selections"]>>(Object.create(null));
   const transfer=useRef<{key:string;operationId:string;surfaceId?:string} | undefined>(undefined);
-  const [value, setValue] = useState<Projection | undefined>(() => previews.get(source));
+  const cacheKey=protocol+":"+source;
+  const [value, setValue] = useState<Projection | undefined>(() => previews.get(cacheKey));
   const current = useRef(value);
   const [inputs, setInputs] = useState(new Map<string, {value: Json; valid: boolean}>());
   const [loadError, setLoadError] = useState<string>();
@@ -87,14 +90,14 @@ export function TransientProgram({ source, colors, compact, agentId, workspaceId
     if (current.current) return;
     let active = true;
     setLoadError(undefined);
-    void project({ source }).then(result => {
+    void project({ source,protocol }).then(result => {
       if (!active) return;
-      remember(source, result);
+      remember(cacheKey, result);
       current.current = result;
       setValue(result);
     }, error => { if (active) setLoadError(errorText(error)); });
     return () => { active = false; };
-  }, [project, source, retry]);
+  }, [project, source, protocol, cacheKey, retry]);
 
   // Only derived content (for example a linked DataView) needs a round trip.
   // A late projection must not replace newer typing or an unrelated edit.
@@ -103,13 +106,13 @@ export function TransientProgram({ source, colors, compact, agentId, workspaceId
     const changes = [...inputs].filter(([,entry]) => entry.valid);
     if (!changes.length) return;
     const dataModel = { ...value.dataModel };
-    for (const [binding, entry] of changes) dataModel[binding] = entry.value;
+    for (const [binding, entry] of changes) writeTarget(dataModel,binding,entry.value);
     let active = true;
     const timer = setTimeout(() => {
       void enqueue(async () => {
         if (!active || current.current !== value) return false;
         try {
-          const next = await project({source, dataModel});
+          const next = await project({source, protocol, dataModel});
           if (!active || current.current !== value) return false;
           current.current = next;
           setValue(next);
@@ -126,7 +129,7 @@ export function TransientProgram({ source, colors, compact, agentId, workspaceId
       });
     }, 300);
     return () => { active = false; clearTimeout(timer); };
-  }, [value, inputs, source]);
+  }, [value, inputs, source, protocol]);
 
   async function run(work: () => Promise<void>) {
     if (busy.current) return false;
@@ -142,7 +145,7 @@ export function TransientProgram({ source, colors, compact, agentId, workspaceId
     void enqueue(()=>run(async()=>{
       // Queue behind checklist edits, but include typing that has not reached the debounce timer.
       const dataModel={...current.current!.dataModel};
-      for(const [binding,entry] of inputs)dataModel[binding]=entry.value;
+      for(const [binding,entry] of inputs)writeTarget(dataModel,binding,entry.value);
       const key=JSON.stringify([dataModel,selected]);
       if(transfer.current?.key!==key)transfer.current={key,operationId:operationId()};
       const request=transfer.current;
@@ -164,7 +167,7 @@ export function TransientProgram({ source, colors, compact, agentId, workspaceId
   const ask: Context["ask"] = (question, destination) => deliver(destination, () => question);
   const change: Context["change"] = edit => enqueue(() => run(async () => {
     const target = current.current!;
-    const next = await project({ source, dataModel: target.dataModel, edit });
+    const next = await project({ source, protocol, dataModel: target.dataModel, edit });
     if (JSON.stringify(target.dataModel) === JSON.stringify(next.dataModel)) return;
     current.current = next; setValue(next); setMessage(undefined);
   }));

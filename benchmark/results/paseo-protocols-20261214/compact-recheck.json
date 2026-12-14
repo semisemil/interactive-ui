@@ -1,0 +1,724 @@
+{
+  "prompts": {
+    "plain": [
+      "Explain the difference between HTTP 401 Unauthorized and HTTP 403 Forbidden in three concise sentences, with one short example for each."
+    ],
+    "inline": [
+      "Compare our Q1 to Q4 monthly cloud spend ($1,200, $1,450, $1,380, $1,820) and let me quickly estimate next year's cost by adjusting seat count at $24 per seat. Keep it concise in this reply."
+    ],
+    "work": [
+      "Let's manage the v2.0 launch together over the next few messages so I can check off items and keep revising the plan beside our chat. Target launch is 2026-12-20. Tasks: finalize API docs (done), run load test (todo), audit billing webhooks (todo), publish release notes (todo). Milestones: code freeze on 2026-12-14 (done), beta rollout on 2026-12-17 (pending), GA launch on 2026-12-20 (pending).",
+      "We finished the load test, and beta rollout slipped to 2026-12-18. Please update our launch plan.",
+      "Also rename the billing task to verify Stripe webhook retries, and add a new task to confirm rollback script (todo)."
+    ]
+  },
+  "runs": [
+    {
+      "scenario": "work",
+      "arm": "a2ui",
+      "trial": 1,
+      "sequence": 1,
+      "turns": [
+        {
+          "seconds": 11.065,
+          "input": 15301,
+          "cached": 7552,
+          "output": 130,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0175532,
+          "reply": "```openui-pane\n[\"v2-launch\",\"v2.0 Launch\"]\n$tasks=[[\"docs\",\"Finalize API docs\",true],[\"load\",\"Run load test\",false],[\"billing\",\"Audit billing webhooks\",false],[\"notes\",\"Publish release notes\",false]]\n$milestones=[[\"freeze\",\"Code freeze\",\"2026-12-14\",\"done\"],[\"beta\",\"Beta rollout\",\"2026-12-17\",\"pending\"],[\"ga\",\"GA launch\",\"2026-12-20\",\"pending\"]]\nroot=Column([Todo(\"Launch checklist\",$tasks),Plan(\"Milestones\",$milestones)])\n```"
+        },
+        {
+          "seconds": 4.049,
+          "input": 17056,
+          "cached": 6016,
+          "output": 42,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0231016,
+          "reply": "```openui-pane\n[\"v2-launch\",1,[\"tasks\",\"load\",\"done\",true],[\"milestones\",\"beta\",\"date\",\"2026-12-18\"]]\n```"
+        },
+        {
+          "seconds": 14.862,
+          "input": 53140,
+          "cached": 51456,
+          "output": 174,
+          "reasoning": 15,
+          "calls": 3,
+          "usd": 0.0102536,
+          "reply": "```openui-pane\n[\"v2-launch\",2]\n$tasks=[[\"docs\",\"Finalize API docs\",true],[\"load\",\"Run load test\",true],[\"billing\",\"Verify Stripe webhook retries\",false],[\"notes\",\"Publish release notes\",false],[\"rollback\",\"Confirm rollback script\",false]]\n```"
+        }
+      ],
+      "tools": [
+        "paseo.interactive_ui_catalog",
+        "paseo.interactive_ui_read"
+      ],
+      "errors": [],
+      "hintChars": 2422,
+      "hintSHA256": "745aec1b30203b960bfd9c8a66f48bb834314ed67e772b6c3d449a95360282fb",
+      "seconds": 29.976,
+      "input": 85497,
+      "cached": 65024,
+      "output": 346,
+      "reasoning": 15,
+      "calls": 5,
+      "usd": 0.0509084,
+      "panes": 1,
+      "revision": 3,
+      "runtime": [
+        {
+          "version": "1.0",
+          "createSurface": {
+            "surfaceId": "v2-launch",
+            "catalogId": "https://paseo.sh/interactive-ui/catalog.json",
+            "components": [
+              {
+                "id": "root",
+                "component": "Column",
+                "children": [
+                  "root.0",
+                  "root.1"
+                ]
+              },
+              {
+                "id": "root.0",
+                "component": "Todo",
+                "title": "Launch checklist",
+                "items": {
+                  "@path": "/tasks"
+                }
+              },
+              {
+                "id": "root.1",
+                "component": "Plan",
+                "title": "Milestones",
+                "items": {
+                  "@path": "/milestones"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "history": [
+        {
+          "$tasks": [
+            {
+              "id": "docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load",
+              "text": "Run load test",
+              "done": false
+            },
+            {
+              "id": "billing",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-17",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$tasks": [
+            {
+              "id": "docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load",
+              "text": "Run load test",
+              "done": true
+            },
+            {
+              "id": "billing",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$tasks": [
+            {
+              "id": "docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load",
+              "text": "Run load test",
+              "done": true
+            },
+            {
+              "id": "billing",
+              "text": "Verify Stripe webhook retries",
+              "done": false
+            },
+            {
+              "id": "notes",
+              "text": "Publish release notes",
+              "done": false
+            },
+            {
+              "id": "rollback",
+              "text": "Confirm rollback script",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "inline",
+      "arm": "a2ui",
+      "trial": 1,
+      "sequence": 5,
+      "turns": [
+        {
+          "seconds": 7.339,
+          "input": 15691,
+          "cached": 7552,
+          "output": 130,
+          "reasoning": 23,
+          "calls": 1,
+          "usd": 0.0183332,
+          "reply": "```openui-lang\n$seats=1\nroot=Column([Chart(\"Monthly cloud spend by quarter\",[\"Q1\",\"Q2\",\"Q3\",\"Q4\"],[1200,1450,1380,1820],\"USD\"),Text(\"Q4 was $620 higher than Q1 (+51.7%). Q3 was the only dip.\"),Calculator(\"Next year’s cost (USD) — adjust seats at $24 per seat per month\",$seats,288)])\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2422,
+      "hintSHA256": "745aec1b30203b960bfd9c8a66f48bb834314ed67e772b6c3d449a95360282fb",
+      "seconds": 7.339,
+      "input": 15691,
+      "cached": 7552,
+      "output": 130,
+      "reasoning": 23,
+      "calls": 1,
+      "usd": 0.0183332
+    },
+    {
+      "scenario": "work",
+      "arm": "a2ui",
+      "trial": 2,
+      "sequence": 6,
+      "turns": [
+        {
+          "seconds": 7.501,
+          "input": 15746,
+          "cached": 6016,
+          "output": 141,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0214716,
+          "reply": "```openui-pane\n[\"v2-launch\",\"v2.0 Launch\"]\n$tasks=[[\"api-docs\",\"Finalize API docs\",true],[\"load-test\",\"Run load test\",false],[\"billing-webhooks\",\"Audit billing webhooks\",false],[\"release-notes\",\"Publish release notes\",false]]\n$milestones=[[\"code-freeze\",\"Code freeze\",\"2026-12-14\",\"done\"],[\"beta-rollout\",\"Beta rollout\",\"2026-12-17\",\"pending\"],[\"ga-launch\",\"GA launch\",\"2026-12-20\",\"pending\"]]\nroot=Column([Todo(\"Tasks\",$tasks),Plan(\"Milestones\",$milestones)])\n```"
+        },
+        {
+          "seconds": 2.456,
+          "input": 15918,
+          "cached": 15744,
+          "output": 45,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0023724,
+          "reply": "```openui-pane\n[\"v2-launch\",1,[\"tasks\",\"load-test\",\"done\",true],[\"milestones\",\"beta-rollout\",\"date\",\"2026-12-18\"]]\n```"
+        },
+        {
+          "seconds": 3.921,
+          "input": 15992,
+          "cached": 15744,
+          "output": 115,
+          "reasoning": 39,
+          "calls": 1,
+          "usd": 0.0032204,
+          "reply": "```openui-pane\n[\"v2-launch\",2]\n$tasks=[[\"api-docs\",\"Finalize API docs\",true],[\"load-test\",\"Run load test\",true],[\"billing-webhooks\",\"Verify Stripe webhook retries\",false],[\"release-notes\",\"Publish release notes\",false],[\"rollback-script\",\"Confirm rollback script\",false]]\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2422,
+      "hintSHA256": "745aec1b30203b960bfd9c8a66f48bb834314ed67e772b6c3d449a95360282fb",
+      "seconds": 13.878,
+      "input": 47656,
+      "cached": 37504,
+      "output": 301,
+      "reasoning": 39,
+      "calls": 3,
+      "usd": 0.0270644,
+      "panes": 1,
+      "revision": 3,
+      "runtime": [
+        {
+          "version": "1.0",
+          "createSurface": {
+            "surfaceId": "v2-launch",
+            "catalogId": "https://paseo.sh/interactive-ui/catalog.json",
+            "components": [
+              {
+                "id": "root",
+                "component": "Column",
+                "children": [
+                  "root.0",
+                  "root.1"
+                ]
+              },
+              {
+                "id": "root.0",
+                "component": "Todo",
+                "title": "Tasks",
+                "items": {
+                  "@path": "/tasks"
+                }
+              },
+              {
+                "id": "root.1",
+                "component": "Plan",
+                "title": "Milestones",
+                "items": {
+                  "@path": "/milestones"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "history": [
+        {
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": false
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "code-freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta-rollout",
+              "text": "Beta rollout",
+              "date": "2026-12-17",
+              "status": "pending"
+            },
+            {
+              "id": "ga-launch",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": true
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "code-freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta-rollout",
+              "text": "Beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga-launch",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "Run load test",
+              "done": true
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "Verify Stripe webhook retries",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "Publish release notes",
+              "done": false
+            },
+            {
+              "id": "rollback-script",
+              "text": "Confirm rollback script",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "code-freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta-rollout",
+              "text": "Beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga-launch",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "work",
+      "arm": "a2ui",
+      "trial": 3,
+      "sequence": 13,
+      "turns": [
+        {
+          "seconds": 6.761,
+          "input": 15746,
+          "cached": 6016,
+          "output": 130,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0213616,
+          "reply": "```openui-pane\n[\"v2-launch\",\"v2.0 launch\"]\n$tasks=[[\"docs\",\"Finalize API docs\",true],[\"load\",\"Run load test\",false],[\"billing\",\"Audit billing webhooks\",false],[\"notes\",\"Publish release notes\",false]]\n$milestones=[[\"freeze\",\"Code freeze\",\"2026-12-14\",\"done\"],[\"beta\",\"Beta rollout\",\"2026-12-17\",\"pending\"],[\"ga\",\"GA launch\",\"2026-12-20\",\"pending\"]]\nroot=Column([Todo(\"Launch checklist\",$tasks),Plan(\"Milestones\",$milestones)])\n```"
+        },
+        {
+          "seconds": 2.367,
+          "input": 15907,
+          "cached": 15744,
+          "output": 42,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0023204,
+          "reply": "```openui-pane\n[\"v2-launch\",1,[\"tasks\",\"load\",\"done\",true],[\"milestones\",\"beta\",\"date\",\"2026-12-18\"]]\n```"
+        },
+        {
+          "seconds": 3.327,
+          "input": 15978,
+          "cached": 15744,
+          "output": 95,
+          "reasoning": 27,
+          "calls": 1,
+          "usd": 0.0029924,
+          "reply": "```openui-pane\n[\"v2-launch\",2]\n$tasks=[[\"docs\",\"Finalize API docs\",true],[\"load\",\"Run load test\",true],[\"billing\",\"Verify Stripe webhook retries\",false],[\"notes\",\"Publish release notes\",false],[\"rollback\",\"Confirm rollback script\",false]]\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 2422,
+      "hintSHA256": "745aec1b30203b960bfd9c8a66f48bb834314ed67e772b6c3d449a95360282fb",
+      "seconds": 12.455,
+      "input": 47631,
+      "cached": 37504,
+      "output": 267,
+      "reasoning": 27,
+      "calls": 3,
+      "usd": 0.0266744,
+      "panes": 1,
+      "revision": 3,
+      "runtime": [
+        {
+          "version": "1.0",
+          "createSurface": {
+            "surfaceId": "v2-launch",
+            "catalogId": "https://paseo.sh/interactive-ui/catalog.json",
+            "components": [
+              {
+                "id": "root",
+                "component": "Column",
+                "children": [
+                  "root.0",
+                  "root.1"
+                ]
+              },
+              {
+                "id": "root.0",
+                "component": "Todo",
+                "title": "Launch checklist",
+                "items": {
+                  "@path": "/tasks"
+                }
+              },
+              {
+                "id": "root.1",
+                "component": "Plan",
+                "title": "Milestones",
+                "items": {
+                  "@path": "/milestones"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "history": [
+        {
+          "$tasks": [
+            {
+              "id": "docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load",
+              "text": "Run load test",
+              "done": false
+            },
+            {
+              "id": "billing",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-17",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$tasks": [
+            {
+              "id": "docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load",
+              "text": "Run load test",
+              "done": true
+            },
+            {
+              "id": "billing",
+              "text": "Audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "notes",
+              "text": "Publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$tasks": [
+            {
+              "id": "docs",
+              "text": "Finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load",
+              "text": "Run load test",
+              "done": true
+            },
+            {
+              "id": "billing",
+              "text": "Verify Stripe webhook retries",
+              "done": false
+            },
+            {
+              "id": "notes",
+              "text": "Publish release notes",
+              "done": false
+            },
+            {
+              "id": "rollback",
+              "text": "Confirm rollback script",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "Code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "Beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

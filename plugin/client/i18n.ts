@@ -10,6 +10,7 @@ export const pluginMessages = defineTranslations({
       galleryTitle: "Interactive UI gallery",
       openGallery: "Interactive UI: Component gallery",
       toggleMode:"Change UI mode",modeLoading:"UI: Loading…",modeChat:"UI: Chat only",modePanels:"UI: Chat + panels",
+      toggleProtocol:"Change UI runtime",protocolLoading:"Runtime: Loading…",protocolOpenui:"OpenUI",protocolA2ui:"A2UI",
     },
     ko: {
       tabTheme: "테마",
@@ -18,6 +19,7 @@ export const pluginMessages = defineTranslations({
       galleryTitle: "Interactive UI 갤러리",
       openGallery: "Interactive UI: 컴포넌트 갤러리",
       toggleMode:"UI 모드 변경",modeLoading:"UI: 불러오는 중…",modeChat:"UI: 채팅만",modePanels:"UI: 채팅 + 패널",
+      toggleProtocol:"UI 실행 엔진 변경",protocolLoading:"실행 엔진: 불러오는 중…",protocolOpenui:"OpenUI",protocolA2ui:"A2UI",
     },
   },
 });
@@ -36,6 +38,7 @@ export type SettingsCopy = {
   colorPresets: string;
   presetColorLabel: (hex: string) => string;
   sessionSection:string;defaultModeLabel:string;defaultModeHint:string;modeChat:string;modePanels:string;
+  defaultProtocolLabel:string;defaultProtocolHint:string;
   colorInputLabel: string;
   colorInputPlaceholder: string;
   colorInvalidHint: string;
@@ -115,6 +118,7 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     colorPresets: "Color choices",
     presetColorLabel: hex => "Choose " + hex,
     sessionSection:"New conversations",defaultModeLabel:"Default UI mode",defaultModeHint:"Choose the default for new conversations on this host. You can override it in the composer before starting; existing conversations keep their mode.",modeChat:"Chat UI only",modePanels:"Chat UI + panels",
+    defaultProtocolLabel:"Default UI runtime",defaultProtocolHint:"Both runtimes use the same compact model syntax. Choose the runtime for new conversations on this host. Existing conversations keep their runtime.",
     colorInputLabel: "Custom accent color",
     colorInputPlaceholder: "#65C9BA or rgb(101, 201, 186)",
     colorInvalidHint: "Enter a hex (#RRGGBB) or rgb(r, g, b) color",
@@ -215,6 +219,7 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     colorPresets: "추천 색상",
     presetColorLabel: hex => hex + " 선택",
     sessionSection:"새 대화",defaultModeLabel:"기본 UI 모드",defaultModeHint:"이 호스트에서 새로 시작하는 대화의 기본값입니다. 시작 전 입력창에서 바꿀 수 있으며, 기존 대화의 모드는 유지됩니다.",modeChat:"채팅 UI만",modePanels:"채팅 UI + 패널",
+    defaultProtocolLabel:"기본 UI 실행 엔진",defaultProtocolHint:"모델은 두 엔진에서 같은 압축 문법을 사용합니다. 이 호스트의 새 대화에만 적용되며, 대화를 시작하기 전에 바꿀 수 있습니다.",
     colorInputLabel: "강조 색상 입력",
     colorInputPlaceholder: "#65C9BA 또는 rgb(101, 201, 186)",
     colorInvalidHint: "#RRGGBB 또는 rgb(r, g, b) 형식으로 입력하세요",

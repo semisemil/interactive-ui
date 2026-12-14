@@ -2,13 +2,14 @@ import type { PluginClientContext } from "@getpaseo/plugin/client";
 import { z } from "zod";
 import { timelineSchema } from "./shared/surface";
 import { surfacePanelId, SurfacePanel, SurfaceTimeline, PaneAutoOpen } from "./client/surfaces";
-import { openUiTimeline,inlineViewSchema } from "./shared/inline";
+import { inlineViewSchema } from "./shared/inline";
 import { paneProseSchema,paneFailureSchema } from "./shared/pane-fence";
 import { PaneProse,PaneFailure } from "./client/pane-command";
+import { ProtocolTimeline,protocolMessage } from "./client/protocol-timeline";
 import { InlineTimeline } from "./client/inline";
 import { GalleryScreen } from "./client/gallery";
 import { ComponentThemeSettings, GeneralSettings, ThemeSettings } from "./client/appearance-settings";
-import { SessionMode } from "./client/session-mode";
+import { SessionMode,SessionProtocol } from "./client/session-mode";
 import { pluginMessages } from "./client/i18n";
 
 export default function contribute(client: PluginClientContext) {
@@ -17,8 +18,9 @@ export default function contribute(client: PluginClientContext) {
     client.addSettingsScreen({id:"appearance",title:pluginMessages.message("tabTheme"),icon:"Palette",Component:ThemeSettings}),
     client.addSettingsScreen({id:"components",title:pluginMessages.message("tabComponents"),icon:"LayoutGrid",Component:ComponentThemeSettings}),
     client.addTimelineTransformer({id:"inline-openui",query:{itemType:"assistant_message"},transform({item,phase}){
-      return openUiTimeline(item.text,phase);
+      if(/^ {0,3}```(?:a2ui(?:-pane)?|openui-(?:lang|pane))(?:\s|$)/m.test(item.text))return {items:[{type:"plugin",kind:"protocol-message",version:1,data:{text:item.text,phase}}]};
     }}),
+    client.addTimelineRenderer({kind:"protocol-message",version:1,schema:protocolMessage,Component:ProtocolTimeline}),
     client.addTimelineRenderer({kind:"pane-prose",version:1,schema:paneProseSchema,Component:PaneProse}),
     client.addTimelineRenderer({kind:"pane-failure",version:1,schema:paneFailureSchema,Component:PaneFailure}),
     client.addTimelineRenderer({kind:"inline-openui",version:1,schema:inlineViewSchema,Component:InlineTimeline}),
@@ -35,6 +37,7 @@ export default function contribute(client: PluginClientContext) {
     client.addTimelineRenderer({kind:"surface",version:1,schema:timelineSchema,Component:SurfaceTimeline}),
     client.addComposerPillItem({id:"pane-auto-open",title:"Interactive UI",Component:PaneAutoOpen}),
     client.addComposerItem({id:"session-mode",Component:SessionMode}),
+    client.addComposerItem({id:"session-protocol",Component:SessionProtocol}),
   ];
   return () => { for(const dispose of cleanup.reverse()) dispose(); };
 }

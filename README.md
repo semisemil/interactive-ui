@@ -3,10 +3,12 @@
 [한국어](README.ko.md)
 
 Compare options, try different priorities and ask the next question in one Paseo reply.
-Interactive UI uses OpenUI Lang to render controls and visualizations directly in chat.
+Interactive UI renders controls and visualizations directly in chat using OpenUI Lang (default) or A2UI.
 Choose **Copy to work pane** to keep a checklist or comparison beside the conversation.
 
 ![A test plan and a follow-up question selected for one reply](docs/images/choose-a-plan.png)
+
+Choose the **OpenUI** or **A2UI** runtime before starting a conversation, independently of chat/work mode. Both use the same compact model syntax. Change the host default under **Interactive UI → General**. Existing conversations keep their runtime. [A2UI compilation and compatibility](docs/a2ui.md)
 
 ## Features
 

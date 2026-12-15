@@ -281,12 +281,12 @@ test("a broken weighting model keeps valid alternatives available without invent
   assert.equal(prepared.message, "Release scope: Full regression.");
 });
 
-test("existing InputForm JSON delivery remains distinct from natural-language decisions", async t => {
+test("InputForm delivers plain-text answers without JSON payload and rejects decision fields", async t => {
   const { repo } = await fixture(t);
   const created = success(await create(repo, '$answers = {note:"Keep draft 한글"}\nroot = InputForm("Release",[{id:"note",label:"Notes",type:"text"}],$answers)'));
   const prepared = await repo.submit(submission(created, "old-form", { destination: "composer" }), async () => { assert.fail("composer must not send"); });
   assert.equal(prepared.ok, true, prepared.error);
-  assert.deepEqual(JSON.parse(prepared.message!.split("\n").at(-1)!).context.answers, { note: "Keep draft 한글" });
+  assert.equal(prepared.message, "Release\nNotes: Keep draft 한글");
   failure(await repo.submit(submission(created, "old-form-decision-fields", { optionId: "full", destination: "composer" }), async () => { assert.fail("invalid form request must not send"); }));
 });
 

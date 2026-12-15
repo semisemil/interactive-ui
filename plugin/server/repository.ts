@@ -480,7 +480,7 @@ export class SurfaceRepository {
         const target=current.components.find(component=>component.id===input.componentId);
         const draft=target && isForm(target.type)?record.drafts.find(d=>d.target===target.binding||d.componentId===target.id):undefined;
         if(draft?.conflict)throw new Error("Resolve form conflict before submitting");
-        const message=submissionMessage(current.components,input.componentId,input,input.surfaceId,record.revision);
+        const message=submissionMessage(current.components,input.componentId,input);
         if(input.destination==="composer") return {ok:true,surface:current,message};
         book.operations.push({operationId:input.operationId,surfaceId:record.surfaceId,fingerprint:signature,status:"pending"});
         await this.save(book);

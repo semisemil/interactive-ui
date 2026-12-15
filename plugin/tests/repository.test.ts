@@ -67,7 +67,7 @@ test("input form validates, persists drafts, prepares without sending and sends 
   assert.equal(prepared.ok,true,prepared.error);assert.equal(sent.length,0);assert.match(prepared.message!,/한글\nSecond line/);
   const request={agentId,surfaceId,componentId:"form",operationId:"send-answers",expectedRevision:edited.revision};
   success(await restored.submit(request,send));success(await restored.submit(request,send));
-  assert.equal(sent.length,1);assert.deepEqual(JSON.parse(sent[0].split("\n").at(-1)!).context.answers,answers);
+  assert.equal(sent.length,1);assert.equal(sent[0],"Release\nNotes: Keep my Korean note 한글\nSecond line\nFeatures: CSV\nApprove: true");
 });
 
 test("input drafts survive delivery failure and conflicting agent updates block both destinations",async t=>{
@@ -690,7 +690,7 @@ test("an unanswered choice renders, cannot be delivered, and accepts only listed
   }
   const selected=success(await repo.edit(edit(initial.revision,"choose",{componentId:choice.id,prop:"selected",value:"설계"})));
   const prepared=await repo.submit({...target,expectedRevision:selected.revision,destination:"composer",operationId:"prepare"},async()=>assert.fail("unexpected send"));
-  assert.equal(JSON.parse(prepared.message!).context.selected,"설계");
+  assert.equal(prepared.message,"다음 단계: 설계");
 });
 
 test("optional Metric note renders direct inline programs with concise signatures",async()=>{

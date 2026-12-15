@@ -13,6 +13,25 @@ test("input field validation covers dates, numbers, required checkboxes and opti
   assert.throws(()=>formFields.parse([{id:"a",label:"A",type:"text"},{id:"a",label:"B",type:"text"}]),/unique/);
 });
 
+test("formMessage formats InputForm and ChoiceForm as plain text without JSON metadata",()=>{
+  const fields=formFields.parse([
+    {id:"show",label:"핀 표시 방식",type:"select",options:["항상","호버 시"],required:true},
+    {id:"tags",label:"태그",type:"multiselect",options:["A","B"]},
+    {id:"count",label:"수량",type:"number"},
+    {id:"ready",label:"확인",type:"checkbox"},
+  ]);
+  const message=formMessage({
+    id:"root",
+    type:"InputForm",
+    props:{title:"헤더 핀 세부 동작",fields,answers:{show:"항상",tags:[],count:0,ready:false}},
+  });
+  assert.equal(message,"헤더 핀 세부 동작\n핀 표시 방식: 항상\n태그: (empty)\n수량: 0\n확인: false");
+  assert.doesNotMatch(message,/sourceComponentId|\{"/);
+  assert.equal(formMessage({id:"root",type:"InputForm",props:{title:"",fields:[fields[0]],answers:{show:"항상"}}}),"핀 표시 방식: 항상");
+  assert.equal(formMessage({id:"root",type:"ChoiceForm",props:{title:"다음 단계",options:["비교","설계"],selected:"설계"}}),"다음 단계: 설계");
+  assert.equal(formMessage({id:"root",type:"Form",props:{title:"",options:["비교","설계"],selected:"설계"}}),"설계");
+});
+
 test("composer delivery appends without replacing a draft or sending, and focuses the appended end",async()=>{
   let draft="Existing message 한글";
   let selection:unknown;

@@ -22,13 +22,15 @@ export const formFields = z.array(formField).min(1).max(30).superRefine((fields,
 export type FormField = z.infer<typeof formField>;
 export type Answers = Record<string, Json>;
 
+const isEmpty = (value: Json | undefined) =>
+  value === undefined || value === null || value === "" || (typeof value === "string" && !value.trim()) || (Array.isArray(value) && !value.length);
+
 export function answerErrors(fields: FormField[], answers: Answers, required = true): Record<string, string> {
   const errors: Record<string, string> = {};
   for (const key of Object.keys(answers)) if (!fields.some(field => field.id === key)) errors[key] = "Unknown form field: " + key;
   for (const field of fields) {
     const value = answers[field.id];
-    const empty = value === undefined || value === null || value === "" || (typeof value === "string" && !value.trim()) || (Array.isArray(value) && !value.length);
-    if (empty) {
+    if (isEmpty(value)) {
       if (required && field.required) errors[field.id] = field.label + " is required";
       continue;
     }
@@ -47,19 +49,22 @@ export function answerErrors(fields: FormField[], answers: Answers, required = t
   return errors;
 }
 
-export function formMessage(component: { id: string; type: string; props: Record<string, Json> }, surfaceId?: string, revision?: number): string {
+export function formMessage(component: { id: string; type: string; props: Record<string, Json> }): string {
   const { props } = component;
+  const title = String(props.title ?? "").trim();
   if (component.type !== "InputForm") {
     if (!props.selected) throw Error("Choose an option before submitting");
-    return JSON.stringify({ surfaceId, sourceComponentId: component.id, revision, event: "submit", context: { selected: props.selected } });
+    const selected = String(props.selected);
+    return title ? title + ": " + selected : selected;
   }
   const fields = formFields.parse(props.fields);
   const answers = z.record(z.string(), z.json()).parse(props.answers);
   const errors = Object.values(answerErrors(fields, answers));
   if (errors.length) throw Error(errors.join("; "));
-  return [String(props.title), ...fields.map(field => {
+  const lines = fields.map(field => {
     const value = answers[field.id];
-    const text = value === undefined || value === null || value === "" ? "(empty)" : Array.isArray(value) ? value.join(", ") : String(value);
+    const text = isEmpty(value) ? "(empty)" : Array.isArray(value) ? value.join(", ") : String(value);
     return field.label + ": " + text;
-  }), "", JSON.stringify({ surfaceId, sourceComponentId: component.id, revision, event: "submit", context: { answers } })].join("\n");
+  });
+  return [...(title ? [title] : []), ...lines].join("\n");
 }

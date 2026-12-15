@@ -98,7 +98,7 @@ export function submissionLayout(byId: ReadonlyMap<string, Component>) {
 }
 
 // The visible definition, not the submitter, supplies every word of a decision.
-export function submissionMessage(components: Component[], componentId: string, selection: Submission = {}, surfaceId?: string, revision?: number): string {
+export function submissionMessage(components: Component[], componentId: string, selection: Submission = {}): string {
   const byId = new Map(components.map(item => [item.id, item]));
   const { groups, attached } = submissionLayout(byId);
   if (attached.has(componentId)) {
@@ -143,7 +143,7 @@ export function submissionMessage(components: Component[], componentId: string, 
     }
   } else {
     if (optionId !== undefined) throw Error("Unexpected option ID");
-    if (["InputForm", "ChoiceForm", "Form"].includes(type)) return [formMessage(target, surfaceId, revision), ...followUps].join("\n");
+    if (["InputForm", "ChoiceForm", "Form"].includes(type)) return [formMessage(target), ...followUps].join("\n");
     if (type !== "Button") throw Error("Component has no submit action");
     lines.push(String(props.label));
   }

@@ -52,7 +52,7 @@ exports.checkQuantity = async page => {
   assert.match(await button(page, "전송 방식").innerText(), /입력창/);
   await button(page, "의견 확인").click();
   await page.getByText("입력창에 추가됨", { exact: true }).waitFor();
-  assert.match(await composer.inputValue(), /메모: 출시/);
+  assert.equal(await composer.inputValue(), "의견\n메모: 출시");
   await composer.fill("");
 };
 

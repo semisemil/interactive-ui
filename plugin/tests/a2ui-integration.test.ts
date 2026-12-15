@@ -21,6 +21,7 @@ const hooks = registerHooks({
   },
 });
 const {default:contribute}=await import("../index.server.ts");
+const {buildHint}=await import("../server/session.ts");
 const {openUiTimeline,inlineMessage}=await import("../shared/inline.ts");
 const {SurfaceRepository}=await import("../server/repository.ts");
 const {applyDisplay,project,changeValue,applyProgram,readDeclarations}=await import("../shared/engine.ts");
@@ -72,6 +73,29 @@ test("real create/open hooks freeze the protocol and inject a matching catalog a
   const example=inlineMessage(json.appendSystemPrompt[0])!;
   assert.deepEqual(project(applyDisplay(example.source,"inline")),project(applyDisplay(openSource)));
   cleanup();
+});
+
+test("reopening the same session reads current host proactive UI settings without freezing it at creation",async t=>{
+  const callbacks=new Map<string,(args:unknown)=>Promise<any>>();
+  const defaults={defaultMode:"panels",defaultProtocol:"openui"};
+  let settings:{status:string;values?:typeof defaults & {proactiveUi?:unknown}}={status:"ready",values:{...defaults,proactiveUi:false}};
+  t.after(contribute({
+    registerSettings:()=>({read:async()=>settings}),
+    addHook:(name:string,fn:(args:unknown)=>Promise<any>)=>callbacks.set(name,fn),
+    handle(){},
+  } as unknown as PluginServerContext));
+  const {metadata}=await callbacks.get("agent.create.before")!({request:{config:{},metadata:{}}});
+  assert.equal(Object.hasOwn(metadata,"interactive-ui.proactive"),false);
+  const open=async()=> (await callbacks.get("agent.open.before")!({request:{...request,metadata}})).appendSystemPrompt[0];
+  assert.equal(await open(),buildHint(false,false));
+  settings={status:"ready",values:{...defaults,proactiveUi:true}};
+  assert.equal(await open(),buildHint(false,true));
+  settings={status:"ready",values:defaults};
+  assert.equal(await open(),buildHint(false,true));
+  settings={status:"ready",values:{...defaults,proactiveUi:"false"}};
+  assert.equal(await open(),buildHint(false,true));
+  settings={status:"error"};
+  assert.equal(await open(),buildHint(false,true));
 });
 
 test("OpenUI rejects native messages; native A2UI accepts compact and native updates",async t=>{
@@ -138,7 +162,7 @@ test("completed turn hooks execute only matching fences, retaining edits through
   process.env.PASEO_HOME=dir;
   try{
     const cleanup=contribute({
-      registerSettings:()=>({}),
+      registerSettings:()=>({read:async()=>({status:"ready",values:{}})}),
       addHook:(name:string,fn:(args:unknown)=>Promise<any>)=>callbacks.set(name,fn),
       handle(){},
     } as unknown as PluginServerContext);

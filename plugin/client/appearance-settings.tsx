@@ -37,7 +37,7 @@ import { SurfaceContent } from "./surface-content";
 import { DragArea } from "./drag-area";
 import { sliderValue } from "./drag-math";
 import { buildPreview, editPreview, type PreviewEdit, type PreviewState } from "./appearance-preview";
-import { sessionPreferences } from "../shared/session-mode";
+import { defaultProactiveUi, sessionPreferences } from "../shared/session-mode";
 import { datasetPreferences, defaultFileMiB, maximumFileMiB } from "../shared/dataset";
 
 function usePluginPreferences() {
@@ -618,6 +618,17 @@ export function GeneralSettings({ theme }: PluginSurfaceProps) {
             options={[{label:"OpenUI",value:"openui"},{label:"A2UI",value:"a2ui"}]}
             disabled={sessions.status!=="ready"||sessions.saving}
             onValueChange={value=>{if(sessions.status==="ready"&&(value==="openui"||value==="a2ui"))void sessions.save({...sessions.values,defaultProtocol:value},sessions.revision);}}/>
+        </SettingsCard>
+      </SettingsSection>
+      <SettingsSection title={copy.proactiveSection}>
+        <SettingsCard>
+          <SettingsSwitch label={copy.proactiveLabel} hint={copy.proactiveHint}
+            value={sessions.status==="ready"?sessions.values.proactiveUi:defaultProactiveUi}
+            disabled={sessions.status!=="ready"||sessions.saving}
+            onValueChange={checked=>{
+              if(sessions.status==="ready")
+                void sessions.save({...sessions.values,proactiveUi:checked},sessions.revision);
+            }}/>
         </SettingsCard>
         <SettingsErrors settings={sessions} colors={theme.colors}/>
       </SettingsSection>

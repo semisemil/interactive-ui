@@ -7,10 +7,24 @@ export const panelMode="panels";
 export const protocolKey="interactive-ui.protocol";
 export const openuiProtocol="openui";
 export const a2uiProtocol="a2ui";
+export const proactiveKey="interactive-ui.proactive";
+export const defaultProactiveUi=true;
 export const sessionPreferences=defineSettings({id:"session",scope:"host",version:1,schema:z.object({
   defaultMode:z.enum([inlineMode,panelMode]).default(panelMode),
   defaultProtocol:z.enum([openuiProtocol,a2uiProtocol]).default(openuiProtocol),
+  proactiveUi:z.boolean().default(defaultProactiveUi),
 })});
+
+function parseProactive(value:unknown):boolean|undefined {
+  if(value===true||value==="true")return true;
+  if(value===false||value==="false")return false;
+  return undefined;
+}
+
+export function sessionProactive(labels:Readonly<Record<string,string>>,metadata:Readonly<Record<string,unknown>>,fallback:unknown=defaultProactiveUi):boolean {
+  return parseProactive(labels[proactiveKey])??parseProactive(metadata[proactiveKey])??
+    (typeof fallback==="boolean"?fallback:defaultProactiveUi);
+}
 
 export function sessionMode(labels:Readonly<Record<string,string>>,metadata:Readonly<Record<string,unknown>>,fallback:"inline"|"panels"=panelMode):"inline"|"panels" {
   const mode=labels[modeKey]??metadata[modeKey];

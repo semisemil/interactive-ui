@@ -39,6 +39,9 @@ export type SettingsCopy = {
   presetColorLabel: (hex: string) => string;
   sessionSection:string;defaultModeLabel:string;defaultModeHint:string;modeChat:string;modePanels:string;
   defaultProtocolLabel:string;defaultProtocolHint:string;
+  proactiveSection: string;
+  proactiveLabel: string;
+  proactiveHint: string;
   filesSection: string;
   fileLimitLabel: string;
   fileLimitHint: (defaultMiB: number) => string;
@@ -123,6 +126,9 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     presetColorLabel: hex => "Choose " + hex,
     sessionSection:"New conversations",defaultModeLabel:"Default UI mode",defaultModeHint:"Choose the default for new conversations on this host. You can override it in the composer before starting; existing conversations keep their mode.",modeChat:"Chat UI only",modePanels:"Chat UI + panels",
     defaultProtocolLabel:"Default UI runtime",defaultProtocolHint:"Both runtimes use the same compact model syntax. Choose the runtime for new conversations on this host. Existing conversations keep their runtime.",
+    proactiveSection: "Interactive UI usage",
+    proactiveLabel: "Proactive UI",
+    proactiveHint: "Render structured or interactive replies as UI by default, even when skills specify markdown templates. Turn off to use UI only when needed. Applies on the next session open on this host.",
     filesSection: "Workspace files",
     fileLimitLabel: "CSV and JSON file size limit",
     fileLimitHint: size => `Default: ${size} MiB. Applies to the next load or refresh on this host. Up to 100,000 cells per file.`,
@@ -228,6 +234,9 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     presetColorLabel: hex => hex + " 선택",
     sessionSection:"새 대화",defaultModeLabel:"기본 UI 모드",defaultModeHint:"이 호스트에서 새로 시작하는 대화의 기본값입니다. 시작 전 입력창에서 바꿀 수 있으며, 기존 대화의 모드는 유지됩니다.",modeChat:"채팅 UI만",modePanels:"채팅 UI + 패널",
     defaultProtocolLabel:"기본 UI 실행 엔진",defaultProtocolHint:"모델은 두 엔진에서 같은 압축 문법을 사용합니다. 이 호스트의 새 대화에만 적용되며, 대화를 시작하기 전에 바꿀 수 있습니다.",
+    proactiveSection: "UI 사용 방식",
+    proactiveLabel: "적극적 UI 사용",
+    proactiveHint: "구조화되거나 인터랙티브한 응답을 기본으로 UI로 표시하며, 스킬이 마크다운 양식을 지정한 경우에도 UI를 우선합니다. 끄면 필요할 때만 조용히 사용합니다. 이 호스트에서 다음 세션이 열릴 때 반영됩니다.",
     filesSection: "작업 폴더 파일",
     fileLimitLabel: "CSV 및 JSON 파일 크기 제한",
     fileLimitHint: size => `기본값은 ${size} MiB입니다. 이 호스트에서 다음에 파일을 불러오거나 새로고침할 때부터 적용됩니다. 파일당 최대 10만 셀까지 불러올 수 있습니다.`,

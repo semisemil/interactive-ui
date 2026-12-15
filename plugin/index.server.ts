@@ -15,7 +15,7 @@ import { renderDiagram } from "./server/diagram-renderer";
 import { paneFence } from "./shared/pane-fence";
 import { paneCommand,declarativeId } from "./server/declarative";
 import { sessionContribution } from "./server/session";
-import { sessionProtocol,isInlineOnly,sessionPreferences,withDefaultMode,withDefaultProtocol } from "./shared/session-mode";
+import { defaultProactiveUi,sessionProtocol,isInlineOnly,sessionPreferences,withDefaultMode,withDefaultProtocol } from "./shared/session-mode";
 import {
   editRpc,getRpc,galleryRpc,historyRpc,renderInput,submitRpc,watchRpc,surfaceIdSchema,
   type Result,type SurfaceEvent,type SurfaceView,
@@ -80,7 +80,10 @@ export default function contribute(server:PluginServerContext){
   });
   server.addHook("agent.open.before",async({request})=>{
     const protocol=sessionProtocol(request.labels,request.metadata);
-    const result=sessionContribution(request,[catalog,list,read,render]);
+    const settings=await preferences.read();
+    const proactive=settings.status==="ready"&&typeof settings.values.proactiveUi==="boolean"
+      ?settings.values.proactiveUi:defaultProactiveUi;
+    const result=sessionContribution(request,[catalog,list,read,render],proactive);
     if(result?.tools.includes(render))declarativeAgents.set(request.agentId,protocol);else declarativeAgents.delete(request.agentId);
     return result;
   });

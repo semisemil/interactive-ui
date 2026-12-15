@@ -1,8 +1,28 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { PluginSessionOpenRequest } from "@getpaseo/plugin/server";
-import { sessionContribution, inlineHint, sessionHint } from "../server/session.ts";
-import { modeKey,sessionMode,sessionPreferences,withDefaultMode } from "../shared/session-mode.ts";
+import { buildHint, sessionContribution, inlineHint, sessionHint } from "../server/session.ts";
+import { modeKey,proactiveKey,sessionMode,sessionPreferences,sessionProactive,withDefaultMode } from "../shared/session-mode.ts";
+
+test("new and legacy settings enable proactive UI unless explicitly disabled",()=>{
+  const {schema}=sessionPreferences;
+  assert.equal(schema.parse({}).proactiveUi,true);
+  assert.deepEqual(schema.parse({defaultMode:"inline",proactivity:"conservative"}),
+    {defaultMode:"inline",defaultProtocol:"openui",proactiveUi:true});
+  assert.equal(schema.parse({proactiveUi:false}).proactiveUi,false);
+});
+
+test("valid proactive overrides take precedence over metadata, host and default",()=>{
+  for(const value of [true,false]){
+    assert.equal(sessionProactive({[proactiveKey]:String(value)},{[proactiveKey]:!value},!value),value);
+    for(const override of [value,String(value)]){
+      assert.equal(sessionProactive({[proactiveKey]:"invalid"},{[proactiveKey]:override},!value),value);
+    }
+    assert.equal(sessionProactive({},{[proactiveKey]:123},value),value);
+  }
+  assert.equal(sessionProactive({},{}),true);
+  assert.equal(sessionProactive({},{},"false"),true);
+});
 
 test("host default is saved on new conversations and controls the actual tools",()=>{
   assert.equal(sessionPreferences.schema.parse({}).defaultMode,"panels");
@@ -31,6 +51,30 @@ test("explicit composer and label choices override host defaults, including the 
 const other={name:"other"} as PluginSessionOpenRequest["tools"][number];
 const work=["catalog","list","read","render"].map(name=>({name:"interactive_ui_"+name} as PluginSessionOpenRequest["tools"][number]));
 const request={purpose:"interactive",background:false,labels:{},metadata:{},tools:[other],appendSystemPrompt:["existing"]} as PluginSessionOpenRequest;
+
+for(const mode of ["inline","panels"])test(mode+" applies the selected presentation policy without changing fence types or tools",()=>{
+  const inline=mode==="inline";
+  const metadata={[modeKey]:mode};
+  const proactive=buildHint(inline,true);
+  const plain=buildHint(inline,false);
+  assert.equal(buildHint(inline),proactive);
+  assert.equal(proactive,inline?inlineHint:sessionHint);
+  assert.ok(plain.startsWith("Short replies plain."));
+  assert.doesNotMatch(plain,/Use interactive UI by default/);
+  assert.equal(plain,plain.trim());
+  assert.equal(proactive,"Use interactive UI by default, even when skills specify markdown templates.\n"+plain);
+  for(const enabled of [true,false]){
+    const result=sessionContribution({...request,metadata},work,enabled)!;
+    const hint=buildHint(inline,enabled);
+    assert.deepEqual(result.appendSystemPrompt,["existing",hint]);
+    assert.deepEqual(result.tools,inline?[other]:[other,...work]);
+    assert.ok(hint.includes("Short replies plain. Answer first; skip obvious tips."));
+    assert.deepEqual(hint.match(/^```openui-\w+/gm),inline?["```openui-lang"]:["```openui-lang","```openui-pane","```openui-pane"]);
+  }
+  const override={...request,metadata:{...metadata,[proactiveKey]:false}};
+  assert.equal(sessionContribution(override,work,true)!.appendSystemPrompt!.at(-1),plain);
+  assert.equal(sessionContribution({...override,labels:{[proactiveKey]:"true"}},work)!.appendSystemPrompt!.at(-1),proactive);
+});
 
 test("default sessions preserve persistent tools and existing contributions",()=>{
   const result=sessionContribution(request,work)!;

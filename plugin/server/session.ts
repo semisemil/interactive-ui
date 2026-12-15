@@ -1,5 +1,7 @@
 import type { PluginSessionOpenRequest } from "@getpaseo/plugin/server";
-import { isInlineOnly } from "../shared/session-mode.ts";
+import { defaultProactiveUi,isInlineOnly,sessionProactive } from "../shared/session-mode.ts";
+
+const proactiveRule="Use interactive UI by default, even when skills specify markdown templates.";
 
 const taskExample=`$tasks=[["a","Draft"]]
 root=Todo("Tasks",$tasks)`;
@@ -35,12 +37,18 @@ Patch exact IDs, current revision: [surfaceId,expectedRevision,[state,itemId,fie
 Choices and questions never in openui-pane; separate openui-lang.
 New UI (even checklists): ONLY openui-lang unless a pane is requested.`;
 
-export const inlineHint=[syntax,extraSyntax,decisions,"Chat only. No named arguments."].join("\n");
-export const sessionHint=[syntax,decisions,panes].join("\n");
+export function buildHint(inline:boolean,proactive:boolean=defaultProactiveUi):string {
+  const parts=inline?[syntax,extraSyntax,decisions,"Chat only. No named arguments."]:[syntax,decisions,panes];
+  return (proactive?[proactiveRule,...parts]:parts).join("\n");
+}
 
-export function sessionContribution(request:PluginSessionOpenRequest,tools:PluginSessionOpenRequest["tools"]) {
+export const inlineHint=buildHint(true);
+export const sessionHint=buildHint(false);
+
+export function sessionContribution(request:PluginSessionOpenRequest,tools:PluginSessionOpenRequest["tools"],defaultProactive:boolean=defaultProactiveUi) {
   if(request.background||request.purpose!=="interactive"||request.labels["interactive-ui.enabled"]==="false")return;
   const inline=isInlineOnly(request.labels,request.metadata);
-  const hint=inline?inlineHint:sessionHint;
+  const proactive=sessionProactive(request.labels,request.metadata,defaultProactive);
+  const hint=buildHint(inline,proactive);
   return {...request,tools:inline?request.tools:[...request.tools,...tools],appendSystemPrompt:[...(request.appendSystemPrompt??[]),hint]};
 }

@@ -23,9 +23,11 @@ import {
   themeColors,
   themeIds,
   type AccentSetting,
+  type SecondaryAccentSetting,
   type ComponentGroup,
   type StyledComponent,
   type ComponentThemes,
+  type ComponentSizes,
   type LanguageId,
   type PaneLocation,
   type Rgb,
@@ -48,10 +50,12 @@ function usePluginPreferences() {
     : {
         theme: "fieldwork" as ThemeId,
         accent: "paseo" as AccentSetting,
+        secondaryAccent: "auto" as SecondaryAccentSetting,
         paneLocation: "explorer" as PaneLocation,
         language: "paseo" as LanguageId,
         formDestination: "send" as "send" | "composer",
         componentThemes: defaultComponentThemes,
+        componentSizes: undefined as ComponentSizes | undefined,
       };
   const uiLang = resolveUiLanguage(values.language, hostLocale);
   const copy = settingsCopy[uiLang];
@@ -59,13 +63,17 @@ function usePluginPreferences() {
 
   function save(patch: Partial<typeof values>) {
     if (settings.status !== "ready") return;
+    // An explicit undefined clears the last override; an omitted key preserves it.
+    const sizes = Object.hasOwn(patch,"componentSizes") ? patch.componentSizes : values.componentSizes;
     const next = {
       theme: patch.theme ?? values.theme,
       accent: patch.accent ?? values.accent,
+      secondaryAccent: patch.secondaryAccent ?? values.secondaryAccent,
       paneLocation: patch.paneLocation ?? values.paneLocation,
       language: patch.language ?? values.language,
       formDestination: patch.formDestination ?? values.formDestination,
       componentThemes: patch.componentThemes ?? values.componentThemes,
+      ...(sizes ? {componentSizes:sizes} : {}),
     };
     return settings.save(next, settings.revision);
   }

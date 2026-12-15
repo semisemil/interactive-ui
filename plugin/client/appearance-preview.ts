@@ -7,6 +7,11 @@ export type PreviewEdit = Pick<EditInput, "componentId" | "prop" | "itemId" | "f
 
 export function buildPreview(copy: SettingsCopy, surfaceId: string, state: PreviewState, type?: StyledComponent): SurfaceView {
   const p = copy.preview;
+  const release = p.release;
+  const options = release.options.map(([title, detail], i) => ({
+    id: ["smoke", "core", "full"][i], title, detail,
+  }));
+  const scores = [{speed:5,coverage:1}, {speed:4,coverage:4}, {speed:1,coverage:5}];
   const todos = [
     { id: "t1", text: p.todo1, done: true },
     { id: "t2", text: p.todo2, done: false },
@@ -16,6 +21,14 @@ export function buildPreview(copy: SettingsCopy, surfaceId: string, state: Previ
     { id: "p2", text: p.milestone2, date: "2026-12-18", status: "in-progress" },
   ];
   const components: SurfaceView["components"] = [
+    { id: "guided", type: "GuidedChoice", props: { topic: release.topic, options, recommendedId: "core" } },
+    { id: "weighted", type: "WeightedChoice", props: {
+      topic: release.topic,
+      criteria: [{id:"speed",title:release.speed,weight:2}, {id:"coverage",title:release.coverage,weight:3}],
+      options: options.map((option, i) => ({...option, scores:scores[i]})),
+      basis: release.basis,
+    } },
+    { id: "questions", type: "QuickQuestions", props: { prompts: release.questions } },
     { id: "summary", type: "Card", props: { title: p.title }, children: ["badge", "m1", "m2", "progress", "note"] },
     { id: "m1", type: "Metric", props: { title: p.goalLabel, value: "1,284", note: p.goalNote, tone: "info" } },
     { id: "m2", type: "Metric", props: { title: p.budgetLabel, value: p.budgetValue, note: p.budgetDetail } },
@@ -54,10 +67,12 @@ export function buildPreview(copy: SettingsCopy, surfaceId: string, state: Previ
     {id:"calendar",type:"Calendar",props:{title:p.milestones,month:"2026-12",events:milestones.map(item=>({date:item.date,title:item.text}))}},
     {id:"schedule",type:"Schedule",props:{title:p.milestones,month:"2026-12",items:milestones.map(({id,text,date})=>({id,text,date}))},editable:["items"]},
     {id:"diagram",type:"Diagram",props:{title:p.progressTitle,nodes:[
-      {id:"draft",text:p.milestone1},{id:"review",text:p.todo1},{id:"launch",text:p.milestone2},
+      {id:"draft",text:p.milestone1,detail:p.timelineEvents[0][1]},
+      {id:"review",text:p.todo1,detail:p.timelineEvents[1][1]},
+      {id:"launch",text:p.milestone2,detail:p.readyBody},
     ],edges:[{from:"draft",to:"review"},{from:"review",to:"launch"}]}},
   ];
-  const children = !type ? ["summary","charts","data","work","forms"]
+  const children = !type ? ["guided","summary","charts","data","work","forms"]
     : type === "Card" ? ["summary"] : components.filter(item=>item.type===type).map(item=>item.id);
   const selected = new Set(children);
   for (const id of selected) {

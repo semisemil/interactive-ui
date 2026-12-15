@@ -1,5 +1,6 @@
 import { defineTranslations } from "@getpaseo/plugin/client";
 import type { ComponentGroup, LanguageId, PaneLocation, StyledComponent, ThemeId, UiLanguage } from "./theme";
+import type { ComponentSize } from "./design";
 
 export const pluginMessages = defineTranslations({
   resources: {
@@ -25,8 +26,17 @@ export const pluginMessages = defineTranslations({
 });
 
 export type SettingsCopy = {
+  galleryTheme: string;
+  followSettings: string;
+  previewOverrides: string;
   themeSection: string;
   accentSection: string;
+  primaryColor: string;
+  secondaryColor: string;
+  autoSecondary: string;
+  secondaryHint: string;
+  selectedSwatch: string;
+  renderedSwatch: string;
   followPaseoLabel: string;
   followPaseoHint: string;
   followPaseoShort: string;
@@ -56,6 +66,9 @@ export type SettingsCopy = {
   customCount: (count:number) => string;
   componentsReset: string;
   componentsDefault: string;
+  sizeSection: string;
+  sizes: Record<ComponentSize,string>;
+  sizeLabel: (component:string,size:string)=>string;
   componentsInherit: (themeLabel: string) => string;
   componentsPreviewSection: string;
   panelSection: string;
@@ -106,6 +119,14 @@ export type SettingsCopy = {
     timelineTimes: [string, string];
     timelineEvents: [[string, string], [string, string]];
     calculatorTitle: string;
+    release: {
+      topic: string;
+      options: [[string, string], [string, string], [string, string]];
+      speed: string;
+      coverage: string;
+      basis: string;
+      questions: string[];
+    };
     form: { title:string; name:string; note:string; choice:string; options:string[]; singleChoice:string;singleOptions:string[];approved:string; submit:string; tabsTitle:string; inputTab:string; choiceTab:string };
   };
 };
@@ -113,7 +134,16 @@ export type SettingsCopy = {
 export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
   en: {
     themeSection: "Style",
+    galleryTheme: "Theme",
+    followSettings: "Follow settings",
+    previewOverrides: "Preview includes saved component styles. Change or reset them in Components.",
     accentSection: "Accent color",
+    primaryColor: "Primary",
+    secondaryColor: "Secondary",
+    autoSecondary: "Auto (derive from primary)",
+    secondaryHint: "Used for chart series, related diagram nodes and Soft panels.",
+    selectedSwatch: "Chosen",
+    renderedSwatch: "Adjusted for contrast",
     followPaseoLabel: "Match Paseo color",
     followPaseoHint: "Use the same accent color as your Paseo app.",
     followPaseoShort: "Paseo color",
@@ -143,6 +173,9 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     customCount: count => `${count} custom`,
     componentsReset: "Reset all",
     componentsDefault: "Default",
+    sizeSection: "Size",
+    sizes: {compact:"Compact",normal:"Default",large:"Large"},
+    sizeLabel: (component,size)=>`${component} size: ${size}`,
     componentsInherit: themeLabel => `Default (${themeLabel})`,
     componentsPreviewSection: "Component style",
     panelSection: "Work panel",
@@ -157,11 +190,12 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     languageLabel: "Settings language",
     languageHint: "Choose the language for Interactive UI settings.",
     themes: {
-      fieldwork: { label: "Fieldwork", summary: "Highlighted metrics and column charts" },
+      fieldwork: { label: "Fieldwork", summary: "Highlighted metrics and filled bar tracks" },
       ledger: { label: "Ledger", summary: "Aligned figures and ruled rows" },
       paseo: { label: "Paseo", summary: "Quiet style matching Paseo" },
       editorial: { label: "Editorial", summary: "Open document rules and headlines" },
       soft: { label: "Soft", summary: "Pastel panels and rounded bars" },
+      studio: { label: "Studio", summary: "Crisp monochrome framing with surgical accent" },
     },
     groups: {
       layout: "Layout & navigation", information: "Information", visualization: "Visualization",
@@ -171,6 +205,7 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       Card: "Card", Tabs: "Tabs", Metric: "Metric", Badge: "Badge", Callout: "Callout", Progress: "Progress",
       Chart: "Bar chart", Comparison: "Comparison", Diagram: "Diagram", Table: "Table", Timeline: "Timeline",
       Todo: "Checklist", Plan: "Plan", Board: "Board", Kanban: "Kanban", Calendar: "Calendar", Schedule: "Schedule",
+      GuidedChoice: "Guided choice", WeightedChoice: "Weighted choice", QuickQuestions: "Quick questions",
       ChoiceForm: "Choice form", InputForm: "Input form", Calculator: "Calculator",
     },
     paneLocations: {
@@ -186,6 +221,17 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       sections: { charts: "Charts & comparisons", data: "Tables & timelines", work: "Tasks & plans", forms: "Forms & tabs" },
       stages: ["In progress", "Done"],
       title: "Launch overview",
+      release: {
+        topic: "What should we test before launch?",
+        options: [
+          ["Smoke test", "Check sign-in and checkout in 30 minutes. Skips refunds."],
+          ["Core flows", "Spend half a day on checkout, refunds and account recovery."],
+          ["Full regression", "Cover all devices and edge cases. Launch moves back two days."],
+        ],
+        speed: "Speed", coverage: "Coverage",
+        basis: "Sample estimates: shorter runs score higher for speed, more scenarios for coverage.",
+        questions: ["Which devices are most at risk?", "Can we test refunds in parallel?", "What would trigger a rollback?"],
+      },
       form:{title:"Release feedback",name:"Your name",note:"Notes for the agent",singleChoice:"Rollout strategy",singleOptions:["Gradual rollout","Full rollout"],choice:"Include features",options:["Dark mode","CSV export"],approved:"Ready for review",submit:"Try submission",tabsTitle:"Interactive form",inputTab:"Input form",choiceTab:"Quick choice"},
       goalLabel: "Signups",
       goalNote: "+16% this week",
@@ -221,7 +267,16 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
   },
   ko: {
     themeSection: "기본 스타일",
+    galleryTheme: "테마",
+    followSettings: "설정 따르기",
+    previewOverrides: "저장한 세부 스타일도 미리보기에 반영됩니다. 세부 스타일 탭에서 변경하거나 초기화할 수 있습니다.",
     accentSection: "강조 색상",
+    primaryColor: "기본 색상",
+    secondaryColor: "보조 색상",
+    autoSecondary: "자동 (기본 색상에서 생성)",
+    secondaryHint: "차트 계열, 다이어그램의 연결된 노드, Soft 테마의 배경에 사용합니다.",
+    selectedSwatch: "선택한 색상",
+    renderedSwatch: "대비 보정 후",
     followPaseoLabel: "Paseo 색상 사용",
     followPaseoHint: "현재 Paseo 앱의 강조 색상을 그대로 따릅니다.",
     followPaseoShort: "Paseo 색상",
@@ -251,6 +306,9 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     customCount: count => `개별 설정 ${count}개`,
     componentsReset: "모두 초기화",
     componentsDefault: "기본값",
+    sizeSection: "크기",
+    sizes: {compact:"작게",normal:"보통",large:"크게"},
+    sizeLabel: (component,size)=>`${component} 크기: ${size}`,
     componentsInherit: themeLabel => `기본값 (${themeLabel})`,
     componentsPreviewSection: "컴포넌트 스타일",
     panelSection: "작업 화면",
@@ -265,11 +323,12 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     languageLabel: "설정 언어",
     languageHint: "Interactive UI 설정 화면에 표시할 언어를 고릅니다.",
     themes: {
-      fieldwork: { label: "Fieldwork", summary: "강조한 지표와 세로 막대 차트" },
+      fieldwork: { label: "Fieldwork", summary: "강조한 지표와 트랙을 채우는 막대 차트" },
       ledger: { label: "Ledger", summary: "숫자를 오른쪽에 맞춘 장부형" },
       paseo: { label: "Paseo", summary: "Paseo와 어우러지는 차분한 스타일" },
       editorial: { label: "Editorial", summary: "박스 없이 선과 여백으로 정돈한 문서형" },
       soft: { label: "Soft", summary: "파스텔 색면과 둥근 막대" },
+      studio: { label: "Studio", summary: "선명한 모노톤 프레임과 절제된 포인트" },
     },
     groups: {
       layout: "레이아웃 및 탐색", information: "정보 표시", visualization: "데이터 시각화",
@@ -279,6 +338,7 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       Card: "카드", Tabs: "탭", Metric: "핵심 수치", Badge: "배지", Callout: "안내 상자", Progress: "진행률",
       Chart: "막대 차트", Comparison: "비교", Diagram: "다이어그램", Table: "표", Timeline: "타임라인",
       Todo: "체크리스트", Plan: "계획표", Board: "보드", Kanban: "칸반", Calendar: "달력", Schedule: "일정",
+      GuidedChoice: "추천 선택", WeightedChoice: "가중치 비교", QuickQuestions: "빠른 질문",
       ChoiceForm: "선택 폼", InputForm: "입력 폼", Calculator: "계산기",
     },
     paneLocations: {
@@ -294,6 +354,17 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       sections: { charts: "차트 및 비교", data: "표 및 타임라인", work: "할 일 및 계획", forms: "입력폼 및 탭" },
       stages: ["진행 중", "완료"],
       title: "출시 현황",
+      release: {
+        topic: "출시 전 어디까지 테스트할까요?",
+        options: [
+          ["기본 기능", "30분 안에 로그인과 결제를 확인합니다. 환불은 제외합니다."],
+          ["핵심 경로", "반나절 동안 결제와 환불, 계정 복구를 확인합니다."],
+          ["전체 회귀 테스트", "모든 기기와 예외 상황을 확인합니다. 출시가 이틀 늦어집니다."],
+        ],
+        speed: "속도", coverage: "검증 범위",
+        basis: "예시 추정치입니다. 시간이 짧을수록 속도 점수가, 시나리오가 많을수록 검증 범위 점수가 높습니다.",
+        questions: ["어떤 기기에서 문제가 생길 가능성이 큰가요?", "환불 테스트를 병행할 수 있나요?", "어떤 경우에 배포를 되돌리나요?"],
+      },
       form:{title:"출시 의견",name:"이름",note:"에이전트에게 전달할 메모",singleChoice:"배포 방식",singleOptions:["점진적 배포","전체 배포"],choice:"포함할 기능",options:["다크 모드","CSV 내보내기"],approved:"검토 준비 완료",submit:"제출 체험",tabsTitle:"인터랙티브 입력폼",inputTab:"입력폼",choiceTab:"간단한 선택"},
       goalLabel: "사전 신청",
       goalNote: "지난주 대비 +16%",

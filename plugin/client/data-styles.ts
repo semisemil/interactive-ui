@@ -1,4 +1,4 @@
-﻿import type { StyleId } from "./design";
+﻿import { sizeSpace, type ComponentSize, type StyleId } from "./design.ts";
 
 export const dataStyles = {
   fieldwork: { table: "rounded-header", rowPadding: 8, reflow: true, timeline: "ring", marker: 12, line: 2 },
@@ -6,8 +6,24 @@ export const dataStyles = {
   paseo: { table: "flat", rowPadding: 8, reflow: false, timeline: "dot", marker: 8, line: 1 },
   editorial: { table: "document", rowPadding: 12, reflow: false, timeline: "rail", marker: 0, line: 2 },
   soft: { table: "cards", rowPadding: 10, reflow: true, timeline: "bubble", marker: 14, line: 2 },
+  studio: { table: "framed", rowPadding: 9, reflow: true, timeline: "square", marker: 8, line: 1 },
 } as const;
 
-export function dataStyle(style?: StyleId) {
-  return dataStyles[style ?? "fieldwork"];
+export function dataStyle(style?: StyleId, size:ComponentSize="normal") {
+  const base=dataStyles[style ?? "fieldwork"];
+  return size==="normal" ? base : {...base,rowPadding:sizeSpace({size},base.rowPadding),marker:sizeSpace({size},base.marker)};
+}
+/** The theme changes the finish, never the axis or the signed data scale. */
+export function barStyle(style: StyleId, bar: { left: number; width: number }) {
+  const ledger = style === "ledger", editorial = style === "editorial";
+  const height = style === "fieldwork" ? 12 : ledger ? 16 : style === "soft" ? 18 : editorial ? 10 : 6;
+  const borderRadius = style === "soft" ? 4 : style === "fieldwork" ? 3 : ledger || editorial ? 0 : 2;
+  return {
+    track: { height, borderRadius },
+    fill: {
+      left: `${bar.left}%` as const, width: `${bar.width}%` as const,
+      height: ledger ? 6 : editorial ? 4 : height,
+      top: ledger ? 5 : editorial ? 3 : 0, borderRadius: ledger ? 1 : borderRadius,
+    },
+  };
 }

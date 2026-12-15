@@ -1,4 +1,4 @@
-import { displayValue,seriesColor,type Colors } from "./design";
+import { displayValue,seriesColor,sizeStep,sizeSpace,type Colors } from "./design.ts";
 
 export type PlotKind = "line"|"stacked"|"scatter"|"heatmap";
 export type PlotData = {title:string;kind:PlotKind;labels:(string|number)[];series:{name:string;values:(number|null)[]}[];unit?:string};
@@ -29,8 +29,11 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false) 
     return Math.abs(value)>=1e18||value!==0&&Math.abs(value)<0.001 ? value.toExponential(2) : displayValue(Number(value.toPrecision(4)));
   };
   const heat=data.kind==="heatmap";
-  const w=Math.max(240,Math.floor(width)),left=heat?Math.min(100,w*0.28):62,right=22,top=24,bottom=heat?50:38;
-  const h=heat?Math.max(180,data.series.length*38+top+bottom):270;
+  const px=(n:number)=>sizeSpace(colors,n);
+  const font=sizeStep(colors,11,12,14);
+  const radius=sizeStep(colors,3,4,5)+(data.kind==="scatter"?1:0);
+  const w=Math.max(240,Math.floor(width)),left=heat?Math.min(px(100),w*0.28):px(62),right=px(22),top=px(24),bottom=px(heat?50:38);
+  const h=heat?Math.max(px(180),data.series.length*px(38)+top+bottom):px(270);
   const pw=w-left-right,ph=h-top-bottom;
   const all=data.series.flatMap(series=>series.values).filter((value):value is number=>value!==null);
   const extent=all.reduce((range,value)=>({min:Math.min(range.min,value),max:Math.max(range.max,value),magnitude:Math.max(range.magnitude,Math.abs(value))}),{min:Infinity,max:-Infinity,magnitude:0});
@@ -60,20 +63,20 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false) 
   if(!heat) {
     for(let tick=0;tick<=4;tick++) {
       const value=min+(max-min)*tick/4,py=scaledY(value);
-      content.push(`<line x1="${left}" x2="${w-right}" y1="${py}" y2="${py}" stroke="${escape(colors.foregroundMuted)}" stroke-opacity="0.23" stroke-dasharray="3 4"/>`,label(left-8,py+4,tickLabel(value,scale),"end"));
+      content.push(`<line x1="${left}" x2="${w-right}" y1="${py}" y2="${py}" stroke="${escape(colors.border)}" stroke-dasharray="3 4"/>`,label(left-8,py+4,tickLabel(value,scale),"end"));
     }
-    if(min<0&&max>0)content.push(`<line x1="${left}" x2="${w-right}" y1="${y(0)}" y2="${y(0)}" stroke="${escape(colors.foregroundMuted)}"/>`);
+    if(min<=0&&max>=0)content.push(`<line x1="${left}" x2="${w-right}" y1="${y(0)}" y2="${y(0)}" stroke="${escape(colors.foregroundMuted)}"/>`);
   }
   const banded=heat||data.kind==="stacked";
   const maxChars=Math.max(...data.labels.map(value=>short(value).length));
-  const tickWidth=numericX?85:Math.min(180,Math.max(28,maxChars*9+10));
+  const tickWidth=px(numericX?85:Math.min(180,Math.max(28,maxChars*9+10)));
   const tickCount=Math.max(2,Math.floor(pw/tickWidth)+(banded?0:1));
   const indices=[...new Set(Array.from({length:Math.min(tickCount,data.labels.length)},(_,i)=>Math.round(i*(data.labels.length-1)/Math.max(1,Math.min(tickCount,data.labels.length)-1))))];
-  if(numericX)for(let tick=0;tick<tickCount;tick++)content.push(label(left+pw*tick/(tickCount-1),h-bottom+23,tickLabel(xmin+(xmax-xmin)*tick/(tickCount-1),xscale),tick===tickCount-1?"end":"middle"));
+  if(numericX)for(let tick=0;tick<tickCount;tick++)content.push(label(left+pw*tick/(tickCount-1),h-bottom+px(23),tickLabel(xmin+(xmax-xmin)*tick/(tickCount-1),xscale),tick===tickCount-1?"end":"middle"));
   else for(const index of indices) {
     const center=x(index);
     const anchor=center+tickWidth/2>w?"end":center-tickWidth/2<0?"start":"middle";
-    content.push(label(center,h-bottom+23,short(data.labels[index]),anchor));
+    content.push(label(center,h-bottom+px(23),short(data.labels[index]),anchor));
   }
   if(heat) {
     const cw=pw/data.labels.length,ch=ph/data.series.length,magnitude=extent.magnitude||1;
@@ -82,12 +85,12 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false) 
       series.values.forEach((value,ri)=>{
         if(value===null)return;
         const color=value<0?colors.statusDanger:seriesColor(colors,0),opacity=0.12+Math.abs(value)/magnitude*0.88;
-        content.push(mark(ri,si,`<rect x="${left+ri*cw+1}" y="${top+si*ch+1}" width="${Math.max(0.5,cw-2)}" height="${Math.max(1,ch-2)}" rx="3" fill="${escape(color)}" fill-opacity="${opacity}"/>${cw>58&&ch>28?label(left+(ri+0.5)*cw,top+(si+0.5)*ch+4,format(value),"middle",`fill="${escape(colors.foreground)}"`):""}`));
+        content.push(mark(ri,si,`<rect x="${left+ri*cw+1}" y="${top+si*ch+1}" width="${Math.max(0.5,cw-2)}" height="${Math.max(1,ch-2)}" rx="3" fill="${escape(color)}" fill-opacity="${opacity}"/>${cw>px(58)&&ch>px(28)?label(left+(ri+0.5)*cw,top+(si+0.5)*ch+4,format(value),"middle",`fill="${escape(colors.foreground)}"`):""}`));
       });
     });
     content.push(label(left,h-5,`${format(extent.min)} – ${format(extent.max)}${data.unit?" "+short(data.unit):""}`,"start"));
   } else if(data.kind==="stacked") {
-    const pos=data.labels.map(()=>0),neg=data.labels.map(()=>0),bar=Math.max(1,Math.min(60,pw/data.labels.length*0.72));
+    const pos=data.labels.map(()=>0),neg=data.labels.map(()=>0),bar=Math.max(1,Math.min(px(60),pw/data.labels.length*sizeStep(colors,0.64,0.72,0.8)));
     data.series.forEach((series,si)=>series.values.forEach((value,ri)=>{
       if(value===null)return;
       const base=value>=0?pos[ri]:neg[ri],end=base+value/scale;
@@ -97,20 +100,20 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false) 
   } else {
     data.series.forEach((series,si)=>{
       const color=escape(seriesColor(colors,si));
-      if(data.kind==="line")content.push(`<path fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" pointer-events="none" d="${series.values.map((value,index)=>value===null?"":`${index&&series.values[index-1]!==null?"L":"M"}${x(index)},${y(value)}`).join(" ")}"/>`);
-      series.values.forEach((value,ri)=>{if(value!==null)content.push(mark(ri,si,`<circle cx="${x(ri)}" cy="${y(value)}" r="${data.kind==="scatter"?5:4}" fill="${color}" stroke="${escape(colors.surface0)}" stroke-width="1.5"/><circle class="hit" cx="${x(ri)}" cy="${y(value)}" r="8" fill="transparent"/>`));});
+      if(data.kind==="line")content.push(`<path fill="none" stroke="${color}" stroke-width="${sizeStep(colors,2,2.5,3)}" stroke-linejoin="round" stroke-linecap="round" pointer-events="none" d="${series.values.map((value,index)=>value===null?"":`${index&&series.values[index-1]!==null?"L":"M"}${x(index)},${y(value)}`).join(" ")}"/>`);
+      series.values.forEach((value,ri)=>{if(value!==null)content.push(mark(ri,si,`<circle cx="${x(ri)}" cy="${y(value)}" r="${radius}" fill="${color}" stroke="${escape(colors.surface0)}" stroke-width="1.5"/><circle class="hit" cx="${x(ri)}" cy="${y(value)}" r="8" fill="transparent"/>`));});
     });
   }
   return `<style>
-body{margin:0;background:${escape(colors.surface0)};color:${escape(colors.foreground)};overflow:auto;font:12px system-ui}
+body{margin:0;background:${escape(colors.surface0)};color:${escape(colors.foreground)};overflow:auto;font:${font}px system-ui}
 svg{display:block;width:100%;min-width:240px}
-text{fill:${escape(colors.foregroundMuted)};font:12px system-ui;font-variant-numeric:tabular-nums}
+text{fill:${escape(colors.foregroundMuted)};font:${font}px system-ui;font-variant-numeric:tabular-nums}
 .mark{cursor:pointer;outline:none}
-.mark.selected>:not(.hit):not(text),.mark:focus-visible>:not(.hit):not(text){stroke:${escape(colors.foreground)};stroke-width:2}
-.mark.active>:not(.hit):not(text){stroke:${escape(colors.foreground)};stroke-width:2;filter:brightness(1.12)}
+.mark:is(.selected,.active,:focus-visible)>:not(.hit):not(text){stroke:${escape(colors.accentInk??seriesColor(colors,0))};stroke-width:2}
+.mark:is(.selected,.active,:focus-visible)>circle:not(.hit){fill:${escape(colors.surface0)}}
 .mark text{paint-order:stroke;stroke:${escape(colors.surface0)};stroke-width:3px;stroke-linejoin:round;fill:${escape(colors.foreground)}}
 .hit{pointer-events:all}
-[role=tooltip]{pointer-events:none;position:fixed;padding:7px 10px;border-radius:7px;background:${escape(colors.foreground)};color:${escape(colors.surface0)};max-width:min(280px,calc(100% - 36px));max-height:calc(100% - 30px);overflow:hidden;overflow-wrap:anywhere;font-weight:600;box-shadow:0 3px 12px #0003}
+[role=tooltip]{pointer-events:none;position:fixed;padding:${px(7)}px ${px(10)}px;border-radius:${px(7)}px;border:1px solid ${escape(colors.border)};background:${escape(colors.surface2??colors.surface0)};color:${escape(colors.foreground)};max-width:min(280px,calc(100% - 36px));max-height:calc(100% - 30px);overflow:hidden;overflow-wrap:anywhere;font-weight:600;box-shadow:0 3px 12px #0003}
 </style><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="group" aria-label="${escape(data.title)}">${content.join("")}</svg>
 <div role="tooltip" hidden></div><script>
 const graph=document.querySelector('svg'),tip=document.querySelector('[role=tooltip]');

@@ -1,68 +1,174 @@
 import type { TextStyle, ViewStyle } from "react-native";
-import { seriesColor, type Colors } from "./design";
-import { contrastForeground } from "./theme";
+import { headerBand, headerText, row, seriesColor, sizedStyle, sizeStep, type Colors } from "./design.ts";
+import { contrastForeground } from "./theme.ts";
 
 export function formStyle(colors: Colors) {
-  const ledger=colors.styleId==="ledger", editorial=colors.styleId==="editorial", soft=colors.styleId==="soft", fieldwork=colors.styleId==="fieldwork";
-  const ink=colors.accentInk??seriesColor(colors,0);
-  const radius=soft?16:ledger||editorial?0:fieldwork?10:8;
-  const field:ViewStyle=ledger?{borderWidth:1,borderColor:colors.border}:soft?{paddingHorizontal:10,paddingVertical:6,borderRadius:16,backgroundColor:colors.accentSoft??colors.surface1,gap:6}:{gap:6};
-  const label:TextStyle={color:colors.foreground,fontSize:ledger?12:13,fontWeight:editorial?"700":"600",...(ledger?{backgroundColor:colors.surface2,paddingHorizontal:10,paddingVertical:5}:{}),...(editorial?{textTransform:"uppercase",letterSpacing:1}: {})};
-  const input:ViewStyle & TextStyle={borderWidth:editorial?0:1,borderBottomWidth:1,borderColor:colors.border,borderRadius:radius,backgroundColor:editorial?"transparent":ledger||fieldwork||soft?colors.surface0:colors.surface1,color:colors.foreground,paddingHorizontal:editorial?0:10,fontSize:14,...(ledger?{margin:6}: {})};
-  function choice(selected:boolean):ViewStyle {
-    return {maxWidth:"100%",justifyContent:"center",paddingHorizontal:10,borderRadius:soft?24:radius,borderWidth:editorial?0:1,borderBottomWidth:editorial?2:1,borderColor:selected?ink:colors.border,backgroundColor:selected?(soft?colors.accent:colors.accentSoft??colors.surface2):editorial?"transparent":colors.surface0,...(ledger?{flexGrow:1}: {})};
-  }
-  function choiceText(selected:boolean):TextStyle {return {fontSize:13,fontWeight:selected?"700":"500",color:selected&&soft?colors.accentForeground:selected?ink:colors.foreground};}
-  return {field,label,input,choice,choiceText,
-    options:{flexDirection:"row",flexWrap:"wrap",gap:ledger?0:8,...(ledger?{padding:6}: {})} as ViewStyle,
-    button:{borderRadius:soft?24:radius,paddingHorizontal:editorial?0:14,...(editorial?{backgroundColor:"transparent",borderWidth:0,borderBottomWidth:2,borderColor:ink}:ledger?{backgroundColor:colors.foreground,borderColor:colors.foreground}: {})} as ViewStyle,
-    buttonText:{...(editorial?{color:ink,letterSpacing:1,textTransform:"uppercase"}:ledger?{color:colors.surface0}: {})} as TextStyle,
+  const { styleId, surface0, surface1, surface2, foreground, foregroundMuted, border, accent } = colors;
+  const ledger = styleId === "ledger", editorial = styleId === "editorial", soft = styleId === "soft";
+  const studio = styleId === "studio", fieldwork = styleId === "fieldwork", paseo = styleId === "paseo";
+  const ink = colors.accentInk ?? seriesColor(colors, 0);
+  const tint = colors.accentSoft ?? surface2, rim = colors.accentBorder ?? ink;
+  const radius = editorial ? 0 : ledger ? 2 : soft || fieldwork ? 10 : 8;
+  const field: ViewStyle = ledger ? { borderWidth: 1, borderColor: border }
+    : soft ? { padding: 12, gap: 8, borderRadius: radius, backgroundColor: tint } : { gap: 6 };
+  const label: TextStyle = {
+    color: foreground, fontSize: ledger || studio || editorial ? 12 : 13,
+    fontWeight: editorial || fieldwork ? "700" : studio ? "500" : "600", lineHeight: 18,
+    ...(ledger ? { ...headerBand(colors), ...headerText(colors), paddingHorizontal: 10, paddingVertical: 6 } : {}),
+    ...(paseo ? { paddingBottom: 2 } : {}),
+    ...(editorial ? { textTransform: "uppercase", letterSpacing: 1 } : {}),
   };
+  const input: TextStyle = {
+    borderWidth: editorial ? 0 : 1, borderBottomWidth: 1, borderColor: border, borderRadius: radius,
+    backgroundColor: editorial ? "transparent" : paseo ? surface1 : surface0,
+    color: foreground, paddingHorizontal: editorial ? 0 : 11, paddingVertical: 8, fontSize: 14,
+    ...(ledger ? { margin: 6 } : {}),
+  };
+  const panel: ViewStyle = editorial ? { borderLeftWidth: 2, borderColor: border, paddingLeft: 12, paddingVertical: 6 }
+    : { padding: 12, borderRadius: radius, backgroundColor: studio ? surface0 : surface1,
+        borderWidth: soft || paseo ? 0 : 1, borderColor: border };
+  const options: ViewStyle = { ...row, gap: ledger ? 4 : 8, ...(ledger ? { padding: 6 } : {}) };
+  const list: ViewStyle = ledger ? { borderWidth: 1, borderColor: border }
+    : { gap: editorial ? 0 : soft ? 10 : paseo ? 5 : 8 };
+  function choice(selected: boolean, index = 0): ViewStyle {
+    const base: ViewStyle = { maxWidth: "100%", paddingHorizontal: 14, paddingVertical: 12,
+      borderWidth: 1, borderColor: selected ? rim : border, borderRadius: radius };
+    switch (styleId) {
+      case "ledger":
+        return { ...base, borderWidth: 0, borderRadius: 0, borderTopWidth: index ? 1 : 0, borderColor: border,
+          paddingVertical: 11, backgroundColor: selected ? surface2 : surface0,
+          ...(selected ? { borderLeftWidth: 3, borderLeftColor: ink, paddingLeft: 12 } : {}) };
+      case "editorial":
+        return { ...base, borderWidth: 0, borderBottomWidth: 1, borderColor: border, paddingVertical: 14, paddingHorizontal: 4,
+          ...(selected ? { borderLeftWidth: 3, borderLeftColor: ink, paddingLeft: 12 } : {}) };
+      case "soft":
+        return { ...base, borderRadius: 12, paddingVertical: 14,
+          backgroundColor: selected ? colors.primarySoft ?? tint : surface1 };
+      case "studio":
+        return { ...base, borderRadius: 10, backgroundColor: selected ? surface1 : surface0 };
+      case "paseo":
+        return { ...base, paddingHorizontal: 12, paddingVertical: 11, backgroundColor: selected ? surface2 : surface0 };
+      default:
+        return { ...base, borderRadius: 12, backgroundColor: selected ? tint : surface1,
+          ...(selected ? { borderLeftWidth: 3, borderLeftColor: ink } : {}) };
+    }
+  }
+  function choiceText(selected: boolean): TextStyle {
+    return { fontSize: editorial ? 15 : ledger ? 13 : 14, lineHeight: soft || fieldwork ? 20 : 21,
+      color: foreground, fontWeight: selected || fieldwork || soft ? "700" : paseo ? "500" : "600",
+      letterSpacing: ledger ? 0.35 : studio ? -0.2 : 0 };
+  }
+  const detailText: TextStyle = { fontSize: ledger ? 12 : 13, lineHeight: 19, color: foregroundMuted };
+  function indicator(selected: boolean, multiple: boolean) {
+    const base = ledger || editorial ? 16 : soft || fieldwork ? 18 : 17;
+    const size = sizeStep(colors,Math.min(16,base-1),base,Math.max(19,base+2));
+    const solid = selected && (multiple || fieldwork);
+    const ring: ViewStyle = {
+      width: size, height: size, borderRadius: !multiple ? size / 2 : ledger || editorial ? 2 : soft ? 5 : 4,
+      borderWidth: editorial || paseo ? 1 : selected && !solid ? 2 : 1.5,
+      borderColor: selected ? ink : foregroundMuted,
+      backgroundColor: solid ? ink : selected && (soft || studio) ? tint : "transparent",
+      alignItems: "center", justifyContent: "center",
+    };
+    const core = solid ? contrastForeground(ink) : ink;
+    const diameter = sizeStep(colors,6,base === 18 ? 8 : 7,9);
+    const dot: ViewStyle = { width: diameter, height: diameter, borderRadius: diameter / 2, backgroundColor: core };
+    return { ring, dot, core, check: multiple };
+  }
+  // Recommendations are advisory. Keep selection indicators and actions primary.
+  const badgeBackground = soft ? colors.secondarySoft ?? surface2 : studio ? surface2 : editorial ? undefined : tint;
+  const badge: ViewStyle = { flexDirection: "row", alignItems: "center", gap: 5, maxWidth: "100%",
+    backgroundColor: badgeBackground, borderWidth: ledger || fieldwork || studio ? 1 : 0,
+    borderColor: fieldwork || ledger ? rim : border, borderRadius: editorial ? 0 : ledger ? 2 : studio ? 5 : soft ? 6 : 999,
+    paddingHorizontal: editorial ? 0 : 7, paddingVertical: editorial ? 0 : 2 };
+  const badgeText: TextStyle = { fontSize: 11, lineHeight: 15, flexShrink: 1,
+    fontWeight: paseo ? "500" : studio ? "600" : "700",
+    color: soft ? foreground : colors.accentSecondary ?? ink,
+    ...(ledger || editorial ? { textTransform: "uppercase", letterSpacing: editorial ? 0.8 : 0.55 } : {}) };
+  function chip(selected: boolean): ViewStyle {
+    return { ...choice(selected), borderRadius: radius, paddingHorizontal: editorial ? 4 : 11, paddingVertical: 7,
+      ...(ledger ? { borderWidth: 1, borderTopWidth: 1, borderColor: selected ? rim : border } : {}),
+      ...(selected && (fieldwork || ledger) ? { paddingLeft: 9 } : {}),
+    };
+  }
+  const chipText = (selected: boolean): TextStyle => ({ ...choiceText(selected), fontSize: 13, lineHeight: 19, fontWeight: selected ? "700" : "500" });
+  const footer: ViewStyle = { ...row, ...(ledger || studio ? { borderTopWidth: 1, borderColor: border, paddingTop: 10 }
+    : { paddingTop: fieldwork || soft ? 4 : 0 }) };
+  const primary = studio ? tint : accent;
+  const primaryText = studio ? ink : colors.accentForeground;
+  const button: ViewStyle = { borderRadius: radius, paddingHorizontal: editorial ? 4 : paseo ? 12 : 16,
+    paddingVertical: paseo ? 5 : 7, borderWidth: editorial ? 0 : 1, borderBottomWidth: editorial ? 2 : 1,
+    borderColor: editorial ? ink : studio ? rim : primary, backgroundColor: editorial ? "transparent" : primary };
+  const buttonText: TextStyle = { color: editorial ? ink : primaryText, fontWeight: studio || paseo ? "600" : "700",
+    letterSpacing: editorial ? 0.6 : ledger ? 0.4 : 0, ...(ledger ? { textTransform: "uppercase" } : {}) };
+  const disabledButton: ViewStyle = { backgroundColor: surface2, borderColor: border };
+  const doneButton: ViewStyle = { backgroundColor: soft ? colors.secondarySoft ?? tint : studio || ledger ? surface1 : tint,
+    borderColor: rim };
+  const doneText: TextStyle = { color: studio || ledger || soft ? foreground : ink };
+  const pressed: ViewStyle = { transform: [{ translateY: 1 }, { scale: 0.99 }], borderColor: studio ? rim : ink };
+  const track: ViewStyle = { height: (editorial ? 3 : ledger || studio ? 4 : soft ? 8 : 6)+sizeStep(colors,-1,0,1),
+    borderRadius: ledger || editorial ? 0 : 4, backgroundColor: border };
+  const scale = <T extends ViewStyle|TextStyle>(style:T)=>sizedStyle(colors,style);
+  return { field:scale(field),label:scale(label),input:scale(input),panel:scale(panel),options:scale(options),list:scale(list),
+    choice:(selected:boolean,index=0)=>scale(choice(selected,index)),choiceText:(selected:boolean)=>scale(choiceText(selected)),
+    detailText:scale(detailText),indicator,badge:scale(badge),badgeText:scale(badgeText),
+    badgeDot:studio,chip:(selected:boolean)=>scale(chip(selected)),chipText:(selected:boolean)=>scale(chipText(selected)),
+    footer:scale(footer),button:scale(button),buttonText,disabledButton,disabledText: { color: foregroundMuted },
+    doneButton, doneText, pressed, track, ink };
 }
 
 export function tabStyle(colors: Colors) {
-  // Never use a bottom-only rule on a rounded tab or tab list.
-  const list: ViewStyle = {flexDirection:"row", alignItems:"center", gap:2};
-  const item: ViewStyle = {paddingHorizontal:10, justifyContent:"center", alignItems:"center"};
+  const { surface0, surface2, foreground, border, styleId } = colors;
+  const ink = colors.accentInk ?? seriesColor(colors, 0);
+  const list: ViewStyle = { flexDirection: "row", alignItems: "stretch", flexWrap: "wrap", gap: 2 };
+  const item: ViewStyle = { paddingHorizontal: 10, justifyContent: "center", alignItems: "center", flexGrow: 1, maxWidth: "100%" };
   const selected: ViewStyle = {};
-  let selectedText = colors.foreground;
-  switch (colors.styleId) {
+  const label: TextStyle = { fontWeight: "600", textAlign: "center" };
+  let selectedText = foreground;
+  switch (styleId) {
     case "fieldwork": {
       const fill = colors.highlight ?? colors.accent;
-      list.backgroundColor = colors.surface2;
-      list.borderRadius = 10;
-      list.padding = 3;
+      Object.assign(list, { backgroundColor: surface2, borderRadius: 10, padding: 3 });
       item.borderRadius = 7;
-      item.minWidth = 96;
       selected.backgroundColor = fill;
       selectedText = contrastForeground(fill);
       break;
     }
     case "ledger":
-      list.backgroundColor = colors.surface2;
-      list.gap = 0;
-      selected.backgroundColor = colors.foreground;
-      selectedText = colors.surface0;
+      Object.assign(list, { backgroundColor: surface2, gap: 0, borderWidth: 1, borderColor: border });
+      Object.assign(item, { borderBottomWidth: 2, borderBottomColor: "transparent" });
+      selected.backgroundColor = colors.accentSoft ?? surface0;
+      selected.borderBottomColor = ink;
+      selectedText = ink;
+      label.fontVariant = ["tabular-nums"];
+      label.letterSpacing = 0.4;
       break;
     case "editorial":
-      list.borderBottomWidth = 1;
-      list.borderBottomColor = colors.border;
-      item.borderBottomWidth = 2;
-      item.borderBottomColor = "transparent";
-      selected.borderBottomColor = colors.accentInk ?? seriesColor(colors,0);
-      selectedText = selected.borderBottomColor;
+      Object.assign(list, { borderBottomWidth: 1, borderBottomColor: border });
+      Object.assign(item, { borderBottomWidth: 2, borderBottomColor: "transparent" });
+      selected.borderBottomColor = ink;
+      selectedText = ink;
+      label.letterSpacing = 0.6;
       break;
     case "soft":
-      list.backgroundColor = colors.surface2;
-      list.borderRadius = 26;
-      list.padding = 4;
-      item.borderRadius = 22;
-      selected.backgroundColor = colors.surface0;
-      selectedText = colors.accentInk ?? seriesColor(colors,0);
+      Object.assign(list, { backgroundColor: surface2, borderRadius: 10, padding: 4, gap: 4 });
+      item.borderRadius = 8;
+      selected.backgroundColor = surface0;
+      selectedText = ink;
+      label.fontWeight = "700";
+      break;
+    case "studio":
+      list.gap = 6;
+      Object.assign(item, { borderWidth: 1, borderRadius: 8, borderColor: border, backgroundColor: surface0 });
+      Object.assign(selected, { borderColor: colors.accentBorder ?? border, backgroundColor: surface2 });
+      label.letterSpacing = -0.15;
       break;
     default:
       item.borderRadius = 6;
-      selected.backgroundColor = colors.surface2;
+      label.fontWeight = "500";
+      item.paddingHorizontal = 8;
+      selected.backgroundColor = surface2;
   }
-  return {list, item, selected, selectedText};
+  const inactiveText = colors.foregroundMuted;
+  return { list:sizedStyle(colors,list),item:sizedStyle(colors,item),selected,label,selectedText,inactiveText };
 }

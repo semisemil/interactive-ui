@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { memo, useMemo, useRef, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import type { Submission, SurfaceView } from "../shared/surface";
 import { fieldLines, rankChoices, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices";
@@ -15,13 +15,16 @@ import { controlBoxFor, controlStackFor, MotionTabs } from "./presentation";
 
 type Component = SurfaceView["components"][number];
 type Props = { component: Component; context: Context; components: ReadonlyMap<string, Component>; group?: SubmissionGroup; inputs?: ReactNode[] };
+const noFields:string[]=[];
+const noOptions:ChoiceOption[]=[];
+const noCriteria:Criterion[]=[];
 const text = (value: unknown) => typeof value === "string" ? value : "";
 
 export function useFollowUps(questions: Component | undefined, context: Context, disabled: boolean, onChange: () => void) {
   const { ko } = context;
   const colors = questions && context.colorsFor ? context.colorsFor(questions.type) : context.colors;
   const prompts = questions?.props.prompts as string[] | undefined;
-  const key = JSON.stringify([questions?.id, prompts]);
+  const key = useMemo(()=>JSON.stringify([questions?.id,prompts]),[questions?.id,prompts]);
   const initial = questions ? context.selections?.[questions.id]?.promptIndices : undefined;
   const [state, setState] = useState(() => ({ key, indices: initial ?? [] }));
   const indices = state.key === key ? state.indices : [];
@@ -48,15 +51,15 @@ export function useFollowUps(questions: Component | undefined, context: Context,
   return { picker, selection, key };
 }
 
-function ChoiceRow({ option, index, score, selected, recommended, tied, disabled, colors, ko, onPress }: {
-  option: ChoiceOption; index: number; score?: number; selected: boolean; recommended: boolean; tied: boolean; disabled: boolean; colors: Colors; ko: boolean; onPress: () => void;
+const ChoiceRow = memo(function ChoiceRow({ option, index, score, selected, recommended, tied, disabled, colors, ko, onPress }: {
+  option: ChoiceOption; index: number; score?: number; selected: boolean; recommended: boolean; tied: boolean; disabled: boolean; colors: Colors; ko: boolean; onPress: (id:string) => void;
 }) {
   const styles = formStyle(colors);
   const titleStyle = styles.choiceText(selected);
   const recommendation = recommended ? ko ? tied ? "공동 1위" : "추천" : tied ? "Joint first" : "Recommended" : "";
   const scoreText = score === undefined ? "" : score.toFixed(2) + " / 5";
   return <MotionPressable accessibilityRole="radio" accessibilityLabel={[option.title + ". " + option.detail, recommendation, scoreText].filter(Boolean).join(" ")}
-    accessibilityState={{ checked: selected, disabled }} aria-checked={selected} disabled={disabled} onPress={onPress}
+    accessibilityState={{ checked: selected, disabled }} aria-checked={selected} disabled={disabled} onPress={()=>onPress(option.id)}
     style={[controlBoxFor(colors), styles.choice(selected,index), {flexDirection:"row",alignItems:"flex-start",gap:sizeStep(colors,8,10,12)}]}>
     {colors.styleId==="ledger" ? <Text style={[styles.detailText,numeric,{lineHeight:titleStyle.lineHeight}]}>{String(index+1).padStart(2,"0")}</Text> : null}
     <ChoiceIndicator styles={styles} selected={selected} lineHeight={Number(titleStyle.lineHeight)}/>
@@ -75,19 +78,21 @@ function ChoiceRow({ option, index, score, selected, recommended, tied, disabled
       </View> : null}
     </View>
   </MotionPressable>;
-}
+});
 
 export function DecisionControl(props: Props) {
   const { component, components } = props;
-  const fields = props.group?.fields ?? (component.props.fields ?? []) as string[];
-  const fieldDefinitions = fields.map(id => {
-    const field = components.get(id);
-    if (!field) return [id, null];
-    const { value, ...definition } = field.props;
-    return [id, field.type, field.binding, definition];
-  });
-  const definition = JSON.stringify([component.id, component.type, component.props.prompts, component.props.label, component.props.topic, component.props.options, component.props.criteria, component.props.basis, component.props.recommendedId, component.props.fields, component.props.fallback, fieldDefinitions]);
-  return <Decision key={definition + JSON.stringify(props.group)} {...props}/>;
+  const definition = useMemo(()=>{
+    const fields = props.group?.fields ?? (component.props.fields ?? noFields) as string[];
+    const fieldDefinitions = fields.map(id => {
+      const field = components.get(id);
+      if (!field) return [id, null];
+      const { value, ...definition } = field.props;
+      return [id, field.type, field.binding, definition];
+    });
+    return JSON.stringify([component.id, component.type, component.props.prompts, component.props.label, component.props.topic, component.props.options, component.props.criteria, component.props.basis, component.props.recommendedId, component.props.fields, component.props.fallback, fieldDefinitions,props.group]);
+  },[component,components,props.group]);
+  return <Decision key={definition} {...props}/>;
 }
 
 function QuickQuestion({ prompt, context, busy, last, onSubmit }: {
@@ -108,10 +113,10 @@ function Decision({ component, context, components, group, inputs }: Props) {
   const { colors } = context, ko = context.ko === true;
   const t = (en: string, korean: string) => ko ? korean : en;
   const weighted = component.type === "WeightedChoice", quick = component.type === "QuickQuestions", button = component.type === "Button";
-  const options = (Array.isArray(component.props.options) ? component.props.options : []) as ChoiceOption[];
-  const criteria = (Array.isArray(component.props.criteria) ? component.props.criteria : []) as Criterion[];
+  const options = (Array.isArray(component.props.options) ? component.props.options : noOptions) as ChoiceOption[];
+  const criteria = (Array.isArray(component.props.criteria) ? component.props.criteria : noCriteria) as Criterion[];
   const prompts = (Array.isArray(component.props.prompts) ? component.props.prompts : []) as string[];
-  const defaults = Object.fromEntries(criteria.map(criterion => [criterion.id, criterion.weight ?? 1]));
+  const defaults = useMemo(()=>Object.fromEntries(criteria.map(criterion => [criterion.id,criterion.weight ?? 1])),[criteria]);
   const initial=context.selections?.[component.id];
   const [weights, setWeights] = useState<Record<string, number>>(initial?.weights??defaults);
   const [selected, setSelected] = useState(initial?.optionId??"");
@@ -120,7 +125,7 @@ function Decision({ component, context, components, group, inputs }: Props) {
   const [error, setError] = useState("");
   const locked = useRef(false), completed = useRef("");
   const latest = useRef({ context, components }); latest.current = { context, components };
-  const fields = group?.fields ?? (component.props.fields ?? []) as string[];
+  const fields = group?.fields ?? (component.props.fields ?? noFields) as string[];
   const included = fields.map(id => components.get(id));
   let lines: string[] = [], invalidFields = false;
   try { lines = fieldLines(fields, components); }
@@ -132,14 +137,17 @@ function Decision({ component, context, components, group, inputs }: Props) {
     });
   }
   const dirtyFields = fields.some(id => context.dirtyIds?.has(id));
-  const includedSignature = JSON.stringify(included.map(field => field ? [field.id, field.type, field.props] : null));
+  const includedSignature = useMemo(()=>JSON.stringify(fields.map(id => {
+    const field = components.get(id);
+    return field ? [field.id,field.type,field.props] : null;
+  })),[fields,components]);
   const {destination:delivery, picker, doneLabel, measureRow, actionStyle} = useDeliveryPicker(context, sending,context.trailingAction);
   const [showInputs,setShowInputs] = useState(false);
   const disabled = context.pending || sending;
   const followUps = useFollowUps(group?.questions, context, disabled, () => setError(""));
   const blocked = disabled || !delivery || invalidFields || dirtyFields;
   const styles = formStyle(colors), controlBox = controlBoxFor(colors);
-  const ranking = weighted ? rankChoices(options, criteria, weights) : { scores: [], leaders: text(component.props.recommendedId) ? [text(component.props.recommendedId)] : [] };
+  const ranking = useMemo(()=>weighted ? rankChoices(options, criteria, weights) : { scores: [], leaders: text(component.props.recommendedId) ? [text(component.props.recommendedId)] : [] },[weighted,options,criteria,weights,component.props.recommendedId]);
   const leaders = ranking.leaders;
   const selectedOption = options.find(option => option.id === selected);
   const request = (selection?: Submission, destination = delivery) => JSON.stringify([selection ?? null, destination, context.preview, includedSignature]);
@@ -184,6 +192,13 @@ function Decision({ component, context, components, group, inputs }: Props) {
     {error ? <Text selectable accessibilityRole="alert" style={{ ...caption(colors), color: colors.statusDanger }}>{error}</Text> : null}
   </>;
 
+  const choose = useMemo(() => (id: string) => {
+    if(disabled)return;
+    setSelected(id);
+    latest.current.context.select?.(component.id,{optionId:id});
+    setError("");
+  },[disabled,component.id]);
+
   if (quick) return prompts.length ? <View style={{gap:6}}>
     <Text selectable style={heading(colors)}>{t("Follow-up questions", "후속 질문")}</Text>
     {prompts.map((prompt,promptIndex) => <QuickQuestion key={promptIndex} prompt={prompt} last={promptIndex===prompts.length-1} context={context} busy={blocked}
@@ -208,12 +223,6 @@ function Decision({ component, context, components, group, inputs }: Props) {
   </>;
   if (button) return <View style={controlStackFor(colors)}>{footer}</View>;
 
-  const choose = (id: string) => {
-    if(disabled)return;
-    setSelected(id);
-    context.select?.(component.id,{optionId:id});
-    setError("");
-  };
   function changeWeights(next: Record<string,number>) {
     if(disabled)return;
     setWeights(next);
@@ -262,7 +271,7 @@ function Decision({ component, context, components, group, inputs }: Props) {
     </MotionDisclosure> : null}
     <View accessibilityRole="radiogroup" accessibilityLabel={text(component.props.topic)} style={styles.list}>
       {options.map((option,index) => <ChoiceRow index={index} key={option.id} option={option} colors={colors} ko={ko} score={comparing ? ranking.scores[index] : undefined}
-        selected={selected === option.id} recommended={leaders.includes(option.id)} tied={leaders.length > 1} disabled={disabled} onPress={() => choose(option.id)}/>)}
+        selected={selected === option.id} recommended={leaders.includes(option.id)} tied={leaders.length > 1} disabled={disabled} onPress={choose}/>)}
     </View>
     {selectedOption ? <Text selectable accessibilityLiveRegion="polite" style={[caption(colors),{fontSize:12,fontWeight:"500"}]}>✓  {t("My selection: ", "내 선택: ") + selectedOption.title}</Text> : null}
     {footer}

@@ -1,6 +1,8 @@
+import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import {writeTarget} from "../shared/model-path";
-import { useEffect, useRef, useState } from "react";
+import { memo, useMemo, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
+import { PluginPreferencesProvider } from "./appearance-settings";
 import { MotionPressable } from "./motion";
 import { HoverTip } from "./hover-tip";
 import { controlBox } from "./presentation";
@@ -34,23 +36,47 @@ const paneIcon = {
   svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M6 12h6m-3-3 3 3-3 3"/></svg>',
 };
 
-export function InlineTimeline({ item, theme, agentId, host }: PluginTimelineItemProps<InlineData>) {
-  const { before, after } = item.data;
+type TimelineAgent = {protocol: "openui" | "a2ui"; workspaceId?: string};
+const defaultTimelineAgent: TimelineAgent = {protocol: "openui"};
+
+export function useTimelineAgent(agentId: string) {
+  // One observer per timeline message, regardless of the number of fences.
+  // Return the same snapshot when only volatile agent fields changed.
+  const select = useMemo(() => {
+    let previous = defaultTimelineAgent;
+    return (agent: PluginAgentSnapshot) => {
+      const protocol = sessionProtocol(agent.labels, agent.metadata);
+      const workspaceId = agent.labels["interactive-ui.enabled"] !== "false" && !isInlineOnly(agent.labels, agent.metadata)
+        ? agent.workspaceId : undefined;
+      if (previous.protocol !== protocol || previous.workspaceId !== workspaceId) previous = {protocol, workspaceId};
+      return previous;
+    };
+  }, []);
+  return useAgent(agentId, select) ?? defaultTimelineAgent;
+}
+
+export function InlineTimeline({item, theme, agentId, host}: PluginTimelineItemProps<InlineData>) {
+  const agent = useTimelineAgent(agentId);
+  return <PluginPreferencesProvider>
+    <InlineSegment {...item.data} colors={theme.colors} hostId={host.id} agentId={agentId} {...agent}/>
+  </PluginPreferencesProvider>;
+}
+
+export const InlineSegment = memo(function InlineSegment(props: InlineData & {
+  colors: Colors; hostId: string; agentId: string;
+} & TimelineAgent) {
+  const {before, after, hostId, agentId, protocol, workspaceId, colors} = props;
   const delivery = useFormDelivery(agentId);
-  const agent=useAgent(agentId);
-  const protocol=agent?sessionProtocol(agent.labels,agent.metadata):"openui";
-  const workspaceId=agent&&agent.labels["interactive-ui.enabled"]!=="false"&&!isInlineOnly(agent.labels,agent.metadata)
-    ? agent.workspaceId : undefined;
   // Paseo owns row identity. Its timestamp can change as more prose arrives.
   return <View style={{ gap: 10 }}>
     {before ? <Markdown>{before}</Markdown> : null}
-    {"source" in item.data
-      ? <TransientProgram key={JSON.stringify([host.id, agentId, protocol, item.data.source])} protocol={protocol} source={item.data.source}
-          colors={theme.colors} agentId={agentId} workspaceId={workspaceId} delivery={delivery} compact/>
-      : <InlineStatus colors={theme.colors} incomplete={item.data.status==="incomplete"}/>}
+    {"source" in props
+      ? <ProgramWithPreferences key={JSON.stringify([hostId, agentId, protocol, props.source])} protocol={protocol} source={props.source}
+          colors={colors} agentId={agentId} workspaceId={workspaceId} delivery={delivery} compact/>
+      : <InlineStatus colors={colors} incomplete={props.status==="incomplete"}/>}
     {after ? <Markdown>{after}</Markdown> : null}
   </View>;
-}
+});
 
 function InlineStatus({ colors: host, incomplete }: { colors: Colors; incomplete?: boolean }) {
   const {ko, preferences} = useUiPreferences();
@@ -93,10 +119,19 @@ function PromoteAction({workspaceId,agentId,colors,blocked,pending,save}:{
   </View>;
 }
 
-export function TransientProgram({ source, protocol="openui", colors: hostColors, compact, agentId, workspaceId, delivery, themeOverride, secondaryAccentOverride, componentThemesOverride, componentSizesOverride }: {
+type ProgramProps = {
   source: string; protocol?:"openui"|"a2ui"; colors: Colors; compact?: boolean; agentId?: string; workspaceId?:string; delivery?: ReturnType<typeof useFormDelivery>;
   themeOverride?: ThemeId; secondaryAccentOverride?: SecondaryAccentSetting; componentThemesOverride?: Partial<ComponentThemes>; componentSizesOverride?: ComponentSizes;
-}) {
+};
+
+const ProgramWithPreferences = memo(function ProgramWithPreferences(props: ProgramProps) {
+  return <PluginPreferencesProvider><TransientProgram {...props}/></PluginPreferencesProvider>;
+});
+
+export { ProgramWithPreferences as TransientProgram };
+
+
+function TransientProgram({ source, protocol="openui", colors: hostColors, compact, agentId, workspaceId, delivery, themeOverride, secondaryAccentOverride, componentThemesOverride, componentSizesOverride }: ProgramProps) {
   const preview = !delivery;
   const {ko,preferences} = useUiPreferences();
   const saved = preferences.status==="ready"?preferences.values:undefined;
@@ -205,16 +240,16 @@ export function TransientProgram({ source, protocol="openui", colors: hostColors
     current.current = next; setValue(next); setMessage(undefined);
   }));
 
-  const components = value?.components.map(component => {
+  const components = useMemo(() => !inputs.size ? value?.components : value?.components.map(component => {
     const input = component.binding && inputs.get(component.binding);
     const prop = component.editable?.[0];
     if (!input || (prop !== "value" && prop !== "answers")) return component;
     return {...component, props: {...component.props, [prop]: input.value}};
-  });
-  const surface: SurfaceView | undefined = components ? {
+  }), [value, inputs]);
+  const surface = useMemo<SurfaceView | undefined>(() => components ? {
     agentId: agentId ?? "gallery-preview", surfaceId: "inline-response", title: "Interactive response",
     revision: 1, presentation: "inline", deleted: false, conflicts: [], updatedAt: "", components,
-  } : undefined;
+  } : undefined, [components, agentId]);
   const trailingAction=workspaceId&&agentId&&!preview?<PromoteAction workspaceId={workspaceId} agentId={agentId}
     colors={colors} pending={pending} blocked={blocked} save={copyToPane}/>:null;
   return <View style={{ gap: 8 }}>

@@ -1,8 +1,6 @@
-import { useSettings, useTranslation } from "@getpaseo/plugin/client";
-import { pluginMessages } from "./i18n";
-import { resolveUiLanguage } from "./theme";
-import { appearance,resolveComponentSize,withComponentSize,type ComponentSizes,resolveComponentTheme,themeColors,themeIds,type AccentSetting,type SecondaryAccentSetting,type ComponentThemes,type ThemeId } from "./theme";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePluginPreferences } from "./appearance-settings";
+import { resolveComponentSize,withComponentSize,type ComponentSizes,resolveComponentTheme,themeColors,themeIds,type AccentSetting,type SecondaryAccentSetting,type ComponentThemes,type ThemeId } from "./theme";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, Text, TextInput, View, type ViewStyle, type TextStyle } from "react-native";
 import { operationId, record } from "./surface-controller";
 import type { EditInput, Json, Submission, SurfaceView } from "../shared/surface";
@@ -132,28 +130,60 @@ function EditField({ fieldKey, value, label, save, context, componentId, validat
   );
 }
 
+function TodoItem({id,label,done,index,colors,disabled,onToggle}: {
+  id:string; label:string; done:boolean; index:number; colors:Colors; disabled:boolean; onToggle:(id:string,done:boolean)=>void;
+}) {
+  const ledger=colors.styleId==="ledger", soft=colors.styleId==="soft";
+  const styles = formStyle(colors), itemText = body(colors);
+  return <MotionPressable accessibilityRole="checkbox" aria-checked={done} accessibilityState={{checked:done,disabled:disabled}}
+      accessibilityLabel={label} disabled={disabled}
+      onPress={()=>onToggle(id,!done)}
+      style={[row,controlBoxFor(colors),{paddingHorizontal:soft?10:4,gap:sizeStep(colors,8,10,12),alignItems:"flex-start",flexWrap:"nowrap",
+        ...(soft?{borderRadius:controlRadius(colors)}:ledger||index?divider(colors):{}),
+        backgroundColor:soft?colors.surface0:"transparent"}]}>
+      {ledger?<Text style={[caption(colors),numeric,{lineHeight:itemText.lineHeight}]}>{String(index+1).padStart(2,"0")}</Text>:null}
+      <ChoiceIndicator styles={styles} selected={done} multiple lineHeight={Number(itemText.lineHeight)}/>
+      <Text style={[itemText,{color:done?colors.foregroundMuted:colors.foreground,textDecorationLine:done?"line-through":"none",flex:1}]}>{label}</Text>
+    </MotionPressable>;
+}
+const TodoRow = memo(TodoItem);
+
 function Todo({ component, context }: { component: Component; context: Context }) {
   const { colors } = context;
   const items = values(component.props.items).map(record);
   const editable = component.editable?.includes("items") === true;
   const completed=items.filter(item => item.done === true).length;
   const allDone=items.length>0&&completed===items.length;
-  const ledger=colors.styleId==="ledger", soft=colors.styleId==="soft";
-  const styles = formStyle(colors), itemText = body(colors);
+  const [pendingIds,setPendingIds] = useState<ReadonlySet<string>>(()=>new Set());
+  // Guard a duplicate press synchronously, including before React commits the
+  // disabled state. Distinct item edits are serialized by context.change.
+  const saving = useRef(pendingIds);
+  const latest = useRef(context);
+  latest.current = context;
+  const toggle = useMemo(() => async (itemId:string, value:boolean) => {
+    const current = latest.current;
+    if (saving.current.has(itemId) || (current.pending && !saving.current.size)) return;
+    saving.current = new Set(saving.current).add(itemId);
+    setPendingIds(saving.current);
+    try {
+      current.anchor({componentId:component.id});
+      await current.change({componentId:component.id,prop:"items",itemId,field:"done",value});
+    } finally {
+      const remaining = new Set(saving.current);
+      remaining.delete(itemId);
+      saving.current = remaining;
+      setPendingIds(remaining);
+    }
+  }, [component.id]);
   return <View style={controlStackFor(colors)}>
     <HeaderRow trailing={context.trailingAction}><Title value={component.props.title} colors={colors}/><StatusPill colors={colors} label={completed+" / "+items.length} tone="neutral"/></HeaderRow>
     <ProgressTrack colors={colors} value={completed} max={items.length} tone={allDone?"good":"info"}/>
     {!items.length ? <Caption colors={colors}>No items yet. Ask the agent to add tasks.</Caption> : null}
-    <View style={{gap:soft?6:0}}>{items.map((item,index)=><MotionPressable key={titleText(item.id)||index} accessibilityRole="checkbox" aria-checked={item.done===true} accessibilityState={{checked:item.done===true,disabled:context.pending||!editable}}
-      accessibilityLabel={titleText(item.text)} disabled={context.pending||!editable}
-      onPress={()=>{context.anchor({componentId:component.id});void context.change({componentId:component.id,prop:"items",itemId:titleText(item.id),field:"done",value:item.done!==true});}}
-      style={[row,controlBoxFor(colors),{paddingHorizontal:soft?10:4,gap:sizeStep(colors,8,10,12),alignItems:"flex-start",flexWrap:"nowrap",
-        ...(soft?{borderRadius:controlRadius(colors)}:ledger||index?divider(colors):{}),
-        backgroundColor:soft?colors.surface0:"transparent"}]}>
-      {ledger?<Text style={[caption(colors),numeric,{lineHeight:itemText.lineHeight}]}>{String(index+1).padStart(2,"0")}</Text>:null}
-      <ChoiceIndicator styles={styles} selected={item.done===true} multiple lineHeight={Number(itemText.lineHeight)}/>
-      <Text style={[itemText,{color:item.done?colors.foregroundMuted:colors.foreground,textDecorationLine:item.done?"line-through":"none",flex:1}]}>{titleText(item.text)}</Text>
-    </MotionPressable>)}</View>
+    <View style={{gap:colors.styleId==="soft"?6:0}}>{items.map((item,index)=>{
+      const id = titleText(item.id);
+      return <TodoRow key={id||index} id={id} label={titleText(item.text)} done={item.done===true} index={index}
+        colors={colors} disabled={!editable || pendingIds.has(id) || (context.pending && !pendingIds.size)} onToggle={toggle}/>;
+    })}</View>
   </View>;
 }
 
@@ -486,11 +516,8 @@ function Calculator({ component, context }: { component: Component; context: Con
 }
 
 export function useUiPreferences(){
-  const preferences=useSettings(appearance);
-  const {locale}=useTranslation(pluginMessages);
-  const ko=resolveUiLanguage(preferences.status==="ready"?preferences.values.language:"paseo",locale)==="ko";
-  const paneLocation=preferences.status==="ready"?preferences.values.paneLocation:"explorer" as const;
-  return {preferences,ko,paneLocation};
+  const {settings,uiLang,values} = usePluginPreferences();
+  return {preferences:settings,ko:uiLang==="ko",paneLocation:values.paneLocation};
 }
 
 const footerTypes = new Set(["GuidedChoice","WeightedChoice","Button","InputForm","ChoiceForm","Form","QuickQuestions"]);
@@ -526,7 +553,7 @@ function actionPath(roots:Component[], components:ReadonlyMap<string,Component>,
   return footer??fallback??[roots[0]?.id];
 }
 
-export function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverride,accentOverride,secondaryAccentOverride,componentThemesOverride,componentSizesOverride,trailingAction }: {
+function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverride,accentOverride,secondaryAccentOverride,componentThemesOverride,componentSizesOverride,trailingAction }: {
   trailingAction?:ReactNode; componentSizesOverride?:ComponentSizes; surface: SurfaceView; context: Context; onMeasure?: (componentId: string, y: number) => void;compact?:boolean;themeOverride?:ThemeId;accentOverride?:AccentSetting;secondaryAccentOverride?:SecondaryAccentSetting;componentThemesOverride?:Partial<ComponentThemes> }) {
   const mobile=useMobileLayout();
   const {preferences,ko}=useUiPreferences();
@@ -542,8 +569,17 @@ export function SurfaceContent({ surface, context, onMeasure,compact=false,theme
     for (const id of themeIds) entries[id] = themeColors(context.colors, id, activeAccent, activeSecondary);
     return entries;
   },[context.colors,activeAccent,activeSecondary]);
-  const colorsFor=(type:string)=>withComponentSize(
-    paletteByTheme[resolveComponentTheme(type,activeTheme,activeComponentThemes)],resolveComponentSize(type,activeSizes));
+  const colorsFor = useMemo(() => {
+    const cache = new Map<string,Colors>();
+    return (type:string) => {
+      const existing = cache.get(type);
+      if (existing) return existing;
+      const palette = paletteByTheme[resolveComponentTheme(type,activeTheme,activeComponentThemes)];
+      const colors = withComponentSize(palette,resolveComponentSize(type,activeSizes));
+      cache.set(type,colors);
+      return colors;
+    };
+  }, [paletteByTheme,activeTheme,activeComponentThemes,activeSizes]);
   const rootRef = useRef<View>(null);
   const componentRefs = useRef(new Map<string, View>());
   const rootOffset = useRef(0);
@@ -689,3 +725,6 @@ export function SurfaceContent({ surface, context, onMeasure,compact=false,theme
 }
 
 
+
+const MemoSurfaceContent = memo(SurfaceContent);
+export { MemoSurfaceContent as SurfaceContent };

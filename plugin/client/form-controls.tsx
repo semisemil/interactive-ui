@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import type { SurfaceView, Json } from "../shared/surface";
 import { answerErrors, formFields, type Answers, type FormField } from "../shared/forms";
@@ -16,11 +16,12 @@ type Component = SurfaceView["components"][number];
 const object = (value: Json | undefined): Answers => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 
 export function InputForm({ component, context, questions }: { component: Component; context: Context; questions?: Component }) {
-  const fields = formFields.parse(component.props.fields);
+  const fields = useMemo(()=>formFields.parse(component.props.fields),[component.props.fields]);
+  const answersKey = useMemo(()=>JSON.stringify(component.props.answers),[component.props.answers]);
   const [sent, setSent] = useState(false), [sending, setSending] = useState(false), [attempted, setAttempted] = useState(false);
   const {destination,picker,doneLabel,measureRow,actionStyle} = useDeliveryPicker(context,sending,context.trailingAction);
   const followUps = useFollowUps(questions,context,context.pending || sending,() => setSent(false));
-  useEffect(() => { setSent(false); }, [destination, JSON.stringify(component.props.answers), followUps.key]);
+  useEffect(() => { setSent(false); }, [destination, answersKey, followUps.key]);
   const draft = useInputDraft({component,context,prop:"answers",remote:object(component.props.answers),invalid:value => Object.keys(answerErrors(fields,value,false)).length>0,paused:sending||!component.editable?.includes("answers")});
   const errors = answerErrors(fields,draft.value), invalid = answerErrors(fields,draft.value,false);
   const current = useRef({context, key:followUps.key}); current.current = {context, key:followUps.key};

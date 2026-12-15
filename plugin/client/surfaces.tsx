@@ -1,16 +1,18 @@
 import type { PluginAgentPanelProps, PluginComposerPillItemProps, PluginTimelineItemProps, PluginWorkspaceLayout } from "@getpaseo/plugin/client";
 import { useAgent, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { timelineSchema, watchRpc } from "../shared/surface";
 import type { z } from "zod";
-import { Action, SurfaceContent, useUiPreferences, type ViewAnchor } from "./surface-content";
+import { Action, SurfaceContent, useUiPreferences, type Context, type ViewAnchor } from "./surface-content";
 import { errorText, useDirtyFields, useSurface } from "./surface-controller";
 import { canAutoOpen, openSurface, qualifiedSurfacePanelId, surfacePanelId } from "./auto-open";
 import { body, card, caption, heading, row, sectionTitle } from "./design";
 import { StatusPill } from "./presentation";
 import { chromeColors, type PaneLocation } from "./theme";
+
+import { PluginPreferencesProvider } from "./appearance-settings";
 
 export { surfacePanelId };
 const handoffs = new Map<string, ViewAnchor>();
@@ -60,6 +62,16 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
     }
   };
   const disconnected = controller.subscription.status === "error" || controller.subscription.status === "closed";
+  const live = useRef(controller);
+  useLayoutEffect(() => { live.current = controller; });
+  const hasTab = Boolean(tab);
+  const contentContext = useMemo<Context>(() => ({
+    colors:theme.colors, pending:pending||!ready||disconnected,
+    change:edit=>live.current.change(edit), submit:(...args)=>live.current.send(...args),
+    ask:(...args)=>live.current.ask(...args), navigate:hasTab?direction=>live.current.navigate(direction):undefined,
+    dirty:setDirty, dirtyIds:dirtyFields, focusField:initialAnchor?.field,
+    anchor:anchor=>{ lastAnchor.current = anchor; },
+  }), [theme.colors,pending,ready,disconnected,hasTab,setDirty,dirtyFields,initialAnchor?.field]);
   if (!surface) return <View style={{gap:8,padding:12}}>
     {failure ? <><Notice text={failure} colors={colors}/><Action colors={colors} label="Retry" onPress={reconnect}/></> :
       <Text style={caption(colors)}>Loading work surface…</Text>}
@@ -90,11 +102,7 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
       </View>)}
     </View> : null}
     {!isReference ? <SurfaceContent surface={surface} onMeasure={onMeasure}
-      secondaryAccentOverride={preferences.status==="ready"?preferences.values.secondaryAccent:undefined} context={{
-      colors:theme.colors,pending:pending||!ready||disconnected,change:controller.change,submit:controller.send,
-      dirty:setDirty,dirtyIds:dirtyFields,ask:controller.ask,navigate:tab?controller.navigate:undefined,
-      anchor:anchor => { lastAnchor.current = anchor; },focusField:initialAnchor?.field,
-    }}/> : null}
+      secondaryAccentOverride={preferences.status==="ready"?preferences.values.secondaryAccent:undefined} context={contentContext}/> : null}
   </View>;
 }
 
@@ -123,11 +131,15 @@ function TimelineWithWorkspace(props: PluginTimelineItemProps<TimelineData> & { 
   </View>;
 }
 
-export function SurfaceTimeline(props: PluginTimelineItemProps<TimelineData>) {
-  const agent = useAgent(props.agentId);
-  if (!agent) return <SurfaceViewer theme={props.theme} hostId={props.host.id} agentId={props.agentId} surfaceId={props.item.data.surfaceId}
+function TimelineBody(props: PluginTimelineItemProps<TimelineData>) {
+  const workspaceId = useAgent(props.agentId,agent=>agent.workspaceId);
+  if (!workspaceId) return <SurfaceViewer theme={props.theme} hostId={props.host.id} agentId={props.agentId} surfaceId={props.item.data.surfaceId}
     minimumRevision={props.item.data.revision} retired={props.item.data.retired} reference={props.item.data.presentation === "pane"} />;
-  return <TimelineWithWorkspace {...props} workspaceId={agent.workspaceId}/>;
+  return <TimelineWithWorkspace {...props} workspaceId={workspaceId}/>;
+}
+
+export function SurfaceTimeline(props: PluginTimelineItemProps<TimelineData>) {
+  return <PluginPreferencesProvider><TimelineBody {...props}/></PluginPreferencesProvider>;
 }
 
 function PanelContent({theme,host,params,tab,layout}: SurfacePanelProps) {
@@ -139,14 +151,16 @@ function PanelContent({theme,host,params,tab,layout}: SurfacePanelProps) {
     return saved && typeof saved==="object" && "scrollOffset" in saved && typeof saved.scrollOffset==="number" ? saved.scrollOffset : 0;
   })();
   const restored = useRef(false);
-  const anchorRestored = useRef(false);
+  const [anchorRestored,setAnchorRestored] = useState(false);
+  const restoring = useRef(false);
   const scrollOffset = useRef(initialOffset);
   const scrollTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const {setState} = tab;
   useEffect(() => () => { if(scrollTimer.current) clearTimeout(scrollTimer.current); },[]);
   const onMeasure = (id:string,y:number) => {
-    if (initialAnchor?.componentId !== id || anchorRestored.current || !scrollRef.current) return;
-    anchorRestored.current=true;
+    if (initialAnchor?.componentId !== id || restoring.current || !scrollRef.current) return;
+    restoring.current=true;
+    setAnchorRestored(true);
     requestAnimationFrame(()=>scrollRef.current?.scrollTo({y:Math.max(0,y),animated:false}));
   };
   return <ScrollView ref={scrollRef} style={{flex:1,backgroundColor:theme.colors.surface0}}
@@ -163,12 +177,12 @@ function PanelContent({theme,host,params,tab,layout}: SurfacePanelProps) {
       scrollTimer.current=setTimeout(()=>setState({scrollOffset:scrollOffset.current}),180);
     }} scrollEventThrottle={60}>
     <SurfaceViewer theme={theme} hostId={host.id} agentId={params.agentId} surfaceId={params.surfaceId}
-      tab={tab} onMeasure={onMeasure} initialAnchor={initialAnchor}/>
+      tab={tab} onMeasure={initialAnchor&&!anchorRestored?onMeasure:undefined} initialAnchor={initialAnchor}/>
   </ScrollView>;
 }
 
 export function SurfacePanel(props:SurfacePanelProps) {
-  return <PanelContent key={keyFor(props.host.id,props.params.agentId,props.params.surfaceId)} {...props}/>;
+  return <PluginPreferencesProvider><PanelContent key={keyFor(props.host.id,props.params.agentId,props.params.surfaceId)} {...props}/></PluginPreferencesProvider>;
 }
 
 export function PaneAutoOpen({agentId,workspaceId,host}:PluginComposerPillItemProps) {

@@ -93,6 +93,7 @@ function fixture(os="web") {
   // Render the real component graph, including hidden panels, without mounting a native runtime.
   const modules:Record<string,unknown> = {
     react:{
+      memo:(component:Function)=>component,
       useState:(initial:unknown)=>{
         const value = typeof initial==="function" ? initial() : initial;
         return [Object.prototype.toString.call(value)==="[object Map]" ? tabs : value,()=>{}];
@@ -104,6 +105,7 @@ function fixture(os="web") {
       useWorkspaceLayout:()=>({}), useSettings:()=>({status:"ready",values}), useTranslation:()=>({locale:"en"}),
     },
     "@getpaseo/plugin/client/ui":{Select:"Select",Icon:"Icon"},
+    "./appearance-settings":{usePluginPreferences:()=>({settings:{status:"ready",values},values,uiLang:values.language}),PluginPreferencesProvider:({children}:any)=>children},
     "./i18n":{settingsCopy:{en:{},ko:{}}},
     "./surface-controller":{record:(value:object)=>value},
     "./visuals":{Visual:({component}:any)=>element("Text",null,component.props.text)},

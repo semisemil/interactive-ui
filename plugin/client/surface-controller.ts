@@ -107,7 +107,7 @@ export function useSurface(hostId:string,agentId:string,surfaceId:string,minimum
     if (!mounted.current || !ready || !current.current || busy.current) return false;
     const base = current.current;
     const id = operationId();
-    busy.current = true; setPending(true); setFailure(undefined);
+    busy.current = true; setPending(true);
     try {
       const request = { ...input, agentId, surfaceId, operationId: id, expectedRevision: base.revision };
       let result = await edit(request);
@@ -125,6 +125,13 @@ export function useSurface(hostId:string,agentId:string,surfaceId:string,minimum
       return true;
     } catch (error) { setFailure(errorText(error)); return false; }
     finally { busy.current = false; if (mounted.current) setPending(false); }
+  }
+
+  function queueChange(input: Edit) {
+    // Clear an old error on new user intent, not when a queued request
+    // starts: a later successful write must not hide an earlier failure.
+    setFailure(undefined);
+    return enqueue(()=>change(input));
   }
 
   async function send(componentId: string, selection: Submission | undefined, destination: Destination): Promise<boolean> {
@@ -169,6 +176,6 @@ export function useSurface(hostId:string,agentId:string,surfaceId:string,minimum
     finally { busy.current = false; if (mounted.current) setPending(false); }
   }
 
-  return { surface, failure, pending, ready, subscription, refresh, change:(input:Edit)=>enqueue(()=>change(input)), send, ask, navigate };
+  return { surface, failure, pending, ready, subscription, refresh, change:queueChange, send, ask, navigate };
 }
 

@@ -24,9 +24,19 @@ export function Analytics({component,context}:{component:Component;context:Conte
   return <InlineTable component={component} context={context}/>;
 }
 
+function equalCells(left:Scalar[],right:Scalar[]) {
+  return left===right || left.length===right.length && left.every((cell,index)=>cell===right[index]);
+}
+
 function InlineTable({component,context}:{component:Component;context:Context}) {
-  const matrix=JSON.stringify([component.props.columns,component.props.rows]);
-  const data=useMemo(()=>({columns:component.props.columns as string[],rows:component.props.rows as Scalar[][]}),[matrix]);
+  const columns=component.props.columns as string[], rows=component.props.rows as Scalar[][];
+  const previous=useRef<Dataset | undefined>(undefined);
+  const data=useMemo(()=>{
+    const last=previous.current;
+    if(last && equalCells(columns,last.columns) && rows.length===last.rows.length &&
+      rows.every((row,index)=>equalCells(row,last.rows[index]))) return last;
+    return previous.current={columns,rows};
+  },[columns,rows]);
   const explore=useExplore(data);
   return <ExploreTable component={component} data={data} explore={explore} context={context}/>;
 }

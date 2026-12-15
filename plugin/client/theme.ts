@@ -405,7 +405,19 @@ function resolveSeries(generated: AccentPalette["series"], custom: Rgb|null, sco
   return [series[0],unique(1),unique(2),unique(3),unique(4)];
 }
 
+const palettes = new Map<string, AccentPalette>();
+const themeCache = new WeakMap<Colors, Map<string, Colors & AccentPalette>>();
+
+function cacheColorValue<T>(cache: Map<string, T>, key: string, value: T): T {
+  if (cache.size >= 32) cache.delete(cache.keys().next().value!);
+  cache.set(key, value);
+  return value;
+}
+
 export function deriveAccentPalette(key: string, surface0: string, surface1: string, secondary: SecondaryAccentSetting = "auto"): AccentPalette {
+  const cacheKey = JSON.stringify([key, surface0, surface1, secondary]);
+  const cached = palettes.get(cacheKey);
+  if (cached) return cached;
   const accent = hexToRgb(key) ?? { r: 101, g: 201, b: 186 };
   const background = hexToRgb(surface0) ?? hexToRgb(surface1) ?? { r: 20, g: 23, b: 26 };
   const raised = hexToRgb(surface1) ?? background;
@@ -425,12 +437,12 @@ export function deriveAccentPalette(key: string, surface0: string, surface1: str
   ];
   const custom = secondary==="auto" ? null : hexToRgb(secondary);
   const series = resolveSeries(generated,custom,score);
-  return {
+  return cacheColorValue(palettes, cacheKey, {
     accentSoft: mix(raised, first, dark ? 0.13 : 0.085),
     accentBorder: mix(raised, first, dark ? 0.42 : 0.36),
     accentSecondary: series[1],
     series,
-  };
+  });
 }
 
 export function chromeColors(base: Colors, saved?: {theme: ThemeId; accent: AccentSetting; secondaryAccent?: SecondaryAccentSetting}, override?: ThemeId, secondary = saved?.secondaryAccent) {
@@ -438,6 +450,14 @@ export function chromeColors(base: Colors, saved?: {theme: ThemeId; accent: Acce
 }
 
 export function themeColors(base: Colors, theme: ThemeId, accent: AccentSetting = "paseo", secondary: SecondaryAccentSetting = "auto"): Colors & AccentPalette {
+  let cache = themeCache.get(base);
+  if (!cache) {
+    cache = new Map();
+    themeCache.set(base, cache);
+  }
+  const cacheKey = JSON.stringify([theme, accent, secondary]);
+  const cached = cache.get(cacheKey);
+  if (cached) return cached;
   // Keep the chosen key intact. Adjust text and marks, never the user's swatch.
   const normalized = accent === "paseo" ? null : parseColorInput(accent);
   const key = normalized ?? base.accent;
@@ -482,7 +502,7 @@ export function themeColors(base: Colors, theme: ThemeId, accent: AccentSetting 
   const adjusted: AccentPalette["series"] = [first, second, third, fourth, fifth];
   const series = resolveSeries(adjusted,custom,score);
   const keyRgb = hexToRgb(key), hostInk = hexToRgb(base.accentForeground);
-  return {
+  return cacheColorValue(cache, cacheKey, {
     ...base,
     styleId: theme,
     accent: key,
@@ -499,5 +519,5 @@ export function themeColors(base: Colors, theme: ThemeId, accent: AccentSetting 
     statusSuccess: readable(base.statusSuccess),
     statusWarning: readable(base.statusWarning),
     statusDanger: readable(base.statusDanger),
-  };
+  });
 }

@@ -1,16 +1,21 @@
-import { useComposer,useSettings,useTranslation, type PluginComposerItemProps } from "@getpaseo/plugin/client";
+import { useComposer,useSettings,useTranslation, type PluginComposer, type PluginComposerItemProps } from "@getpaseo/plugin/client";
 import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { inlineMode, panelMode,modeKey,sessionMode,sessionPreferences,protocolKey,openuiProtocol,a2uiProtocol,sessionProtocol } from "../shared/session-mode";
 import { pluginMessages } from "./i18n";
 
+type CreationControlProps = Pick<PluginComposerItemProps, "theme"> & {composer: PluginComposer};
+
 export function SessionMode({theme}:PluginComposerItemProps) {
   const composer=useComposer();
+  return composer.context==="agent" ? null : <SessionModeControl theme={theme} composer={composer}/>;
+}
+
+function SessionModeControl({theme,composer}: CreationControlProps) {
   const settings=useSettings(sessionPreferences);
   const {t}=useTranslation(pluginMessages);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  if(composer.context==="agent")return null;
   const inline=sessionMode({},composer.agent.metadata,settings.status==="ready"?settings.values.defaultMode:panelMode)===inlineMode;
   const ready=settings.status==="ready";
   return <View>
@@ -25,11 +30,14 @@ export function SessionMode({theme}:PluginComposerItemProps) {
 
 export function SessionProtocol({theme}:PluginComposerItemProps) {
   const composer=useComposer();
+  return composer.context==="agent" ? null : <SessionProtocolControl theme={theme} composer={composer}/>;
+}
+
+function SessionProtocolControl({theme,composer}: CreationControlProps) {
   const settings=useSettings(sessionPreferences);
   const {t}=useTranslation(pluginMessages);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
-  if(composer.context==="agent")return null;
   const a2ui=sessionProtocol({},composer.agent.metadata,settings.status==="ready"?settings.values.defaultProtocol:openuiProtocol)===a2uiProtocol;
   const ready=settings.status==="ready";
   return <View>

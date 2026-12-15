@@ -1,25 +1,49 @@
-﻿import {useAgent,type PluginTimelineItemProps} from "@getpaseo/plugin/client";
+import {useMemo} from "react";
+import {type PluginTimelineItemProps} from "@getpaseo/plugin/client";
 import {Markdown} from "@getpaseo/plugin/client/ui";
 import {View} from "react-native";
 import {z} from "zod";
 import {openUiTimeline} from "../shared/inline";
-import {sessionProtocol} from "../shared/session-mode";
-import {InlineTimeline} from "./inline";
+import {openUiFences} from "../shared/pane-fence";
+import {PluginPreferencesProvider} from "./appearance-settings";
+import {InlineSegment, useTimelineAgent} from "./inline";
 import {PaneProse} from "./pane-command";
 
 export const protocolMessage=z.object({text:z.string(),phase:z.enum(["streaming","complete"])});
 
+// Preserve the parsed cards while the common case, plain text following a
+// closed fence, grows. Anything ambiguous goes through the full parser.
+function useTimelineMessage(text:string, phase:"streaming"|"complete", protocol:"openui"|"a2ui") {
+  const marker = text.lastIndexOf("\n```");
+  const newline = marker >= 0 ? text.indexOf("\n", marker + 4) : -1;
+  const tail = newline >= 0 ? text.slice(newline + 1) : "";
+  const prefix = newline >= 0 && !/[`~]/.test(tail) ? text.slice(0,newline) : text;
+  const parsed = useMemo(() => {
+    const message = openUiTimeline(prefix,phase,protocol);
+    const last = message?.items.at(-1);
+    if (!last || !("source" in last.data)) return {message, closed:false};
+    const lines = prefix.split(/\r?\n/);
+    const block = openUiFences(lines).at(-1);
+    const closed = block?.kind === "inline" && block.end === lines.length-1 &&
+      (protocol !== "openui" || !lines[block.start].includes("```a2ui"));
+    return {message, closed};
+  }, [prefix, phase, protocol]);
+  if (prefix === text) return {message:parsed.message, trailing:""};
+  if (parsed.closed) return {message:parsed.message, trailing:tail.replace(/\r\n/g,"\n").trim()};
+  return {message:openUiTimeline(text,phase,protocol), trailing:""};
+}
+
 // The transform hook has no agent context. Resolve the pinned protocol here so
 // historical A2UI code samples do not turn into controls or disappear as commands.
 export function ProtocolTimeline(props:PluginTimelineItemProps<z.infer<typeof protocolMessage>>){
-  const agent=useAgent(props.agentId);
+  const agent = useTimelineAgent(props.agentId);
   const {text,phase}=props.item.data;
-  const protocol=agent?sessionProtocol(agent.labels,agent.metadata):"openui";
-  const message=openUiTimeline(text,phase,protocol);
+  const {message,trailing}=useTimelineMessage(text,phase,agent.protocol);
   if(!message)return <Markdown>{text}</Markdown>;
-  return <View style={{gap:10}}>{message.items.map((item,i)=>
+  return <PluginPreferencesProvider><View style={{gap:10}}>{message.items.map((item,i)=>
     "source" in item.data||"status" in item.data
-      ? <InlineTimeline {...props} key={i} item={{...item,data:item.data}}/>
+      ? <InlineSegment key={i} {...item.data} after={i===message.items.length-1 && trailing ? trailing : item.data.after}
+          {...agent} hostId={props.host.id} agentId={props.agentId} colors={props.theme.colors}/>
       : <PaneProse {...props} key={i} item={{...item,data:item.data}}/>
-  )}</View>;
+  )}</View></PluginPreferencesProvider>;
 }

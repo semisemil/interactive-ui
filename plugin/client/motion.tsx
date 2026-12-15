@@ -46,10 +46,15 @@ function useTarget(toValue: number, transition: Transition, initial = toValue) {
   const snap = useReducedMotion();
   const start = snap ? toValue : initial;
   const [value] = useState(() => new Animated.Value(start));
+  useTransition(value,toValue,transition,start,snap);
+  return value;
+}
+
+function useTransition(value:Animated.Value | null,toValue:number,transition:Transition,start:number,snap:boolean) {
   // Don't schedule an idle spring for each control when rendering a long list.
   const settled = useRef<number | undefined>(start);
   useEffect(() => {
-    if (settled.current === toValue) return;
+    if (!value || settled.current === toValue) return;
     if (snap) {
       settled.current = toValue;
       value.setValue(toValue);
@@ -68,19 +73,24 @@ function useTarget(toValue: number, transition: Transition, initial = toValue) {
     animation.start(({finished}) => { if (finished) settled.current = toValue; });
     return () => animation.stop();
   },[value,toValue,snap,transition]);
-  return value;
 }
 
 // Lazy: some preview hosts expose only the static React Native primitives.
 type MotionPressProps = Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle> };
 let Press: Animated.AnimatedComponent<typeof Pressable> | undefined;
+const idleSubscription = () => () => {};
+const snapWhileIdle = () => true;
 function SpringPressable({style,onPressIn,onPressOut,...props}: MotionPressProps) {
   const [down,setDown] = useState(false);
-  const scale = useTarget(down && !props.disabled ? 0.985 : 1, "press");
+  // Keep the same native press target throughout the gesture; allocate its
+  // animated driver only when a real press first needs it.
+  const [scale,setScale] = useState<Animated.Value | null>(null);
+  const snap = useSyncExternalStore(scale?subscribe:idleSubscription,scale?snapshot:snapWhileIdle,snapWhileIdle);
+  useTransition(scale,down && !props.disabled ? 0.985 : 1,"press",1,snap);
   useEffect(()=>{ if (props.disabled) setDown(false); },[props.disabled]);
   const Button = Press ??= Animated.createAnimatedComponent(Pressable);
-  return <Button {...props} style={[style,{transform:[{scale}]}]}
-    onPressIn={e=>{setDown(true);onPressIn?.(e);}} onPressOut={e=>{setDown(false);onPressOut?.(e);}}/>;
+  return <Button {...props} style={scale?[style,{transform:[{scale}]}]:style}
+    onPressIn={e=>{setScale(current=>current??new Animated.Value(1));setDown(true);onPressIn?.(e);}} onPressOut={e=>{setDown(false);onPressOut?.(e);}}/>;
 }
 
 export function MotionPressable(props: MotionPressProps) {

@@ -1,5 +1,5 @@
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import type { Json } from "../shared/surface";
 import type { FormField } from "../shared/forms";
@@ -20,11 +20,15 @@ export function ChoiceIndicator({ selected, multiple = false, styles, lineHeight
   selected: boolean; multiple?: boolean; styles: ReturnType<typeof formStyle>; lineHeight: number;
 }) {
   const { ring, check, dot, core } = styles.indicator(selected, multiple);
-  return <View accessible={false} style={{height:lineHeight, justifyContent:"center", alignSelf:"flex-start"}}>
-    <View style={ring}>{selected && <MotionMark>{check
+  // A preselected value is settled content, not a selection transition.
+  const initiallySelected = useRef(selected);
+  useEffect(()=>{ if(!selected) initiallySelected.current=false; },[selected]);
+  const mark = check
       ? <View style={{width:9,height:5,borderLeftWidth:2,borderBottomWidth:2,borderColor:core,
           transform:[{translateY:-1},{rotate:"-45deg"}]}}/>
-      : <View style={dot}/>}</MotionMark>}</View>
+      : <View style={dot}/>;
+  return <View accessible={false} style={{height:lineHeight, justifyContent:"center", alignSelf:"flex-start"}}>
+    <View style={ring}>{selected && (initiallySelected.current ? mark : <MotionMark>{mark}</MotionMark>)}</View>
   </View>;
 }
 

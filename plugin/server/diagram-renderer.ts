@@ -1,11 +1,26 @@
 import { parse,render } from "pele";
-import { diagramSvgSchema,type DiagramRenderInput,type DiagramSvg } from "../shared/diagram";
+import { diagramSvgSchema,type DiagramRenderInput,type DiagramSvg } from "../shared/diagram.ts";
 
 function safeColor(value:string,fallback:string) {
   return /^(?:#(?:[\da-f]{3}|[\da-f]{4}|[\da-f]{6}|[\da-f]{8})|rgba?\([\d., %]+\)|hsla?\([\d., %]+\))$/i.test(value)?value:fallback;
 }
 
-export function renderDiagram({nodes,edges,width,colors}:DiagramRenderInput):DiagramSvg {
+const nodeStyles={
+  fieldwork:{radius:8,stroke:1.5,fill:"surface2"},
+  ledger:{radius:1,stroke:1,fill:"surface0"},
+  paseo:{radius:6,stroke:1,fill:"surface1"},
+  editorial:{radius:0,stroke:1.5,fill:"surface0"},
+  soft:{radius:11,stroke:0.75,fill:"surface2"},
+  studio:{radius:5,stroke:1,fill:"surface1"},
+} as const;
+
+const diagramSizes={
+  compact:{fontSize:12,padding:12},
+  normal:{fontSize:14,padding:18},
+  large:{fontSize:16,padding:22},
+} as const;
+
+export function renderDiagram({nodes,edges,width,colors,styleId="fieldwork",size="normal"}:DiagramRenderInput):DiagramSvg {
   const ids=new Map(nodes.map((node,index)=>[node.id,"n"+index]));
   if(ids.size!==nodes.length||edges.some(edge=>!ids.has(edge.from)||!ids.has(edge.to)||edge.from===edge.to))throw Error("Invalid diagram graph");
   // Only generated identifiers enter Mermaid syntax. Labels are assigned as data to the parsed model.
@@ -13,12 +28,15 @@ export function renderDiagram({nodes,edges,width,colors}:DiagramRenderInput):Dia
   const model=parse(source,{limit:10000,maxEdges:80});
   if(model.type!=="flowchart")throw Error("Expected a flowchart");
   for(const node of nodes)model.nodes.get(ids.get(node.id)!)!.text=node.text;
-  const result=render(model,{fontFamily:"inherit",fontSize:14,padding:18,responsive:false,maxWidth:width,autoDirection:false,links:false,images:false,outputLimit:500000});
+  const result=render(model,{fontFamily:"inherit",...diagramSizes[size],responsive:false,maxWidth:width,autoDirection:false,links:false,images:false,outputLimit:500000});
+  const node=nodeStyles[styleId];
+  const accent=safeColor(colors.accent,"#5b7bd5");
   const palette={
     bg:safeColor(colors.surface0,"#ffffff"),fg:safeColor(colors.foreground,"#1f1f1f"),
     muted:safeColor(colors.foregroundMuted,"#777777"),line:safeColor(colors.foregroundMuted,"#777777"),
-    surface:safeColor(colors.surface2,"#f3f3f3"),"surface-alt":safeColor(colors.surface1,"#eeeeee"),
-    border:safeColor(colors.border,"#999999"),accent:safeColor(colors.accent,"#5b7bd5"),radius:"8px",
+    surface:safeColor(colors[node.fill],"#f3f3f3"),"surface-alt":safeColor(colors.surface1,"#eeeeee"),
+    border:safeColor(styleId==="editorial"?colors.foregroundMuted:colors.border,"#999999"),
+    accent,secondary:safeColor(colors.secondary??accent,accent),radius:node.radius+"px","node-stroke":node.stroke+"px",
   };
   const theme=Object.entries(palette).map(([key,value])=>"--pele-"+key+":"+value).join(";");
   return diagramSvgSchema.parse({svg:result.svg,theme,width:result.width,height:result.height});

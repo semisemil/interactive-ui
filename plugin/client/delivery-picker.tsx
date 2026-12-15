@@ -1,13 +1,14 @@
 import { Select } from "@getpaseo/plugin/client/ui";
-import { useState } from "react";
-import { View } from "react-native";
+import { useState, type ReactNode } from "react";
+import { Platform, View, type LayoutChangeEvent } from "react-native";
 import type { Context } from "./surface-content";
 import { settingsCopy } from "./i18n";
 import type { Destination } from "./form-delivery";
 
-export function useDeliveryPicker(context: Pick<Context, "formDestination" | "ko" | "pending" | "preview">, busy = false) {
+export function useDeliveryPicker(context: Pick<Context, "formDestination" | "ko" | "pending" | "preview">, busy = false, trailingAction?: ReactNode) {
   const [override, setOverride] = useState<Destination>();
   const [compact, setCompact] = useState(false);
+  const [width,setWidth] = useState(0);
   const { formDestination, ko, preview, pending } = context;
   const destination = formDestination && (override ?? formDestination);
   const copy = settingsCopy[ko?"ko":"en"];
@@ -15,8 +16,8 @@ export function useDeliveryPicker(context: Pick<Context, "formDestination" | "ko
     : destination==="composer" ? (ko?"입력창에 추가됨":"Added to message input") : (ko?"전달됨":"Delivered");
   // Reserve room for a short label before wrapping. Measure the space left by the
   // action, not the select itself, so changing its label cannot resize the slot.
-  const picker = preview || !destination ? null : <View
-    style={{flexGrow:1,flexShrink:1,flexBasis:128,minWidth:0,alignItems:"flex-end"}}
+  const select = preview || !destination ? null : <View
+    style={{flexGrow:1,flexShrink:1,flexBasis:128,minWidth:0,maxWidth:"100%",alignSelf:"center",alignItems:"flex-end",justifyContent:"center"}}
     onLayout={({nativeEvent})=>setCompact(nativeEvent.layout.width < (ko?200:220))}>
     <Select<Destination> title={ko?"전송 방식":"Delivery"} icon={destination==="send"?"Send":"MessageSquare"} value={destination} disabled={pending || busy}
       options={[
@@ -25,5 +26,18 @@ export function useDeliveryPicker(context: Pick<Context, "formDestination" | "ko
       ]}
       onValueChange={({value})=>setOverride(value)}/>
   </View>;
-  return {destination, picker, doneLabel};
+  // The icon and picker wrap as a unit instead of leaving the icon on its own line.
+  const pickerWidth = Platform.OS==="web"?144:176;
+  // Let the label wrap inside the button before breaking a short footer into
+  // two rows. Extremely narrow cards can still wrap the entire picker group.
+  const space = width - pickerWidth - 12;
+  const measureRow = trailingAction && select
+    ? (event:LayoutChangeEvent)=>setWidth(event.nativeEvent.layout.width) : undefined;
+  const actionStyle = measureRow && space>=88
+    ? {maxWidth:space,...(space<145?{paddingHorizontal:8}:{})} : undefined;
+  const picker = trailingAction ? <View style={{flexDirection:"row",alignItems:"center",justifyContent:"flex-end",
+    gap:8,maxWidth:"100%",flexGrow:1,flexShrink:1,flexBasis:select?pickerWidth:44}}>
+    {select}{trailingAction}
+  </View> : select;
+  return {destination, picker, doneLabel, measureRow, actionStyle};
 }

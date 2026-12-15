@@ -1,22 +1,25 @@
 import { useRef, useState, type ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import type { Submission, SurfaceView } from "../shared/surface";
 import { fieldLines, rankChoices, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices";
 import type { Destination } from "./form-delivery";
 import { useDeliveryPicker } from "./delivery-picker";
 import { Action, type Context } from "./surface-content";
-import { body, caption, heading, inset, numeric, row, seriesColor, type Colors } from "./design";
+import { body, caption, heading, numeric, row, sizeStep, type Colors } from "./design";
+import { ChoiceControl, ChoiceIndicator, ValueTrack } from "./field-controls";
 import { DragArea } from "./drag-area";
 import { sliderValue } from "./drag-math";
-import { formStyle, tabStyle } from "./form-styles";
-import { controlBox, controlStack } from "./presentation";
+import { MotionDisclosure, MotionFill, MotionPressable } from "./motion";
+import { formStyle } from "./form-styles";
+import { controlBoxFor, controlStackFor, MotionTabs } from "./presentation";
 
 type Component = SurfaceView["components"][number];
 type Props = { component: Component; context: Context; components: ReadonlyMap<string, Component>; group?: SubmissionGroup; inputs?: ReactNode[] };
 const text = (value: unknown) => typeof value === "string" ? value : "";
 
 export function useFollowUps(questions: Component | undefined, context: Context, disabled: boolean, onChange: () => void) {
-  const { colors, ko } = context;
+  const { ko } = context;
+  const colors = questions && context.colorsFor ? context.colorsFor(questions.type) : context.colors;
   const prompts = questions?.props.prompts as string[] | undefined;
   const key = JSON.stringify([questions?.id, prompts]);
   const initial = questions ? context.selections?.[questions.id]?.promptIndices : undefined;
@@ -33,7 +36,7 @@ export function useFollowUps(questions: Component | undefined, context: Context,
     <View style={[row, {alignItems:"flex-start"}]}>{prompts.map((prompt,index) => {
       const checked = indices.includes(index);
       return <View key={index} style={{ maxWidth:"100%" }}>
-        <Action label={prompt} colors={colors} accessibilityRole="checkbox" selected={checked} disabled={disabled} onPress={() => {
+        <ChoiceControl label={prompt} accessibilityLabel={prompt} colors={colors} multiple selected={checked} disabled={disabled} onPress={() => {
           const next=checked ? indices.filter(i => i !== index) : [...indices,index].sort((a,b) => a-b);
           setState({ key, indices: next });
           if(questions)context.select?.(questions.id,{promptIndices:next});
@@ -45,29 +48,33 @@ export function useFollowUps(questions: Component | undefined, context: Context,
   return { picker, selection, key };
 }
 
-function ChoiceRow({ option, score, selected, recommended, tied, disabled, colors, ko, onPress }: {
-  option: ChoiceOption; score?: number; selected: boolean; recommended: boolean; tied: boolean; disabled: boolean; colors: Colors; ko: boolean; onPress: () => void;
+function ChoiceRow({ option, index, score, selected, recommended, tied, disabled, colors, ko, onPress }: {
+  option: ChoiceOption; index: number; score?: number; selected: boolean; recommended: boolean; tied: boolean; disabled: boolean; colors: Colors; ko: boolean; onPress: () => void;
 }) {
-  const styles = formStyle(colors), ink = styles.choiceText(selected).color;
+  const styles = formStyle(colors);
+  const titleStyle = styles.choiceText(selected);
   const recommendation = recommended ? ko ? tied ? "공동 1위" : "추천" : tied ? "Joint first" : "Recommended" : "";
   const scoreText = score === undefined ? "" : score.toFixed(2) + " / 5";
-  return <Pressable accessibilityRole="radio" accessibilityLabel={[option.title + ". " + option.detail, recommendation, scoreText].filter(Boolean).join(" ")}
+  return <MotionPressable accessibilityRole="radio" accessibilityLabel={[option.title + ". " + option.detail, recommendation, scoreText].filter(Boolean).join(" ")}
     accessibilityState={{ checked: selected, disabled }} aria-checked={selected} disabled={disabled} onPress={onPress}
-    style={({ pressed }) => [controlBox, styles.choice(selected), { flexDirection: "row", alignItems: "flex-start", gap: 8, opacity: disabled ? 0.6 : pressed ? 0.8 : 1 }]}>
-    <View accessible={false} style={{ width: 20, height: 20, marginTop: 1, borderRadius: 10, borderWidth: 1.5, borderColor: selected ? ink : colors.foregroundMuted, alignItems: "center", justifyContent: "center" }}>
-      {selected ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: ink }}/> : null}
-    </View>
-    <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-      <View style={row}><Text selectable style={[styles.choiceText(selected), { flexShrink: 1, fontWeight: "700" }]}>{option.title}</Text>
-        {recommendation ? <Text selectable style={[styles.choiceText(selected), { fontSize: 12, fontWeight: "700" }]}>{recommendation}</Text> : null}
-        {scoreText ? <Text selectable style={[styles.choiceText(selected), numeric, { marginLeft: "auto" }]}>{scoreText}</Text> : null}
+    style={[controlBoxFor(colors), styles.choice(selected,index), {flexDirection:"row",alignItems:"flex-start",gap:sizeStep(colors,8,10,12)}]}>
+    {colors.styleId==="ledger" ? <Text style={[styles.detailText,numeric,{lineHeight:titleStyle.lineHeight}]}>{String(index+1).padStart(2,"0")}</Text> : null}
+    <ChoiceIndicator styles={styles} selected={selected} lineHeight={Number(titleStyle.lineHeight)}/>
+    <View style={{flex:1,minWidth:0,gap:5}}>
+      <View style={[row,{rowGap:4}]}>
+        <Text selectable style={[titleStyle,{flexShrink:1},disabled && !selected && styles.disabledText]}>{option.title}</Text>
+        {recommendation ? <View style={styles.badge}>
+          {styles.badgeDot ? <View style={{width:5,height:5,borderRadius:3,backgroundColor:colors.accentSecondary??styles.ink}}/> : null}
+          <Text selectable style={styles.badgeText}>{recommendation}</Text>
+        </View> : null}
+        {scoreText ? <Text selectable style={[styles.chipText(true),numeric,{marginLeft:"auto"}]}>{scoreText}</Text> : null}
       </View>
-      <Text selectable style={[caption(colors), { color: selected && colors.styleId === "soft" ? colors.accentForeground : colors.foregroundMuted }]}>{option.detail}</Text>
-      {score !== undefined ? <View accessible={false} style={{ height: 5, marginTop: 3, borderRadius: 3, backgroundColor: colors.surface2, overflow: "hidden" }}>
-        <View style={{ height: 5, borderRadius: 3, backgroundColor: selected && colors.styleId === "soft" ? colors.accentForeground : seriesColor(colors, 0), width: `${score * 20}%` }}/>
+      <Text selectable style={styles.detailText}>{option.detail}</Text>
+      {score !== undefined ? <View accessible={false} style={[styles.track,{marginTop:4,overflow:"hidden"}]}>
+        <MotionFill percent={score*20} style={{...styles.track,backgroundColor:styles.ink}}/>
       </View> : null}
     </View>
-  </Pressable>;
+  </MotionPressable>;
 }
 
 export function DecisionControl(props: Props) {
@@ -83,14 +90,14 @@ export function DecisionControl(props: Props) {
   return <Decision key={definition + JSON.stringify(props.group)} {...props}/>;
 }
 
-function QuickQuestion({ prompt, context, busy, onSubmit }: {
-  prompt: string; context: Context; busy: boolean; onSubmit: (destination: Destination) => Promise<boolean>;
+function QuickQuestion({ prompt, context, busy, last, onSubmit }: {
+  prompt: string; last:boolean; context: Context; busy: boolean; onSubmit: (destination: Destination) => Promise<boolean>;
 }) {
-  const {destination, picker, doneLabel} = useDeliveryPicker(context, busy);
+  const {destination, picker, doneLabel, measureRow, actionStyle} = useDeliveryPicker(context, busy,last?context.trailingAction:undefined);
   const [sent, setSent] = useState<Destination>();
-  const done = destination && sent === destination;
-  return <View style={row}>
-    <Action label={prompt} colors={context.colors} disabled={busy || !destination || done}
+  const done = destination !== undefined && sent === destination;
+  return <View style={row} onLayout={measureRow}>
+    <Action label={prompt} style={actionStyle} chip done={done} colors={context.colors} disabled={busy || !destination || done}
       onPress={() => { if(destination) void onSubmit(destination).then(ok => { if(ok) setSent(destination); }); }}/>
     {done ? <Text selectable accessibilityLiveRegion="polite" style={caption(context.colors)}>{doneLabel}</Text> : null}
     {picker}
@@ -126,12 +133,12 @@ function Decision({ component, context, components, group, inputs }: Props) {
   }
   const dirtyFields = fields.some(id => context.dirtyIds?.has(id));
   const includedSignature = JSON.stringify(included.map(field => field ? [field.id, field.type, field.props] : null));
-  const {destination:delivery, picker, doneLabel} = useDeliveryPicker(context, sending);
+  const {destination:delivery, picker, doneLabel, measureRow, actionStyle} = useDeliveryPicker(context, sending,context.trailingAction);
   const [showInputs,setShowInputs] = useState(false);
   const disabled = context.pending || sending;
   const followUps = useFollowUps(group?.questions, context, disabled, () => setError(""));
   const blocked = disabled || !delivery || invalidFields || dirtyFields;
-  const styles = formStyle(colors), tabs = tabStyle(colors);
+  const styles = formStyle(colors), controlBox = controlBoxFor(colors);
   const ranking = weighted ? rankChoices(options, criteria, weights) : { scores: [], leaders: text(component.props.recommendedId) ? [text(component.props.recommendedId)] : [] };
   const leaders = ranking.leaders;
   const selectedOption = options.find(option => option.id === selected);
@@ -160,17 +167,17 @@ function Decision({ component, context, components, group, inputs }: Props) {
   }
 
   const notices = <>
-    {fields.length && !context.input ? <View style={{...inset(colors),paddingVertical:showInputs?6:0,gap:6}}>
-      <Pressable accessibilityRole="button" accessibilityState={{expanded:showInputs}} onPress={()=>setShowInputs(!showInputs)}
+    {fields.length && !context.input ? <View style={{...styles.panel,paddingVertical:showInputs?6:0,gap:6}}>
+      <MotionPressable accessibilityRole="button" accessibilityState={{expanded:showInputs}} onPress={()=>setShowInputs(!showInputs)}
         style={{...controlBox,justifyContent:"center"}}>
         <Text style={body(colors)}>{showInputs?"▾  ":"▸  "}{ko?"전달할 입력 "+fields.length+"개":"Included inputs ("+fields.length+")"}</Text>
-      </Pressable>
-      {showInputs ? lines.map((line, index) => {
+      </MotionPressable>
+      {showInputs ? <MotionDisclosure style={{gap:6}}>{lines.map((line, index) => {
         const field = included[index], value = field?.props.value;
         const display = typeof value === "boolean" ? value ? t("Yes","예") : t("No","아니요")
           : value === "" || Array.isArray(value) && !value.length ? t("Not provided","미입력") : undefined;
         return <Text selectable key={fields[index]} style={body(colors)}>{display && !invalidFields ? text(field?.props.label)+": "+display : line}</Text>;
-      }) : null}
+      })}</MotionDisclosure> : null}
       {invalidFields ? <Text selectable accessibilityRole="alert" style={{ ...caption(colors), color: colors.statusDanger }}>{t("An included input is invalid or unavailable.", "함께 전달할 입력이 올바르지 않거나 없습니다.")}</Text> : null}
       {dirtyFields ? <Text selectable accessibilityRole="alert" style={{ ...caption(colors), color: colors.statusWarning }}>{t("Check the input or wait for changes to finish.", "입력을 확인하거나 변경이 끝날 때까지 기다리세요.")}</Text> : null}
     </View> : null}
@@ -179,7 +186,7 @@ function Decision({ component, context, components, group, inputs }: Props) {
 
   if (quick) return prompts.length ? <View style={{gap:6}}>
     <Text selectable style={heading(colors)}>{t("Follow-up questions", "후속 질문")}</Text>
-    {prompts.map((prompt,promptIndex) => <QuickQuestion key={promptIndex} prompt={prompt} context={context} busy={blocked}
+    {prompts.map((prompt,promptIndex) => <QuickQuestion key={promptIndex} prompt={prompt} last={promptIndex===prompts.length-1} context={context} busy={blocked}
       onSubmit={destination => submit({promptIndex}, destination)}/>)}
     {error ? <Text selectable accessibilityRole="alert" style={{ ...caption(colors), color: colors.statusDanger }}>{error}</Text> : null}
   </View> : null;
@@ -187,18 +194,19 @@ function Decision({ component, context, components, group, inputs }: Props) {
   const done = sent === selectionKey;
   const customLabel = button ? text(component.props.label) : text(group?.button?.props.label);
   const label = customLabel || (followUps.selection && !context.preview && delivery === "send" ? t("Send together", "한 번에 전달") : actionLabel);
+  const actionColors = group?.button && context.colorsFor ? context.colorsFor(group.button.type) : colors;
   const footer = <>
     {followUps.picker}
     {inputs}
     {notices}
-    <View style={row}>
-      <Action label={sending ? t("Delivering…", "전달 중…") : done && !customLabel ? doneLabel : label} colors={colors} primary style={styles.button} textStyle={styles.buttonText}
+    <View style={formStyle(actionColors).footer} onLayout={measureRow}>
+      <Action label={sending ? t("Delivering…", "전달 중…") : done && !customLabel ? doneLabel : label} colors={actionColors} style={actionStyle} primary busy={sending} done={done}
         disabled={blocked || (!button && !selectedOption) || done} onPress={() => { void submit(selection); }}/>
       {picker}
     </View>
-    {done && customLabel ? <Text selectable accessibilityLiveRegion="polite" style={caption(colors)}>{doneLabel}</Text> : null}
+    {done && customLabel ? <Text selectable accessibilityLiveRegion="polite" style={caption(actionColors)}>{doneLabel}</Text> : null}
   </>;
-  if (button) return <View style={controlStack}>{footer}</View>;
+  if (button) return <View style={controlStackFor(colors)}>{footer}</View>;
 
   const choose = (id: string) => {
     if(disabled)return;
@@ -212,8 +220,9 @@ function Decision({ component, context, components, group, inputs }: Props) {
     context.select?.(component.id,{weights:next});
     setError("");
   }
+  const tabLabels = [t("Options","선택지"),t("Compare criteria","기준별 비교")];
   const comparing = weighted && tab === "comparison";
-  return <View style={controlStack}>
+  return <View style={controlStackFor(colors)}>
     <View style={[row, { justifyContent: "space-between" }]}>
       <Text selectable style={[heading(colors), { flexShrink: 1 }]}>{text(component.props.topic)}</Text>
       {weighted ? <Text selectable accessibilityLiveRegion="polite" style={[caption(colors), { flexShrink: 1 }]}>{leaders.length
@@ -221,44 +230,41 @@ function Decision({ component, context, components, group, inputs }: Props) {
         : t("Set an importance above zero to compare scores. You can still choose manually.", "점수를 비교하려면 중요도를 1 이상으로 설정하세요. 직접 선택할 수 있습니다.")}</Text> : null}
     </View>
     {component.props.fallback ? <Text selectable style={{ ...caption(colors), color: colors.statusWarning }}>{t("Scores or their basis are incomplete. Compare the descriptions without a ranking.", "점수나 평가 근거가 부족합니다. 순위 없이 설명을 비교하세요.")}</Text> : null}
-    {weighted ? <View accessibilityRole="tablist" accessibilityLabel={text(component.props.topic)} style={[tabs.list, { flexWrap: "wrap" }]}>
-      {[["options", t("Options", "선택지")], ["comparison", t("Compare criteria", "기준별 비교")]].map(([id, label]) => <Pressable key={id} accessibilityRole="tab" aria-selected={tab === id} accessibilityState={{ selected: tab === id }} onPress={() => setTab(id)} style={({ pressed }) => [controlBox, tabs.item, { flexGrow: 1, minWidth: 0 }, tab === id && tabs.selected, pressed && { opacity: 0.8 }]}>
-        <Text style={{ color: tab === id ? tabs.selectedText : colors.foregroundMuted, fontWeight: "600", fontSize: 13 }}>{label}</Text>
-      </Pressable>)}
-    </View> : null}
-    {comparing ? <View style={{ gap: 8 }}>
+    {weighted ? <MotionTabs title={text(component.props.topic)} colors={colors} labels={tabLabels}
+      active={tabLabels[comparing?1:0]} onSelect={label=>setTab(label===tabLabels[0]?"options":"comparison")}/> : null}
+    {comparing ? <MotionDisclosure style={{ gap: 8 }}>
       <View style={row}>
         <Text selectable style={[heading(colors), { flexGrow: 1 }]}>{t("Importance", "중요도")} <Text style={caption(colors)}>0–5</Text></Text>
-        <Pressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={{ ...controlBox, justifyContent: "center" }}><Text style={caption(colors)}>{expanded ? "− " : "+ "}{t("Raw scores and basis", "원점수와 평가 근거")}</Text></Pressable>
+        <MotionPressable accessibilityRole="button" accessibilityState={{ expanded }} onPress={() => setExpanded(!expanded)} style={[controlBox,styles.chip(expanded),{justifyContent:"center"}]}><Text style={styles.chipText(expanded)}>{expanded ? "− " : "+ "}{t("Raw scores and basis", "원점수와 평가 근거")}</Text></MotionPressable>
         <Action label={t("Defaults", "기본값")} colors={colors} disabled={disabled} onPress={() => changeWeights(defaults)}/>
       </View>
       <View style={[row, { gap: 18, alignItems: "flex-end" }]}>{criteria.map(criterion => {
         const value = weights[criterion.id] ?? criterion.weight ?? 1;
         const update = (next: number) => changeWeights({...weights,[criterion.id]:next});
-        return <View key={criterion.id} style={{ flexGrow: 1, flexShrink: 1, flexBasis: criteria.length === 3 ? 240 : 280, minWidth: 0, gap: 4 }}>
-          <View style={[row, { justifyContent: "space-between" }]}><Text selectable style={[body(colors), { flex: 1 }]}>{criterion.title}</Text><Text selectable style={[body(colors), numeric]}>{value} / 5</Text></View>
+        return <View key={criterion.id} style={[styles.panel,{flexGrow:1,flexShrink:1,flexBasis:criteria.length===3?240:280,minWidth:0,gap:6}]}>
+          <View style={[row, { justifyContent: "space-between" }]}><Text selectable style={[styles.label,{flex:1}]}>{criterion.title}</Text><Text selectable style={[body(colors), numeric]}>{value} / 5</Text></View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
             <Action label="−" accessibilityLabel={t("Decrease importance: ", "중요도 낮추기: ") + criterion.title} colors={colors} disabled={disabled || value <= 0} onPress={() => update(Math.max(0, value - 1))}/>
             <DragArea accessibilityRole="adjustable" accessibilityLabel={criterion.title + t(" importance", " 중요도")} accessibilityValue={{ min: 0, max: 5, now: value }} accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
               onAccessibilityAction={event => update(Math.max(0, Math.min(5, value + (event.nativeEvent.actionName === "increment" ? 1 : -1))))} disabled={disabled}
               onPreview={({ x }) => update(sliderValue(x, 5))} onCommit={({ x }) => update(sliderValue(x, 5))} style={{ flex: 1, minHeight: controlBox.minHeight, justifyContent: "center" }}>
-              <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surface2 }}><View style={{ height: 6, borderRadius: 3, backgroundColor: seriesColor(colors, 0), width: `${value * 20}%` }}/><View style={{ position: "absolute", left: `${value * 20}%`, marginLeft: -8, top: -5, width: 16, height: 16, borderRadius: 8, backgroundColor: seriesColor(colors, 0) }}/></View>
+              <ValueTrack colors={colors} ratio={value/5} disabled={disabled}/>
             </DragArea>
             <Action label="+" accessibilityLabel={t("Increase importance: ", "중요도 높이기: ") + criterion.title} colors={colors} disabled={disabled || value >= 5} onPress={() => update(Math.min(5, value + 1))}/>
           </View>
         </View>;
       })}</View>
-      {expanded ? <View style={{ ...inset(colors), gap: 8 }}>
+      {expanded ? <MotionDisclosure style={{ ...styles.panel, gap: 8 }}>
         <Text selectable style={caption(colors)}>{text(component.props.basis)}</Text>
         <Text selectable style={caption(colors)}>{t("Higher scores are better. Each score is multiplied by its importance; the sum is divided by total importance.", "높은 점수가 유리합니다. 각 점수에 중요도를 곱해 더한 뒤 중요도 합으로 나눕니다.")}</Text>
-        {options.map(option => <View key={option.id} style={{ gap: 3 }}><Text selectable style={body(colors)}>{option.title}</Text>{criteria.map(criterion => <Text selectable key={criterion.id} style={caption(colors)}>{criterion.title}: {option.scores?.[criterion.id]} / 5</Text>)}</View>)}
-      </View> : null}
-    </View> : null}
-    <View accessibilityRole="radiogroup" accessibilityLabel={text(component.props.topic)} style={{ gap: 8 }}>
-      {options.map((option,index) => <ChoiceRow key={option.id} option={option} colors={colors} ko={ko} score={comparing ? ranking.scores[index] : undefined}
+        {options.map(option => <View key={option.id} style={{gap:4,borderTopWidth:1,borderColor:colors.border,paddingTop:8}}><Text selectable style={styles.label}>{option.title}</Text>{criteria.map(criterion => <Text selectable key={criterion.id} style={caption(colors)}>{criterion.title}: {option.scores?.[criterion.id]} / 5</Text>)}</View>)}
+      </MotionDisclosure> : null}
+    </MotionDisclosure> : null}
+    <View accessibilityRole="radiogroup" accessibilityLabel={text(component.props.topic)} style={styles.list}>
+      {options.map((option,index) => <ChoiceRow index={index} key={option.id} option={option} colors={colors} ko={ko} score={comparing ? ranking.scores[index] : undefined}
         selected={selected === option.id} recommended={leaders.includes(option.id)} tied={leaders.length > 1} disabled={disabled} onPress={() => choose(option.id)}/>)}
     </View>
-    {selectedOption ? <Text selectable accessibilityLiveRegion="polite" style={body(colors)}>{t("My selection: ", "내 선택: ") + selectedOption.title}</Text> : null}
+    {selectedOption ? <Text selectable accessibilityLiveRegion="polite" style={[caption(colors),{fontSize:12,fontWeight:"500"}]}>✓  {t("My selection: ", "내 선택: ") + selectedOption.title}</Text> : null}
     {footer}
   </View>;
 }

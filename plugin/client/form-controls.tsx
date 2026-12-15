@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Pressable, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import type { SurfaceView, Json } from "../shared/surface";
 import { answerErrors, formFields, type Answers, type FormField } from "../shared/forms";
 import { useDeliveryPicker } from "./delivery-picker";
 import { Action, type Context } from "./surface-content";
 import { useFollowUps } from "./decisions";
-import { caption, heading, row, type Colors } from "./design";
-import { formStyle, tabStyle } from "./form-styles";
-import { controlBox, controlStack, useMobileLayout } from "./presentation";
+import { heading, row, type Colors } from "./design";
+import { formStyle } from "./form-styles";
+import { controlStackFor, HeaderRow, MotionTabs } from "./presentation";
 import { FieldControl } from "./field-controls";
 import { useInputDraft } from "./field-draft";
 import { validControl } from "../shared/controls";
@@ -18,7 +18,7 @@ const object = (value: Json | undefined): Answers => value && typeof value === "
 export function InputForm({ component, context, questions }: { component: Component; context: Context; questions?: Component }) {
   const fields = formFields.parse(component.props.fields);
   const [sent, setSent] = useState(false), [sending, setSending] = useState(false), [attempted, setAttempted] = useState(false);
-  const {destination,picker,doneLabel} = useDeliveryPicker(context,sending);
+  const {destination,picker,doneLabel,measureRow,actionStyle} = useDeliveryPicker(context,sending,context.trailingAction);
   const followUps = useFollowUps(questions,context,context.pending || sending,() => setSent(false));
   useEffect(() => { setSent(false); }, [destination, JSON.stringify(component.props.answers), followUps.key]);
   const draft = useInputDraft({component,context,prop:"answers",remote:object(component.props.answers),invalid:value => Object.keys(answerErrors(fields,value,false)).length>0,paused:sending||!component.editable?.includes("answers")});
@@ -26,7 +26,7 @@ export function InputForm({ component, context, questions }: { component: Compon
   const current = useRef({context, key:followUps.key}); current.current = {context, key:followUps.key};
   const editingDisabled = sending || !component.editable?.includes("answers"), disabled = context.pending || editingDisabled;
   const { colors } = context, styles = formStyle(colors);
-  return <View style={controlStack}>
+  return <View style={controlStackFor(colors)}>
     <Text selectable style={heading(colors)}>{String(component.props.title)}</Text>
     {fields.map(field => <FieldControl key={field.id} field={field} value={draft.value[field.id]} disabled={editingDisabled} colors={colors} error={attempted?errors[field.id]:invalid[field.id]} ko={context.ko}
       autoFocus={context.focusField===field.id} onFocus={() => context.anchor({componentId:component.id,field:field.id})}
@@ -40,8 +40,8 @@ export function InputForm({ component, context, questions }: { component: Compon
     </View> : null}
     {draft.error ? <Text selectable accessibilityRole="alert" style={{color:colors.statusDanger}}>{draft.error}</Text> : null}
     {followUps.picker}
-    <View style={row}>
-      <Action label={sent ? doneLabel : String(component.props.submitLabel)} colors={colors} style={styles.button} textStyle={styles.buttonText} primary disabled={disabled||sent||draft.conflict||!destination||Object.keys(invalid).length>0}
+    <View style={styles.footer} onLayout={measureRow}>
+      <Action label={sending ? (context.ko?"전달 중…":"Delivering…") : sent ? doneLabel : String(component.props.submitLabel)} colors={colors} style={actionStyle} done={sent} busy={sending} primary disabled={disabled||sent||draft.conflict||!destination||Object.keys(invalid).length>0}
         onPress={() => { setAttempted(true); if(!destination||Object.keys(errors).length)return; setSending(true);
           const delivery = !draft.save ? context.submit(component.id,followUps.selection,destination)
             : draft.save().then(ok => ok && current.current.key===followUps.key ? current.current.context.submit(component.id,followUps.selection,destination) : false);
@@ -80,24 +80,16 @@ export function StandaloneInput({ component, context }: { component: Component; 
   </View>;
 }
 
-export function Tabs({ component, colors, children }: { component: Component; colors: Colors; children: ReactNode[] }) {
-  const mobile = useMobileLayout();
-  const labels = (component.props.labels as string[]);
-  const [selected, setSelected] = useState(labels[0]);
-  const active = labels.includes(selected) ? selected : labels[0];
-  const styles = tabStyle(colors);
-  return <View style={controlStack}>
-    <Text selectable style={heading(colors)}>{String(component.props.title)}</Text>
-      <View accessibilityRole="tablist" style={[styles.list,{flexWrap:"wrap",alignItems:"stretch"}]}>
-        {labels.map(label => {
-          const current = active === label;
-          return <Pressable key={label} accessibilityRole="tab" accessibilityLabel={label}
-            aria-selected={current} accessibilityState={{selected:current}} onPress={() => setSelected(label)}
-            style={({pressed}) => [controlBox,styles.item,{flexGrow:1,minWidth:mobile?44:60,maxWidth:"100%"},mobile && {paddingHorizontal:4,minHeight:Math.max(36,controlBox.minHeight)},current && styles.selected, pressed && {opacity:0.75}]}>
-            <Text style={{fontSize:mobile?13:14, fontWeight:"600",textAlign:"center", color:current ? styles.selectedText : colors.foregroundMuted}}>{label}</Text>
-          </Pressable>;
-        })}
-      </View>
-    {labels.map((label,index) => <View key={component.children?.[index] ?? label} style={{display:active===label?"flex":"none"}} accessibilityElementsHidden={active!==label} importantForAccessibility={active===label?"auto":"no-hide-descendants"}>{children[index]}</View>)}
+export function Tabs({ component, colors, children, active, onSelect, trailingAction }: {
+  component:Component; colors:Colors; children:ReactNode[]; active:string;
+  onSelect:(label:string)=>void; trailingAction?:ReactNode;
+}) {
+  const labels = component.props.labels as string[];
+  return <View style={controlStackFor(colors)}>
+    <HeaderRow trailing={trailingAction}>
+      <Text selectable style={[heading(colors),{flex:1}]}>{String(component.props.title)}</Text>
+    </HeaderRow>
+    <MotionTabs colors={colors} labels={labels} active={active} onSelect={onSelect}/>
+    {labels.map((label,index) => <View key={label} style={{display:active===label?"flex":"none"}} accessibilityElementsHidden={active!==label} importantForAccessibility={active===label?"auto":"no-hide-descendants"}>{children[index]}</View>)}
   </View>;
 }

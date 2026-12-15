@@ -56,19 +56,63 @@ exports.checkQuantity = async page => {
   await composer.fill("");
 };
 
+exports.checkToolbar = async page => {
+  const root = page.getByTestId("explore-table").filter({ hasText: "월별 매출", visible: true });
+  const explore = root.getByRole("button", { name: "탐색 ▾", exact: true });
+  const close = root.getByRole("button", { name: "접기 ▴", exact: true });
+  const header = root.getByRole("button", { name: /정렬: 월/ });
+  const original = await root.evaluate(el => el.style.width);
+  try {
+    for (const width of [800, 360]) {
+      await root.evaluate((el, w) => { el.style.width = w + "px"; }, width);
+      await root.scrollIntoViewIfNeeded();
+      const offset = async () => (await header.boundingBox()).y - (await root.boundingBox()).y;
+      const before = await offset();
+      assert.equal(await explore.getAttribute("aria-expanded"), "false");
+      await explore.click();
+      assert.equal(await close.getAttribute("aria-expanded"), "true");
+      assert.doesNotMatch(await close.innerText(), /✓/);
+      const search = await root.getByRole("textbox", { name: "전체 열 검색" }).boundingBox();
+      const value = await root.getByRole("textbox", { name: "필터: 월" }).boundingBox();
+      const picker = await root.getByRole("button", { name: "필터 열", exact: true }).boundingBox();
+      assert.ok(Math.abs(picker.y + picker.height / 2 - value.y - value.height / 2) < 2);
+      assert.ok(width === 360 ? search.y + search.height <= value.y : Math.abs(search.y - value.y) < 2);
+      assert.ok(await root.evaluate(el => el.scrollWidth <= el.clientWidth));
+      const delta = await offset() - before;
+      console.log(`ExploreTable ${width}px: +${delta}px`);
+      assert.ok(delta > 0 && delta <= (width === 360 ? 108 : 56));
+      await root.getByRole("button", { name: "필터 열", exact: true }).click();
+      // Paseo mounts the picker outside the table in a portal.
+      const columnSearch = page.getByRole("dialog").getByRole("combobox");
+      await columnSearch.fill("Steam");
+      await page.getByRole("option", { name: "Steam", exact: true }).waitFor();
+      await columnSearch.press("Enter");
+      const steam = root.getByRole("textbox", { name: "필터: Steam", exact: true });
+      const query = root.getByRole("textbox", { name: "전체 열 검색", exact: true });
+      await steam.fill("240");
+      await query.fill("월");
+      await root.getByText("1 / 4행", { exact: true }).waitFor();
+      await close.click();
+      assert.equal(await explore.getAttribute("aria-expanded"), "false");
+      assert.ok(await steam.isHidden());
+      assert.ok(await root.getByText("08월", { exact: true }).isVisible());
+      assert.ok(await root.getByText("07월", { exact: true }).isHidden());
+      await explore.click();
+      assert.equal(await steam.inputValue(), "240");
+      assert.equal(await query.inputValue(), "월");
+      await root.getByRole("button", { name: "필터 초기화", exact: true }).click();
+      await root.getByText("4 / 4행", { exact: true }).waitFor();
+      await close.click();
+    }
+  } finally {
+    await root.evaluate((el, w) => { el.style.width = w; }, original);
+  }
+};
+
 exports.checkTable = async page => {
   await page.getByRole("tab", { name: "판매표", exact: true }).click();
+  await exports.checkToolbar(page);
   const sort = button(page, /정렬: 합계/);
-  const aboveHeader = async control => {
-    const [tools, header] = await Promise.all([control.boundingBox(), sort.boundingBox()]);
-    assert.ok(tools.y + tools.height <= header.y, "Exploration must stay above the table");
-  };
-  const explore = button(page, "데이터 탐색");
-  await aboveHeader(explore);
-  await explore.click();
-  const close = button(page, "도구 접기");
-  await aboveHeader(close);
-  await close.click();
   await sort.click();
   await sort.click();
   const cell = month => page.getByText(month, { exact: true }).filter({ visible: true });

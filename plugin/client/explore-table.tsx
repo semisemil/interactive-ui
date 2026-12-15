@@ -1,10 +1,13 @@
 import { useEffect,useMemo,useState,type ReactNode } from "react";
-import { ScrollView,Text,TextInput,View } from "react-native";
+import { Platform,Text,TextInput,View } from "react-native";
 import type { SurfaceView } from "../shared/surface";
 import type { Dataset } from "../shared/dataset";
 import { compareDecimalText } from "../shared/decimal";
+import { Select } from "@getpaseo/plugin/client/ui";
+import { MotionPressable } from "./motion";
+import { controlBoxFor } from "./presentation";
 import { Action,type Context } from "./surface-content";
-import { body,caption,heading,input,numeric,row,stack,displayValue } from "./design";
+import { body,caption,heading,input,numeric,row,stack,displayValue,sizedStyle,sizeSpace } from "./design";
 import { DataQuestion } from "./data-question";
 import { Visual } from "./visuals";
 
@@ -81,33 +84,59 @@ export function ExploreTable({component,data,explore,context,plot}:{
     toggleSort:(column:number)=>explore.toggleSort(indices[column]),
   };
   const count=ko?explore.rows.length+" / "+data.rows.length+"행":explore.rows.length+" of "+data.rows.length+" rows";
-  const tools=<View style={[row,{justifyContent:"space-between"}]}>
-    <View style={row}>
-      {plot?<><Action colors={colors} label={ko?"차트":"Chart"} selected={displayChart} onPress={()=>setShowRows(false)}/>
-        <Action colors={colors} label={ko?"표":"Table"} selected={!displayChart} onPress={()=>setShowRows(true)}/></>:null}
-      <Action colors={colors} label={open?ko?"도구 접기":"Close data tools":ko?"데이터 탐색":"Explore data"} selected={open} onPress={()=>setOpen(!open)}/>
-      {filtered?<Action colors={colors} label={ko?"초기화":"Clear filters"} onPress={reset}/>:null}
+  const title=String(component.props.title??"").trim();
+  const gap=sizeSpace(colors,4);
+  const control=controlBoxFor(colors);
+  const filterInputStyle=[input(colors),control,{flex:1,minWidth:0}];
+  const inline={flexDirection:"row",alignItems:"center",gap} as const;
+  const options=indices.map(index=>({value:String(index),label:data.columns[index]}));
+  // Keep an off-page selection readable while browsing another column page.
+  if(activeColumn!==undefined&&!indices.includes(explore.column))options.unshift({value:String(explore.column),label:activeColumn});
+  const sort=explore.sort;
+  const sortColumns=sort&&!indices.includes(sort.column)?[sort.column,...indices]:indices;
+  const sortLabel=ko?"정렬":"Sort";
+  const disclosure=open?(ko?"접기 ▴":"Collapse ▴"):(ko?"탐색 ▾":"Explore ▾");
+  return <View testID="explore-table" style={sizedStyle(colors,stack)}>
+    <View style={{gap}}>
+      <View style={inline}>
+        <View style={{flex:1,minWidth:0}}>{title?<Text selectable style={heading(colors)}>{title}</Text>:null}</View>
+        {plot?<Action colors={colors} label={displayChart?(ko?"표 보기":"Table"):(ko?"차트 보기":"Chart")} onPress={()=>setShowRows(displayChart)}/>:null}
+        <Text selectable style={[caption(colors),numeric]}>{count}</Text>
+        <MotionPressable accessibilityRole="button" accessibilityLabel={disclosure} accessibilityState={{expanded:open}} aria-expanded={open}
+          onPress={()=>setOpen(!open)} style={[control,{minWidth:Platform.OS==="web"?32:44,alignItems:"center",justifyContent:"center",paddingHorizontal:sizeSpace(colors,6),
+            backgroundColor:filtered?colors.accentSoft??colors.surface2:undefined}]}>
+          <Text style={[caption(colors),{color:filtered?colors.accentInk??colors.accent:colors.foreground}]}>{disclosure}</Text>
+        </MotionPressable>
+      </View>
+      {open?<View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap}}>
+        <View style={[inline,{flexGrow:1,flexShrink:1,flexBasis:displayChart?260:176,minWidth:0}]}>
+          <TextInput accessibilityLabel={ko?"전체 열 검색":"Search all columns"} placeholder={ko?"전체 열 검색":"Search all columns"}
+            placeholderTextColor={colors.foregroundMuted} value={explore.query} onChangeText={explore.setQuery} style={filterInputStyle}/>
+          {displayChart?<View style={{maxWidth:"42%",minWidth:0}}>
+            <Select icon="ArrowUpDown" title={sortLabel} value={sort?sort.column+(sort.descending?":desc":":asc"):""}
+              options={[{value:"",label:ko?"기본 순서":"Original order"},...sortColumns.flatMap(index=>[
+                {value:index+":asc",label:data.columns[index]+" ↑"},{value:index+":desc",label:data.columns[index]+" ↓"},
+              ])]} onValueChange={({value})=>{
+                const [index,direction]=value.split(":");
+                explore.setSort(value?{column:Number(index),descending:direction==="desc"}:undefined);
+              }}/>
+          </View>:null}
+          {filtered?<Action colors={colors} label={ko?"초기화":"Clear"} accessibilityLabel={ko?"필터 초기화":"Clear filters"} onPress={reset}/>:null}
+        </View>
+        <View style={[inline,{flexGrow:1,flexShrink:1,flexBasis:210,minWidth:0}]}>
+          <View style={{maxWidth:"45%",minWidth:0}}>
+            <Select icon="Columns3" title={ko?"필터 열":"Filter column"} value={String(explore.column)} options={options}
+              onValueChange={({value})=>explore.setColumn(Number(value))}/>
+          </View>
+          <TextInput accessibilityLabel={(ko?"필터: ":"Filter ")+activeColumn} placeholder={(ko?"포함: ":"Contains: ")+activeColumn}
+            placeholderTextColor={colors.foregroundMuted} value={explore.filter} onChangeText={explore.setFilter} style={filterInputStyle}/>
+        </View>
+      </View>:null}
     </View>
-    {open||plot||filtered||pages>1?<Text selectable style={[caption(colors),numeric]}>{count}</Text>:null}
-  </View>;
-  return <View style={stack}>
-    {component.type==="Table"?<Text selectable style={heading(colors)}>{String(component.props.title)}</Text>:null}
-    {tools}
     {columnPages>1&&(!displayChart||open)?<View style={[row,{justifyContent:"space-between"}]}>
       <Action colors={colors} label={ko?"이전 열":"Previous columns"} disabled={!start} onPress={()=>setColumnPage(currentColumnPage-1)}/>
       <Text selectable style={[caption(colors),numeric]}>{start+1}–{end} / {data.columns.length}{ko?"열":" columns"}</Text>
       <Action colors={colors} label={ko?"다음 열":"Next columns"} disabled={end===data.columns.length} onPress={()=>setColumnPage(currentColumnPage+1)}/>
-    </View>:null}
-    {open?<View style={{gap:8}}>
-      <TextInput accessibilityLabel={ko?"전체 열 검색":"Search all columns"} placeholder={ko?"전체 열 검색":"Search all columns"} placeholderTextColor={colors.foregroundMuted} value={explore.query} onChangeText={explore.setQuery} style={input(colors)}/>
-      <Text selectable style={caption(colors)}>{ko?"필터 열":"Filter column"}</Text>
-      <ScrollView horizontal contentContainerStyle={{gap:6}}>{indices.map(index=>
-        <Action key={index} colors={colors} label={data.columns[index]} accessibilityLabel={(ko?"필터 열: ":"Filter column: ")+data.columns[index]} selected={index===explore.column} onPress={()=>explore.setColumn(index)}/>)}</ScrollView>
-      <TextInput accessibilityLabel={(ko?"필터: ":"Filter ")+activeColumn} placeholder={(ko?"다음 열에 포함: ":"Contains in ")+activeColumn} placeholderTextColor={colors.foregroundMuted} value={explore.filter} onChangeText={explore.setFilter} style={input(colors)}/>
-      {displayChart?<><Text selectable style={caption(colors)}>{ko?"열 정렬":"Sort by column"}</Text>
-      <ScrollView horizontal contentContainerStyle={{gap:6}}>{indices.map(index=>
-        <Action key={index} colors={colors} label={data.columns[index]+(explore.sort?.column===index?(explore.sort.descending?" ↓":" ↑"):"")} accessibilityLabel={(ko?"정렬: ":"Sort by ")+data.columns[index]} selected={explore.sort?.column===index}
-          onPress={()=>explore.toggleSort(index)}/>)}</ScrollView></>:null}
     </View>:null}
     {!visible.length?<Text selectable style={body(colors)}>{ko?"일치하는 행이 없습니다. 검색어나 필터를 바꿔 보세요.":"No matching rows. Change the search or filter."}</Text>:
       displayChart?plot:<Visual component={table} colors={colors} ko={ko} sorting={sorting} inspect={context.ask?{

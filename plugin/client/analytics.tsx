@@ -5,7 +5,7 @@ import { datasetRpc } from "../shared/dataset";
 import { decimalNumber } from "../shared/decimal";
 import type { SurfaceView } from "../shared/surface";
 import { Action,type Context } from "./surface-content";
-import { body,caption,heading,row,stack } from "./design";
+import { body,caption,heading,row,stack,sizedStyle } from "./design";
 import { errorText } from "./surface-controller";
 import { ExploreTable,useExplore,type Dataset,type Scalar } from "./explore-table";
 import { Plot } from "./plot";
@@ -53,10 +53,10 @@ function FileData({component,context}:{component:Component;context:Context}) {
     } catch(error) {if(request.current===id)setFailure(errorText(error));}
     finally {if(request.current===id)setLoading(false);}
   }
-  return <View style={stack}>
-    <Text selectable style={heading(context.colors)}>{String(component.props.title??"Data")}</Text>
+  return <View style={sizedStyle(context.colors,stack)}>
+    {!visible&&component.props.title?<Text selectable style={heading(context.colors)}>{String(component.props.title)}</Text>:null}
     <Text selectable style={caption(context.colors)}>{path}</Text>
-    <View style={row}><Action colors={context.colors} label={loading?ko?"불러오는 중…":"Loading…":visible&&visible.path===path?ko?"새로고침":"Refresh data":ko?"데이터 불러오기":"Load data"} disabled={loading||context.preview||!context.agentId||!path} onPress={()=>{void read();}}/></View>
+    <View style={sizedStyle(context.colors,row)}><Action colors={context.colors} label={loading?ko?"불러오는 중…":"Loading…":visible&&visible.path===path?ko?"새로고침":"Refresh data":ko?"데이터 불러오기":"Load data"} disabled={loading||context.preview||!context.agentId||!path} onPress={()=>{void read();}}/></View>
     {context.preview?<Text selectable style={caption(context.colors)}>{ko?"미리보기에서는 파일을 읽지 않습니다.":"File loading is unavailable in a preview."}</Text>:!context.agentId?<Text selectable style={caption(context.colors)}>Open this view in an agent conversation to load the file.</Text>:null}
     {failure?<Text accessibilityRole="alert" style={[body(context.colors),{color:context.colors.statusDanger}]}>{ko?"파일을 불러오지 못했습니다: ":"Could not load "}{path}: {failure}</Text>:null}
     {stale?<Text accessibilityRole="alert" selectable style={[caption(context.colors),{color:context.colors.statusWarning}]}>{ko?"이전에 불러온 데이터입니다: "+visible!.path:"Showing previous data from "+visible!.path+". Load the file to update these results."}</Text>:null}
@@ -100,10 +100,10 @@ function DatasetExplorer({component,data,context}:{component:Component;data:Data
     !fits ? ko?"차트에 표시할 계열이나 라벨이 너무 많아 원본 표를 표시합니다.":"The series or labels are too large for one chart. Showing the original table.":
     inexact && missing+inexact===labels.length*series.length ? ko?"정밀도 손실 없이 그릴 수 있는 값이 없어 원본을 표로 표시합니다.":"No values can be plotted without losing precision. The table shows the original values.":
     !selected.length?ko?"숫자 열이 없습니다. 표시할 수치 열을 지정하세요.":"No numeric series found. Specify numeric column names.":undefined;
-  return <View style={stack}>
+  return <View style={sizedStyle(context.colors,stack)}>
     {linkedFilter?<Text selectable style={caption(context.colors)}>{ko?"연결된 필터: ":"Linked filter: "}{linkedFilter}</Text>:null}
     {error?<Text selectable style={[caption(context.colors),{color:context.colors.statusWarning}]}>{error}</Text>:null}
-    <ExploreTable component={component} data={data} explore={explore} context={context} plot={error?undefined:<View style={stack}>
+    <ExploreTable component={component} data={data} explore={explore} context={context} plot={error?undefined:<View style={sizedStyle(context.colors,stack)}>
       {scatterX?.includes("inexact")?<Text selectable style={[caption(context.colors),{color:context.colors.statusWarning}]}>{ko?"정밀도 손실을 피하려고 X축을 숫자 간격 대신 원본 라벨 순서로 표시합니다.":"To avoid losing precision, the X axis uses the original labels in row order instead of numeric spacing."}</Text>:null}
       {inexact>0?<Text selectable style={[caption(context.colors),{color:context.colors.statusWarning}]}>{ko?"정밀도 손실을 막기 위해 값 "+inexact+"개를 그래프에서 제외했습니다. 표에서 원본을 확인하세요.":inexact+" values omitted to avoid losing precision. See the table for the original values."}</Text>:null}
       {missing>0?<Text selectable style={caption(context.colors)}>{ko?"누락되거나 숫자가 아닌 값 "+missing+"개는 비워 둡니다.":missing+" missing or nonnumeric series values are shown as gaps."}</Text>:null}

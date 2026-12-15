@@ -1,0 +1,131 @@
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  AccessibilityInfo, Animated, Easing, Pressable, View,
+  type ViewProps, type LayoutRectangle, type PressableProps, type StyleProp, type ViewStyle,
+} from "react-native";
+
+// One subscription per mounted plugin, not per row. Snap until the initial
+// preference resolves; a newer change event always wins over that query.
+const listeners = new Set<() => void>();
+let reduced = true;
+let dispose: (() => void) | undefined;
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  if (listeners.size === 1) {
+    let active = true, changed = false;
+    const update = (value: boolean) => {
+      if (!active || reduced === value) return;
+      reduced = value;
+      listeners.forEach(notify => notify());
+    };
+    const subscription = AccessibilityInfo?.addEventListener?.("reduceMotionChanged", value => {
+      changed = true;
+      update(value);
+    });
+    void AccessibilityInfo?.isReduceMotionEnabled?.()?.then?.(value => {
+      if (!changed) update(value);
+    }).catch(() => {});
+    dispose = () => {
+      active = false;
+      subscription?.remove?.();
+      reduced = true;
+    };
+  }
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) dispose?.();
+  };
+}
+const snapshot = () => reduced;
+export function useReducedMotion() {
+  return useSyncExternalStore(subscribe, snapshot, () => true);
+}
+
+type Transition = "press" | "mark" | "tab" | "reveal" | "fill";
+function useTarget(toValue: number, transition: Transition, initial = toValue) {
+  const snap = useReducedMotion();
+  const start = snap ? toValue : initial;
+  const [value] = useState(() => new Animated.Value(start));
+  // Don't schedule an idle spring for each control when rendering a long list.
+  const settled = useRef<number | undefined>(start);
+  useEffect(() => {
+    if (settled.current === toValue) return;
+    if (snap) {
+      settled.current = toValue;
+      value.setValue(toValue);
+      return;
+    }
+    const config = { toValue, useNativeDriver: false };
+    const tab = transition === "tab";
+    const animation = transition === "fill" || transition === "reveal"
+      ? Animated.timing(value, {
+          ...config, duration: transition === "fill" ? 220 : 190, easing: Easing.bezier(0.22, 1, 0.36, 1),
+        })
+      : Animated.spring(value, {
+          ...config, tension: tab ? 260 : 320, friction: tab ? 26 : 24, overshootClamping: tab,
+        });
+    settled.current = undefined;
+    animation.start(({finished}) => { if (finished) settled.current = toValue; });
+    return () => animation.stop();
+  },[value,toValue,snap,transition]);
+  return value;
+}
+
+// Lazy: some preview hosts expose only the static React Native primitives.
+type MotionPressProps = Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle> };
+let Press: Animated.AnimatedComponent<typeof Pressable> | undefined;
+function SpringPressable({style,onPressIn,onPressOut,...props}: MotionPressProps) {
+  const [down,setDown] = useState(false);
+  const scale = useTarget(down && !props.disabled ? 0.985 : 1, "press");
+  useEffect(()=>{ if (props.disabled) setDown(false); },[props.disabled]);
+  const Button = Press ??= Animated.createAnimatedComponent(Pressable);
+  return <Button {...props} style={[style,{transform:[{scale}]}]}
+    onPressIn={e=>{setDown(true);onPressIn?.(e);}} onPressOut={e=>{setDown(false);onPressOut?.(e);}}/>;
+}
+
+export function MotionPressable(props: MotionPressProps) {
+  return typeof Animated?.createAnimatedComponent === "function" ? <SpringPressable {...props}/> : <Pressable {...props}/>;
+}
+
+type RevealProps = Pick<ViewProps,"pointerEvents"|"role"> & { children: ReactNode; style?: StyleProp<ViewStyle> };
+function Reveal({children,style,mark,...props}: RevealProps & {mark?:boolean}) {
+  const progress = useTarget(1,mark?"mark":"reveal",0);
+  const transform = mark ? [{scale:progress.interpolate({inputRange:[0,1],outputRange:[0.65,1]})}]
+    : [{translateY:progress.interpolate({inputRange:[0,1],outputRange:[4,0]})}];
+  return <Animated.View {...props} style={[style,{opacity:progress,transform}]}>{children}</Animated.View>;
+}
+export function MotionDisclosure(props: RevealProps) {
+  return Animated?.View != null ? <Reveal {...props}/> : <View {...props}/>;
+}
+export function MotionMark({children}: {children:ReactNode}) {
+  return Animated?.View != null ? <Reveal mark>{children}</Reveal> : <>{children}</>;
+}
+
+type FillProps = { style: ViewStyle; percent?: number; left?: number };
+function AnimatedFill({style,percent,left}: FillProps) {
+  const width = useTarget(percent??0,"fill"), offset = useTarget(left??0,"fill");
+  const range = {inputRange:[0,100],outputRange:["0%","100%"]};
+  return <Animated.View style={[style,percent!==undefined && {width:width.interpolate(range)},
+    left!==undefined && {left:offset.interpolate(range)}]}/>;
+}
+export function MotionFill(props: FillProps) {
+  const {style,percent,left} = props;
+  return Animated?.View != null ? <AnimatedFill {...props}/> :
+    <View style={[style,percent!==undefined && {width:`${percent}%`},left!==undefined && {left:`${left}%`}]}/>;
+}
+
+export function TabHighlight({rect,style,children}:{
+  rect:LayoutRectangle; style:ViewStyle; children?:ReactNode;
+}) {
+  const left=useTarget(rect.x,"tab"), top=useTarget(rect.y,"tab");
+  const width=useTarget(rect.width,"tab"), height=useTarget(rect.height,"tab");
+  // Keep the selected ink fixed in tab-list coordinates. The moving fill
+  // clips it exactly, even halfway through a glyph or between wrapped rows.
+  return <Animated.View pointerEvents="none" aria-hidden accessible={false}
+    accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+    style={[style,{position:"absolute",left,top,width,height},!!children && {overflow:"hidden",zIndex:1}]}>
+    {children && <Animated.View style={{position:"absolute",right:0,bottom:0,left:Animated.multiply(left,-1),top:Animated.multiply(top,-1)}}>
+      {children}
+    </Animated.View>}
+  </Animated.View>;
+}

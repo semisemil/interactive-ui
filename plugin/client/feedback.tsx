@@ -21,7 +21,7 @@ export function HistoryBar({ surface, context, expanded, toggle }: {
       <Action colors={colors} label={ko ? "다시 실행" : "Redo"} disabled={disabled || !history.canRedo} onPress={() => { void navigate("redo"); }}/>
       <Action colors={colors} label={(ko ? "변경 이력" : "History") + " (" + count + ")"} selected={expanded} onPress={toggle}/>
     </View>
-    {expanded ? <View style={{ ...inset(colors), gap: 10 }}>
+    {expanded ? <MotionDisclosure style={{ ...inset(colors), gap: 10 }}>
       <Text selectable style={heading(colors)}>{ko ? "최근 변경점" : "Recent changes"}</Text>
       {entries.map(({ time, by, diffs, count, undone }, index) =>
         <View key={time + index} style={{ ...divider(colors), paddingTop: 8, gap: 5 }}>
@@ -38,7 +38,7 @@ export function HistoryBar({ surface, context, expanded, toggle }: {
           {count > diffs.length ? <Text selectable style={caption(colors)}>+{count - diffs.length}</Text> : null}
         </View>)}
       {count > 4 ? <View style={row}><Action colors={colors} label={all ? ko ? "접기" : "Show less" : ko ? "전체 이력" : "View all changes"} onPress={() => setAll(!all)}/></View> : null}
-    </View> : null}
+    </MotionDisclosure> : null}
   </View>;
 }
 
@@ -76,3 +76,4 @@ export function RenderDiagnostic({ context, component, source, error, retry }: {
     </View> : null}
   </View>;
 }
+import { MotionDisclosure } from "./motion";

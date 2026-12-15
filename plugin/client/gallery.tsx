@@ -1,18 +1,24 @@
 import { useMemo,useState } from "react";
 import { Pressable,ScrollView,Text,View } from "react-native";
-import { useSettings,type PluginScreenProps } from "@getpaseo/plugin/client";
+import type { PluginScreenProps } from "@getpaseo/plugin/client";
 import { gallery } from "../shared/gallery";
 import { TransientProgram } from "./inline";
-import { Action } from "./surface-content";
+import { Action,useUiPreferences } from "./surface-content";
 import { body,border,caption,card,controlRadius,divider,heading,space,row } from "./design";
 import { StatusPill } from "./presentation";
-import { appearance,themeColors } from "./theme";
+import { componentThemeIds,defaultComponentThemes,themeColors,type ComponentThemeSetting } from "./theme";
+import { settingsCopy } from "./i18n";
 
 export function GalleryScreen({theme,layout}:PluginScreenProps) {
-  const preferences=useSettings(appearance);
-  const activeTheme=preferences.status==="ready"?preferences.values.theme:"fieldwork";
+  const {preferences,ko}=useUiPreferences();
+  const copy=settingsCopy[ko?"ko":"en"];
+  const [picked,setPicked]=useState<ComponentThemeSetting>("inherit");
+  const themeOverride=picked==="inherit"?undefined:picked;
+  const activeTheme=themeOverride??(preferences.status==="ready"?preferences.values.theme:"fieldwork");
   const activeAccent=preferences.status==="ready"?preferences.values.accent:"paseo";
-  const colors=useMemo(()=>themeColors(theme.colors,activeTheme,activeAccent),[theme.colors,activeTheme,activeAccent]);
+  const activeSecondary=preferences.status==="ready"?preferences.values.secondaryAccent:"auto";
+  const activeSizes=preferences.status==="ready"?preferences.values.componentSizes:undefined;
+  const colors=useMemo(()=>themeColors(theme.colors,activeTheme,activeAccent,activeSecondary),[theme.colors,activeTheme,activeAccent,activeSecondary]);
   const [selected,setSelected]=useState<string>(gallery[0].id);
   const [generation,setGeneration]=useState(0);
   const [showSource,setShowSource]=useState(false);
@@ -53,11 +59,27 @@ export function GalleryScreen({theme,layout}:PluginScreenProps) {
                 <Action colors={colors} label={showSource?"Hide source":"Source"} onPress={()=>setShowSource(v=>!v)}/>
               </View>
             </View>
+            <View accessibilityRole="radiogroup" accessibilityLabel={copy.galleryTheme} style={[row,{gap:6}]}>
+              <Text style={[caption(colors),{marginRight:4}]}>{copy.galleryTheme}</Text>
+              {componentThemeIds.map(id=>{
+                const checked=picked===id;
+                const label=id==="inherit"?copy.followSettings:copy.themes[id].label;
+                return <Pressable key={id} accessibilityRole="radio" accessibilityLabel={label}
+                  aria-checked={checked} accessibilityState={{checked}} onPress={()=>setPicked(id)}
+                  style={({pressed})=>({...border(colors),justifyContent:"center",minHeight:layout.compact?40:34,
+                    paddingHorizontal:10,borderColor:checked?colors.accentInk:colors.border,
+                    backgroundColor:checked?colors.accentSoft:pressed?colors.surface2:colors.surface0})}>
+                  <Text style={[caption(colors),{fontWeight:checked?"700":"500",color:checked?colors.accentInk:colors.foreground}]}>{label}</Text>
+                </Pressable>;
+              })}
+            </View>
             {showSource?<ScrollView horizontal><Text selectable style={{...body(colors),...border(colors),backgroundColor:colors.surface0,padding:space.md}}>{sample.source}</Text></ScrollView>:null}
           </View>
           <View style={{...border(colors),padding:12,backgroundColor:colors.surface0,width:"100%",maxWidth:narrow?360:undefined,alignSelf:"center",gap:12}}>
             <View style={[row,{justifyContent:"space-between"}]}><Text style={caption(colors)}>LIVE PREVIEW</Text><StatusPill colors={colors} label={narrow?"Narrow":"Responsive"}/></View>
-            <TransientProgram key={selected+":"+generation} colors={theme.colors} source={sample.source} compact={selected==="report"}/>
+            <TransientProgram key={selected+":"+generation} colors={theme.colors} source={sample.source} compact={selected==="report"}
+              themeOverride={themeOverride} secondaryAccentOverride={activeSecondary} componentSizesOverride={activeSizes}
+              componentThemesOverride={themeOverride?defaultComponentThemes:undefined}/>
           </View>
         </View>
       </View>

@@ -8,9 +8,9 @@ import type { z } from "zod";
 import { Action, SurfaceContent, useUiPreferences, type ViewAnchor } from "./surface-content";
 import { errorText, useDirtyFields, useSurface } from "./surface-controller";
 import { canAutoOpen, openSurface, qualifiedSurfacePanelId, surfacePanelId } from "./auto-open";
-import { card, caption, heading, row } from "./design";
+import { body, card, caption, heading, row, sectionTitle } from "./design";
 import { StatusPill } from "./presentation";
-import type { PaneLocation } from "./theme";
+import { chromeColors, type PaneLocation } from "./theme";
 
 export { surfacePanelId };
 const handoffs = new Map<string, ViewAnchor>();
@@ -30,13 +30,13 @@ type ViewerProps = {
 };
 
 function Notice({ text, colors }: { text: string; colors: PluginTheme["colors"] }) {
-  return <Text style={{color:colors.statusDanger,fontSize:13}} accessibilityRole="alert">{text}</Text>;
+  return <Text style={[body(colors),{color:colors.statusDanger}]} accessibilityRole="alert">{text}</Text>;
 }
 
 function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, workspaceLayout, tab, initialAnchor, onMeasure, reconnect,minimumRevision }:
   ViewerProps & { reconnect: () => void }) {
-  const {colors} = theme;
-  const {ko,paneLocation} = useUiPreferences();
+  const {ko,paneLocation,preferences} = useUiPreferences();
+  const colors = chromeColors(theme.colors,preferences.status==="ready"?preferences.values:undefined);
   const controller = useSurface(hostId,agentId,surfaceId,minimumRevision);
   const { surface, pending, failure, ready } = controller;
   const {dirtyFields,setDirty} = useDirtyFields();
@@ -62,14 +62,14 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
   const disconnected = controller.subscription.status === "error" || controller.subscription.status === "closed";
   if (!surface) return <View style={{gap:8,padding:12}}>
     {failure ? <><Notice text={failure} colors={colors}/><Action colors={colors} label="Retry" onPress={reconnect}/></> :
-      <Text style={{color:colors.foregroundMuted}}>Loading work surface…</Text>}
+      <Text style={caption(colors)}>Loading work surface…</Text>}
     {disconnected && !failure ? <Action colors={colors} label="Reconnect" onPress={reconnect}/> : null}
   </View>;
   const isReference = retired || reference || surface.deleted;
-  return <View style={{...(tab?{}:card(colors)),gap:14,backgroundColor:colors.surface0}}>
+  return <View style={{backgroundColor:colors.surface0,...(tab?{}:card(colors)),gap:14}}>
     <View style={[row,{justifyContent:"space-between"}]}>
       <View style={{flex:1,minWidth:120,gap:2}}>
-        <Text style={{...heading(colors),fontSize:18,lineHeight:25}}>{surface.title}</Text>
+        <Text style={sectionTitle(colors)}>{surface.title}</Text>
         {surface.deleted||pending||!ready||disconnected?<StatusPill colors={colors} label={surface.deleted?"Deleted":pending?"Saving":!ready?"Refreshing":"Disconnected"} tone={surface.deleted||disconnected?"warn":"info"}/>:null}
       </View>
       {workspaceLayout && !surface.deleted ? <Action colors={colors} label={ko?"패널 열기":"Open pane"} disabled={dirty} onPress={showPane}/> : null}
@@ -89,8 +89,9 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
         </View>
       </View>)}
     </View> : null}
-    {!isReference ? <SurfaceContent surface={surface} onMeasure={onMeasure} context={{
-      colors,pending:pending||!ready||disconnected,change:controller.change,submit:controller.send,
+    {!isReference ? <SurfaceContent surface={surface} onMeasure={onMeasure}
+      secondaryAccentOverride={preferences.status==="ready"?preferences.values.secondaryAccent:undefined} context={{
+      colors:theme.colors,pending:pending||!ready||disconnected,change:controller.change,submit:controller.send,
       dirty:setDirty,dirtyIds:dirtyFields,ask:controller.ask,navigate:tab?controller.navigate:undefined,
       anchor:anchor => { lastAnchor.current = anchor; },focusField:initialAnchor?.field,
     }}/> : null}
@@ -105,15 +106,16 @@ function SurfaceViewer(props:ViewerProps) {
 
 type TimelineData = z.infer<typeof timelineSchema>;
 function TimelineWithWorkspace(props: PluginTimelineItemProps<TimelineData> & { workspaceId: string }) {
-  const {ko,paneLocation} = useUiPreferences();
+  const {ko,paneLocation,preferences} = useUiPreferences();
   const workspaceLayout = useWorkspaceLayout(props.workspaceId);
   const { theme,host,agentId,item } = props;
   const [openError,setOpenError] = useState<string>();
-  if (item.data.retired) return <View style={{gap:6,marginVertical:6,padding:10,borderColor:theme.colors.border,borderWidth:1,borderRadius:8}}>
-    <Text style={{color:theme.colors.foreground,fontWeight:"600"}}>{item.data.title}</Text>
-    <Text style={{color:theme.colors.foregroundMuted,fontSize:12}}>Updated later in this conversation</Text>
-    <Action colors={theme.colors} label={ko?"패널 열기":"Open pane"} onPress={()=>{try{openSurface(workspaceLayout,agentId,item.data.surfaceId,paneLocation);setOpenError(undefined);}catch(error){setOpenError(errorText(error));}}}/>
-    {openError?<Notice text={openError} colors={theme.colors}/>:null}
+  const colors = chromeColors(theme.colors,preferences.status==="ready"?preferences.values:undefined);
+  if (item.data.retired) return <View style={{...card(colors),gap:6,marginVertical:6,padding:10}}>
+    <Text style={heading(colors)}>{item.data.title}</Text>
+    <Text style={caption(colors)}>Updated later in this conversation</Text>
+    <Action colors={colors} label={ko?"패널 열기":"Open pane"} onPress={()=>{try{openSurface(workspaceLayout,agentId,item.data.surfaceId,paneLocation);setOpenError(undefined);}catch(error){setOpenError(errorText(error));}}}/>
+    {openError?<Notice text={openError} colors={colors}/>:null}
   </View>;
   return <View style={{marginVertical:6}}>
     <SurfaceViewer theme={theme} hostId={host.id} agentId={agentId} surfaceId={item.data.surfaceId}

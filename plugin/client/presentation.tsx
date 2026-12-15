@@ -1,5 +1,8 @@
-import { Platform,Text,View,useWindowDimensions } from "react-native";
-import { caption, controlRadius, numeric, space, toneColor, type Colors } from "./design";
+import { useState, type ReactNode } from "react";
+import { MotionFill, TabHighlight } from "./motion";
+import { tabStyle } from "./form-styles";
+import { Animated, Pressable, type LayoutRectangle, type StyleProp, type ViewStyle, Platform,Text,View,useWindowDimensions } from "react-native";
+import { caption, controlRadius, numeric, progressStyle, row, sizeStep, space, toneColor, type Colors } from "./design";
 
 export function useMobileLayout() {
   return useWindowDimensions().width <= 480;
@@ -9,10 +12,29 @@ export function useMobileLayout() {
 export const controlBox = { minHeight: Platform.OS === "web" ? 32 : 44, paddingVertical: 5 };
 export const controlStack = { gap: space.md };
 
+export function controlBoxFor(colors:Colors) {
+  return {minHeight:Platform.OS==="web"?sizeStep(colors,28,32,38):44,paddingVertical:sizeStep(colors,3,5,7)};
+}
+export const controlStackFor = (colors:Colors) => ({gap:sizeStep(colors,8,12,16)});
+
+// Only the content rail can wrap. The action always retains a full hit target
+// at the top right, regardless of a title's or badge's intrinsic width.
+export function HeaderRow({children, trailing, style}: {
+  children: ReactNode; trailing?: ReactNode; style?: StyleProp<ViewStyle>;
+}) {
+  const content: ViewStyle = {...row, justifyContent:"space-between"};
+  if (!trailing) return <View style={[content,style]}>{children}</View>;
+  return <View style={[style,{flexDirection:"row",flexWrap:"nowrap",alignItems:"flex-start",gap:8}]}>
+    <View style={{...content,flex:1,minWidth:0}}>{children}</View>
+    <View style={{flexShrink:0}}>{trailing}</View>
+  </View>;
+}
+
 export type PillShape = "dot" | "ring" | "active" | "check";
 
 export function StatusGlyph({colors,tone="neutral",shape}:{colors:Colors;tone?:unknown;shape?:PillShape}) {
-  const color=toneColor(colors,tone);
+  const color=(tone==="info" || tone==="neutral") && colors.accentSecondary
+    ? colors.accentSecondary : toneColor(colors,tone);
   const kind=shape??(tone==="good"?"check":tone==="warn"?"active":tone==="bad"?"active":"dot");
   if(kind==="ring")return <View style={{width:10,height:10,borderRadius:5,borderWidth:1.5,borderColor:color}}/>;
   if(kind==="active")return <View style={{width:10,height:10,borderRadius:5,borderWidth:1.5,borderColor:color,alignItems:"center",justifyContent:"center"}}>
@@ -27,38 +49,85 @@ export function StatusGlyph({colors,tone="neutral",shape}:{colors:Colors;tone?:u
 export function StatusPill({colors,label,tone="neutral",shape}:{colors:Colors;label:string;tone?:unknown;shape?:PillShape}) {
   const editorial=colors.styleId==="editorial";
   const soft=colors.styleId==="soft";
-  const bordered=!editorial&&(tone!=="neutral"||Boolean(shape));
-  const pillRadius=colors.styleId==="ledger"?2:soft?999:4;
-  const tinted=tone==="info"||tone==="good"||(tone==="neutral"&&soft);
+  const studio=colors.styleId==="studio";
+  const bordered=studio||(!editorial&&(tone!=="neutral"||Boolean(shape)));
+  const pillRadius=studio?controlRadius(colors):colors.styleId==="ledger"?2:soft?6:4;
+  const tinted=!studio&&(tone==="info"||tone==="good"||(tone==="neutral"&&soft));
   return <View style={{
     maxWidth:"100%",
     backgroundColor:bordered&&tinted?colors.accentSoft??colors.surface2:soft&&bordered?colors.surface2:bordered?colors.surface0:"transparent",
     borderWidth:bordered&&!soft?1:0,
     borderColor:tinted?colors.accentBorder??colors.border:colors.border,
     borderRadius:pillRadius,
-    paddingHorizontal:bordered?(soft?9:7):2,
-    paddingVertical:soft?4:3,
+    paddingHorizontal:bordered?sizeStep(colors,5,soft?9:7,11):2,
+    paddingVertical:sizeStep(colors,2,soft?4:3,5),
     flexDirection:"row",
     gap:5,
     alignItems:"center",
   }}>
-    {bordered||editorial?<StatusGlyph colors={colors} tone={tone} shape={shape}/>:null}
+    {studio&&!shape ? tone!=="neutral"&&<StatusGlyph colors={colors} tone={tone} shape="dot"/> :
+      bordered||editorial?<StatusGlyph colors={colors} tone={tone} shape={shape}/>:null}
     <Text selectable style={{...caption(colors),...numeric,flexShrink:1,color:colors.foreground,fontWeight:"600"}}>{label}</Text>
   </View>;
 }
 
 export function ProgressTrack({colors,value,max,tone="info"}:{colors:Colors;value:number;max:number;tone?:unknown}) {
   const pct=max>0?Math.min(100,Math.max(0,value/max*100)):0;
-  const editorial=colors.styleId==="editorial";
-  const soft=colors.styleId==="soft";
   const ledger=colors.styleId==="ledger", field=colors.styleId==="fieldwork";
-  const h=editorial?2:soft?14:field?10:ledger?8:4;
-  const r=editorial?0:colors.styleId==="ledger"?1:soft?999:4;
+  const {height:base, borderRadius, fill}=progressStyle(colors,tone);
+  const height = base + sizeStep(colors,-1,0,2);
   return <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:100,now:Math.round(pct)}}
-    style={{height:h,borderRadius:r,backgroundColor:colors.border,overflow:"hidden"}}>
-    <View style={{width:(pct+"%") as `${number}%`,height:h,backgroundColor:toneColor(colors,tone),borderRadius:r}}/>
+    style={{height,borderRadius,backgroundColor:colors.border,overflow:"hidden"}}>
+    <MotionFill percent={pct} style={{height,backgroundColor:fill,borderRadius}}/>
     {field||ledger?<View style={{position:"absolute",inset:0,flexDirection:"row"}}>
       {Array.from({length:field?10:20},(_,i)=><View key={i} style={{flex:1,borderLeftWidth:i?(field?3:1):0,borderLeftColor:colors.surface1}}/>)}
     </View>:null}
+  </View>;
+}
+export function MotionTabs({colors,labels,active,onSelect,title}:{
+  colors:Colors; labels:string[]; active:string; onSelect:(label:string)=>void; title?:string;
+}) {
+  const mobile = useMobileLayout();
+  const styles = tabStyle(colors);
+  const [boxes,setBoxes] = useState<Map<string,LayoutRectangle>>(()=>new Map());
+  const box = boxes.get(active);
+  // onLayout reports from the outer edge; absolute offsets start inside the border.
+  const inset = styles.list.borderWidth ?? 0;
+  const glide = Animated?.View != null && box?.width && box.height
+    ? {...box,x:box.x-inset,y:box.y-inset} : null;
+  const control = controlBoxFor(colors);
+  const item = [control,styles.item,{minWidth:mobile?44:60},
+    mobile && {paddingHorizontal:4,minHeight:Math.max(sizeStep(colors,28,36,38),control.minHeight)}];
+  const labelStyle = [styles.label,{fontSize:sizeStep(colors,12,mobile||title?13:14,15)}];
+  const mask = glide && colors.styleId==="fieldwork";
+  return <View accessibilityRole="tablist" accessibilityLabel={title} style={styles.list}>
+    {glide && <TabHighlight rect={glide} style={{borderRadius:styles.item.borderRadius,
+      borderWidth:styles.item.borderWidth,borderBottomWidth:styles.item.borderBottomWidth,...styles.selected}}>
+      {mask ? labels.map(label=>{
+        const bounds=boxes.get(label);
+        return bounds && <View key={label} style={[item,{position:"absolute",left:bounds.x-inset,top:bounds.y-inset,
+          width:bounds.width,height:bounds.height,maxWidth:bounds.width}]}>
+          <Text style={[labelStyle,{color:styles.selectedText}]}>{label}</Text>
+        </View>;
+      }) : null}
+    </TabHighlight>}
+    {labels.map(label=>{
+      const current=active===label;
+      return <Pressable key={label} accessibilityRole="tab" accessibilityLabel={label}
+        aria-selected={current} accessibilityState={{selected:current}} onPress={()=>onSelect(label)}
+        onLayout={({nativeEvent:{layout}})=>{
+          const {x,y,width,height}=layout;
+          if (!width || !height) return;
+          setBoxes(prev=>{
+            const old=prev.get(label);
+            if (old && old.x===x && old.y===y && old.width===width && old.height===height) return prev;
+            return new Map(prev).set(label,{x,y,width,height});
+          });
+        }}
+        style={[item,
+          current && (glide ? {backgroundColor:"transparent",borderColor:"transparent"} : styles.selected)]}>
+        <Text style={[labelStyle,{color:current && !mask?styles.selectedText:styles.inactiveText}]}>{label}</Text>
+      </Pressable>;
+    })}
   </View>;
 }

@@ -3,7 +3,7 @@ import { Pressable,Text,View } from "react-native";
 import { HtmlFrame,type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
 import { useRpc } from "@getpaseo/plugin/client";
 import type { SurfaceView } from "../shared/surface";
-import { diagramRpc,type DiagramNode,type DiagramEdge,type DiagramSvg,type DiagramRenderInput } from "../shared/diagram";
+import { diagramHeight,diagramRpc,type DiagramNode,type DiagramEdge,type DiagramSvg,type DiagramRenderInput } from "../shared/diagram";
 import { body,border,caption,heading,inset,row,stack } from "./design";
 import { Action, type Context } from "./surface-content";
 import { DataQuestion } from "./data-question";
@@ -15,42 +15,56 @@ export function Diagram({component,context}:{component:SurfaceView["components"]
   const nodes=component.props.nodes as DiagramNode[],edges=component.props.edges as DiagramEdge[];
   const [selected,setSelected]=useState<string>();
   const [width,setWidth]=useState(0);
-  const [image,setImage]=useState<DiagramSvg>();
+  const [rendered,setRendered]=useState<{graph:string;image:DiagramSvg}>();
   const [failure,setFailure]=useState<string>();
   const render=useRpc(diagramRpc);
   const frame=useRef<HtmlFrameHandle>(null);
   const active=nodes.find(node=>node.id===selected);
   const index=nodes.findIndex(node=>node.id===selected);
-  const palette={surface0:colors.surface0,surface1:colors.surface1,surface2:colors.surface2,foreground:colors.foreground,foregroundMuted:colors.foregroundMuted,border:colors.border,accent:colors.accent};
-  const request=JSON.stringify({nodes,edges,width:Math.max(240,Math.min(1440,Math.floor(width/20)*20)),colors:palette});
+  const compact=width<340;
+  const previous=ko?"이전 단계":"Previous step";
+  const next=index<0?(ko?"단계별 보기":"Start walkthrough"):(ko?"다음 단계":"Next step");
+  const graph=JSON.stringify([nodes,edges]);
+  // A resize or palette update must not unmount the old frame. Never bind a
+  // stale graph's click indices to a different set of nodes, though.
+  const image=rendered?.graph===graph?rendered.image:undefined;
+  const palette={surface0:colors.surface0,surface1:colors.surface1,surface2:colors.primarySoft??colors.surface2,
+    foreground:colors.foreground,foregroundMuted:colors.foregroundMuted,border:colors.border,accent:colors.accentInk??colors.accent,secondary:colors.accentSecondary};
+  const request=JSON.stringify({nodes,edges,width:Math.max(240,Math.min(1440,Math.floor(width/20)*20)),colors:palette,styleId:colors.styleId,size:colors.size});
   useEffect(()=>{
     if(!width)return;
     let current=true;
-    setImage(undefined);setFailure(undefined);
-    void render(JSON.parse(request) as DiagramRenderInput).then(result=>{if(current)setImage(result);},error=>{if(current)setFailure(errorText(error));});
+    setFailure(undefined);
+    void render(JSON.parse(request) as DiagramRenderInput).then(image=>{if(current)setRendered({graph,image});},error=>{if(current)setFailure(errorText(error));});
     return ()=>{current=false;};
-  },[render,request,Boolean(width)]);
-  useEffect(()=>{frame.current?.postMessage({selected:nodes.findIndex(node=>node.id===selected),related:nodes.map((node,index)=>edges.some(edge=>(edge.from===selected&&edge.to===node.id)||(edge.to===selected&&edge.from===node.id))?index:-1).filter(index=>index>=0)});},[selected,image]);
+  },[render,request,graph,Boolean(width)]);
+  function syncSelection() {
+    const related=nodes.flatMap((node,i)=>edges.some(edge=>
+      (edge.from===selected&&edge.to===node.id)||(edge.to===selected&&edge.from===node.id))?[i]:[]);
+    frame.current?.postMessage({selected:index,related});
+  }
+  useEffect(syncSelection,[selected,image]);
   return <View style={stack}>
     <View style={[row,{justifyContent:"space-between"}]}>
       <Text selectable style={[heading(colors),{flex:1}]}>{String(component.props.title)}</Text>
       <StatusPill colors={colors} label={ko?"노드 "+nodes.length+"개 / 연결 "+edges.length+"개":nodes.length+" nodes / "+edges.length+" links"}/>
     </View>
-    <View onLayout={event=>setWidth(event.nativeEvent.layout.width)} style={{...border(colors),backgroundColor:colors.surface0,minHeight:100,overflow:"hidden"}}>
+    <View onLayout={event=>setWidth(Math.max(0,event.nativeEvent.layout.width-2))} style={{...border(colors),backgroundColor:colors.surface0,flexShrink:0,overflow:"hidden"}}>
       {failure?<View style={{padding:16,gap:8}}><Text accessibilityRole="alert" style={{color:colors.statusDanger}}>Could not render diagram</Text><Text style={caption(colors)}>{failure}</Text>{nodes.map(node=><Pressable key={node.id} accessibilityRole="button" accessibilityState={{selected:node.id===selected}} onPress={()=>setSelected(previous=>previous===node.id?undefined:node.id)} style={{...inset(colors),borderColor:node.id===selected?colors.accent:colors.border}}><Text style={body(colors)}>{node.text}</Text></Pressable>)}</View>:null}
-      {!image&&!failure?<View style={{padding:16}}><Text style={caption(colors)}>Rendering diagram…</Text></View>:null}
-      {image&&!failure?<HtmlFrame ref={frame} html={diagramDocument(image)} autoHeight={{min:100,max:1400}} csp={{resourceDomains:[],connectDomains:[]}}
+      {!image&&!failure?<View style={{padding:16}}><Text style={caption(colors)}>{ko?"다이어그램 준비 중…":"Rendering diagram…"}</Text></View>:null}
+      {image&&!failure?<HtmlFrame ref={frame} html={diagramDocument(image)} height={diagramHeight(image,width)}
+        autoHeight={false} scrollEnabled={false} csp={{resourceDomains:[],connectDomains:[]}}
         onMessage={message=>{
-          if(message==="ready"){frame.current?.postMessage({selected:nodes.findIndex(node=>node.id===selected),related:nodes.map((node,index)=>edges.some(edge=>(edge.from===selected&&edge.to===node.id)||(edge.to===selected&&edge.from===node.id))?index:-1).filter(index=>index>=0)});return;}
+          if(message==="ready"){syncSelection();return;}
           if(typeof message!=="number"||!Number.isInteger(message)||!nodes[message])return;
           const id=nodes[message].id;
           setSelected(previous=>previous===id?undefined:id);
         }} onError={event=>setFailure(event.message)}/>:null}
     </View>
     <View style={[row,{justifyContent:"space-between"}]}>
-      <Action colors={colors} label={ko?"이전 단계":"Previous step"} disabled={index<=0} onPress={()=>setSelected(nodes[index-1].id)}/>
+      <Action colors={colors} label={compact?(ko?"이전":"Previous"):previous} accessibilityLabel={previous} disabled={index<=0} onPress={()=>setSelected(nodes[index-1].id)}/>
       <Text selectable style={caption(colors)}>{active?index+1+" / "+nodes.length:ko?"노드 선택":"Select a node"}</Text>
-      <Action colors={colors} label={index<0?ko?"단계별 보기":"Start walkthrough":ko?"다음 단계":"Next step"} disabled={index===nodes.length-1} onPress={()=>setSelected(nodes[index+1].id)}/>
+      <Action colors={colors} label={compact?(index<0?(ko?"시작":"Start"):(ko?"다음":"Next")):next} accessibilityLabel={next} disabled={index===nodes.length-1} onPress={()=>setSelected(nodes[index+1].id)}/>
     </View>
     {active?<View style={{...inset(colors),gap:8}}>
       <Text selectable style={heading(colors)}>{active.text}</Text>
@@ -66,7 +80,15 @@ export function Diagram({component,context}:{component:SurfaceView["components"]
 }
 
 function diagramDocument({svg,theme}:DiagramSvg) {
-  return `<style>:root{${theme}}body{margin:0;overflow:auto}svg{display:block;margin:auto;max-width:100%;height:auto} .pele-node{cursor:pointer;outline:none} .pele-node:focus-visible rect,.pele-node.selected rect{stroke:var(--pele-accent);stroke-width:3} .pele-node.related rect{stroke:var(--pele-accent);stroke-width:1.5}</style>${svg}<script>
+  return `<style>
+    :root{${theme}}
+    html,body{margin:0;height:100%;overflow:hidden;background:var(--pele-bg);font-family:system-ui,sans-serif}
+    svg{display:block;margin:auto;max-width:100%;max-height:100%;height:auto}
+    .pele-node{cursor:pointer;outline:none}
+    .pele-node rect{stroke-width:var(--pele-node-stroke,1px)}
+    .pele-node.related rect{stroke:var(--pele-secondary,var(--pele-accent));stroke-width:1.5}
+    .pele-node:focus-visible rect,.pele-node.selected rect{stroke:var(--pele-accent);stroke-width:2.5}
+  </style>${svg}<script>
     const graph=document.querySelector('svg');
     const nodes=[...graph.querySelectorAll('.pele-node[data-id]')];
     for(const node of nodes){

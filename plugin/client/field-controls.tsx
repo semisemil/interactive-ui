@@ -1,34 +1,60 @@
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useEffect, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
 import type { Json } from "../shared/surface";
 import type { FormField } from "../shared/forms";
 import { isIsoDate } from "../shared/date";
 import { numberDraft } from "../shared/controls";
 import { decimalNumber } from "../shared/decimal";
-import { caption, controlRadius, row, type Colors } from "./design";
-import { contrastForeground } from "./theme";
+import { caption, row, sizeStep, type Colors } from "./design";
 import { formStyle } from "./form-styles";
-import { controlBox, useMobileLayout } from "./presentation";
+import { MotionDisclosure, MotionMark, MotionPressable } from "./motion";
+import { controlBoxFor, useMobileLayout } from "./presentation";
 import { CalendarGrid, shiftMonth } from "./calendar-grid";
 import { DragArea } from "./drag-area";
 import { Action } from "./surface-content";
 
 type Field = Omit<FormField, "id" | "type"> & { type: FormField["type"] | "slider"; min?: number; max?: number; step?: number };
 
-function ChoiceControl({ label, accessibilityLabel, selected, multiple, disabled, colors, onPress, columns }: { label: string; accessibilityLabel: string; selected: boolean; multiple: boolean; columns?: number; disabled: boolean; colors: Colors; onPress: () => void }) {
-  const styles = formStyle(colors), color = styles.choiceText(selected).color;
+export function ChoiceIndicator({ selected, multiple = false, styles, lineHeight }: {
+  selected: boolean; multiple?: boolean; styles: ReturnType<typeof formStyle>; lineHeight: number;
+}) {
+  const { ring, check, dot, core } = styles.indicator(selected, multiple);
+  return <View accessible={false} style={{height:lineHeight, justifyContent:"center", alignSelf:"flex-start"}}>
+    <View style={ring}>{selected && <MotionMark>{check
+      ? <View style={{width:9,height:5,borderLeftWidth:2,borderBottomWidth:2,borderColor:core,
+          transform:[{translateY:-1},{rotate:"-45deg"}]}}/>
+      : <View style={dot}/>}</MotionMark>}</View>
+  </View>;
+}
+
+export function ValueTrack({ colors, ratio, disabled }: { colors: Colors; ratio: number; disabled: boolean }) {
+  const { track, ink } = formStyle(colors);
+  const position = `${Math.min(1, Math.max(0, ratio)) * 100}%` as const;
+  const fill = disabled ? (colors.styleId==="ledger" ? colors.border : colors.foregroundMuted) : ink;
+  const size = sizeStep(colors,14,colors.styleId==="soft" ? 20 : 16,22);
+  return <View pointerEvents="none" style={track}>
+    <View style={[track,{width:position,backgroundColor:fill}]}/>
+    <View style={{position:"absolute",left:position,marginLeft:-size/2,top:(Number(track.height)-size)/2,
+      width:size,height:size,borderRadius:colors.styleId==="ledger"?1:size/2,
+      borderWidth:3,borderColor:fill,backgroundColor:colors.styleId==="studio"?fill:colors.surface0}}/>
+  </View>;
+}
+
+export function ChoiceControl({ label, accessibilityLabel, selected, multiple, disabled, colors, onPress, columns, index, compact }: { label: string; accessibilityLabel: string; selected: boolean; multiple: boolean; columns?: number; index?: number; compact?: boolean; disabled: boolean; colors: Colors; onPress: () => void }) {
+  const styles = formStyle(colors);
+  const textStyle = index === undefined ? styles.chipText(selected) : styles.choiceText(selected);
   const tile=columns?{
     flexBasis:columns===2?"45%" as const:"28%" as const,flexGrow:1,alignSelf:"stretch" as const,
-    paddingHorizontal:5,gap:5,minHeight:Math.max(36,controlBox.minHeight),
+    paddingHorizontal:5,gap:5,minHeight:Math.max(sizeStep(colors,28,36,38),controlBoxFor(colors).minHeight),paddingVertical:sizeStep(colors,3,5,7),
   }:null;
-  return <Pressable accessibilityRole={multiple ? "checkbox" : "radio"} accessibilityLabel={accessibilityLabel} accessibilityState={{checked:selected,disabled}} aria-checked={selected} aria-disabled={disabled} disabled={disabled} onPress={onPress}
-    style={({pressed}) => [controlBox, styles.choice(selected), {flexDirection:"row",alignSelf:"flex-start",justifyContent:"flex-start",alignItems:"center",gap:8,opacity:disabled?0.5:pressed?0.8:1},tile]}>
-    <View accessible={false} style={{width:multiple?18:20,height:multiple?18:20,borderWidth:1.5,borderColor:selected?color:colors.foregroundMuted,borderRadius:multiple?(colors.styleId==="ledger"?0:4):10,backgroundColor:selected&&multiple?color:"transparent",alignItems:"center",justifyContent:"center"}}>
-      {selected ? multiple ? <Text style={{fontSize:13,lineHeight:15,fontWeight:"700",color:contrastForeground(String(color))}}>✓</Text> : <View style={{width:10,height:10,borderRadius:5,backgroundColor:color}}/> : null}
-    </View>
-    <Text style={[styles.choiceText(selected), {flexShrink:1},columns&&label.length>12?{fontSize:12}:null]}>{label}</Text>
-  </Pressable>;
+  return <MotionPressable accessibilityRole={multiple ? "checkbox" : "radio"} accessibilityLabel={accessibilityLabel} accessibilityState={{checked:selected,disabled}} aria-checked={selected} aria-disabled={disabled} disabled={disabled} onPress={onPress}
+    style={[controlBoxFor(colors), index === undefined ? styles.chip(selected) : styles.choice(selected,index),
+      {flexDirection:"row",alignItems:"flex-start",gap:sizeStep(colors,6,8,10)}, compact && {flexGrow:1,flexBasis:112,minWidth:0},tile,disabled && !selected && styles.disabledButton]}>
+    {index !== undefined && colors.styleId==="ledger" ? <Text style={[styles.detailText,{lineHeight:textStyle.lineHeight,fontVariant:["tabular-nums"]}]}>{String(index+1).padStart(2,"0")}</Text> : null}
+    <ChoiceIndicator styles={styles} selected={selected} multiple={multiple} lineHeight={Number(textStyle.lineHeight)}/>
+    <Text style={[textStyle, {flexShrink:1},disabled && !selected && styles.disabledText,columns&&label.length>12?{fontSize:12}:null]}>{label}</Text>
+  </MotionPressable>;
 }
 
 function DateControl({ value, label, required, disabled, colors, onChange, onFocus, autoFocus, ko }: { value: string; label: string; required?: boolean; disabled: boolean; colors: Colors; onChange: (value: string) => void; onFocus?: () => void; autoFocus?: boolean; ko?: boolean }) {
@@ -46,23 +72,23 @@ function DateControl({ value, label, required, disabled, colors, onChange, onFoc
       <View style={{...row,flexWrap:"nowrap",maxWidth:"100%",gap:4}}>
         <TextInput accessibilityLabel={label} value={value} editable={!disabled} autoFocus={autoFocus} onFocus={onFocus} onChangeText={onChange}
           placeholder="YYYY-MM-DD" placeholderTextColor={colors.foregroundMuted} autoCapitalize="none"
-          style={[controlBox,styles.input,{width:124,flexShrink:1,margin:0,textAlign:"center",fontVariant:["tabular-nums"]}]}/>
-        <Pressable accessibilityRole="button" accessibilityLabel={ko?label+" 달력 "+(open?"닫기":"열기"):(open?"Close":"Open")+" calendar for "+label}
+          style={[controlBoxFor(colors),styles.input,disabled && styles.disabledButton,{width:124,flexShrink:1,margin:0,textAlign:"center",fontVariant:["tabular-nums"]}]}/>
+        <MotionPressable accessibilityRole="button" accessibilityLabel={ko?label+" 달력 "+(open?"닫기":"열기"):(open?"Close":"Open")+" calendar for "+label}
           accessibilityState={{expanded:open,disabled}} disabled={disabled} onPress={() => setOpen(previous => !previous)}
-          style={({pressed}) => ({height:controlBox.minHeight,width:controlBox.minHeight,alignItems:"center",justifyContent:"center",borderWidth:1,borderColor:open?colors.accent:colors.border,
-            borderRadius:controlRadius(colors),backgroundColor:open?colors.accentSoft??colors.surface2:colors.surface0,opacity:disabled?0.5:pressed?0.8:1})}>
+          style={{...styles.chip(open),height:controlBoxFor(colors).minHeight,width:controlBoxFor(colors).minHeight,paddingHorizontal:0,paddingVertical:0,
+            alignItems:"center",justifyContent:"center",...(disabled?styles.disabledButton:{})}}>
           <Icon name="CalendarDays" size={18} color={colors.foreground}/>
-        </Pressable>
+        </MotionPressable>
       </View>
     </View>
-    {open ? <View style={{gap:8,width:"100%",maxWidth:380,alignSelf:"flex-end"}}>
-      <View style={row}>
-        <Action label={ko?"이전 달":"Previous month"} accessibilityLabel={label+(ko?": 이전 달":": previous month")} colors={colors} disabled={disabled||shiftMonth(month,-1)===month} onPress={() => setMonth(previous => shiftMonth(previous,-1))}/>
-        <Text selectable style={caption(colors)}>{month}</Text>
-        <Action label={ko?"다음 달":"Next month"} accessibilityLabel={label+(ko?": 다음 달":": next month")} colors={colors} disabled={disabled||shiftMonth(month,1)===month} onPress={() => setMonth(previous => shiftMonth(previous,1))}/>
+    {open ? <MotionDisclosure style={[styles.panel,{gap:8,width:"100%",maxWidth:380,alignSelf:"flex-end"}]}>
+      <View style={[row,{justifyContent:"space-between"}]}>
+        <Action label="‹" textStyle={{fontSize:18}} accessibilityLabel={label+(ko?": 이전 달":": previous month")} colors={colors} disabled={disabled||shiftMonth(month,-1)===month} onPress={() => setMonth(previous => shiftMonth(previous,-1))}/>
+        <Text selectable style={[styles.label,{fontVariant:["tabular-nums"]}]}>{month}</Text>
+        <Action label="›" textStyle={{fontSize:18}} accessibilityLabel={label+(ko?": 다음 달":": next month")} colors={colors} disabled={disabled||shiftMonth(month,1)===month} onPress={() => setMonth(previous => shiftMonth(previous,1))}/>
       </View>
       <CalendarGrid month={month} ko={ko} selected={isIsoDate(value)?value:undefined} colors={colors} onPick={disabled?undefined:date => { onChange(date); setOpen(false); }}/>
-    </View> : null}
+    </MotionDisclosure> : null}
   </View>;
 }
 
@@ -91,11 +117,8 @@ function SliderControl({ field, value, disabled, colors, onChange, onEditing, ko
     <DragArea accessibilityRole="adjustable" accessibilityLabel={field.label} accessibilityValue={{min,max,now:shown}} accessibilityActions={[{name:"increment",label:ko?"증가":"Increase"},{name:"decrement",label:ko?"감소":"Decrease"}]} disabled={disabled}
       onAccessibilityAction={event => { if(event.nativeEvent.actionName==="increment")adjust(1); else if(event.nativeEvent.actionName==="decrement")adjust(-1); }}
       onStart={() => { setPreview(current); setDragging(true); onEditing?.(true); }} onPreview={({x}) => setPreview(snap(min+x*(max-min)))}
-      onCommit={({x}) => { setDragging(false); onChange(snap(min+x*(max-min))); onEditing?.(false); }} onCancel={() => { setDragging(false); onEditing?.(false); }} style={{height:controlBox.minHeight,opacity:disabled?0.5:1}}>
-      <View style={{height:6,backgroundColor:colors.surface2,borderRadius:controlRadius(colors)}}>
-        <View style={{height:6,width:`${ratio*100}%`,backgroundColor:colors.accent,borderRadius:controlRadius(colors)}}/>
-        <View style={{position:"absolute",top:-7,left:`${ratio*100}%`,marginLeft:-10,width:20,height:20,borderRadius:controlRadius(colors),borderWidth:2,borderColor:colors.accent,backgroundColor:colors.surface0}}/>
-      </View>
+      onCommit={({x}) => { setDragging(false); onChange(snap(min+x*(max-min))); onEditing?.(false); }} onCancel={() => { setDragging(false); onEditing?.(false); }} style={{height:controlBoxFor(colors).minHeight,justifyContent:"center",marginHorizontal:10}}>
+      <ValueTrack colors={colors} ratio={ratio} disabled={disabled}/>
     </DragArea>
     <View style={[row,{justifyContent:"space-between"}]}><Text selectable style={caption(colors)}>{min}</Text><Text selectable style={caption(colors)}>{max}</Text></View>
   </View>;
@@ -104,6 +127,7 @@ function SliderControl({ field, value, disabled, colors, onChange, onEditing, ko
 export function FieldControl({ field, value, disabled, colors, onChange, error, onFocus, autoFocus, onEditing, ko }: { field: Field; value: Json | undefined; disabled: boolean; colors: Colors; onChange: (value: Json) => void; error?: string; onFocus?: () => void; autoFocus?: boolean; onEditing?: (editing: boolean) => void; ko?: boolean }) {
   const styles = formStyle(colors);
   const mobile = useMobileLayout();
+  const [focused,setFocused] = useState(false);
   const columns = field.options.length>=5 && field.options.every(option=>option.length<=8)?3:2;
   const stringValue = value === undefined || value === null ? "" : String(value);
   const [numberText, setNumberText] = useState(stringValue);
@@ -125,12 +149,12 @@ export function FieldControl({ field, value, disabled, colors, onChange, error, 
           onPress={() => onChange(field.type==="select" ? option : selected ? (Array.isArray(value)?value.filter(item => item!==option):[]) : [...(Array.isArray(value)?value:[]),option])}/>;
       })}</View> : field.type === "slider" ? <SliderControl field={field} value={value} disabled={disabled} colors={colors} onChange={onChange} onEditing={onEditing} ko={ko}/> :
       field.type === "date" ? <DateControl value={stringValue} label={field.label} required={field.required} disabled={disabled} colors={colors} onChange={onChange} onFocus={onFocus} autoFocus={autoFocus} ko={ko}/> :
-      <TextInput accessibilityLabel={field.label} value={inputText} editable={!disabled} multiline={field.type==="textarea"} keyboardType={field.type==="number"?"numeric":"default"} autoFocus={autoFocus} onFocus={onFocus} placeholderTextColor={colors.foregroundMuted}
+      <TextInput accessibilityLabel={field.label} value={inputText} editable={!disabled} multiline={field.type==="textarea"} keyboardType={field.type==="number"?"numeric":"default"} autoFocus={autoFocus} onFocus={()=>{setFocused(true);onFocus?.();}} onBlur={()=>setFocused(false)} placeholderTextColor={colors.foregroundMuted}
         onChangeText={text => {
           if (field.type!=="number") { onChange(text); return; }
           setNumberText(text);
           onChange(numberDraft(text));
-        }} style={[controlBox,styles.input,field.type==="textarea"?{minHeight:100,textAlignVertical:"top"}:{textAlignVertical:"center"}]}/>}
+        }} style={[controlBoxFor(colors),styles.input,disabled && styles.disabledButton,focused && {borderColor:styles.ink},error ? {borderColor:colors.statusDanger} : null,field.type==="textarea"?{minHeight:sizeStep(colors,84,100,124),textAlignVertical:"top"}:{textAlignVertical:"center"}]}/>}
     {error ? <Text selectable accessibilityRole="alert" style={{color:colors.statusDanger}}>{error}</Text> : null}
   </View>;
 }

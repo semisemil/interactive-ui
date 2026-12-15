@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { Platform, Pressable, ScrollView, Text, View, type LayoutChangeEvent } from "react-native";
 import type { SurfaceView, Json } from "../shared/surface";
-import { body,border,caption,cardRadius,displayNumber,displayValue,divider,heading,inset,numeric,row,space,stack,toneColor,seriesColor,type Colors } from "./design";
+import { body,border,caption,cardRadius,displayNumber,displayValue,divider,headerBand,headerText,heading,inset,numeric,row,space,stack,toneColor,seriesColor,sizeSpace,sizeStep,sizedStyle,type Colors } from "./design";
 import { record } from "./surface-controller";
 import type { useExplore } from "./explore-table";
 import { CalendarGrid, eventDateLabel, useEventSelection } from "./calendar-grid";
@@ -22,14 +22,14 @@ function EventCalendar({component,colors,ko}:{component:Component;colors:Colors;
     id:String(index),date:display(event.date),title:display(event.title),
   }));
   const visible=day?events.filter(event=>event.date===day):events;
-  const style=dataStyle(colors.styleId);
+  const style=dataStyle(colors.styleId,colors.size);
   const ledger=style.table==="grid", soft=style.table==="cards", editorial=style.table==="document", fieldwork=style.table==="rounded-header";
   return <View style={controlStack}>
     <View style={[row,{justifyContent:"space-between"}]}>
       <Text selectable style={heading(colors)}>{display(component.props.title)}</Text>
       <StatusPill colors={colors} label={day??month} tone="info"/>
     </View>
-    <View style={ledger?{borderWidth:1,borderColor:colors.border,borderRadius:2,padding:4}:soft?{backgroundColor:colors.accentSoft??colors.surface1,borderRadius:12,padding:8}:fieldwork?{backgroundColor:colors.surface2,borderRadius:6,padding:5}:editorial?{borderTopWidth:2,borderTopColor:seriesColor(colors,0),paddingTop:8}:undefined}>
+    <View style={style.table==="framed"?{...inset(colors),padding:6}:ledger?{borderWidth:1,borderColor:colors.border,borderRadius:2,padding:4}:soft?{backgroundColor:colors.accentSoft??colors.surface1,borderRadius:10,padding:8}:fieldwork?{backgroundColor:colors.surface2,borderRadius:6,padding:5}:editorial?{borderTopWidth:2,borderTopColor:seriesColor(colors,0),paddingTop:8}:undefined}>
       <CalendarGrid month={month} events={events} colors={colors} selected={day} onPick={pickDay} ko={ko}/>
     </View>
     {visible.map((event,index)=>{
@@ -59,28 +59,38 @@ export function Visual({component,colors,ko,sorting,inspect}:{
 }) {
   const mobile=useMobileLayout();
   const p=component.props;
+  const studio=colors.styleId==="studio";
+  const pad=(n:number)=>sizeSpace(colors,n);
   const [available,setAvailable]=useState(0);
   const title=<Text selectable style={heading(colors)}>{display(p.title)}</Text>;
   switch(component.type) {
     case "Metric": {
+      const measure = (event: LayoutChangeEvent) => setAvailable(event.nativeEvent.layout.width);
       const ledger=colors.styleId==="ledger", soft=colors.styleId==="soft", editorial=colors.styleId==="editorial";
       const field=colors.styleId==="fieldwork";
       const tone=p.tone && p.tone!=="neutral" ? toneColor(colors,p.tone) : undefined;
       const label=<Text selectable style={[caption(colors),{fontWeight:"600"},field||soft||ledger?{color:colors.foreground}:undefined]}>{display(p.title)}</Text>;
-      const value=<Text selectable style={[displayNumber(colors),mobile&&!ledger?{fontSize:available>230?25:20,lineHeight:available>230?32:26}:null,tone?{color:tone}:undefined]}>{display(p.value)}</Text>;
+      const value=<Text selectable style={[displayNumber(colors),mobile&&!ledger?sizedStyle(colors,{fontSize:available>230?25:20,lineHeight:available>230?32:26}):null,tone&&!studio?{color:tone}:undefined]}>{display(p.value)}</Text>;
       const note=p.note?<Text selectable style={caption(colors)}>{display(p.note)}</Text>:null;
-      if(ledger)return <View style={[row,{paddingVertical:9,justifyContent:"space-between",flexWrap:"nowrap"}]}>
+      if(studio)return <View onLayout={measure} style={{...inset(colors),gap:6}}>
+        <View style={[row,{flexWrap:"nowrap"}]}>
+          {tone?<View style={{width:6,height:6,borderRadius:3,backgroundColor:tone}}/>:null}
+          <View style={{flex:1}}>{label}</View>
+        </View>
+        <View style={[row,{alignItems:"baseline",justifyContent:"space-between"}]}>{value}{note}</View>
+      </View>;
+      if(ledger)return <View onLayout={measure} style={[row,{paddingVertical:pad(9),justifyContent:"space-between",flexWrap:"nowrap"}]}>
         <View style={[row,{flex:1,columnGap:10,rowGap:2}]}>
           <View style={{flexGrow:1,flexBasis:104}}>{label}</View>
           {note?<View style={{flexGrow:1,flexBasis:126}}>{note}</View>:null}
         </View>
         <View style={{minWidth:72,alignItems:"flex-end",maxWidth:"55%"}}>{value}</View>
       </View>;
-      if(editorial)return <View style={{gap:4,borderTopWidth:1,borderTopColor:colors.border,paddingTop:8}}>
+      if(editorial)return <View onLayout={measure} style={{gap:4,borderTopWidth:1,borderTopColor:colors.border,paddingTop:pad(8)}}>
         {value}<Text selectable style={[body(colors),{fontWeight:"700"}]}>{display(p.title)}</Text>{note}
       </View>;
-      return <View onLayout={event=>setAvailable(event.nativeEvent.layout.width)} style={[{gap:4},field?{padding:14,borderRadius:10,backgroundColor:colors.surface0,borderWidth:1,borderColor:colors.border}:
-        soft?{padding:16,borderRadius:20,backgroundColor:tone?colors.primarySoft:colors.secondarySoft,alignItems:"center"}:undefined,mobile&&{padding:10,flexGrow:1}]}>
+      return <View onLayout={measure} style={[{gap:4},field?{padding:pad(14),borderRadius:10,backgroundColor:colors.surface0,borderWidth:1,borderColor:colors.border}:
+        soft?{padding:pad(16),borderRadius:12,backgroundColor:tone?colors.primarySoft:colors.secondarySoft,alignItems:"center"}:undefined,mobile&&{padding:pad(10),flexGrow:1}]}>
         {mobile&&available>230?<View style={[row,{justifyContent:"space-between"}]}>
           <View style={{gap:3,flexShrink:1}}>{label}{note}</View>{value}
         </View>:<>{label}{value}{note}</>}
@@ -96,23 +106,26 @@ export function Visual({component,colors,ko,sorting,inspect}:{
       const soft=colors.styleId==="soft";
       const glyph=p.tone==="good"?"✓":p.tone==="warn"?"!":p.tone==="bad"?"×":p.tone==="info"?"i":"—";
       const square=p.tone==="warn"||p.tone==="bad";
-      const frameStyle = colors.styleId==="paseo"
-        ? {flexDirection:"row" as const,gap:10,paddingVertical:4}
+      const glyphSize=sizeStep(colors,18,20,23);
+      const frameStyle = studio
+        ? inset(colors)
+        : colors.styleId==="paseo"
+        ? {paddingVertical:pad(4)}
         : ledger
-        ? {borderTopWidth:1,borderBottomWidth:1,borderColor:accentNotice?colors.accentBorder??colors.border:colors.border,paddingVertical:10,paddingHorizontal:2,flexDirection:"row" as const,alignItems:"flex-start" as const,gap:10}
+        ? {borderTopWidth:1,borderBottomWidth:1,borderColor:accentNotice?colors.accentBorder??colors.border:colors.border,paddingVertical:pad(10),paddingHorizontal:2,alignItems:"flex-start" as const}
         : editorial
-          ? {borderLeftWidth:3,borderLeftColor:color,paddingLeft:12,paddingVertical:6,backgroundColor:"transparent",flexDirection:"row" as const,alignItems:"flex-start" as const,gap:10}
+          ? {borderLeftWidth:3,borderLeftColor:color,paddingLeft:pad(12),paddingVertical:pad(6),backgroundColor:"transparent"}
           : soft
-            ? {borderRadius:14,backgroundColor:colors.surface0,paddingHorizontal:14,paddingVertical:12,flexDirection:"row" as const,alignItems:"flex-start" as const,gap:10}
-            : {borderWidth:1,borderColor:accentNotice?colors.accentBorder??colors.border:colors.border,borderRadius:cardRadius(colors),backgroundColor:accentNotice?colors.accentSoft??colors.surface1:colors.surface1,paddingHorizontal:14,paddingVertical:11,flexDirection:"row" as const,alignItems:"flex-start" as const,gap:10};
-      return <View style={[frameStyle,mobile&&!editorial&&{gap:6,paddingHorizontal:8}]}>
+            ? {borderRadius:pad(10),backgroundColor:colors.surface0,paddingHorizontal:pad(14),paddingVertical:pad(12)}
+            : {borderWidth:1,borderColor:accentNotice?colors.accentBorder??colors.border:colors.border,borderRadius:cardRadius(colors),backgroundColor:accentNotice?colors.accentSoft??colors.surface1:colors.surface1,paddingHorizontal:pad(14),paddingVertical:pad(11)};
+      return <View style={[{flexDirection:"row",gap:pad(10)},frameStyle,mobile&&!editorial&&{gap:pad(6),paddingHorizontal:pad(8)}]}>
         {!editorial ? (
-          <View style={{width:20,height:20,borderRadius:soft?10:square?4:10,borderWidth:1.5,borderColor:color,backgroundColor:soft?colors.surface0:"transparent",alignItems:"center",justifyContent:"center",marginTop:1}}>
-            <Text style={{color,fontSize:11,lineHeight:12,fontWeight:"700"}}>{glyph}</Text>
+          <View style={{width:glyphSize,height:glyphSize,borderRadius:studio?5:square&&!soft?4:glyphSize/2,borderWidth:studio?1:1.5,borderColor:color,backgroundColor:soft?colors.surface0:"transparent",alignItems:"center",justifyContent:"center",marginTop:1}}>
+            <Text style={{color,fontSize:sizeStep(colors,10,11,13),lineHeight:sizeStep(colors,11,12,15),fontWeight:"700"}}>{glyph}</Text>
           </View>
         ) : null}
         <View style={{flex:1,gap:2}}>
-          <Text selectable style={[heading(colors),{fontSize:14,lineHeight:20}]}>{display(p.title)}</Text>
+          <Text selectable style={[heading(colors),sizedStyle(colors,{fontSize:14,lineHeight:20})]}>{display(p.title)}</Text>
           <Text selectable style={[body(colors),{color:colors.foregroundMuted}]}>{display(p.text)}</Text>
         </View>
       </View>;
@@ -124,42 +137,44 @@ export function Visual({component,colors,ko,sorting,inspect}:{
       const count=<Text selectable style={[caption(colors),numeric]}>{display(p.value)} / {display(p.max)}</Text>;
       const percent=<Text selectable style={[editorial||field?displayNumber(colors):heading(colors),numeric]}>{Math.round(pct)}%</Text>;
       const track=<ProgressTrack colors={colors} value={value} max={max} tone={pct===100?"good":"info"}/>;
-      if(field)return <View style={[row,{gap:16}]}>
+      if(field)return <View style={[row,{gap:pad(16)}]}>
         {percent}
-        <View style={{flex:1,minWidth:120,gap:7}}>
+        <View style={{flex:1,minWidth:pad(120),gap:pad(7)}}>
           <View style={[row,{justifyContent:"space-between"}]}>{title}{count}</View>{track}
         </View>
       </View>;
-      if(editorial)return <View style={{gap:6}}>
+      if(editorial)return <View style={{gap:pad(6)}}>
         <View style={[row,{justifyContent:"space-between",alignItems:"baseline"}]}>
           {title}<View style={[row,{alignItems:"baseline"}]}>{count}{percent}</View>
         </View>{track}
       </View>;
-      return <View style={{gap:8}}>
+      return <View style={{gap:pad(8)}}>
         <View style={[row,{justifyContent:"space-between"}]}>
-          {title}<View style={[row,{gap:12}]}>{count}{percent}</View>
+          {title}<View style={[row,{gap:pad(12)}]}>{count}{percent}</View>
         </View>{track}
       </View>;
     }
     case "Table": {
       const columns=list(p.columns), rows=list(p.rows).map(list);
-      const style=dataStyle(colors.styleId);
+      const style=dataStyle(colors.styleId,colors.size);
       const ledger=style.table==="grid", editorial=style.table==="document", soft=style.table==="cards", fieldwork=style.table==="rounded-header";
       const sortWidth=sorting?(mobile?17:22):0;
       const minimums=columns.map((label,index)=>{
         const header=estimateTextWidth(display(label))+sortWidth;
         const content=Math.max(header,...rows.map(r=>estimateTextWidth(display(r[index]))));
-        return Math.min(220,Math.max(mobile?44:64,content+(mobile?12:20)));
+        return pad(Math.min(220,Math.max(mobile?44:64,content+(mobile?12:20))));
       });
       const numericColumn=columns.map((_,index)=>rows.length>0&&rows.every(r=>typeof r[index]==="number"));
-      const widths=tableColumnWidths(minimums,numericColumn,available-(ledger?2:0));
-      const reflow=style.reflow&&available>0&&minimums.reduce((a,b)=>a+b,0)>available;
+      const frameWidth=ledger||studio?2:0;
+      const widths=tableColumnWidths(minimums,numericColumn,available-frameWidth);
+      const reflow=style.reflow&&available>0&&minimums.reduce((a,b)=>a+b,0)>available-frameWidth;
       const headerStyle={flexDirection:"row" as const,
-        backgroundColor:fieldwork?colors.surface2:soft?colors.accentSoft??colors.surface2:"transparent",
+        backgroundColor:studio?colors.surface1:fieldwork?colors.surface2:soft?colors.accentSoft??colors.surface2:"transparent",
         borderTopLeftRadius:fieldwork?6:soft?10:0,borderTopRightRadius:fieldwork?6:soft?10:0,
         borderBottomLeftRadius:soft?10:0,borderBottomRightRadius:soft?10:0,
-        borderBottomWidth:soft?0:editorial?2:1,borderBottomColor:editorial?seriesColor(colors,0):colors.border};
-      const cellStyle=(index:number)=>({width:widths[index],paddingHorizontal:mobile?4:ledger?6:8,paddingVertical:style.rowPadding,
+        borderBottomWidth:soft?0:editorial?2:1,borderBottomColor:editorial?seriesColor(colors,0):colors.border,
+        ...headerBand(colors)};
+      const cellStyle=(index:number)=>({width:widths[index],paddingHorizontal:pad(mobile?4:ledger?6:8),paddingVertical:style.rowPadding,
         textAlign:numericColumn[index]?"right" as const:"left" as const,
         ...(ledger&&index>0?{borderLeftWidth:1,borderLeftColor:colors.border}:{})});
       function tableRow(index:number,content:ReactNode) {
@@ -169,16 +184,17 @@ export function Visual({component,colors,ko,sorting,inspect}:{
           <Pressable accessibilityRole="button" accessibilityState={{expanded:active,selected:active}}
             accessibilityLabel={(ko?"행 선택: ":"Select row: ")+display(rows[index][0])}
             onPress={()=>inspect.toggle(index)}
-            style={({pressed})=>({backgroundColor:active||pressed?colors.accentSoft??colors.surface2:undefined})}>
+            style={({pressed})=>[Platform.OS==="web"?undefined:{minHeight:44,justifyContent:"center"},
+              {backgroundColor:active||pressed?colors.accentSoft??colors.surface2:undefined}]}>
             {content}
           </Pressable>
-          {active?<View style={{padding:8,width:available||undefined}}>{inspect.question(index)}</View>:null}
+          {active?<View style={{padding:8,width:available?available-frameWidth:undefined}}>{inspect.question(index)}</View>:null}
         </View>;
       }
       const headers=columns.map((label,index)=>{
         const active=sorting?.sort?.column===index;
         const direction=active ? sorting.sort?.descending?" ↓":" ↑" : " ↕";
-        const text=<Text style={[caption(colors),{fontWeight:"600",textAlign:numericColumn[index]?"right":"left",color:active?colors.foreground:colors.foregroundMuted}]}>
+        const text=<Text style={[caption(colors),{fontWeight:"600",textAlign:numericColumn[index]?"right":"left",color:active?colors.foreground:colors.foregroundMuted},ledger||colors.styleId==="paseo"?headerText(colors):null]}>
           {display(label)}{sorting?direction:""}
         </Text>;
         if(!sorting)return <View key={index} style={cellStyle(index)}>{text}</View>;
@@ -190,14 +206,14 @@ export function Visual({component,colors,ko,sorting,inspect}:{
           {text}
         </Pressable>;
       });
-      return <View style={stack} onLayout={event=>setAvailable(event.nativeEvent.layout.width)}>
+      return <View style={sizedStyle(colors,stack)} onLayout={event=>setAvailable(event.nativeEvent.layout.width)}>
         {reflow&&sorting?<ScrollView horizontal><View style={headerStyle}>{headers}</View></ScrollView>:null}
-        {reflow?<View style={{gap:soft?6:0}}>{rows.map((cells,index)=>tableRow(index,<View
-          style={soft?{backgroundColor:colors.surface0,borderRadius:10,padding:10,gap:5}:{...divider(colors),paddingVertical:10,gap:5}}>
+        {reflow?<View style={studio?{...border(colors),backgroundColor:colors.surface0}:{gap:soft?6:0}}>{rows.map((cells,index)=>tableRow(index,<View
+          style={studio?{...(index?divider(colors):{}),padding:pad(10),gap:pad(5)}:soft?{backgroundColor:colors.surface0,borderRadius:10,padding:pad(10),gap:pad(5)}:{...divider(colors),paddingVertical:pad(10),gap:pad(5)}}>
           <Text selectable style={[heading(colors),fieldwork?{backgroundColor:colors.surface2,borderRadius:6,padding:6}:undefined]}>{display(cells[0])}</Text>
           {columns.slice(1).map((label,i)=><View key={i} style={{flexDirection:"row",gap:12,alignItems:"baseline",justifyContent:"space-between"}}><Text selectable style={[caption(colors),{flexShrink:1}]}>{display(label)}</Text><Text selectable style={[body(colors),numeric,{textAlign:"right",flexShrink:1,minWidth:0}]}>{display(cells[i+1])}</Text></View>)}
-        </View>))}</View>:<ScrollView horizontal showsHorizontalScrollIndicator={widths.reduce((total,width)=>total+width,ledger?2:0)>available+1}>
-          <View style={ledger?{borderWidth:1,borderColor:colors.border,borderRadius:2,overflow:"hidden"}:{gap:soft?6:0}}>
+        </View>))}</View>:<ScrollView horizontal showsHorizontalScrollIndicator={widths.reduce((total,width)=>total+width,frameWidth)>available+1}>
+          <View style={studio?{...border(colors),backgroundColor:colors.surface0,overflow:"hidden"}:ledger?{borderWidth:1,borderColor:colors.border,borderRadius:2,overflow:"hidden"}:{gap:soft?6:0}}>
             <View style={headerStyle}>
               {headers}
             </View>
@@ -212,44 +228,48 @@ export function Visual({component,colors,ko,sorting,inspect}:{
     }
     case "Timeline": {
       const items=list(p.items).map(record);
-      const style=dataStyle(colors.styleId);
+      const style=dataStyle(colors.styleId,colors.size);
       const accent=colors.accentSecondary??seriesColor(colors,0);
       const ledger=style.timeline==="log", editorial=style.timeline==="rail", soft=style.timeline==="bubble", fieldwork=style.timeline==="ring";
-      return <View style={stack}>{title}
-        <View style={{gap:editorial?10:0}}>{items.map((item,index)=> {
+      return <View style={sizedStyle(colors,stack)}>{title}
+        <View style={studio?inset(colors):{gap:editorial?pad(10):0}}>{items.map((item,index)=> {
           const time=<Text selectable style={[caption(colors),numeric,editorial?{color:seriesColor(colors,0),fontWeight:"600"}:undefined]}>{display(item.time)}</Text>;
           const content=<View style={{flex:1,minWidth:0,gap:3}}>
             {!ledger?time:null}<Text selectable style={heading(colors)}>{display(item.title)}</Text><Text selectable style={body(colors)}>{display(item.text)}</Text>
           </View>;
-          if(editorial)return <View key={index} style={{borderLeftWidth:2,borderLeftColor:accent,paddingLeft:12,paddingVertical:6}}>{content}</View>;
-          if(ledger)return <View key={index} style={{flexDirection:"row",alignItems:"flex-start",gap:8,paddingVertical:8,borderBottomWidth:1,borderBottomColor:colors.border}}>
-            <View style={{width:80,flexDirection:"row",alignItems:"center",gap:5}}>
+          if(editorial)return <View key={index} style={{borderLeftWidth:2,borderLeftColor:accent,paddingLeft:pad(12),paddingVertical:pad(6)}}>{content}</View>;
+          if(ledger)return <View key={index} style={{flexDirection:"row",alignItems:"flex-start",gap:pad(8),paddingVertical:pad(8),borderBottomWidth:1,borderBottomColor:colors.border}}>
+            <View style={{width:pad(80),flexDirection:"row",alignItems:"center",gap:5}}>
               <View style={{width:style.marker,height:style.marker,borderRadius:2,backgroundColor:accent}}/><View style={{flex:1,minWidth:0}}>{time}</View>
             </View>
             {content}
           </View>;
-          return <View key={index} style={{flexDirection:"row",gap:10}}>
+          return <View key={index} style={{flexDirection:"row",gap:pad(10)}}>
             <View style={{width:18,alignItems:"center"}}>
-              <View style={{width:style.marker,height:style.marker,borderRadius:style.marker/2,borderWidth:fieldwork?3:0,borderColor:accent,backgroundColor:fieldwork?colors.surface0:accent,marginTop:soft?13:4}}/>
-              {index<items.length-1?<View style={{width:style.line,flex:1,marginBottom:soft?-13:-4,backgroundColor:colors.accentBorder??colors.border}}/>:null}
+              <View style={{width:style.marker,height:style.marker,borderRadius:style.timeline==="square"?2:style.marker/2,borderWidth:fieldwork?3:0,borderColor:accent,backgroundColor:studio && !index?colors.accentInk:fieldwork?colors.surface0:accent,marginTop:soft?13:4}}/>
+              {index<items.length-1?<View style={{width:style.line,flex:1,marginBottom:soft?-13:-4,backgroundColor:studio?colors.border:colors.accentBorder??colors.border}}/>:null}
             </View>
-            <View style={soft?{flex:1,minWidth:0,backgroundColor:colors.surface0,borderRadius:12,padding:12,marginBottom:4}:{flex:1,minWidth:0,paddingBottom:8}}>{content}</View>
+            <View style={soft?{flex:1,minWidth:0,backgroundColor:colors.surface0,borderRadius:10,padding:pad(12),marginBottom:4}:{flex:1,minWidth:0,paddingBottom:pad(8)}}>{content}</View>
           </View>;
         })}</View>
         {!items.length?<Text selectable style={caption(colors)}>No activity yet.</Text>:null}
       </View>;
     }
     case "Board": {
-      const columns=list(p.columns),widths=spreadWidths(columns.map(()=>176),available,space.md);
-      const style=dataStyle(colors.styleId);
+      const columns=list(p.columns),columnGap=pad(space.md),widths=spreadWidths(columns.map(()=>pad(176)),available,columnGap);
+      const style=dataStyle(colors.styleId,colors.size);
       const ledger=style.table==="grid", soft=style.table==="cards", editorial=style.table==="document", fieldwork=style.table==="rounded-header";
-      return <View style={stack}>{title}
-        <ScrollView horizontal onLayout={event=>setAvailable(event.nativeEvent.layout.width)} showsHorizontalScrollIndicator={widths.reduce((total,width)=>total+width,0)+space.md*Math.max(0,widths.length-1)>available+1}><View style={{flexDirection:"row",gap:space.md}}>
+      return <View style={sizedStyle(colors,stack)}>{title}
+        <ScrollView horizontal onLayout={event=>setAvailable(event.nativeEvent.layout.width)} showsHorizontalScrollIndicator={widths.reduce((total,width)=>total+width,0)+columnGap*Math.max(0,widths.length-1)>available+1}><View style={{flexDirection:"row",gap:columnGap}}>
           {columns.map((value,index)=>{
             const col=record(value),items=list(col.items);
-            return <View key={index} style={{width:widths[index],gap:soft?8:5,padding:ledger?6:10,...(ledger?{borderWidth:1,borderColor:colors.border,borderRadius:2}:editorial?{borderTopWidth:2,borderTopColor:seriesColor(colors,0)}:fieldwork?{backgroundColor:colors.surface2,borderRadius:6}:soft?{backgroundColor:colors.accentSoft??colors.surface1,borderRadius:12}:{})}}>
-              <View style={[row,{justifyContent:"space-between"}]}><Text selectable style={[heading(colors),{flex:1}]}>{display(col.title)}</Text><StatusPill colors={colors} label={String(items.length)}/></View>
-              {items.map((item,i)=><View key={i} style={{...(ledger?{borderWidth:1,borderColor:colors.border,borderRadius:2}:editorial?divider(colors):soft?{borderRadius:10}:fieldwork?{...border(colors),borderRadius:6}:divider(colors)),padding:ledger?6:12,backgroundColor:soft?colors.surface1:colors.surface0,minHeight:52,justifyContent:"center"}}><Text selectable style={body(colors)}>{display(item)}</Text></View>)}
+            return <View key={index} style={{width:widths[index],gap:pad(soft||studio?8:5),padding:pad(ledger?6:10),...(studio?{...border(colors),backgroundColor:colors.surface1,borderRadius:cardRadius(colors)}:ledger?{borderWidth:1,borderColor:colors.border,borderRadius:2}:editorial?{borderTopWidth:2,borderTopColor:seriesColor(colors,0)}:fieldwork?{backgroundColor:colors.surface2,borderRadius:6}:soft?{backgroundColor:colors.accentSoft??colors.surface1,borderRadius:10}:{})}}>
+              <View style={[row,{justifyContent:"space-between"},headerBand(colors),
+                ledger?{margin:-pad(6),marginBottom:2,padding:pad(8)}:colors.styleId==="paseo"?{paddingBottom:6}:null]}>
+                <Text selectable style={[heading(colors),{flex:1},ledger && headerText(colors)]}>{display(col.title)}</Text>
+                <StatusPill colors={colors} label={String(items.length)}/>
+              </View>
+              {items.map((item,i)=><View key={i} style={{...(ledger?{borderWidth:1,borderColor:colors.border,borderRadius:2}:editorial?divider(colors):soft?{borderRadius:10}:fieldwork||studio?{...border(colors),borderRadius:6}:i?divider(colors):{}),padding:pad(ledger?6:12),backgroundColor:soft?colors.surface1:colors.surface0,minHeight:pad(52),justifyContent:"center"}}><Text selectable style={body(colors)}>{display(item)}</Text></View>)}
               {!items.length?<Text selectable style={caption(colors)}>No cards</Text>:null}
             </View>;
           })}

@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { HtmlFrame, type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
 import { Action, type Context } from "./surface-content";
-import { body, border, caption, displayValue, heading, inset, numeric, row, seriesColor, stack } from "./design";
+import { body, border, caption, displayValue, heading, inset, numeric, row, seriesColor, stack, sizeSpace, sizedStyle, sizeStep } from "./design";
 import { DataQuestion } from "./data-question";
 import { marksPerFrame, plotDocument, type PlotData } from "./plot-document";
 
 export function Plot({data,context,originalValue,xLabel}:{data:PlotData;context:Context;xLabel?:string;originalValue?:(row:number,series:number)=>string|undefined}) {
   const {colors,ko}=context;
+  const minHeight=sizeSpace(colors,180);
   const [width,setWidth]=useState(0);
   const [selected,setSelected]=useState({row:0,series:0});
   const [failure,setFailure]=useState<string>();
@@ -20,7 +21,7 @@ export function Plot({data,context,originalValue,xLabel}:{data:PlotData;context:
   // Page dense matrices, never silently sample or drop points. The inspector
   // uses full-dataset coordinates; the frame only sees its visible window.
   const dense=data.kind==="heatmap"||data.kind==="stacked";
-  const size=Math.max(1,Math.floor(Math.min((width||320)/(dense?12:3),marksPerFrame/data.series.length)));
+  const size=Math.max(1,Math.floor(Math.min((width||320)/(dense?sizeSpace(colors,12):sizeStep(colors,2.5,3,3.5)),marksPerFrame/data.series.length)));
   const offset=Math.max(0,Math.floor(active.row/size)*size);
   const end=Math.min(data.labels.length,offset+size);
   const paged=data.labels.length>size;
@@ -35,22 +36,22 @@ export function Plot({data,context,originalValue,xLabel}:{data:PlotData;context:
   const selection={row:active.row-offset,series:active.series};
   useEffect(()=>{frame.current?.postMessage(selection);},[selection.row,selection.series,html]);
   const kinds={line:"선 그래프",stacked:"누적 막대",scatter:"산점도",heatmap:"히트맵"};
-  return <View style={stack}>
+  return <View style={sizedStyle(colors,stack)}>
     <View style={[row,{justifyContent:"space-between"}]}>
       <Text selectable style={[xLabel?caption(colors):heading(colors),{flexShrink:1}]}>{xLabel?(ko?"X축: ":"X: ")+xLabel:data.title}</Text>
       <Text selectable style={caption(colors)}>{ko?kinds[data.kind]:data.kind}{data.unit?" / "+data.unit:""}</Text>
     </View>
     {!valid?<Text selectable accessibilityRole="alert" style={[body(colors),{color:colors.statusDanger}]}>{lengthsMatch?
       ko?"표시할 수치가 없습니다.":"No numeric values to plot.":ko?"계열 길이와 축 길이가 다릅니다.":"Each series must have one value per label."}</Text>:<>
-      <ScrollView horizontal contentContainerStyle={{gap:8}}>{data.series.map((item,index)=>
+      <ScrollView horizontal contentContainerStyle={{gap:sizeSpace(colors,8)}}>{data.series.map((item,index)=>
         <View key={index} style={[row,{gap:5}]}>
-          {data.kind!=="heatmap"?<View style={{height:3,width:16,backgroundColor:seriesColor(colors,index)}}/>:null}
+          {data.kind!=="heatmap"?<View style={{height:sizeStep(colors,2,3,4),width:sizeSpace(colors,16),backgroundColor:seriesColor(colors,index)}}/>:null}
           {data.series.length>1?<Action colors={colors} label={item.name} selected={active.series===index} onPress={()=>setSelected({...active,series:index})}/>:
             <Text selectable style={caption(colors)}>{item.name}</Text>}
         </View>)}</ScrollView>
       {data.kind==="heatmap"?<Text selectable style={caption(colors)}>{ko?"음수는 경고색, 양수는 강조색이며 진할수록 절댓값이 큽니다.":"Negative and positive values use different colors. Darker cells have greater magnitude."}</Text>:null}
-      <View onLayout={event=>setWidth(event.nativeEvent.layout.width)} style={{...border(colors),backgroundColor:colors.surface0,overflow:"hidden",minHeight:180}}>
-        {html&&!failure?<HtmlFrame ref={frame} html={html} csp={{resourceDomains:[],connectDomains:[]}} autoHeight={{min:180,max:1400}}
+      <View onLayout={event=>setWidth(event.nativeEvent.layout.width)} style={{...border(colors),backgroundColor:colors.surface0,overflow:"hidden",minHeight}}>
+        {html&&!failure?<HtmlFrame ref={frame} html={html} csp={{resourceDomains:[],connectDomains:[]}} autoHeight={{min:minHeight,max:1400}}
           onMessage={message=>{
             if(message==="ready"){frame.current?.postMessage(selection);return;}
             if(typeof message!=="object"||!message)return;
@@ -66,12 +67,12 @@ export function Plot({data,context,originalValue,xLabel}:{data:PlotData;context:
         <Text selectable style={[caption(colors),numeric]}>{offset+1}–{end} / {data.labels.length}</Text>
         <Action colors={colors} label={ko?"다음 구간":"Next range"} disabled={end===data.labels.length} onPress={()=>setSelected({...active,row:end})}/>
       </View>:null}
-      <View style={[inset(colors),{paddingVertical:6}]}>
+      <View style={[inset(colors),{paddingVertical:sizeSpace(colors,6)}]}>
         <DataQuestion title={data.title} target={target} context={context} navigation={<View style={{...row,gap:6}}>
-          <Action colors={colors} label="‹" accessibilityLabel={ko?"이전 값":"Previous value"} style={{paddingVertical:0}} textStyle={{fontSize:20}}
+          <Action colors={colors} label="‹" accessibilityLabel={ko?"이전 값":"Previous value"} style={{paddingVertical:0}} textStyle={{fontSize:sizeStep(colors,18,20,22)}}
             disabled={active.row===0} onPress={()=>setSelected({...active,row:active.row-1})}/>
           <Text selectable style={[caption(colors),numeric]}>{active.row+1} / {data.labels.length}</Text>
-          <Action colors={colors} label="›" accessibilityLabel={ko?"다음 값":"Next value"} style={{paddingVertical:0}} textStyle={{fontSize:20}}
+          <Action colors={colors} label="›" accessibilityLabel={ko?"다음 값":"Next value"} style={{paddingVertical:0}} textStyle={{fontSize:sizeStep(colors,18,20,22)}}
             disabled={active.row===data.labels.length-1} onPress={()=>setSelected({...active,row:active.row+1})}/>
         </View>}/>
       </View>

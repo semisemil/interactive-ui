@@ -27,6 +27,7 @@ Choose **Copy to work pane** to keep a checklist or comparison beside the conver
 
 A recommendation is not a selection.
 Choose an option, check any follow-up questions and include a note in one reply.
+When an assistant asks several questions in one view, across tabs or across separate UI blocks in the same reply, their answers share one submit bar with a compact summary so you can send them together.
 Standalone questions still deliver just the question you click.
 Use the selector to the right of an action to send directly or append to your existing draft for review.
 Set the default in **Form responses**.

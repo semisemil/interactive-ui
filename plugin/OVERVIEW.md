@@ -23,6 +23,7 @@ Requires **Paseo 0.20.0 or later**.
   In Table and DataView, select **Explore** beside the row count to search or filter. The toolbar wraps from one row to two in narrow views.
 
 - **Decisions and forms:** Compare options, pick follow-up questions, fill out forms, and use calculators.
+  Multiple questions in one view, across tabs, or across separate UI blocks in the same reply share a single submit bar with a compact summary of your selections.
 
 - **Planning:** Track checklists, plans, Kanban boards, calendars, schedules, and timelines.
 

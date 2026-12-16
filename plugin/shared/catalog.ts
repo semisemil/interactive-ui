@@ -105,10 +105,11 @@ const signatures = [
   ["charts",'Chart(title,labels:string[],values:number[],unit?), Comparison(title,rows:[{name,value:number}]); Plot(title,kind,labels,[[name,values:number[]]],unit?). kind: "line", "stacked", "scatter" (numeric x labels) or "heatmap". Use equal lengths, distinct series names.'],
   ["forms",'ChoiceForm(title,options:string[],$selected) alias Form; $selected="" or exact option. Calculator(title,$quantity,unitPrice:number)'],
   ["input",'InputForm(title,fields:[{id,label,type,required?,hint?,options?:string[]}],$answers,submitLabel?); types: text,textarea,number,select,multiselect,checkbox,date. $answers = {fieldId:value}; empty {} allowed until submit.'],
-  ["controls",'TextInput/TextArea/DatePicker(label,$string) date YYYY-MM-DD or "". Checkbox(label,$boolean) NumberInput(label,$number) Slider(label,$number,min,max,step?) default step 1. Select/MultiSelect(label,options,$value) option or "" / unique options or []. Shared state links controls. Button(label,fields?) input IDs or sibling decision/QuickQuestions/input IDs. Example: note=TextArea("Note",$v) then root=Column([note,Button("Apply",["note"])])'],
-  ["decisions",`QuickQuestions(prompts): unique visible questions, no count limit. Single alone; multi-select and submit with one sibling decision/form/Button in Column/Card/Row.
+  ["controls",'TextInput/TextArea/DatePicker(label,$string) date YYYY-MM-DD or "". Checkbox(label,$boolean) NumberInput(label,$number) Slider(label,$number,min,max,step?) default step 1. Select/MultiSelect(label,options,$value) option or "" / unique options or []. Shared state links controls. Button(label,fields?) input IDs or sibling decisions/forms/QuickQuestions/input IDs. Example: note=TextArea("Note",$v) then root=Column([note,Button("Apply",["note"])])'],
+  ["decisions",`QuickQuestions(prompts): unique visible questions, no count limit. Single alone; multi-select and submit with sibling decision(s)/form/Button in Column/Card/Row.
 GuidedChoice(topic,[[id,title,detail]],recommendedId?,fields?): 2-5 trade-offs, unique IDs and titles. No hidden prompts or preselection. fields: named input IDs only.
 WeightedChoice(topic,[[id,title,weight]],[[id,title,detail,[scores]]],basis,fields?): 2-4 weights 0-5. Scores 1-5 in criterion order, higher better. No evidence or incomplete scores: no ranking.
+Multiple GuidedChoice/WeightedChoice/InputForm/ChoiceForm in one view share one combined submit (or bind to one Button).
 \`\`\`openui-lang
 root=Column([GuidedChoice("Plan",[["a","Basic","Cheaper"],["b","Pro","Faster"]]),QuickQuestions(["Cost?","Limits?"])])
 \`\`\``],

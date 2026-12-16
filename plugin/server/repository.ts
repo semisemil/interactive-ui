@@ -10,7 +10,7 @@ import {
 } from "../shared/surface";
 import { type SavedProgram,type Backend,programFields,persist,createProgram, applyProgram, boundValue, changeValue, project, readDeclarations, patchState } from "../shared/engine";
 import { promoteInput, type PromoteInput } from "../shared/inline";
-import { submissionLayout, submissionMessage } from "../shared/choices";
+import { submissionLayout, submissionMessage, submissionTargets } from "../shared/choices";
 import { changeSchema, describeChange, historyLimit, historyView, type ChangeSet } from "../shared/history";
 
 const draftSchema=z.object({
@@ -111,9 +111,9 @@ function validateSelections(components:SurfaceView["components"],selections:Prom
   if(!selections)return;
   const byId=new Map(components.map(c=>[c.id,c]));
   const {attached}=submissionLayout(byId);
-  for(const [id,{optionId,weights,promptIndex,promptIndices}] of Object.entries(selections)){
+  for(const [id,{optionId,weights,promptIndex,promptIndices,answers,included}] of Object.entries(selections)){
     const c=byId.get(id);
-    if(promptIndex!==undefined)throw Error("Cannot transfer an action");
+    if(promptIndex!==undefined||answers!==undefined||included!==undefined)throw Error("Cannot transfer an action");
     if(c?.type==="QuickQuestions" && attached.has(id)){
       const prompts=c.props.prompts as string[];
       if(optionId||weights||!promptIndices||new Set(promptIndices).size!==promptIndices.length||promptIndices.some(i=>i>=prompts.length))
@@ -134,13 +134,14 @@ function clearChangedSelections(record:SurfaceRecord,before:SurfaceView["compone
   const after=project(effectiveProgram(record)).components;
   const definitions=(components:SurfaceView["components"])=>{
     const byId=new Map(components.map(c=>[c.id,c]));
-    const {groups}=submissionLayout(byId);
+    const {groups,batch}=submissionLayout(byId);
     const result=new Map<string,unknown>();
     for(const c of components){
       if(c.type==="GuidedChoice"||c.type==="WeightedChoice")result.set(c.id,[c.type,c.props]);
       const questions=groups.get(c.id)?.questions;
       if(questions)result.set(questions.id,[c.id,c.type,questions.props.prompts]);
     }
+    if(batch?.questions)result.set(batch.questions.id,[batch.id,"batch",batch.questions.props.prompts]);
     return result;
   };
   const previous=definitions(before),next=definitions(after);
@@ -468,7 +469,7 @@ export class SurfaceRepository {
   async submit(input:SubmitInput,send:(message:string)=>Promise<void>):Promise<Result>{
     let signature:string;
     try{input=submitInput.parse(input);signature=fingerprint("submit",input);}catch(error){return fail(error);}
-    type Prepared={message:string;draft?:Draft;revision:number};
+    type Prepared={message:string;drafts:Draft[];revision:number};
     const prepared=await this.lock(input.agentId,async():Promise<Prepared|Result>=>{
       let current:SurfaceView|undefined;
       try{
@@ -477,14 +478,19 @@ export class SurfaceRepository {
         if(prior)return prior;
         const record=activeRecord(book,input.surfaceId);
         current=view(record);checkRevision(record,input.expectedRevision);
-        const target=current.components.find(component=>component.id===input.componentId);
-        const draft=target && isForm(target.type)?record.drafts.find(d=>d.target===target.binding||d.componentId===target.id):undefined;
-        if(draft?.conflict)throw new Error("Resolve form conflict before submitting");
+        const targets=submissionTargets(current.components,input.componentId,input).filter(c=>isForm(c.type));
+        const seenDrafts=new Set<Draft>();
+        const drafts:Draft[]=[];
+        for(const target of targets){
+          const draft=record.drafts.find(d=>d.target===target.binding||d.componentId===target.id);
+          if(draft&&!seenDrafts.has(draft)){seenDrafts.add(draft);drafts.push(draft);}
+        }
+        if(drafts.some(d=>d.conflict))throw new Error("Resolve form conflict before submitting");
         const message=submissionMessage(current.components,input.componentId,input);
         if(input.destination==="composer") return {ok:true,surface:current,message};
         book.operations.push({operationId:input.operationId,surfaceId:record.surfaceId,fingerprint:signature,status:"pending"});
         await this.save(book);
-        return {message,draft:draft?structuredClone(draft):undefined,revision:record.revision};
+        return {message,drafts:drafts.map(d=>structuredClone(d)),revision:record.revision};
       }catch(error){return fail(error,current);}
     });
     if("ok" in prepared)return prepared;
@@ -501,16 +507,22 @@ export class SurfaceRepository {
           await this.save(book);return fail(operation.error,view(record));
         }
         operation.status="applied";
-        const draft=prepared.draft?findDraft(record,prepared.draft.componentId,prepared.draft.prop):undefined;
         let changed=false;
-        if(draft&&!record.deleted&&prepared.draft&&draft.version===prepared.draft.version&&!draft.conflict){
-          const previous=content(record);
-          forgetDraftSteps(record,draft.componentId);
-          removeDraft(record,draft);
-          const before=project(effectiveProgram(record)).components;
-          Object.assign(record,persist(changeValue(record,draft.componentId,draft.prop,draft.value)));
-          remember(record,previous,before,"user");
-          touch(record);changed=true;
+        if(!record.deleted&&prepared.drafts.length){
+          const activeDrafts=prepared.drafts
+            .map(saved=>({saved,live:findDraft(record,saved.componentId,saved.prop)}))
+            .filter((entry):entry is {saved:Draft;live:Draft}=>Boolean(entry.live&&entry.live.version===entry.saved.version&&!entry.live.conflict));
+          if(activeDrafts.length){
+            const previous=content(record);
+            const before=project(effectiveProgram(record)).components;
+            for(const {live} of activeDrafts){
+              forgetDraftSteps(record,live.componentId);
+              removeDraft(record,live);
+              Object.assign(record,persist(changeValue(record,live.componentId,live.prop,live.value)));
+            }
+            remember(record,previous,before,"user");
+            touch(record);changed=true;
+          }
         }
         checkSize(record);
         const surface=view(record);

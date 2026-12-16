@@ -22,7 +22,8 @@ import { InputForm, StandaloneInput, Tabs } from "./form-controls";
 import type { Destination } from "./form-delivery";
 import { useDeliveryPicker } from "./delivery-picker";
 import { DecisionControl, useFollowUps } from "./decisions";
-import { submissionLayout } from "../shared/choices";
+import { BatchActionFooter, type SegmentBatchState } from "./batch-submit";
+import { BATCH_SUBMIT_ID, evaluateBatch, isDecision, isQuestionItem, submissionLayout, submissionMessage, type BatchSummaryItem } from "../shared/choices";
 import { pendingControls } from "../shared/controls";
 import { Analytics } from "./analytics";
 import { DataQuestion } from "./data-question";
@@ -443,7 +444,7 @@ function Comparison({ component, colors, marks, trailing }: { component: Compone
   </View>;
 }
 
-function ChoiceForm({ component, context, questions }: { component: Component; context: Context; questions?: Component }) {
+function ChoiceForm({ component, context, questions, bundled = false }: { component: Component; context: Context; questions?: Component; bundled?: boolean }) {
   const [sent, setSent] = useState(false), [sending,setSending] = useState(false);
   const { colors } = context;
   const styles=formStyle(colors);
@@ -462,13 +463,13 @@ function ChoiceForm({ component, context, questions }: { component: Component; c
         onPress={()=>{context.anchor({componentId:component.id});void context.change({componentId:component.id,prop:"selected",value:option});}}/>)}
     </View>
     {followUps.picker}
-    <View style={styles.footer} onLayout={measureRow}>
+    {!bundled ? <View style={styles.footer} onLayout={measureRow}>
       <Action label={sending ? (context.ko?"전달 중…":"Delivering…") : sent ? doneLabel : context.preview ? (context.ko?"전달 미리보기":"Preview delivery")
         : destination==="composer" ? (context.ko?"입력창에 추가":"Add to message") : (context.ko?"제출":"Submit")}
         colors={colors} style={actionStyle} done={sent} busy={sending} primary disabled={sending||!selected||context.pending||!destination||context.dirtyIds?.has(component.id)||sent}
         onPress={() => { if(destination) { setSending(true); void context.submit(component.id,followUps.selection,destination).then(setSent).finally(()=>setSending(false)); } }}/>
       {picker}
-    </View>
+    </View> : null}
   </View>;
 }
 
@@ -530,13 +531,13 @@ function activeTab(component:Component, choices:ReadonlyMap<string,string>) {
 // Return a path rather than an id: a referenced control may appear under
 // several tabs, all of which stay mounted to retain their drafts.
 function actionPath(roots:Component[], components:ReadonlyMap<string,Component>, attached:ReadonlySet<string>,
-  tabs:ReadonlyMap<string,string>) {
+  tabs:ReadonlyMap<string,string>, suppressed?:ReadonlySet<string>) {
   let fallback:string[]|undefined, footer:string[]|undefined;
   function visit(component:Component, ancestors:string[]) {
     const {type,id,children}=component;
     if (attached.has(id) || ancestors.includes(id)) return;
     const path=[...ancestors,id];
-    if (footerTypes.has(type) && (type!=="QuickQuestions" || values(component.props.prompts).length)) footer=path;
+    if (footerTypes.has(type) && !suppressed?.has(id) && (type!=="QuickQuestions" || values(component.props.prompts).length)) footer=path;
     if (!fallback && type!=="Column" && !(type==="Card" && !titleText(component.props.title))) fallback=path;
     if (type==="Tabs") {
       const index=(component.props.labels as string[]).indexOf(activeTab(component,tabs));
@@ -553,12 +554,34 @@ function actionPath(roots:Component[], components:ReadonlyMap<string,Component>,
   return footer??fallback??[roots[0]?.id];
 }
 
-function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverride,accentOverride,secondaryAccentOverride,componentThemesOverride,componentSizesOverride,trailingAction }: {
-  trailingAction?:ReactNode; componentSizesOverride?:ComponentSizes; surface: SurfaceView; context: Context; onMeasure?: (componentId: string, y: number) => void;compact?:boolean;themeOverride?:ThemeId;accentOverride?:AccentSetting;secondaryAccentOverride?:SecondaryAccentSetting;componentThemesOverride?:Partial<ComponentThemes> }) {
+function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverride,accentOverride,secondaryAccentOverride,componentThemesOverride,componentSizesOverride,trailingAction,disableBatch=false,externalBatch=false,onBatchReport }: {
+  trailingAction?:ReactNode; componentSizesOverride?:ComponentSizes; surface: SurfaceView; context: Context; onMeasure?: (componentId: string, y: number) => void;compact?:boolean;themeOverride?:ThemeId;accentOverride?:AccentSetting;secondaryAccentOverride?:SecondaryAccentSetting;componentThemesOverride?:Partial<ComponentThemes>;
+  disableBatch?: boolean; externalBatch?: boolean; onBatchReport?: (state: SegmentBatchState | null) => void;
+}) {
   const mobile=useMobileLayout();
   const {preferences,ko}=useUiPreferences();
   const [showHistory,setShowHistory]=useState(false);
   const [tabs,setTabs]=useState<Map<string,string>>(()=>new Map());
+  const [picked,setPicked]=useState<Record<string,Submission>>(() => surface.selections ?? {});
+  const selections = useMemo(() => surface.selections ? { ...surface.selections, ...picked } : picked, [surface.selections, picked]);
+  const selectRef = useRef(context.select);
+  selectRef.current = context.select;
+  const handleSelect = useMemo(() => (id: string, choice: Submission) => {
+    setPicked(previous => ({ ...previous, [id]: { ...previous[id], ...choice } }));
+    selectRef.current?.(id, choice);
+  }, []);
+  const saversRef = useRef(new Map<string, () => Promise<boolean>>());
+  const registerSaver = useMemo(() => (id: string, save: (() => Promise<boolean>) | undefined) => {
+    if (save) saversRef.current.set(id, save);
+    else saversRef.current.delete(id);
+  }, []);
+  const flushDrafts = useMemo(() => async (ids: string[]) => {
+    for (const id of ids) {
+      const save = saversRef.current.get(id);
+      if (save && !(await save())) return false;
+    }
+    return true;
+  }, []);
   const activeSizes=componentSizesOverride??(preferences.status==="ready"?preferences.values.componentSizes:undefined);
   const activeTheme=themeOverride??(preferences.status==="ready"?preferences.values.theme:"fieldwork");
   const activeAccent=accentOverride??(preferences.status==="ready"?preferences.values.accent:"paseo");
@@ -584,10 +607,18 @@ function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverrid
   const componentRefs = useRef(new Map<string, View>());
   const rootOffset = useRef(0);
   const dirtyIds = useMemo(() => pendingControls(surface.components, context.dirtyIds), [surface.components,context.dirtyIds]);
-  const {components,roots,groups,attached,inputs}=useMemo(()=>{
+  const {components,roots,groups,attached,bundled,batch,inputs}=useMemo(()=>{
     const components=new Map(surface.components.map(component=>[component.id,component]));
     const childIds=new Set(surface.components.flatMap(component=>component.children??[]));
-    const {groups,attached}=submissionLayout(components);
+    const layout=submissionLayout(components);
+    const groups=layout.groups;
+    const attached=new Set(layout.attached);
+    const bundled=new Set(layout.bundled??[]);
+    const batch=disableBatch?undefined:layout.batch;
+    if(disableBatch&&layout.batch){
+      for(const id of layout.batch.targets)bundled.delete(id);
+      if(layout.batch.questions)attached.delete(layout.batch.questions.id);
+    }
     // Keep trailing note controls above the common action, not after its submit button.
     const inputs=new Map<string,string[]>();
     for(const {children} of surface.components) {
@@ -599,9 +630,154 @@ function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverrid
         for(const child of trailing)attached.add(child);
       });
     }
-    return {components,groups,attached,inputs,roots:surface.components.filter(component=>!childIds.has(component.id))};
-  },[surface.components]);
-  const path=trailingAction?actionPath(roots,components,attached,tabs):[];
+    return {components,groups,attached,bundled,batch,inputs,roots:surface.components.filter(component=>!childIds.has(component.id))};
+  },[surface.components,disableBatch]);
+
+  const formDestination = preferences.status==="ready"&&!preferences.saving?preferences.values.formDestination:undefined;
+  const surfaceBatchActive = Boolean(batch && !externalBatch);
+  const baseContext: Context = {
+    ...context, selections, select: handleSelect, colors: paletteByTheme[activeTheme], colorsFor, ko, dirtyIds,
+    agentId: context.preview ? undefined : surface.agentId, formDestination,
+  };
+  const batchFollowUps = useFollowUps(batch?.questions, baseContext, context.pending, () => {});
+  const batchReadiness = useMemo(() => batch
+    ? evaluateBatch(components, groups, batch.targets, batch.fields, batch.questions, selections, dirtyIds)
+    : undefined, [batch, components, groups, selections, dirtyIds]);
+  const { incompleteFormIds, answeredIds } = useMemo(() => {
+    const incomplete = new Set<string>(batchReadiness?.incompleteIds ?? []);
+    const answered = new Set<string>(batchReadiness?.included ?? []);
+    if (!disableBatch) {
+      for (const [, group] of groups) {
+        if (!group.targets?.length) continue;
+        const r = evaluateBatch(components, groups, group.targets, group.fields, group.questions, selections, dirtyIds);
+        for (const id of r.incompleteIds) incomplete.add(id);
+        for (const id of r.included) answered.add(id);
+      }
+      if (!batch && externalBatch) {
+        for (const c of surface.components) {
+          if (!isQuestionItem(c) || bundled.has(c.id)) continue;
+          const group = groups.get(c.id);
+          const fields = isDecision(c) ? (group?.fields ?? c.props.fields as string[] ?? []) : [];
+          const r = evaluateBatch(components, groups, [c.id], fields, group?.questions, selections, dirtyIds);
+          for (const id of r.included) answered.add(id);
+        }
+      }
+    }
+    return { incompleteFormIds: incomplete, answeredIds: answered };
+  }, [batchReadiness, disableBatch, externalBatch, groups, batch, bundled, surface.components, components, selections, dirtyIds]);
+
+  // Report segment readiness to a parent MessageBatchCoordinator when multiple blocks exist in one reply.
+  const reportRef = useRef(onBatchReport);
+  reportRef.current = onBatchReport;
+  const liveSurface = useRef({ surface, components, groups, batch, selections, dirtyIds, ko });
+  liveSurface.current = { surface, components, groups, batch, selections, dirtyIds, ko };
+  const segmentReport = useMemo<SegmentBatchState | null>(() => {
+    if (!onBatchReport || disableBatch) return null;
+    type UnitGroup = { kind: "batch" | "button" | "single"; id: string; targets: string[]; fields: string[]; questions?: Component };
+    const unitGroups: UnitGroup[] = [];
+    const seen = new Set<string>();
+    function collectUnits(component: Component) {
+      if (seen.has(component.id) || attached.has(component.id)) return;
+      seen.add(component.id);
+      const group = groups.get(component.id);
+      if (component.type === "Button" && group?.targets?.length) {
+        unitGroups.push({ kind: "button", id: component.id, targets: group.targets, fields: group.fields, questions: group.questions });
+      } else if (!batch && isQuestionItem(component) && !bundled.has(component.id)) {
+        const fields = isDecision(component) ? (group?.fields ?? component.props.fields as string[] ?? []) : [];
+        unitGroups.push({ kind: "single", id: component.id, targets: [component.id], fields, questions: group?.questions });
+      }
+      for (const childId of component.children ?? []) {
+        const child = components.get(childId);
+        if (child) collectUnits(child);
+      }
+    }
+    for (const root of roots) collectUnits(root);
+    if (batch) unitGroups.push({ kind: "batch", id: BATCH_SUBMIT_ID, targets: batch.targets, fields: batch.fields, questions: batch.questions });
+    if (!unitGroups.length) return null;
+
+    let unitCount = 0;
+    let answeredCount = 0;
+    let followUpCount = 0;
+    let blocked = false;
+    let notice: string | undefined;
+    const summary: BatchSummaryItem[] = [];
+    const sigParts: unknown[] = [];
+
+    for (const ug of unitGroups) {
+      const r = evaluateBatch(components, groups, ug.targets, ug.fields, ug.questions, selections, dirtyIds);
+      unitCount += r.total;
+      answeredCount += r.answeredCount;
+      followUpCount += r.followUpCount;
+      summary.push(...r.summary);
+      if (r.blocked) blocked = true;
+      if (!notice) {
+        if (r.incompleteIds.length) notice = ko ? "작성 중인 입력폼의 필수 항목을 모두 채워주세요." : "Complete required fields in started forms before sending.";
+        else if (r.invalid) notice = ko ? "함께 전달할 입력이 올바르지 않거나 없습니다." : "An included input is invalid or unavailable.";
+        else if (r.dirty) notice = ko ? "입력을 확인하거나 변경이 끝날 때까지 기다리세요." : "Check the input or wait for changes to finish.";
+      }
+      const fieldValues = ug.fields.map(fid => {
+        const f = components.get(fid);
+        return f ? [f.id, f.props.value] : null;
+      });
+      const targetValues = ug.targets.map(tid => {
+        const c = components.get(tid);
+        const itemFields = c && isDecision(c) ? (groups.get(tid)?.fields ?? c.props.fields as string[] ?? []) : [];
+        return c ? [c.id, c.props.selected, c.props.answers, itemFields.map(fid => components.get(fid)?.props.value)] : null;
+      });
+      sigParts.push([ug.id, r.included, r.answers, r.promptIndices, fieldValues, targetValues]);
+    }
+    return {
+      unitCount,
+      answeredCount,
+      summary,
+      followUpCount,
+      blocked,
+      notice,
+      signature: JSON.stringify(sigParts),
+      build: () => {
+        const cur = liveSurface.current;
+        const messages: string[] = [];
+        for (const ug of unitGroups) {
+          const r = evaluateBatch(cur.components, cur.groups, ug.targets, ug.fields, ug.questions, cur.selections, cur.dirtyIds);
+          if (r.answeredCount === 0) continue;
+          if (ug.kind === "single") {
+            const id = ug.targets[0];
+            const choice = r.answers[id];
+            const sel: Submission = {
+              ...(choice?.optionId ? { optionId: choice.optionId } : {}),
+              ...(choice?.weights ? { weights: choice.weights } : {}),
+              ...(r.promptIndices?.length ? { promptIndices: r.promptIndices } : {}),
+            };
+            messages.push(submissionMessage(cur.surface.components, id, sel));
+          } else {
+            const sel: Submission = {
+              included: r.included,
+              ...(Object.keys(r.answers).length ? { answers: r.answers } : {}),
+              ...(r.promptIndices?.length ? { promptIndices: r.promptIndices } : {}),
+            };
+            messages.push(submissionMessage(cur.surface.components, ug.id, sel));
+          }
+        }
+        return messages;
+      },
+    };
+  }, [onBatchReport, disableBatch, attached, groups, batch, bundled, components, roots, selections, dirtyIds, ko]);
+
+  useEffect(() => {
+    reportRef.current?.(segmentReport);
+  }, [segmentReport]);
+  useEffect(() => () => { reportRef.current?.(null); }, []);
+
+  const suppressed = useMemo(() => {
+    const set = new Set<string>(bundled);
+    if (externalBatch) {
+      for (const c of surface.components) {
+        if (isQuestionItem(c) || (c.type === "Button" && groups.get(c.id)?.targets?.length)) set.add(c.id);
+      }
+    }
+    return set;
+  }, [bundled, externalBatch, surface.components, groups]);
+  const path = trailingAction && !surfaceBatchActive ? actionPath(roots,components,attached,tabs,suppressed) : [];
   // Even a repeated sibling reference must consume this slot only once.
   let remainingAction=trailingAction;
   function renderNode(component: Component, visited: ReadonlySet<string>, visible=true, contained=false, stretch=false): ReactNode {
@@ -613,8 +789,9 @@ function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverrid
     const colors = colorsFor(component.type);
     const trailing=visible && path.length===next.size && [...next].every((id,i)=>path[i]===id) ? remainingAction : undefined;
     if (trailing) remainingAction=undefined;
-    const compContext = { ...context, trailingAction:trailing, selections:surface.selections, colors, colorsFor, ko, dirtyIds, agentId:context.preview?undefined:surface.agentId,
-      formDestination:preferences.status==="ready"&&!preferences.saving?preferences.values.formDestination:undefined };
+    const compContext = { ...context, trailingAction:trailing, selections, select: handleSelect, colors, colorsFor, ko, dirtyIds, agentId:context.preview?undefined:surface.agentId,
+      formDestination };
+    const isBundled = bundled.has(component.id) || (externalBatch && isQuestionItem(component));
     let content: ReactNode;
     switch (component.type) {
       case "RenderError": content = <RenderDiagnostic component={titleText(component.props.component)} context={compContext}/>; break;
@@ -633,25 +810,48 @@ function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverrid
           <DataQuestion context={compContext} title={titleText(props.title)} target="" values={marks}/>
         </View>; break;
       }
-      case "InputForm": content = <InputForm component={component} context={compContext} questions={groups.get(component.id)?.questions}/>; break;
+      case "InputForm": content = <InputForm component={component} context={compContext} questions={groups.get(component.id)?.questions} bundled={isBundled} incomplete={incompleteFormIds.has(component.id)} registerSaver={registerSaver}/>; break;
       case "TextInput": case "TextArea": case "NumberInput": case "DatePicker":
       case "Checkbox": case "Select": case "MultiSelect": case "Slider":
         content = <StandaloneInput component={component} context={compContext}/>; break;
       case "Button": case "QuickQuestions": case "GuidedChoice": case "WeightedChoice":
-        content = <DecisionControl component={component} context={compContext} components={components} group={groups.get(component.id)}
-          inputs={inputs.get(component.id)?.map(id=>render(components.get(id)!,true))}/>; break;
+        content = <DecisionControl component={component} context={compContext} components={components} groups={groups} group={groups.get(component.id)}
+          inputs={inputs.get(component.id)?.map(id=>render(components.get(id)!,true))} bundled={isBundled} externalBatch={externalBatch} flushDrafts={flushDrafts}/>; break;
       case "Plot": case "DataView": case "Table": content = <Analytics component={component} context={compContext}/>; break;
       case "Tabs": {
         const active=activeTab(component,tabs);
-        const labels=values(component.props.labels);
-        content=<Tabs component={component} colors={colors} active={active} trailingAction={trailing}
+        const labels=values(component.props.labels) as string[];
+        let doneLabels: Set<string> | undefined;
+        if (!disableBatch && answeredIds.size > 0) {
+          const collectQuestions = (rootId: string) => {
+            const found: string[] = [];
+            const seenIds = new Set<string>();
+            const walk = (id: string) => {
+              if (seenIds.has(id) || attached.has(id)) return;
+              seenIds.add(id);
+              const node = components.get(id);
+              if (!node) return;
+              if (isQuestionItem(node)) found.push(node.id);
+              for (const childId of node.children ?? []) walk(childId);
+            };
+            walk(rootId);
+            return found;
+          };
+          const completed = new Set<string>();
+          (component.children ?? []).forEach((childId, i) => {
+            const tabQuestions = collectQuestions(childId);
+            if (tabQuestions.length > 0 && tabQuestions.every(qid => answeredIds.has(qid))) completed.add(labels[i]);
+          });
+          if (completed.size) doneLabels = completed;
+        }
+        content=<Tabs component={component} colors={colors} active={active} trailingAction={trailing} doneLabels={doneLabels} ko={ko}
           onSelect={label=>setTabs(prev=>new Map(prev).set(component.id,label))}>
           {(component.children??[]).map((id,i)=>renderNode(components.get(id)!,next,visible && labels[i]===active))}
         </Tabs>;
         break;
       }
       case "ChoiceForm":
-      case "Form": content = <ChoiceForm component={component} context={compContext} questions={groups.get(component.id)?.questions}/>; break;
+      case "Form": content = <ChoiceForm component={component} context={compContext} questions={groups.get(component.id)?.questions} bundled={isBundled}/>; break;
       case "Calculator": content = <Calculator component={component} context={compContext}/>; break;
       case "Metric": case "Badge": case "Callout": case "Progress": case "Timeline": case "Board": case "Calendar":
         content = <Visual component={component} colors={colors} ko={ko}/>; break;
@@ -678,31 +878,39 @@ function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverrid
               <Text selectable style={[sectionTitle(colors),{flexShrink:1}]}>{titleText(component.props.title)}</Text>
               {badge?<View style={{maxWidth:"100%"}}>{render(badge,true)}</View>:null}
             </HeaderRow> : null}
-          {(component.type==="Row"?children.map(id=>[id]):groupSiblings(badge?children.slice(1):children,components)).map((group,index) => {
-            const id=group[0];
-            const child = components.get(id);
-            if(!child)return null;
-            if(component.type!=="Row" && bareControls.has(child.type))return <View key={id} style={controlStackFor(colors)}>
-              {group.map(control=>render(components.get(control)!,true))}
-            </View>;
-            if(group.length>1) return <View key={id} style={ledgerMetrics?{}:{flexDirection:"row",flexWrap:"wrap",gap:sizeStep(colors,8,12,16)}}>
-              {group.map((id,index)=><View key={id} style={ledgerMetrics?divider(metricColors):{flexGrow:1,flexBasis:metricBasis(group.length,index),minWidth:0}}>
-                {render(components.get(id)!,true)}
-              </View>)}
-            </View>;
-            if(component.type==="Row"){
-              const compactBadge=mobile&&child.type==="Badge";
-              const flexBasis=child.type==="Metric"?metricBasis(metricRow?children.length:0,index):compactBadge?"auto":160;
-              return <View key={id} style={{flexGrow:compactBadge?0:1,flexBasis,minWidth:0}}>{render(child,false,true)}</View>;
-            }
-            if(component.type==="Card")return <View key={id}>{render(child,true)}</View>;
-            return render(child);
-          })}
+          {(() => {
+            const grouped = component.type==="Row"?children.map(id=>[id]):groupSiblings(badge?children.slice(1):children,components);
+            const isBundledQuestion = (item?: Component) => Boolean(item && isQuestionItem(item) && (bundled.has(item.id) || externalBatch));
+            return grouped.map((group,index) => {
+              const id=group[0];
+              const child = components.get(id);
+              if(!child)return null;
+              if(component.type!=="Row" && bareControls.has(child.type))return <View key={id} style={controlStackFor(colors)}>
+                {group.map(control=>render(components.get(control)!,true))}
+              </View>;
+              if(group.length>1) return <View key={id} style={ledgerMetrics?{}:{flexDirection:"row",flexWrap:"wrap",gap:sizeStep(colors,8,12,16)}}>
+                {group.map((id,index)=><View key={id} style={ledgerMetrics?divider(metricColors):{flexGrow:1,flexBasis:metricBasis(group.length,index),minWidth:0}}>
+                  {render(components.get(id)!,true)}
+                </View>)}
+              </View>;
+              if(component.type==="Row"){
+                const compactBadge=mobile&&child.type==="Badge";
+                const flexBasis=child.type==="Metric"?metricBasis(metricRow?children.length:0,index):compactBadge?"auto":160;
+                return <View key={id} style={{flexGrow:compactBadge?0:1,flexBasis,minWidth:0}}>{render(child,false,true)}</View>;
+              }
+              const prevChild = index > 0 ? components.get(grouped[index - 1][0]) : undefined;
+              const framedContainer = (item?: Component) => item?.type === "Card" || item?.type === "Tabs";
+              const separate = index > 0 && !framedContainer(child) && !framedContainer(prevChild) && (isBundledQuestion(child) || isBundledQuestion(prevChild));
+              const separateStyle = separate ? { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: sizeStep(colors, 14, 18, 22) } : undefined;
+              if(component.type==="Card")return <View key={id} style={separateStyle}>{render(child,true)}</View>;
+              return separate ? <View key={id} style={separateStyle}>{render(child)}</View> : render(child);
+            });
+          })()}
         </View>; break;
       }
       default: content = <Caption colors={colors}>Unsupported view: {component.type}</Caption>;
     }
-    if (trailing && !footerTypes.has(component.type) && !["Todo","Plan","Tabs","Schedule","Chart","Comparison","Kanban","Calculator"].includes(component.type)
+    if (trailing && (!footerTypes.has(component.type) || suppressed.has(component.id)) && !["Todo","Plan","Tabs","Schedule","Chart","Comparison","Kanban","Calculator"].includes(component.type)
       && !(component.type==="Card" && titleText(component.props.title))) {
       content=<HeaderRow trailing={trailing}><View style={{flex:1,minWidth:0}}>{content}</View></HeaderRow>;
     }
@@ -713,13 +921,54 @@ function SurfaceContent({ surface, context, onMeasure,compact=false,themeOverrid
         if (root && node) node.measureLayout(root,(_x,y) => onMeasure(component.id,rootOffset.current+y),() => onMeasure(component.id,fallback));
         else onMeasure(component.id,fallback);
       }:undefined}
-      style={[component.type==="Card"?section(colors):contained||bareControls.has(component.type)||["Column","Row","Text","Badge","Callout","Metric"].includes(component.type)||compact?undefined:card(colors),
+      style={[component.type==="Card"?section(colors):contained||bareControls.has(component.type)||["Column","Row","Tabs","Text","Badge","Callout","Metric"].includes(component.type)||compact?undefined:card(colors),
         stretch?{flex:1}:undefined,showHistory&&surface.history?.highlight.includes(component.id)?{borderLeftColor:colors.accent,borderLeftWidth:3,paddingLeft:10}:undefined]}>
       {content}
     </View>;
   }
+  const batchNotice = batchReadiness?.incompleteIds.length
+    ? (ko ? "작성 중인 입력폼의 필수 항목을 모두 채워주세요." : "Complete required fields in started forms before sending.")
+    : batchReadiness?.invalid
+      ? (ko ? "함께 전달할 입력이 올바르지 않거나 없습니다." : "An included input is invalid or unavailable.")
+      : batchReadiness?.dirty
+        ? (ko ? "입력을 확인하거나 변경이 끝날 때까지 기다리세요." : "Check the input or wait for changes to finish.")
+        : undefined;
+  const batchSignature = surfaceBatchActive && batch && batchReadiness ? JSON.stringify([
+    batchReadiness.included,
+    batchReadiness.answers,
+    batchReadiness.promptIndices,
+    batch.targets.map(id => {
+      const c = components.get(id);
+      const itemFields = c && isDecision(c) ? (groups.get(id)?.fields ?? c.props.fields as string[] ?? []) : [];
+      return c ? [c.id, c.props.selected, c.props.answers, itemFields.map(fid => components.get(fid)?.props.value)] : null;
+    }),
+  ]) : "";
   return <View ref={onMeasure?rootRef:undefined} collapsable={onMeasure?false:undefined} onLayout={onMeasure?event => { rootOffset.current=event.nativeEvent.layout.y; }:undefined} style={{gap:24}}>
     {roots.map(component => renderNode(component,new Set()))}
+    {externalBatch && batch?.questions ? batchFollowUps.picker : null}
+    {surfaceBatchActive && batch && batchReadiness ? (
+      <BatchActionFooter
+        context={{ ...baseContext, trailingAction }}
+        total={batchReadiness.total}
+        answeredCount={batchReadiness.answeredCount}
+        summary={batchReadiness.summary}
+        followUpCount={batchReadiness.followUpCount}
+        blocked={batchReadiness.blocked}
+        signature={batchSignature}
+        notice={batchNotice}
+        followUps={batchFollowUps.picker}
+        onSubmit={async destination => {
+          const saved = await flushDrafts(batchReadiness.included);
+          if (!saved) return false;
+          const payload: Submission = {
+            included: batchReadiness.included,
+            ...(Object.keys(batchReadiness.answers).length ? { answers: batchReadiness.answers } : {}),
+            ...(batchReadiness.promptIndices?.length ? { promptIndices: batchReadiness.promptIndices } : {}),
+          };
+          return context.submit(BATCH_SUBMIT_ID, payload, destination);
+        }}
+      />
+    ) : null}
     <HistoryBar surface={surface} context={{...context,ko,colors:paletteByTheme[activeTheme]}} expanded={showHistory} toggle={()=>setShowHistory(value=>!value)}/>
   </View>;
 }

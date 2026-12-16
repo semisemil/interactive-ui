@@ -84,8 +84,9 @@ export function ProgressTrack({colors,value,max,tone="info"}:{colors:Colors;valu
     </View>:null}
   </View>;
 }
-export function MotionTabs({colors,labels,active,onSelect,title}:{
+export function MotionTabs({colors,labels,active,onSelect,title,doneLabels,ko}:{
   colors:Colors; labels:string[]; active:string; onSelect:(label:string)=>void; title?:string;
+  doneLabels?:ReadonlySet<string>; ko?:boolean;
 }) {
   const mobile = useMobileLayout();
   const styles = tabStyle(colors);
@@ -100,6 +101,7 @@ export function MotionTabs({colors,labels,active,onSelect,title}:{
     mobile && {paddingHorizontal:4,minHeight:Math.max(sizeStep(colors,28,36,38),control.minHeight)}];
   const labelStyle = [styles.label,{fontSize:sizeStep(colors,12,mobile||title?13:14,15)}];
   const mask = glide && colors.styleId==="fieldwork";
+  const display = (label:string) => doneLabels?.has(label) ? "✓ " + label : label;
   return <View accessibilityRole="tablist" accessibilityLabel={title} style={styles.list}>
     {glide && <TabHighlight rect={glide} style={{borderRadius:styles.item.borderRadius,
       borderWidth:styles.item.borderWidth,borderBottomWidth:styles.item.borderBottomWidth,...styles.selected}}>
@@ -107,13 +109,14 @@ export function MotionTabs({colors,labels,active,onSelect,title}:{
         const bounds=boxes.get(label);
         return bounds && <View key={label} style={[item,{position:"absolute",left:bounds.x-inset,top:bounds.y-inset,
           width:bounds.width,height:bounds.height,maxWidth:bounds.width}]}>
-          <Text style={[labelStyle,{color:styles.selectedText}]}>{label}</Text>
+          <Text style={[labelStyle,{color:styles.selectedText}]}>{display(label)}</Text>
         </View>;
       }) : null}
     </TabHighlight>}
     {labels.map(label=>{
       const current=active===label;
-      return <Pressable key={label} accessibilityRole="tab" accessibilityLabel={label}
+      const done=Boolean(doneLabels?.has(label));
+      return <Pressable key={label} accessibilityRole="tab" accessibilityLabel={done ? label + (ko ? ", 답변 완료" : ", answered") : label}
         aria-selected={current} accessibilityState={{selected:current}} onPress={()=>onSelect(label)}
         onLayout={({nativeEvent:{layout}})=>{
           const {x,y,width,height}=layout;
@@ -126,7 +129,7 @@ export function MotionTabs({colors,labels,active,onSelect,title}:{
         }}
         style={[item,
           current && (glide ? {backgroundColor:"transparent",borderColor:"transparent"} : styles.selected)]}>
-        <Text style={[labelStyle,{color:current && !mask?styles.selectedText:styles.inactiveText}]}>{label}</Text>
+        <Text style={[labelStyle,{color:current && !mask?styles.selectedText:styles.inactiveText}]}>{display(label)}</Text>
       </Pressable>;
     })}
   </View>;

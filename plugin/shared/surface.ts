@@ -10,12 +10,20 @@ export const componentSchema = z.object({
   id: z.string(), type: z.string(), props: z.record(z.string(), jsonValue),
   children: z.array(z.string()).optional(), editable: z.array(z.string()).optional(), binding: z.string().optional(),
 });
+const choiceSelection = z.object({
+  optionId: z.string().min(1).optional(),
+  weights: z.record(z.string(), z.number().int().min(0).max(5)).optional(),
+  promptIndices: z.array(z.number().int().nonnegative()).optional(),
+}).strict();
 const selection = z.object({
   promptIndex: z.number().int().nonnegative().optional(),
   promptIndices: z.array(z.number().int().nonnegative()).optional(),
   optionId: z.string().min(1).optional(),
   weights: z.record(z.string(), z.number().int().min(0).max(5)).optional(),
+  answers: z.record(z.string(), choiceSelection).optional(),
+  included: z.array(z.string().min(1)).optional(),
 }).strict();
+export type ChoiceSubmission = z.infer<typeof choiceSelection>;
 export const selectionsSchema=z.record(z.string(),selection);
 export const surfaceSchema = z.object({
   agentId: agentIdSchema, surfaceId: surfaceIdSchema, title: z.string(),

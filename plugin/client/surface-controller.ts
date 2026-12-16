@@ -1,6 +1,7 @@
 import { useRpc, useSubscription } from "@getpaseo/plugin/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { editRpc, getRpc, historyRpc, submitRpc, watchRpc, type EditInput, type Json, type Submission, type SurfaceView } from "../shared/surface";
+import { submissionTargets } from "../shared/choices";
 import { useFormDelivery, type Destination } from "./form-delivery";
 
 type Edit = Omit<EditInput, "agentId" | "surfaceId" | "operationId" | "expectedRevision">;
@@ -142,7 +143,8 @@ export function useSurface(hostId:string,agentId:string,surfaceId:string,minimum
       if(!delivery.ready) throw Error("Form delivery settings are not available yet.");
       // InputForm saves its own answers immediately before submit. Every other
       // action must still target the projection the user saw when clicking.
-      if (surface !== current.current && surface?.components.find(item => item.id === componentId)?.type !== "InputForm")
+      const hasInputForm = surface ? submissionTargets(surface.components, componentId, selection).some(item => item.type === "InputForm") : false;
+      if (surface !== current.current && !hasInputForm)
         throw Error("The content changed. Review it before sending.");
       const result = await submit({ ...selection, agentId, surfaceId, componentId, operationId: id, expectedRevision: current.current.revision, destination });
       accept(result.surface);

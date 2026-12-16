@@ -546,6 +546,7 @@ export function ThemeSettings({ theme, layout }: PluginSurfaceProps) {
         <View style={{ borderWidth: 1, borderColor: activeColors.border, borderRadius: cardRadius(activeColors), backgroundColor: activeColors.surface0, padding: 12 }}>
           <PreviewViewport><SurfaceContent
             surface={preview}
+            disableBatch
             themeOverride={selectedTheme}
             accentOverride={effectiveAccent}
             secondaryAccentOverride={effectiveSecondary}

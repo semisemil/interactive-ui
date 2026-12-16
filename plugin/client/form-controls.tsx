@@ -5,7 +5,7 @@ import { answerErrors, formFields, type Answers, type FormField } from "../share
 import { useDeliveryPicker } from "./delivery-picker";
 import { Action, type Context } from "./surface-content";
 import { useFollowUps } from "./decisions";
-import { heading, row, type Colors } from "./design";
+import { cardRadius, heading, row, sizeStep, type Colors } from "./design";
 import { formStyle } from "./form-styles";
 import { controlStackFor, HeaderRow, MotionTabs } from "./presentation";
 import { FieldControl } from "./field-controls";
@@ -15,7 +15,10 @@ import { validControl } from "../shared/controls";
 type Component = SurfaceView["components"][number];
 const object = (value: Json | undefined): Answers => value && typeof value === "object" && !Array.isArray(value) ? value : {};
 
-export function InputForm({ component, context, questions }: { component: Component; context: Context; questions?: Component }) {
+export function InputForm({ component, context, questions, bundled = false, incomplete = false, registerSaver }: {
+  component: Component; context: Context; questions?: Component; bundled?: boolean; incomplete?: boolean;
+  registerSaver?: (id: string, save: (() => Promise<boolean>) | undefined) => void;
+}) {
   const fields = useMemo(()=>formFields.parse(component.props.fields),[component.props.fields]);
   const answersKey = useMemo(()=>JSON.stringify(component.props.answers),[component.props.answers]);
   const [sent, setSent] = useState(false), [sending, setSending] = useState(false), [attempted, setAttempted] = useState(false);
@@ -23,13 +26,20 @@ export function InputForm({ component, context, questions }: { component: Compon
   const followUps = useFollowUps(questions,context,context.pending || sending,() => setSent(false));
   useEffect(() => { setSent(false); }, [destination, answersKey, followUps.key]);
   const draft = useInputDraft({component,context,prop:"answers",remote:object(component.props.answers),invalid:value => Object.keys(answerErrors(fields,value,false)).length>0,paused:sending||!component.editable?.includes("answers")});
+  const saveRef = useRef(draft.save);
+  saveRef.current = draft.save;
+  useEffect(() => {
+    if (!registerSaver) return;
+    registerSaver(component.id, () => saveRef.current ? saveRef.current() : Promise.resolve(true));
+    return () => registerSaver(component.id, undefined);
+  }, [registerSaver, component.id]);
   const errors = answerErrors(fields,draft.value), invalid = answerErrors(fields,draft.value,false);
   const current = useRef({context, key:followUps.key}); current.current = {context, key:followUps.key};
   const editingDisabled = sending || !component.editable?.includes("answers"), disabled = context.pending || editingDisabled;
   const { colors } = context, styles = formStyle(colors);
   return <View style={controlStackFor(colors)}>
     <Text selectable style={heading(colors)}>{String(component.props.title)}</Text>
-    {fields.map(field => <FieldControl key={field.id} field={field} value={draft.value[field.id]} disabled={editingDisabled} colors={colors} error={attempted?errors[field.id]:invalid[field.id]} ko={context.ko}
+    {fields.map(field => <FieldControl key={field.id} field={field} value={draft.value[field.id]} disabled={editingDisabled} colors={colors} error={attempted||incomplete?errors[field.id]:invalid[field.id]} ko={context.ko}
       autoFocus={context.focusField===field.id} onFocus={() => context.anchor({componentId:component.id,field:field.id})}
       onChange={value => { setSent(false); draft.change({...draft.value,[field.id]:value}); }}/>) }
     {draft.conflict ? <View style={{gap:8}}>
@@ -41,7 +51,7 @@ export function InputForm({ component, context, questions }: { component: Compon
     </View> : null}
     {draft.error ? <Text selectable accessibilityRole="alert" style={{color:colors.statusDanger}}>{draft.error}</Text> : null}
     {followUps.picker}
-    <View style={styles.footer} onLayout={measureRow}>
+    {!bundled ? <View style={styles.footer} onLayout={measureRow}>
       <Action label={sending ? (context.ko?"전달 중…":"Delivering…") : sent ? doneLabel : String(component.props.submitLabel)} colors={colors} style={actionStyle} done={sent} busy={sending} primary disabled={disabled||sent||draft.conflict||!destination||Object.keys(invalid).length>0}
         onPress={() => { setAttempted(true); if(!destination||Object.keys(errors).length)return; setSending(true);
           const delivery = !draft.save ? context.submit(component.id,followUps.selection,destination)
@@ -49,7 +59,9 @@ export function InputForm({ component, context, questions }: { component: Compon
           void delivery.then(setSent).finally(() => setSending(false)); }}/>
       {draft.error ? <Action label={context.ko?"저장 재시도":"Retry save"} colors={colors} disabled={disabled||draft.conflict||Object.keys(invalid).length>0} onPress={() => { void draft.save?.(); }}/> : null}
       {picker}
-    </View>
+    </View> : draft.error ? <View style={row}>
+      <Action label={context.ko?"저장 재시도":"Retry save"} colors={colors} disabled={disabled||draft.conflict||Object.keys(invalid).length>0} onPress={() => { void draft.save?.(); }}/>
+    </View> : null}
   </View>;
 }
 
@@ -81,16 +93,19 @@ export function StandaloneInput({ component, context }: { component: Component; 
   </View>;
 }
 
-export function Tabs({ component, colors, children, active, onSelect, trailingAction }: {
+export function Tabs({ component, colors, children, active, onSelect, trailingAction, doneLabels, ko }: {
   component:Component; colors:Colors; children:ReactNode[]; active:string;
-  onSelect:(label:string)=>void; trailingAction?:ReactNode;
+  onSelect:(label:string)=>void; trailingAction?:ReactNode; doneLabels?:ReadonlySet<string>; ko?:boolean;
 }) {
   const labels = component.props.labels as string[];
-  return <View style={controlStackFor(colors)}>
+  const frame = colors.styleId === "editorial"
+    ? { borderLeftWidth: 2, borderLeftColor: colors.border, paddingLeft: sizeStep(colors, 10, 12, 14), paddingVertical: sizeStep(colors, 4, 6, 8) }
+    : { borderWidth: 1, borderColor: colors.border, borderRadius: cardRadius(colors), backgroundColor: colors.surface0, padding: sizeStep(colors, 10, 12, 14) };
+  return <View style={[controlStackFor(colors), frame]}>
     <HeaderRow trailing={trailingAction}>
       <Text selectable style={[heading(colors),{flex:1}]}>{String(component.props.title)}</Text>
     </HeaderRow>
-    <MotionTabs colors={colors} labels={labels} active={active} onSelect={onSelect}/>
+    <MotionTabs colors={colors} labels={labels} active={active} onSelect={onSelect} doneLabels={doneLabels} ko={ko}/>
     {labels.map((label,index) => <View key={label} style={{display:active===label?"flex":"none"}} accessibilityElementsHidden={active!==label} importantForAccessibility={active===label?"auto":"no-hide-descendants"}>{children[index]}</View>)}
   </View>;
 }

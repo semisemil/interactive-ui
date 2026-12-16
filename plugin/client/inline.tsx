@@ -15,6 +15,7 @@ import { inlineViewSchema, inlineProjectRpc, promoteRpc, type PromoteInput } fro
 import type { Json, SurfaceView } from "../shared/surface";
 import { submissionMessage } from "../shared/choices";
 import { SurfaceContent, useUiPreferences, type Context } from "./surface-content";
+import { useMessageBatch, type SegmentBatchState } from "./batch-submit";
 import { errorText, operationId, useDirtyFields, useEditQueue } from "./surface-controller";
 import { body, border, caption, inset, type Colors } from "./design";
 import { useFormDelivery, type Destination } from "./form-delivery";
@@ -63,16 +64,16 @@ export function InlineTimeline({item, theme, agentId, host}: PluginTimelineItemP
 }
 
 export const InlineSegment = memo(function InlineSegment(props: InlineData & {
-  colors: Colors; hostId: string; agentId: string;
+  colors: Colors; hostId: string; agentId: string; segmentId?: number;
 } & TimelineAgent) {
-  const {before, after, hostId, agentId, protocol, workspaceId, colors} = props;
+  const {before, after, hostId, agentId, protocol, workspaceId, colors, segmentId} = props;
   const delivery = useFormDelivery(agentId);
   // Paseo owns row identity. Its timestamp can change as more prose arrives.
   return <View style={{ gap: 10 }}>
     {before ? <Markdown>{before}</Markdown> : null}
     {"source" in props
       ? <ProgramWithPreferences key={JSON.stringify([hostId, agentId, protocol, props.source])} protocol={protocol} source={props.source}
-          colors={colors} agentId={agentId} workspaceId={workspaceId} delivery={delivery} compact/>
+          colors={colors} agentId={agentId} workspaceId={workspaceId} delivery={delivery} segmentId={segmentId} compact/>
       : <InlineStatus colors={colors} incomplete={props.status==="incomplete"}/>}
     {after ? <Markdown>{after}</Markdown> : null}
   </View>;
@@ -120,7 +121,7 @@ function PromoteAction({workspaceId,agentId,colors,blocked,pending,save}:{
 }
 
 type ProgramProps = {
-  source: string; protocol?:"openui"|"a2ui"; colors: Colors; compact?: boolean; agentId?: string; workspaceId?:string; delivery?: ReturnType<typeof useFormDelivery>;
+  source: string; protocol?:"openui"|"a2ui"; colors: Colors; compact?: boolean; agentId?: string; workspaceId?:string; delivery?: ReturnType<typeof useFormDelivery>; segmentId?: number;
   themeOverride?: ThemeId; secondaryAccentOverride?: SecondaryAccentSetting; componentThemesOverride?: Partial<ComponentThemes>; componentSizesOverride?: ComponentSizes;
 };
 
@@ -131,8 +132,13 @@ const ProgramWithPreferences = memo(function ProgramWithPreferences(props: Progr
 export { ProgramWithPreferences as TransientProgram };
 
 
-function TransientProgram({ source, protocol="openui", colors: hostColors, compact, agentId, workspaceId, delivery, themeOverride, secondaryAccentOverride, componentThemesOverride, componentSizesOverride }: ProgramProps) {
+function TransientProgram({ source, protocol="openui", colors: hostColors, compact, agentId, workspaceId, delivery, segmentId, themeOverride, secondaryAccentOverride, componentThemesOverride, componentSizesOverride }: ProgramProps) {
   const preview = !delivery;
+  const messageBatch = useMessageBatch();
+  const reportBatch = messageBatch?.report;
+  const onBatchReport = useMemo(() => (reportBatch && segmentId !== undefined)
+    ? (state: SegmentBatchState | null) => reportBatch(segmentId, state)
+    : undefined, [reportBatch, segmentId]);
   const {ko,preferences} = useUiPreferences();
   const saved = preferences.status==="ready"?preferences.values:undefined;
   const activeSecondary = secondaryAccentOverride ?? saved?.secondaryAccent;
@@ -253,7 +259,7 @@ function TransientProgram({ source, protocol="openui", colors: hostColors, compa
   const trailingAction=workspaceId&&agentId&&!preview?<PromoteAction workspaceId={workspaceId} agentId={agentId}
     colors={colors} pending={pending} blocked={blocked} save={copyToPane}/>:null;
   return <View style={{ gap: 8 }}>
-    {surface ? <SurfaceContent trailingAction={trailingAction} componentSizesOverride={componentSizesOverride} surface={surface} compact={compact} themeOverride={themeOverride} secondaryAccentOverride={activeSecondary} componentThemesOverride={componentThemesOverride} context={{
+    {surface ? <SurfaceContent trailingAction={trailingAction} externalBatch={Boolean(messageBatch?.active && segmentId !== undefined)} onBatchReport={onBatchReport} componentSizesOverride={componentSizesOverride} surface={surface} compact={compact} themeOverride={themeOverride} secondaryAccentOverride={activeSecondary} componentThemesOverride={componentThemesOverride} context={{
       colors:hostColors, pending, preview, dirty: setDirty, dirtyIds: dirtyFields, anchor: () => {}, ask, change,
       select:(id,choice)=>{selections.current[id]={...selections.current[id],...choice};},
       input: (binding, value, valid) => {

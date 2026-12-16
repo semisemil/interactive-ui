@@ -1,10 +1,11 @@
 import { memo, useMemo, useRef, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import type { Submission, SurfaceView } from "../shared/surface";
-import { fieldLines, rankChoices, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices";
+import { evaluateBatch, fieldLines, rankChoices, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices";
 import type { Destination } from "./form-delivery";
 import { useDeliveryPicker } from "./delivery-picker";
 import { Action, type Context } from "./surface-content";
+import { BatchActionFooter } from "./batch-submit";
 import { body, caption, heading, numeric, row, sizeStep, type Colors } from "./design";
 import { ChoiceControl, ChoiceIndicator, ValueTrack } from "./field-controls";
 import { DragArea } from "./drag-area";
@@ -14,7 +15,17 @@ import { formStyle } from "./form-styles";
 import { controlBoxFor, controlStackFor, MotionTabs } from "./presentation";
 
 type Component = SurfaceView["components"][number];
-type Props = { component: Component; context: Context; components: ReadonlyMap<string, Component>; group?: SubmissionGroup; inputs?: ReactNode[] };
+type Props = {
+  component: Component;
+  context: Context;
+  components: ReadonlyMap<string, Component>;
+  groups?: ReadonlyMap<string, SubmissionGroup>;
+  group?: SubmissionGroup;
+  inputs?: ReactNode[];
+  bundled?: boolean;
+  externalBatch?: boolean;
+  flushDrafts?: (ids: string[]) => Promise<boolean>;
+};
 const noFields:string[]=[];
 const noOptions:ChoiceOption[]=[];
 const noCriteria:Criterion[]=[];
@@ -109,10 +120,11 @@ function QuickQuestion({ prompt, context, busy, last, onSubmit }: {
   </View>;
 }
 
-function Decision({ component, context, components, group, inputs }: Props) {
+function Decision({ component, context, components, groups, group, inputs, bundled = false, externalBatch = false, flushDrafts }: Props) {
   const { colors } = context, ko = context.ko === true;
   const t = (en: string, korean: string) => ko ? korean : en;
   const weighted = component.type === "WeightedChoice", quick = component.type === "QuickQuestions", button = component.type === "Button";
+  const batchTargets = button && group?.targets?.length ? group.targets : undefined;
   const options = (Array.isArray(component.props.options) ? component.props.options : noOptions) as ChoiceOption[];
   const criteria = (Array.isArray(component.props.criteria) ? component.props.criteria : noCriteria) as Criterion[];
   const prompts = (Array.isArray(component.props.prompts) ? component.props.prompts : []) as string[];
@@ -206,6 +218,55 @@ function Decision({ component, context, components, group, inputs }: Props) {
     {error ? <Text selectable accessibilityRole="alert" style={{ ...caption(colors), color: colors.statusDanger }}>{error}</Text> : null}
   </View> : null;
 
+  if (batchTargets) {
+    if (externalBatch) {
+      if (!followUps.picker && !inputs?.length && !fields.length) return null;
+      return <View style={controlStackFor(colors)}>{followUps.picker}{inputs}{notices}</View>;
+    }
+    const readiness = evaluateBatch(components, groups ?? new Map(), batchTargets, fields, group?.questions, context.selections, context.dirtyIds);
+    const batchNotice = readiness.incompleteIds.length
+      ? t("Complete required fields in started forms before sending.", "작성 중인 입력폼의 필수 항목을 모두 채워주세요.")
+      : readiness.invalid
+        ? t("An included input is invalid or unavailable.", "함께 전달할 입력이 올바르지 않거나 없습니다.")
+        : readiness.dirty
+          ? t("Check the input or wait for changes to finish.", "입력을 확인하거나 변경이 끝날 때까지 기다리세요.")
+          : undefined;
+    const targetPropsSignature = batchTargets.map(id => {
+      const target = components.get(id);
+      const itemFields = target && (target.type === "GuidedChoice" || target.type === "WeightedChoice")
+        ? (groups?.get(id)?.fields ?? target.props.fields as string[] ?? []) : [];
+      return target ? [target.id, target.props.selected, target.props.answers, itemFields.map(fid => components.get(fid)?.props.value)] : null;
+    });
+    const batchSignature = JSON.stringify([readiness.included, readiness.answers, readiness.promptIndices, targetPropsSignature, includedSignature]);
+    return <View style={controlStackFor(colors)}>
+      <BatchActionFooter
+        context={context}
+        total={readiness.total}
+        answeredCount={readiness.answeredCount}
+        summary={readiness.summary}
+        followUpCount={readiness.followUpCount}
+        blocked={readiness.blocked}
+        signature={batchSignature}
+        customLabel={text(component.props.label)}
+        notice={batchNotice}
+        followUps={followUps.picker}
+        inputs={inputs}
+        onSubmit={async destination => {
+          if (flushDrafts) {
+            const saved = await flushDrafts(readiness.included);
+            if (!saved) return false;
+          }
+          const payload: Submission = {
+            included: readiness.included,
+            ...(Object.keys(readiness.answers).length ? { answers: readiness.answers } : {}),
+            ...(readiness.promptIndices?.length ? { promptIndices: readiness.promptIndices } : {}),
+          };
+          return latest.current.context.submit(component.id, payload, destination);
+        }}
+      />
+    </View>;
+  }
+
   const done = sent === selectionKey;
   const customLabel = button ? text(component.props.label) : text(group?.button?.props.label);
   const label = customLabel || (followUps.selection && !context.preview && delivery === "send" ? t("Send together", "한 번에 전달") : actionLabel);
@@ -214,12 +275,14 @@ function Decision({ component, context, components, group, inputs }: Props) {
     {followUps.picker}
     {inputs}
     {notices}
-    <View style={formStyle(actionColors).footer} onLayout={measureRow}>
-      <Action label={sending ? t("Delivering…", "전달 중…") : done && !customLabel ? doneLabel : label} colors={actionColors} style={actionStyle} primary busy={sending} done={done}
-        disabled={blocked || (!button && !selectedOption) || done} onPress={() => { void submit(selection); }}/>
-      {picker}
-    </View>
-    {done && customLabel ? <Text selectable accessibilityLiveRegion="polite" style={caption(actionColors)}>{doneLabel}</Text> : null}
+    {!bundled ? <>
+      <View style={formStyle(actionColors).footer} onLayout={measureRow}>
+        <Action label={sending ? t("Delivering…", "전달 중…") : done && !customLabel ? doneLabel : label} colors={actionColors} style={actionStyle} primary busy={sending} done={done}
+          disabled={blocked || (!button && !selectedOption) || done} onPress={() => { void submit(selection); }}/>
+        {picker}
+      </View>
+      {done && customLabel ? <Text selectable accessibilityLiveRegion="polite" style={caption(actionColors)}>{doneLabel}</Text> : null}
+    </> : null}
   </>;
   if (button) return <View style={controlStackFor(colors)}>{footer}</View>;
 

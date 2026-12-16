@@ -16,7 +16,7 @@ TextInput/TextArea/NumberInput/DatePicker/Checkbox(label,$value) Select/MultiSel
 InputForm(title,[{id,label,type,required?,hint?,options?}],$answers,submitLabel?) $answers={} Calculator(title,$quantity,unitPrice)`;
 
 const decisions=`Only for evidence-backed scores: WeightedChoice(topic,[[id,criterion,weight]],[[id,title,detail,[scores]]],basis,inputIDs?) 2-4 weights 0-5, ordered scores 1-5 higher better.
-Prefer GuidedChoice(topic,[[id,title,detail]],recommendedId?,inputIDs?) for 2-5 distinct trade-offs. QuickQuestions(["...?"]) sends one. Multi-select, shared submit: root=Column([GuidedChoice(...),QuickQuestions(...)]) or Card with one decision/form.
+Prefer GuidedChoice(topic,[[id,title,detail]],recommendedId?,inputIDs?) for 2-5 distinct trade-offs. Put multiple questions in one openui-lang block (Column/Card/Tabs or InputForm) so answers submit together. QuickQuestions(["...?"]) sends one alone; multi-select with sibling decisions/form/Button.
 Chat temporary; respect send/composer.`;
 
 const extraSyntax=`Types text/textarea/number/select/multiselect/checkbox/date. Form/ChoiceForm(title,strings,$value)

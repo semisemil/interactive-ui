@@ -48,12 +48,6 @@ Set defaults in **Interactive UI → General**. Changes apply to new conversatio
 
 **Proactive UI** is on by default. Turn it off in General to use UI only when needed. The change applies the next time a session opens on this host.
 
-### Why both runtimes use the same syntax
-
-In a launch-plan test, the agent had to create a plan and make two edits. When the model wrote A2UI JSON directly, all three trials saved the plan but neither edit. When the plugin compiled OpenUI Lang to A2UI, all three follow-up trials saved both edits. We did not rerun the full comparison after this change, so these results do not establish which runtime is faster.
-
-[A2UI support and compilation examples](docs/a2ui.md) · [Runtime trials and replay instructions](benchmark/results/paseo-protocols-20261214/README.md)
-
 ## Showcase
 
 ### Explore sales in chat

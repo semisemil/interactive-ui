@@ -3,9 +3,9 @@
   "managed": true,
   "language": "ko",
   "git_checkpoint": {
-    "revision": "9ca2fc88a2d6da0c1d8dbbd816ee19e4fb065e9f",
+    "revision": "33432661c11a4f2fc308a767ef8f4caa504e10f4",
     "branch_at_check": "main",
-    "checked_at": "2026-12-09T07:46:03.794Z"
+    "checked_at": "2026-12-16T00:54:04.643Z"
   },
   "documents": [
     {
@@ -53,6 +53,22 @@
       "kind": "containers",
       "path": "02-containers.md",
       "order": 50,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "component-CNT-01-rendering",
+      "path": "components/CNT-01-rendering.md",
+      "kind": "component",
+      "order": 60,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "component-index",
+      "path": "components/README.md",
+      "kind": "component-index",
+      "order": 70,
       "verified_at": null,
       "source_revision": null
     }

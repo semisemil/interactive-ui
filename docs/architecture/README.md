@@ -19,3 +19,8 @@
 <!-- am: {"id":"AM-index-ea7792a26f405e2ae9c6f49c"} -->
 
 [프로젝트 맥락](04-context.md)
+
+## 컴포넌트
+<!-- am: {"id":"AM-index-22331b17e4934f62103f78ef"} -->
+
+[컴포넌트](components/README.md)

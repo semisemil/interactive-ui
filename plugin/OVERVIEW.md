@@ -6,6 +6,7 @@ Interactive UI lets agents reply with interactive views inside Paseo chat and op
 
 - **In chat:** Agents render interactive views inside chat replies.
   Submitting a form, choice, or follow-up question sends your answer to the agent or adds it to your message input.
+  **Proactive UI** is on by default. Turn it off in General to use UI only when needed, starting the next time a session opens on this host.
 
 - **Work panes:** Agents can open a work pane beside chat and update individual items across turns.
   You can also copy a chat view and its current edits into a separate work pane.
@@ -19,12 +20,13 @@ Requires **Paseo 0.20.0 or later**.
 ## Capabilities
 
 - **Data and charts:** Explore interactive tables, charts, diagrams, and workspace CSV or JSON files.
+  In Table and DataView, select **Explore** beside the row count to search or filter. The toolbar wraps from one row to two in narrow views.
 
 - **Decisions and forms:** Compare options, pick follow-up questions, fill out forms, and use calculators.
 
 - **Planning:** Track checklists, plans, Kanban boards, calendars, schedules, and timelines.
 
-- **Customization:** Preview components in the gallery and customize themes, layout, and behavior in Settings.
+- **Customization:** Preview components in the gallery and choose from six themes, including Studio, in Settings. Set the theme and size for individual component types, and let the secondary accent follow the primary color or choose it separately.
 
 ## Data and limits
 

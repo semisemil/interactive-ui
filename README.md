@@ -16,7 +16,7 @@ Choose **Copy to work pane** to keep a checklist or comparison beside the conver
 - On-demand CSV or JSON loading from the current workspace, with shared chart and table filters
 - Checklists, plans, Kanban boards, schedules, calculators, metrics, progress, timelines and calendars
 - Optional work panes with targeted updates, stale-edit checks, undo, redo and recent changes
-- Five light and dark themes with a live preview and per-component overrides in Settings
+- Six light and dark themes with a live preview and per-component overrides in Settings
 - Narrow-pane responsive layouts, including automatic table reflow in Fieldwork
 - Built-in Component gallery with interactive previews and narrow-pane toggling
 
@@ -45,6 +45,8 @@ The defaults are **UI: Chat + panels** and **OpenUI**. The two buttons in the ne
 
 Set defaults in **Interactive UI → General**. Changes apply to new conversations. Existing conversations and saved panes keep their runtime. Conversations without a recorded choice use OpenUI.
 
+**Proactive UI** is on by default. Turn it off in General to use UI only when needed. The change applies the next time a session opens on this host.
+
 ### Why both runtimes use the same syntax
 
 In a launch-plan test, the agent had to create a plan and make two edits. When the model wrote A2UI JSON directly, all three trials saved the plan but neither edit. When the plugin compiled OpenUI Lang to A2UI, all three follow-up trials saved both edits. We did not rerun the full comparison after this change, so these results do not establish which runtime is faster.
@@ -56,6 +58,7 @@ In a launch-plan test, the agent had to create a plan and make two edits. When t
 ### Explore sales in chat
 
 Select a bar to ask about a specific month and platform, or switch to the table to sort the same figures.
+In Table and DataView, select **Explore** beside the row count to search all columns or filter one column. The toolbar fits on one row when space allows and wraps to two in narrow views.
 
 ![Moon Shop sales in a stacked chart with December Steam sales selected](plugin/assets/inline-ui.png)
 
@@ -79,12 +82,12 @@ The second message marks sign-in and checkout as done. The December 22 launch da
 
 ### Appearance themes
 
-Choose Fieldwork, Ledger, Paseo, Editorial or Soft in **Theme**.
-Turn off **Match Paseo color** to pick a custom accent and preview it before returning to chat.
-In **Components**, use the seven groups to find one of 20 component types and set its theme.
+Choose Fieldwork, Ledger, Paseo, Editorial, Soft or Studio in **Theme**.
+Turn off **Match Paseo color** to pick a custom accent and preview it before returning to chat. The secondary accent is derived from the primary color unless you choose it separately.
+In **Components**, use the seven groups to find one of 23 component types and set its theme and size (Compact, Default or Large).
 For example, choose Ledger for tables and Editorial for timelines.
 Select **Default** to make just that type follow the device theme again.
-**Reset all** applies only to the 20 types in this list.
+**Reset all** resets both theme and size overrides for the listed types.
 
 ![Interactive UI appearance settings](docs/images/appearance-settings.png)
 

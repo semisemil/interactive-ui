@@ -76,11 +76,11 @@ function useTransition(value:Animated.Value | null,toValue:number,transition:Tra
 }
 
 // Lazy: some preview hosts expose only the static React Native primitives.
-type MotionPressProps = Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle> };
+type MotionPressProps = Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle>; pressedStyle?: ViewStyle };
 let Press: Animated.AnimatedComponent<typeof Pressable> | undefined;
 const idleSubscription = () => () => {};
 const snapWhileIdle = () => true;
-function SpringPressable({style,onPressIn,onPressOut,...props}: MotionPressProps) {
+function SpringPressable({style,pressedStyle,onPressIn,onPressOut,...props}: MotionPressProps) {
   const [down,setDown] = useState(false);
   // Keep the same native press target throughout the gesture; allocate its
   // animated driver only when a real press first needs it.
@@ -89,12 +89,14 @@ function SpringPressable({style,onPressIn,onPressOut,...props}: MotionPressProps
   useTransition(scale,down && !props.disabled ? 0.985 : 1,"press",1,snap);
   useEffect(()=>{ if (props.disabled) setDown(false); },[props.disabled]);
   const Button = Press ??= Animated.createAnimatedComponent(Pressable);
-  return <Button {...props} style={scale?[style,{transform:[{scale}]}]:style}
+  return <Button {...props} style={down && pressedStyle ? [style,pressedStyle] : scale?[style,{transform:[{scale}]}]:style}
     onPressIn={e=>{setScale(current=>current??new Animated.Value(1));setDown(true);onPressIn?.(e);}} onPressOut={e=>{setDown(false);onPressOut?.(e);}}/>;
 }
 
 export function MotionPressable(props: MotionPressProps) {
-  return typeof Animated?.createAnimatedComponent === "function" ? <SpringPressable {...props}/> : <Pressable {...props}/>;
+  if (typeof Animated?.createAnimatedComponent === "function") return <SpringPressable {...props}/>;
+  const {pressedStyle,style,...rest}=props;
+  return <Pressable {...rest} style={pressedStyle ? ({pressed})=>[style,pressed&&pressedStyle] : style}/>;
 }
 
 type RevealProps = Pick<ViewProps,"pointerEvents"|"role"> & { children: ReactNode; style?: StyleProp<ViewStyle> };

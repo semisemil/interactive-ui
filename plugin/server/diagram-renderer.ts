@@ -11,6 +11,10 @@ const nodeStyles={
   paseo:{radius:6,stroke:1,fill:"surface1"},
   editorial:{radius:0,stroke:1.5,fill:"surface0"},
   soft:{radius:11,stroke:0.75,fill:"surface2"},
+  aurora:{radius:10,stroke:1.25,fill:"surface1"},
+  glass:{radius:16,stroke:1,fill:"surface2"},
+  winxp:{radius:4,stroke:1.5,fill:"surface1"},
+  win95:{radius:0,stroke:2,fill:"surface2"},
   studio:{radius:5,stroke:1,fill:"surface1"},
 } as const;
 

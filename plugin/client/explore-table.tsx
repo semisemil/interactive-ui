@@ -5,7 +5,7 @@ import type { Dataset } from "../shared/dataset";
 import { compareDecimalText } from "../shared/decimal";
 import { Select } from "@getpaseo/plugin/client/ui";
 import { MotionPressable } from "./motion";
-import { controlBoxFor } from "./presentation";
+import { WindowCaption, controlBoxFor } from "./presentation";
 import { Action,type Context } from "./surface-content";
 import { body,caption,heading,input,numeric,row,stack,displayValue,sizedStyle,sizeSpace } from "./design";
 import { DataQuestion } from "./data-question";
@@ -97,9 +97,10 @@ export function ExploreTable({component,data,explore,context,plot}:{
   const sortLabel=ko?"정렬":"Sort";
   const disclosure=open?(ko?"접기 ▴":"Collapse ▴"):(ko?"탐색 ▾":"Explore ▾");
   return <View testID="explore-table" style={sizedStyle(colors,stack)}>
+    {colors.windowCaption && title?<WindowCaption colors={colors} title={title} trailing={context.trailingAction}/>:null}
     <View style={{gap}}>
       <View style={inline}>
-        <View style={{flex:1,minWidth:0}}>{title?<Text selectable style={heading(colors)}>{title}</Text>:null}</View>
+        <View style={{flex:1,minWidth:0}}>{title&&!colors.windowCaption?<Text selectable style={heading(colors)}>{title}</Text>:null}</View>
         {plot?<Action colors={colors} label={displayChart?(ko?"표 보기":"Table"):(ko?"차트 보기":"Chart")} onPress={()=>setShowRows(displayChart)}/>:null}
         <Text selectable style={[caption(colors),numeric]}>{count}</Text>
         <MotionPressable accessibilityRole="button" accessibilityLabel={disclosure} accessibilityState={{expanded:open}} aria-expanded={open}
@@ -107,6 +108,7 @@ export function ExploreTable({component,data,explore,context,plot}:{
             backgroundColor:filtered?colors.accentSoft??colors.surface2:undefined}]}>
           <Text style={[caption(colors),{color:filtered?colors.accentInk??colors.accent:colors.foreground}]}>{disclosure}</Text>
         </MotionPressable>
+        {component.type==="Table"&&(!colors.windowCaption||!title)?context.trailingAction:null}
       </View>
       {open?<View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap}}>
         <View style={[inline,{flexGrow:1,flexShrink:1,flexBasis:displayChart?260:176,minWidth:0}]}>

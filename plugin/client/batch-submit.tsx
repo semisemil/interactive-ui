@@ -1,11 +1,11 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
-import { Text, View } from "react-native";
+import { Platform, Text, View } from "react-native";
 import type { BatchSummaryItem } from "../shared/choices";
-import { caption, card, controlRadius, row, sizeStep, type Colors } from "./design";
+import { isDesktop, hasMaterial, caption, card, controlRadius, row, sizeStep, type Colors } from "./design";
 import { useDeliveryPicker } from "./delivery-picker";
 import { useFormDelivery, type Destination } from "./form-delivery";
 import { Action, useUiPreferences, type Context } from "./surface-content";
-import { chromeColors } from "./theme";
+import { chromeColors, resolveComponentSize, resolveComponentTheme, withComponentSize } from "./theme";
 import { errorText } from "./surface-controller";
 
 export type SegmentBatchState = {
@@ -67,7 +67,7 @@ export function BatchActionFooter({
   const [error, setError] = useState("");
   const locked = useRef(false);
   const completed = useRef("");
-  const { destination: delivery, picker, doneLabel, measureRow, actionStyle } = useDeliveryPicker(context, sending, context.trailingAction);
+  const { destination: delivery, picker, doneLabel, measureRow, actionStyle } = useDeliveryPicker({ ...context, colors: actionColors }, sending, context.trailingAction);
   const disabled = context.pending || sending;
   const requestKey = JSON.stringify([signature, delivery, context.preview]);
   const done = sent === requestKey && requestKey !== "";
@@ -222,7 +222,13 @@ export function MessageBatchCoordinator({
   const delivery = useFormDelivery(agentId);
   const { ko, preferences } = useUiPreferences();
   const saved = preferences.status === "ready" ? preferences.values : undefined;
-  const colors = chromeColors(hostColors, saved);
+  // Cross-block delivery has no SurfaceContent parent to resolve Button overrides.
+  const theme = resolveComponentTheme("Button", saved?.theme ?? "fieldwork", saved?.componentThemes);
+  const palette = chromeColors(hostColors, saved, theme);
+  const colors = withComponentSize(
+    (hasMaterial(palette) || isDesktop(palette)) && Platform.OS === "web" ? { ...palette, webMaterial: true } : palette,
+    resolveComponentSize("Button", saved?.componentSizes),
+  );
   const entriesRef = useRef(new Map<number, SegmentBatchState>());
   const [summary, setSummary] = useState<MessageSummary>(emptySummary);
   const [pending, setPending] = useState(false);

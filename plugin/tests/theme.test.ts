@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { body, caption, card, componentSize, componentSizeIds, controlRadius, displayNumber, heading, input, inset, sectionTitle, sizeStep, type Colors } from "../client/design.ts";
+import { materialPanel, metricFinish, sectionFinish } from "../client/materials.ts";
+import { desktopBar, desktopPanel } from "../client/desktop.ts";
 import { formStyle, tabStyle } from "../client/form-styles.ts";
 import { plotDocument } from "../client/plot-document.ts";
 import { dataStyle } from "../client/data-styles.ts";
@@ -59,6 +61,99 @@ test("theme headings and numbers leave font choice to the host", () => {
       assert.equal(style.fontFamily, undefined, id);
     }
   }
+});
+
+test("Windows themes retain their distinct frames and button states without web effects", () => {
+  for (const copy of [settingsCopy.en,settingsCopy.ko]) {
+    assert.equal(copy.themes.winxp.label,"XP");
+    assert.equal(copy.themes.win95.label,"w99");
+  }
+  const saved = appearance.schema.parse({theme:"winxp",componentThemes:{byType:{InputForm:"win95"}}});
+  assert.equal(resolveComponentTheme("Metric",saved.theme,saved.componentThemes),"winxp");
+  assert.equal(resolveComponentTheme("InputForm",saved.theme,saved.componentThemes),"win95");
+  for (const surface of ["#FFFFFF","#191B1A"]) {
+    const host = hostColors(surface,"#20744A","#FFFFFF");
+    for (const id of ["winxp","win95"] as const) {
+      const native = themeColors(host,id);
+      const web = {...native,webMaterial:true};
+      assert.equal(native.dark,surface!=="#FFFFFF");
+      assert.equal(desktopBar(native,12).backgroundImage,undefined);
+      assert.ok(desktopBar(web,12).backgroundImage?.includes("linear-gradient"));
+      for (const c of [native,web]) {
+        const {input,button,doneButton} = formStyle(c);
+        assert.equal("boxShadow" in button,c===web);
+        if (id==="win95") {
+          assert.equal(button.borderRadius,0);
+          assert.notEqual(button.borderTopColor,button.borderBottomColor);
+          assert.equal(input.borderBottomColor,button.borderTopColor);
+          assert.equal(doneButton.borderBottomColor,button.borderTopColor);
+        } else {
+          assert.ok(desktopPanel(c,"window").borderTopLeftRadius);
+          assert.notEqual(button.backgroundColor,doneButton.backgroundColor);
+          assert.notEqual(button.borderColor,input.borderColor);
+        }
+      }
+    }
+  }
+});
+
+test("Aurora and Glass keep their materials on web and use opaque native controls", () => {
+  for (const surface of ["#FFFFFF","#191B1A"]) {
+    const host = {...hostColors(surface,"#20744A","#FFFFFF"),foreground:surface==="#FFFFFF"?"#151519":"#F0F2F4"};
+    const saved = appearance.schema.parse({theme:"aurora",componentThemes:{byType:{GuidedChoice:"glass"}}});
+    assert.equal(resolveComponentTheme("Metric",saved.theme,saved.componentThemes),"aurora");
+    assert.equal(resolveComponentTheme("GuidedChoice",saved.theme,saved.componentThemes),"glass");
+    for (const id of ["aurora","glass"] as const) {
+      const native = themeColors(host,id);
+      assert.equal(native.dark,surface!=="#FFFFFF");
+      assert.equal(materialPanel(native).backgroundImage,undefined);
+      assert.equal(materialPanel(native).backdropFilter,undefined);
+      assert.ok(hexToRgb(String(formStyle(native).choice(false).backgroundColor)));
+      const web = {...native,webMaterial:true};
+      assert.match(sectionFinish(web).backgroundImage!,/gradient/);
+      const panel = materialPanel(web);
+      assert.notEqual(panel.borderColor,materialPanel(web,true).borderColor);
+      const actions = formStyle(web);
+      assert.match(Reflect.get(actions.button,"backgroundImage"),/gradient/);
+      assert.notEqual(Reflect.get(actions.button,"backgroundImage"),panel.backgroundImage);
+      for (const state of [actions.disabledButton,actions.doneButton]) {
+        assert.equal(Reflect.get(state,"backgroundImage"),"none");
+        assert.equal(state.boxShadow,"none");
+      }
+      assert.equal("backgroundImage" in formStyle(native).button,false);
+      if (id==="glass") {
+        const filter = native.dark ? "blur(14px) saturate(132%)" : "blur(2px) saturate(125%)";
+        assert.equal(panel.backdropFilter, filter);
+        assert.equal(Reflect.get(actions.button,"backdropFilter"), filter);
+        const opacity = native.dark ? "80" : "78";
+        assert.equal(panel.backgroundColor, native.surface1 + opacity);
+        assert.equal(actions.button.backgroundColor, native.accentSoft + opacity);
+        assert.equal(panel.borderColor, native.dark ? "#ffffff11" : "#2430451c");
+        assert.ok(panel.backgroundImage?.includes(native.dark ? "#ffffff0a" : "#ffffff2c"));
+        assert.ok(String(Reflect.get(actions.button,"backgroundImage")).includes(native.dark ? "#ffffff1c" : "#ffffff30"));
+        assert.match(panel.backgroundImage!,/gradient/);
+        assert.match(String(tabStyle(web).selected.boxShadow),/inset/);
+      } else {
+        assert.equal(panel.backdropFilter,undefined);
+        const controls = formStyle(web);
+        for (const style of [panel, controls.choice(false), controls.chip(false), controls.chip(true), tabStyle(web).list, controls.input, inset(web)]) {
+          assert.equal("backgroundImage" in style, false);
+        }
+        assert.match(String(Reflect.get(controls.choice(true),"backgroundImage")), /radial-gradient/);
+        const metric = metricFinish(web,web.statusSuccess);
+        assert.ok(metric.backgroundImage?.includes(web.statusSuccess));
+        assert.equal(sectionFinish(web,"Progress").backgroundImage, undefined);
+        const finishes = ["Card","Plot","Table"].map(type=>sectionFinish(web,type).backgroundImage);
+        assert.equal(new Set([...finishes,metric.backgroundImage]).size,4);
+      }
+    }
+  }
+});
+
+test("each theme has distinct primary action styling, including Soft and Fieldwork", () => {
+  const host = hostColors("#191B1A","#36A070","#101418");
+  const buttons = themeIds.map(id=>formStyle(themeColors(host,id)).button);
+  assert.equal(new Set(buttons.map(button=>JSON.stringify(button))).size,themeIds.length);
 });
 
 test("Studio uses neutral framed cards, inset controls and distinct data marks", () => {
@@ -156,8 +251,8 @@ test("parseColorInput accepts hex and RGB forms and rejects out-of-range values"
   assert.equal(parseColorInput("not-a-color"), null);
 });
 
-test("all six layout themes follow host Paseo accent color by default", () => {
-  assert.deepEqual(themeIds, ["fieldwork", "ledger", "paseo", "editorial", "soft", "studio"]);
+test("all layout themes follow host Paseo accent color by default", () => {
+  assert.deepEqual(themeIds, ["fieldwork", "ledger", "paseo", "editorial", "soft", "studio", "aurora", "glass", "winxp", "win95"]);
   const host = hostColors("#14171A", "#22C55E", "#052E16");
   for (const theme of themeIds) {
     const resolved = themeColors(host, theme);
@@ -416,7 +511,7 @@ test("each component has a localized, self-contained preview with only that type
   }
 });
 
-test("diagram previews size to the SVG, keep localized details and use six distinct node styles", () => {
+test("diagram previews size to the SVG, keep localized details and use distinct node styles", () => {
   const host={...hostColors("#14171A","#36A070","#FFFFFF"),surface1:"#24282D",surface2:"#34393D"};
   for (const copy of [settingsCopy.en,settingsCopy.ko]) {
     const preview=buildPreview(copy,"preview",{revision:1,changes:{}},"Diagram");
@@ -565,7 +660,7 @@ test("Studio uses a subtle neutral hairline in both host modes", () => {
   }
 });
 
-test("all six themes meet AA on host surfaces, accent washes and pastel panels", () => {
+test("all themes meet AA on host surfaces, accent washes and pastel panels", () => {
   const hosts = [
     {...hostColors("#FFFFFF","#777777","#FFFFFF"),surface1:"#F5F5F5",surface2:"#E9EAEB",foreground:"#18181B"},
     {...hostColors("#14171A","#777777","#101418"),surface1:"#24282D",surface2:"#34393D"},

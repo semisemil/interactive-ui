@@ -12,7 +12,7 @@ import { DragArea } from "./drag-area";
 import { sliderValue } from "./drag-math";
 import { MotionDisclosure, MotionFill, MotionPressable } from "./motion";
 import { formStyle } from "./form-styles";
-import { controlBoxFor, controlStackFor, MotionTabs } from "./presentation";
+import { WindowCaption, controlBoxFor, controlStackFor, MotionTabs } from "./presentation";
 
 type Component = SurfaceView["components"][number];
 type Props = {
@@ -73,7 +73,7 @@ const ChoiceRow = memo(function ChoiceRow({ option, index, score, selected, reco
     accessibilityState={{ checked: selected, disabled }} aria-checked={selected} disabled={disabled} onPress={()=>onPress(option.id)}
     style={[controlBoxFor(colors), styles.choice(selected,index), {flexDirection:"row",alignItems:"flex-start",gap:sizeStep(colors,8,10,12)}]}>
     {colors.styleId==="ledger" ? <Text style={[styles.detailText,numeric,{lineHeight:titleStyle.lineHeight}]}>{String(index+1).padStart(2,"0")}</Text> : null}
-    <ChoiceIndicator styles={styles} selected={selected} lineHeight={Number(titleStyle.lineHeight)}/>
+    {colors.styleId!=="glass" && <ChoiceIndicator styles={styles} selected={selected} lineHeight={Number(titleStyle.lineHeight)}/>}
     <View style={{flex:1,minWidth:0,gap:5}}>
       <View style={[row,{rowGap:4}]}>
         <Text selectable style={[titleStyle,{flexShrink:1},disabled && !selected && styles.disabledText]}>{option.title}</Text>
@@ -88,6 +88,7 @@ const ChoiceRow = memo(function ChoiceRow({ option, index, score, selected, reco
         <MotionFill percent={score*20} style={{...styles.track,backgroundColor:styles.ink}}/>
       </View> : null}
     </View>
+    {colors.styleId==="glass" && <ChoiceIndicator styles={styles} selected={selected} lineHeight={Number(titleStyle.lineHeight)}/>}
   </MotionPressable>;
 });
 
@@ -153,7 +154,8 @@ function Decision({ component, context, components, groups, group, inputs, bundl
     const field = components.get(id);
     return field ? [field.id,field.type,field.props] : null;
   })),[fields,components]);
-  const {destination:delivery, picker, doneLabel, measureRow, actionStyle} = useDeliveryPicker(context, sending,context.trailingAction);
+  const actionColors = group?.button && context.colorsFor ? context.colorsFor(group.button.type) : colors;
+  const {destination:delivery, picker, doneLabel, measureRow, actionStyle} = useDeliveryPicker({...context,colors:actionColors}, sending,context.trailingAction);
   const [showInputs,setShowInputs] = useState(false);
   const disabled = context.pending || sending;
   const followUps = useFollowUps(group?.questions, context, disabled, () => setError(""));
@@ -212,7 +214,7 @@ function Decision({ component, context, components, groups, group, inputs, bundl
   },[disabled,component.id]);
 
   if (quick) return prompts.length ? <View style={{gap:6}}>
-    <Text selectable style={heading(colors)}>{t("Follow-up questions", "후속 질문")}</Text>
+    {colors.windowCaption?<WindowCaption colors={colors} title={t("Follow-up questions", "후속 질문")}/>:<Text selectable style={heading(colors)}>{t("Follow-up questions", "후속 질문")}</Text>}
     {prompts.map((prompt,promptIndex) => <QuickQuestion key={promptIndex} prompt={prompt} last={promptIndex===prompts.length-1} context={context} busy={blocked}
       onSubmit={destination => submit({promptIndex}, destination)}/>)}
     {error ? <Text selectable accessibilityRole="alert" style={{ ...caption(colors), color: colors.statusDanger }}>{error}</Text> : null}
@@ -270,7 +272,6 @@ function Decision({ component, context, components, groups, group, inputs, bundl
   const done = sent === selectionKey;
   const customLabel = button ? text(component.props.label) : text(group?.button?.props.label);
   const label = customLabel || (followUps.selection && !context.preview && delivery === "send" ? t("Send together", "한 번에 전달") : actionLabel);
-  const actionColors = group?.button && context.colorsFor ? context.colorsFor(group.button.type) : colors;
   const footer = <>
     {followUps.picker}
     {inputs}
@@ -295,12 +296,13 @@ function Decision({ component, context, components, groups, group, inputs, bundl
   const tabLabels = [t("Options","선택지"),t("Compare criteria","기준별 비교")];
   const comparing = weighted && tab === "comparison";
   return <View style={controlStackFor(colors)}>
-    <View style={[row, { justifyContent: "space-between" }]}>
-      <Text selectable style={[heading(colors), { flexShrink: 1 }]}>{text(component.props.topic)}</Text>
+    {colors.windowCaption?<WindowCaption colors={colors} title={text(component.props.topic)}/>:null}
+    {!colors.windowCaption||weighted?<View style={[row, { justifyContent: "space-between" }]}>
+      {!colors.windowCaption?<Text selectable style={[heading(colors), { flexShrink: 1 }]}>{text(component.props.topic)}</Text>:null}
       {weighted ? <Text selectable accessibilityLiveRegion="polite" style={[caption(colors), { flexShrink: 1 }]}>{leaders.length
         ? (leaders.length > 1 ? t("Joint first: ", "공동 1위: ") : t("Recommended: ", "추천: ")) + options.filter(option => leaders.includes(option.id)).map(option => option.title).join(", ")
         : t("Set an importance above zero to compare scores. You can still choose manually.", "점수를 비교하려면 중요도를 1 이상으로 설정하세요. 직접 선택할 수 있습니다.")}</Text> : null}
-    </View>
+    </View>:null}
     {component.props.fallback ? <Text selectable style={{ ...caption(colors), color: colors.statusWarning }}>{t("Scores or their basis are incomplete. Compare the descriptions without a ranking.", "점수나 평가 근거가 부족합니다. 순위 없이 설명을 비교하세요.")}</Text> : null}
     {weighted ? <MotionTabs title={text(component.props.topic)} colors={colors} labels={tabLabels}
       active={tabLabels[comparing?1:0]} onSelect={label=>setTab(label===tabLabels[0]?"options":"comparison")}/> : null}

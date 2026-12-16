@@ -102,7 +102,7 @@ test("mobile Metric measures each theme on mount, theme change and resize", () =
 });
 
 test("input themes: structure, legibility and interaction geometry", () => {
-  assert.deepEqual([...themeIds].sort(), ["editorial","fieldwork","ledger","paseo","soft","studio"]);
+  assert.deepEqual([...themeIds].sort(), ["aurora","editorial","fieldwork","glass","ledger","paseo","soft","studio","win95","winxp"]);
   const failures: string[] = [];
   let checks = 0, contrasts = 0, pairs = 0, minimum = Infinity;
   function check(pass: boolean, message: string) {
@@ -289,7 +289,7 @@ test("single and multiple selection keep distinct geometry in every state", () =
     assert.equal(checkbox.check,true,id);
     assert.equal(checkbox.ring.width,size,id);
     assert.equal(checkbox.ring.height,size,id);
-    assert.equal(checkbox.ring.borderRadius,id==="ledger" || id==="editorial" ? 2 : id==="soft" ? 5 : 4,id);
+    assert.equal(checkbox.ring.borderRadius,id==="win95" ? 0 : id==="winxp" || id==="ledger" || id==="editorial" ? 2 : id==="soft" ? 5 : 4,id);
   }
 });
 

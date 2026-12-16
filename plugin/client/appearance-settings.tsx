@@ -36,7 +36,7 @@ import {
   type ThemeId,
 } from "./theme";
 import { pluginMessages, settingsCopy, type SettingsCopy } from "./i18n";
-import { body, caption, cardRadius, componentSizeIds, controlRadius, heading, input as inputStyle, numeric, seriesColor, type Colors } from "./design";
+import { isDesktop,desktopBar,desktopPanel,hasMaterial, metricFinish, body, caption, cardRadius, componentSizeIds, controlRadius, heading, input as inputStyle, numeric, seriesColor, type Colors } from "./design";
 import { SurfaceContent } from "./surface-content";
 import { DragArea } from "./drag-area";
 import { sliderValue } from "./drag-math";
@@ -190,6 +190,22 @@ function Thumbnail({ id, colors }: { id: ThemeId; colors: Colors }) {
     <View style={{ width: (width + "%") as `${number}%`, height: 1.5, borderRadius: radius, backgroundColor: color }} />
   );
 
+  if (isDesktop(colors)) {
+    const c={...colors,webMaterial:Platform.OS==="web"};
+    return <View accessible={false} style={{...desktopPanel(c,"window"),height:34,padding:3,gap:4}}>
+      <View style={{...desktopBar(c,3),paddingVertical:4}}>{line(45,"#FFFFFF")}</View>
+      <View style={{...desktopPanel(c,"well"),flex:1,padding:3}}>{line(67)}</View>
+    </View>;
+  }
+  if (hasMaterial(colors)) {
+    const palette={...colors,webMaterial:Platform.OS==="web"};
+    return <View accessible={false} style={{height:34,padding:4,flexDirection:"row",gap:4}}>
+      {[0,1].map(i=><View key={i} style={{...metricFinish(palette,i===0?seriesColor(colors,0):undefined),flex:1,borderRadius:id==="glass"?12:5,
+        alignItems:id==="glass"?"center":"flex-start",justifyContent:"center",gap:4,paddingHorizontal:5}}>
+        {line(42,seriesColor(colors,i))}{line(75)}
+      </View>)}
+    </View>;
+  }
   if (id === "studio") return (
     <View accessible={false} style={{...frame, backgroundColor:colors.surface0, height:34, padding:4, gap:3}}>
       <View style={{flexDirection:"row", alignItems:"center", gap:4}}>
@@ -240,7 +256,7 @@ function StyleCard({ label, accessibilityLabel, id, colors, selected, disabled, 
     <Pressable accessibilityRole="radio" accessibilityLabel={accessibilityLabel ?? label}
       aria-checked={selected} accessibilityState={{ checked: selected, disabled }} disabled={disabled} onPress={onPress}
       style={({ pressed }) => ({
-        flexBasis: "31%", minWidth: 96, flexGrow: 1, padding: 6, gap: 5,
+        flexBasis: "23%", minWidth: 96, flexGrow: 1, padding: 6, gap: 5,
         borderWidth: 1, borderColor: selected ? seriesColor(colors, 0) : colors.border, borderRadius: 6,
         backgroundColor: selected || pressed ? colors.accentSoft ?? colors.surface2 : colors.surface1, opacity: disabled ? 0.6 : 1,
       })}>
@@ -665,7 +681,7 @@ export function ComponentThemeSettings({ theme, layout }: PluginSurfaceProps) {
               aria-checked={checked} accessibilityState={{checked,disabled:locked}} disabled={locked}
               onPress={() => { if (!checked) void updateStyles({componentThemes:{...themes,byType:{...themes.byType,[selected]:value}},componentSizes:sizes}); }}
               style={({pressed}) => ({
-                flexDirection:"row",alignItems:"center",gap:8,flexBasis:value==="inherit"?"100%":"30%",flexGrow:1,minWidth:100,minHeight:nativeTarget??42,
+                flexDirection:"row",alignItems:"center",gap:8,flexBasis:value==="inherit"?"100%":"23%",flexGrow:1,minWidth:100,minHeight:nativeTarget??42,
                 paddingHorizontal:10,paddingVertical:8,borderWidth:1,borderRadius:8,
                 borderColor:checked?colors.accentInk:colors.border,
                 backgroundColor:checked?colors.accentSoft:pressed?colors.surface2:colors.surface1,

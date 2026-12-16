@@ -1,7 +1,11 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { TextStyle, ViewStyle } from "react-native";
-
-export type StyleId = "fieldwork" | "ledger" | "paseo" | "editorial" | "soft" | "studio";
+import type { ThemeId } from "../shared/themes.ts";
+import { isDesktop, desktopPanel } from "./desktop.ts";
+export { isDesktop, desktopBar, desktopTitle, desktopPanel, desktopFace } from "./desktop.ts";
+import { materialPanel, sectionFinish } from "./materials.ts";
+export { disabledFill, glassBorder, hasMaterial, materialAction, choiceFinish, metricFinish, materialPanel, materialSection, materialInset, materialFill } from "./materials.ts";
+export type StyleId = ThemeId;
 export const componentSizeIds = ["compact", "normal", "large"] as const;
 export type ComponentSize = typeof componentSizeIds[number];
 export type AccentPalette = {
@@ -11,7 +15,7 @@ export type AccentPalette = {
   series: readonly [string, string, string, string, string];
 };
 // Host colors enter unchanged; themeColors adds the palette for rendered surfaces.
-export type Colors = PluginTheme["colors"] & { styleId?: StyleId; size?: ComponentSize; secondarySoft?: string; primarySoft?: string; highlight?: string; accentInk?: string } & Partial<AccentPalette>;
+export type Colors = PluginTheme["colors"] & { styleId?: StyleId; windowCaption?: boolean; dark?: boolean; webMaterial?: boolean; materialLight?: string; actionLights?: readonly [string,string]; size?: ComponentSize; secondarySoft?: string; primarySoft?: string; highlight?: string; accentInk?: string } & Partial<AccentPalette>;
 export function componentSize(colors: Pick<Colors,"size">): ComponentSize {
   return colors.size ?? "normal";
 }
@@ -44,15 +48,21 @@ export const space = { xs:4, sm:8, md:12, lg:16, xl:24 };
 export const radius = { control:6, card:8 };
 
 export const controlRadius = (colors:Colors):number =>
+  isDesktop(colors) ? colors.styleId==="winxp"?sizeStep(colors,3,4,5):sizeStep(colors,0,1,2) :
+  colors.styleId==="glass" ? sizeSpace(colors,16) : colors.styleId==="aurora" ? sizeSpace(colors,11) :
   colors.styleId==="ledger"||colors.styleId==="editorial"?sizeStep(colors,1,2,3):sizeSpace(colors,colors.styleId==="soft"?10:colors.styleId==="studio"?6:8);
 export const cardRadius = (colors:Colors):number =>
+  isDesktop(colors) ? colors.styleId==="winxp"?6:0 :
+  colors.styleId==="glass" ? sizeSpace(colors,18) : colors.styleId==="aurora" ? sizeSpace(colors,18) :
   colors.styleId==="editorial"?0:colors.styleId==="ledger"?sizeStep(colors,2,3,4):sizeSpace(colors,colors.styleId==="soft"?14:colors.styleId==="studio"?10:12);
 export const stack:ViewStyle = {gap:space.md};
 export const row:ViewStyle = {flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:space.sm};
 export const border = (colors:Colors):ViewStyle => ({borderWidth:1,borderColor:colors.border,borderRadius:controlRadius(colors)});
-export function section(colors:Colors):ViewStyle {
+export function section(colors:Colors, type?:string):ViewStyle {
   const pad=(value:number)=>sizeSpace(colors,value);
   switch(colors.styleId) {
+    case "win95": case "winxp": return {...desktopPanel(colors,colors.windowCaption?"window":"group"),padding:pad(12),gap:pad(10)};
+    case "glass": case "aurora": return {...sectionFinish(colors,type),borderRadius:cardRadius(colors),padding:pad(14),gap:pad(14)};
     case "studio": return {...border(colors),borderRadius:cardRadius(colors),backgroundColor:colors.surface1,padding:pad(12),gap:pad(12)};
     case "editorial": return {borderTopWidth:3,borderTopColor:colors.foreground,paddingVertical:pad(12)};
     case "ledger": return {borderWidth:1,borderColor:colors.border,padding:pad(10),gap:pad(10)};
@@ -67,7 +77,10 @@ export const card = (colors:Colors):ViewStyle =>
     : {...section(colors),borderRadius:cardRadius(colors)};
 const baseHeading = (colors:Colors):TextStyle => ({
   color:colors.foreground,
-  ...(colors.styleId==="editorial"?{fontSize:16,lineHeight:23,fontWeight:"700"}:
+  ...(isDesktop(colors)?{fontSize:14,lineHeight:20,fontWeight:"700"}:
+    colors.styleId==="glass"?{fontSize:17,lineHeight:23,fontWeight:"600",letterSpacing:-0.45}:
+    colors.styleId==="aurora"?{fontSize:16,lineHeight:23,fontWeight:"700",letterSpacing:-0.35}:
+    colors.styleId==="editorial"?{fontSize:16,lineHeight:23,fontWeight:"700"}:
     colors.styleId==="ledger"?{fontSize:13,lineHeight:19,fontWeight:"600",letterSpacing:0.3}:
     colors.styleId==="studio"?{fontSize:14,lineHeight:20,fontWeight:"600",letterSpacing:-0.2}:
     colors.styleId==="soft"?{fontSize:15,lineHeight:21,fontWeight:"700"}:{fontWeight:"600",fontSize:15,lineHeight:22}),
@@ -87,6 +100,7 @@ function baseTitle(colors:Colors):TextStyle {
 }
 // A shared rule separates headers from data even when adjacent dark surfaces are close.
 export function headerBand(colors: Colors): ViewStyle {
+  if (isDesktop(colors)) return desktopPanel(colors,"button");
   if (colors.styleId !== "ledger" && colors.styleId !== "paseo") return {};
   return {
     borderBottomWidth: 1, borderBottomColor: colors.border,
@@ -118,11 +132,13 @@ export const displayNumber = (colors:Colors):TextStyle => sizedStyle<TextStyle>(
     colors.styleId==="paseo"?{fontSize:22,lineHeight:29,fontWeight:"600",letterSpacing:-0.3}:{fontSize:30,lineHeight:38}),
 });
 export const inset = (colors:Colors):ViewStyle =>
+  isDesktop(colors) ? {...desktopPanel(colors,"well"),padding:sizeSpace(colors,10)} :
+  colors.styleId==="glass" || colors.styleId==="aurora" ? {...materialPanel(colors),borderRadius:controlRadius(colors),padding:sizeSpace(colors,12)} :
   colors.styleId==="studio" ? {...border(colors),backgroundColor:colors.surface0,padding:sizeSpace(colors,space.md)} :
   colors.styleId==="editorial"
     ? {borderLeftWidth:2,borderLeftColor:colors.border,paddingLeft:sizeSpace(colors,12),paddingVertical:sizeSpace(colors,6)}
     : {backgroundColor:colors.styleId==="soft"?colors.accentSoft??colors.surface2:colors.surface2,borderRadius:controlRadius(colors),padding:sizeSpace(colors,space.md)};
-export const input = (colors:Colors):ViewStyle & TextStyle => ({...border(colors),backgroundColor:colors.surface0,color:colors.foreground,
+export const input = (colors:Colors):ViewStyle & TextStyle => ({...border(colors),backgroundColor:colors.surface0,color:colors.foreground,...(isDesktop(colors)?desktopPanel(colors,"well"):{}),
   minHeight:sizeStep(colors,34,38,44),paddingHorizontal:sizeSpace(colors,10),paddingVertical:sizeSpace(colors,8),fontSize:sizeStep(colors,12,13,15)});
 export const divider = (colors:Colors):ViewStyle => ({borderTopWidth:1,borderTopColor:colors.border});
 export function toneColor(colors:Colors,tone:unknown) {
@@ -137,10 +153,10 @@ export function toneColor(colors:Colors,tone:unknown) {
 
 export function progressStyle(colors: Colors, tone: unknown) {
   const { styleId } = colors;
-  const height = styleId==="editorial" ? 2 : styleId==="soft" ? 14 : styleId==="fieldwork" ? 10
+  const height = isDesktop(colors) ? 15 : styleId==="glass" ? 9 : styleId==="aurora" ? 7 : styleId==="editorial" ? 2 : styleId==="soft" ? 14 : styleId==="fieldwork" ? 10
     : styleId==="ledger" ? 8 : styleId==="studio" ? 5 : 4;
-  const borderRadius = styleId==="editorial" ? 0 : styleId==="ledger" || styleId==="studio" ? 1 : 4;
-  return { height, borderRadius, fill: toneColor(colors,tone) };
+  const borderRadius = isDesktop(colors) ? styleId==="winxp"?3:0 : styleId==="glass" || styleId==="aurora" ? height/2 : styleId==="editorial" ? 0 : styleId==="ledger" || styleId==="studio" ? 1 : 4;
+  return { height, borderRadius, fill: isDesktop(colors)&&tone==="info" ? styleId==="winxp" ? "#37AD35" : colors.dark ? "#588BDE" : "#000080" : toneColor(colors,tone) };
 }
 
 export function displayValue(value:unknown):string {

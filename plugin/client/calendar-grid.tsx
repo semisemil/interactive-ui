@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable,Text,View } from "react-native";
-import { caption,numeric,sizeStep,type Colors } from "./design";
+import { hasMaterial,isDesktop,controlRadius,caption,numeric,sizeStep,type Colors } from "./design";
 import { HoverTip } from "./hover-tip";
 import { controlBoxFor } from "./presentation";
 
@@ -59,8 +59,9 @@ export function CalendarGrid({month,events=[],colors,onPick,selected,ko}:{
             accessibilityLabel={date+(size?", "+size+(ko?"개 일정":" events"):"")} accessibilityState={{selected:chosen,disabled:!onPick}}
             onHoverIn={()=>setHover(date)} onHoverOut={()=>setHover(undefined)} onFocus={()=>setHover(date)} onBlur={()=>setHover(undefined)}
             onPress={()=>{setHover(undefined);onPick?.(date);}}
-            style={({pressed})=>({flex:1,minWidth:0,minHeight:cellHeight,borderRadius:sizeStep(colors,6,7,8),borderWidth:1,borderColor:isToday||hover===date?colors.accent:colors.border,
-              backgroundColor:chosen?colors.accent:pressed||hover===date?colors.surface2:colors.surface0,justifyContent:"center",gap:4})}>
+            style={({pressed})=>({flex:1,minWidth:0,minHeight:cellHeight,borderRadius:colors.styleId==="glass"?cellHeight/2:isDesktop(colors)?controlRadius(colors):sizeStep(colors,6,7,8),borderWidth:1,
+              borderColor:isToday||hover===date?colors.accent:hasMaterial(colors)?"transparent":colors.border,
+              backgroundColor:chosen?colors.accent:pressed||hover===date?colors.surface2:hasMaterial(colors)?size?colors.accentSoft:"transparent":colors.surface0,justifyContent:"center",gap:4})}>
             <Text style={[caption(colors),numeric,{textAlign:"center",fontWeight:isToday||chosen?"700":"400",color:chosen?colors.accentForeground:colors.foreground}]}>{day}</Text>
             {size>0?<View style={{flexDirection:"row",justifyContent:"center",gap:2}}>{Array.from({length:Math.min(3,size)},(_,i)=><View key={i} style={{height:4,width:4,borderRadius:2,backgroundColor:chosen?colors.accentForeground:colors.accent}}/>)}</View>:null}
           </Pressable>;

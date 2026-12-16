@@ -50,7 +50,7 @@ export function Plot({data,context,originalValue,xLabel}:{data:PlotData;context:
             <Text selectable style={caption(colors)}>{item.name}</Text>}
         </View>)}</ScrollView>
       {data.kind==="heatmap"?<Text selectable style={caption(colors)}>{ko?"음수는 경고색, 양수는 강조색이며 진할수록 절댓값이 큽니다.":"Negative and positive values use different colors. Darker cells have greater magnitude."}</Text>:null}
-      <View onLayout={event=>setWidth(event.nativeEvent.layout.width)} style={{...border(colors),backgroundColor:colors.surface0,overflow:"hidden",minHeight}}>
+      <View onLayout={event=>setWidth(event.nativeEvent.layout.width)} style={{...border(colors),backgroundColor:colors.styleId==="glass"?"transparent":colors.surface0,overflow:"hidden",minHeight}}>
         {html&&!failure?<HtmlFrame ref={frame} html={html} csp={{resourceDomains:[],connectDomains:[]}} autoHeight={{min:minHeight,max:1400}}
           onMessage={message=>{
             if(message==="ready"){frame.current?.postMessage(selection);return;}
@@ -67,7 +67,7 @@ export function Plot({data,context,originalValue,xLabel}:{data:PlotData;context:
         <Text selectable style={[caption(colors),numeric]}>{offset+1}–{end} / {data.labels.length}</Text>
         <Action colors={colors} label={ko?"다음 구간":"Next range"} disabled={end===data.labels.length} onPress={()=>setSelected({...active,row:end})}/>
       </View>:null}
-      <View style={[inset(colors),{paddingVertical:sizeSpace(colors,6)}]}>
+      <View style={[colors.styleId==="aurora"?undefined:inset(colors),{paddingVertical:sizeSpace(colors,6)}]}>
         <DataQuestion title={data.title} target={target} context={context} navigation={<View style={{...row,gap:6}}>
           <Action colors={colors} label="‹" accessibilityLabel={ko?"이전 값":"Previous value"} style={{paddingVertical:0}} textStyle={{fontSize:sizeStep(colors,18,20,22)}}
             disabled={active.row===0} onPress={()=>setSelected({...active,row:active.row-1})}/>

@@ -42,7 +42,7 @@ function QuestionEditor({title,point,context}:{title:string;point:string;context
       ko?"아래 문장만 전달합니다.":"Only the message below is shared."}</Text>
     <TextInput accessibilityLabel={ko?"선택한 항목에 대한 질문":"Question about selected value"} multiline value={question} editable={!sending}
       onChangeText={value=>{setQuestion(value);setSentTo(undefined);setFailure(false);}} style={[input(colors),{minHeight:70,textAlignVertical:"top"}]}/>
-    <View style={row}><Action colors={colors} label={sending?"…":sent?doneLabel:label}
+    <View style={row}><Action primary done={sent} busy={sending} colors={colors} label={sending?"…":sent?doneLabel:label}
       disabled={!question.trim()||sending||sent||context.pending||!formDestination} onPress={()=>{
         if(!formDestination)return;
         setSending(true);setFailure(false);

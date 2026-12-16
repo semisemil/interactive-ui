@@ -1,9 +1,8 @@
 ﻿import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 import { componentSizeIds, type ComponentSize, type AccentPalette, type Colors } from "./design.ts";
-
-export const themeIds = ["fieldwork", "ledger", "paseo", "editorial", "soft", "studio"] as const;
-export type ThemeId = typeof themeIds[number];
+import { themeIds, type ThemeId } from "../shared/themes.ts";
+export { themeIds, type ThemeId };
 
 // Navigation only. Moving a component between groups must never change its saved theme.
 export const componentGroups = {
@@ -449,6 +448,20 @@ export function chromeColors(base: Colors, saved?: {theme: ThemeId; accent: Acce
   return themeColors(base, override ?? saved?.theme ?? "fieldwork", saved?.accent, secondary);
 }
 
+function washLight(ink: Rgb) {
+  const {h,s} = rgbToHsl(ink);
+  return hslToRgb({h: h > 200 ? h - 40 : h + 40, s, l: 0.64});
+}
+
+// Keep both ends of the Aurora action at least as legible as its solid accent.
+function actionLights(accent: Rgb, label: Rgb, light: Rgb): [string,string] {
+  const darkText = luminance(label) < luminance(accent);
+  const channel = darkText ? Math.max : Math.min;
+  return [darkText ? "#FFFFFF" : "#000000", rgbToHex({
+    r: channel(accent.r,light.r), g: channel(accent.g,light.g), b: channel(accent.b,light.b),
+  })];
+}
+
 export function themeColors(base: Colors, theme: ThemeId, accent: AccentSetting = "paseo", secondary: SecondaryAccentSetting = "auto"): Colors & AccentPalette {
   let cache = themeCache.get(base);
   if (!cache) {
@@ -497,21 +510,31 @@ export function themeColors(base: Colors, theme: ThemeId, accent: AccentSetting 
     if (!rgb || score(rgb)>=4.5) return color;
     return rgbToHex(readableColor(rgbToHsl(rgb),score));
   };
-  const muted = theme!=="paseo" && background && text ? mix(background,text,0.72) : base.foregroundMuted;
+  const material = theme==="glass" || theme==="aurora";
+  const desktop = theme==="win95" || theme==="winxp";
+  const muted = theme!=="paseo" && background && text ? mix(background,text,material || desktop ? 0.87 : 0.72) : base.foregroundMuted;
   const [first, second, third, fourth, fifth] = palette.series.map(readable);
   const adjusted: AccentPalette["series"] = [first, second, third, fourth, fifth];
   const series = resolveSeries(adjusted,custom,score);
   const keyRgb = hexToRgb(key), hostInk = hexToRgb(base.accentForeground);
+  const accentForeground = normalized || (keyRgb && hostInk && contrast(keyRgb,hostInk)<4.5)
+    ? contrastForeground(key) : base.accentForeground;
+  const light = material ? custom ?? washLight(ink) : undefined;
   return cacheColorValue(cache, cacheKey, {
     ...base,
     styleId: theme,
+    ...(material || desktop ? { dark: !!background && luminance(background)<0.18 } : {}),
+    // Decorative light uses an adjacent hue, not the contrasting second data series.
+    ...(light ? { materialLight: rgbToHex(light) } : {}),
+    ...(theme==="aurora" && keyRgb && light ? {
+      actionLights: actionLights(keyRgb,hexToRgb(accentForeground) ?? text ?? ink,light),
+    } : {}),
     accent: key,
-    accentForeground: normalized || (keyRgb && hostInk && contrast(keyRgb,hostInk)<4.5)
-      ? contrastForeground(key) : base.accentForeground,
+    accentForeground,
     ...palette,
     highlight,
-    primarySoft: theme==="soft" ? primary : undefined,
-    secondarySoft: theme==="soft" ? secondaryWash : undefined,
+    primarySoft: theme==="soft" || material ? primary : undefined,
+    secondarySoft: theme==="soft" || material ? secondaryWash : undefined,
     border: theme==="studio" && background && text ? mix(background,text,0.13) : base.border,
     series, accentInk: series[0], accentSecondary: series[1],
     foreground: readable(base.foreground),

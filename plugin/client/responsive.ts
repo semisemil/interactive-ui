@@ -15,14 +15,28 @@ export function estimateTextWidth(text:string):number {
   return Math.ceil(width);
 }
 
-export function tableColumnWidths(minimums:readonly number[],numericColumns:readonly boolean[],available:number):number[] {
-  if(!minimums.length)return [];
-  const used=minimums.reduce((total,width)=>total+width,0);
-  const extra=Math.max(0,Math.floor(available)-used);
-  if(extra===0)return [...minimums];
-  const textIndexes=minimums.map((_,i)=>i).filter(i=>!numericColumns[i]);
-  if(!textIndexes.length||textIndexes.length===minimums.length)return spreadWidths(minimums,available);
-  const widths=[...minimums];
+// A long cell may wrap. Keep sortable headings and numbers intact before
+// resorting to stacked rows (or scrolling for fixed-grid themes).
+export function tableColumnWidths(preferred:readonly number[],numericColumns:readonly boolean[],available:number, floors:readonly number[]=preferred):number[] {
+  const room=Math.floor(available);
+  const wanted=preferred.reduce((sum,w)=>sum+w,0);
+  if (wanted>room) {
+    const floor=floors.reduce((sum,w)=>sum+w,0);
+    if (floor>=room) return [...floors];
+    // Cumulative rounding keeps the last column inside the measured viewport.
+    let used=0;
+    return preferred.map((width,i)=>{
+      const start=used;
+      used+=(width-floors[i])*(room-floor)/(wanted-floor);
+      return floors[i]+Math.round(used)-Math.round(start);
+    });
+  }
+  const extra=room-wanted;
+  if(!preferred.length)return [];
+  if(extra===0)return [...preferred];
+  const textIndexes=preferred.map((_,i)=>i).filter(i=>!numericColumns[i]);
+  if(!textIndexes.length||textIndexes.length===preferred.length)return spreadWidths(preferred,available);
+  const widths=[...preferred];
   let remaining=extra;
   // Cap numeric column growth so right-aligned numbers stay compact and scannable on wide screens.
   for(let i=0;i<widths.length;i++){

@@ -1,4 +1,5 @@
 import { defineRpc } from "@getpaseo/plugin";
+import { themeIds } from "./themes.ts";
 import { z } from "zod";
 
 export const diagramNodeSchema=z.object({id:z.string().min(1).max(128),text:z.string().max(3000),detail:z.string().max(3000).optional()});
@@ -9,7 +10,7 @@ const color=z.string().max(64);
 export const diagramRenderInput=z.object({
   nodes:z.array(diagramNodeSchema).min(1).max(32),edges:z.array(diagramEdgeSchema).max(80),
   width:z.number().int().min(240).max(1440),
-  styleId:z.enum(["fieldwork","ledger","paseo","editorial","soft","studio"]).optional(),
+  styleId:z.enum(themeIds).optional(),
   size:z.enum(["compact","normal","large"]).optional(),
   colors:z.object({surface0:color,surface1:color,surface2:color,foreground:color,foregroundMuted:color,border:color,accent:color,
     secondary:z.string().regex(/^#[\da-f]{6}$/i).optional()}),

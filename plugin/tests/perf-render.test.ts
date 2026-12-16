@@ -57,7 +57,7 @@ test("mounted timeline, pane and composer avoid unrelated commits", async t => {
     if(prior===undefined) delete env.IS_REACT_ACT_ENVIRONMENT; else env.IS_REACT_ACT_ENVIRONMENT=prior;
   }});
   const commits:string[]=[], rows:string[]=[], frames:(()=>void)[]=[];
-  const native = {View:"View",Text:"Text",ScrollView:"ScrollView",Platform:{OS:"web"},
+  const native = {View:"View",Text:"Text",TextInput:"TextInput",ScrollView:"ScrollView",Platform:{OS:"web"},
     useWindowDimensions:()=>({width:1200,height:900}), Pressable:(props:any)=>{
       React.useLayoutEffect(()=>{if(props.accessibilityRole==="checkbox") rows.push(props.accessibilityLabel);});
       return h("Pressable",props);
@@ -240,6 +240,29 @@ test("mounted timeline, pane and composer avoid unrelated commits", async t => {
       [{...settings.values,theme:"studio"},settings.revision],
       [settings.values,settings.revision],
     ]);
+  });
+  await t.test("each component override paints its own material, never the compact reply", async()=>{
+    const {SurfaceContent}=load("./client/surface-content");
+    const {styledComponents}=load("./client/theme");
+    const {buildPreview}=load("./client/appearance-preview");
+    const {settingsCopy}=load("./client/i18n");
+    const context={colors,preview:true,pending:false,dirty(){},anchor(){},async change(){return true;},async submit(){return true;}};
+    const {materialPanel} = load("./client/materials");
+    for (const type of styledComponents) {
+      const surface=buildPreview(settingsCopy.en,"sample",{revision:1,changes:{}},type);
+      for (const theme of ["glass","aurora"] as const) {
+        await act(async()=>tree.update(h(SurfaceContent,{surface,context,compact:true,disableBatch:true,
+          themeOverride:"fieldwork",componentThemesOverride:{byType:{[type]:theme}}})));
+        const root=tree.toJSON();
+        assert.deepEqual(root.props.style,{gap:24});
+        const styles=tree.root.findAll((node:any)=>typeof node.type==="string")
+          .flatMap((node:any)=>[node.props.style].flat(Infinity)).filter(Boolean);
+        const panel = materialPanel({...themeColors(colors,theme),webMaterial:true});
+        assert.ok(styles.some((style:any)=>theme==="glass" ? style.backdropFilter :
+          style.backgroundImage?.includes("radial-gradient") ||
+          (style.borderColor===panel.borderColor && style.backgroundColor===panel.backgroundColor)),type+" / "+theme);
+      }
+    }
   });
 });
 

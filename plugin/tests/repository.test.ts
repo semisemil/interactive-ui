@@ -530,6 +530,14 @@ test("table and board distribute spare width without shrinking minimum columns",
   assert.deepEqual(spreadWidths([176,176,176],300,12),[176,176,176]);
   assert.equal(spreadWidths([176,176,176],799,12).reduce((sum,width)=>sum+width,24),799);
   assert.ok(estimateTextWidth("개선 작업물")>estimateTextWidth("Status"),"CJK text width must exceed equal-length ASCII");
+  const long=[212,220,220,200], text=[false,false,false,false], floors=[120,120,120,120];
+  for(const room of [480,521,739,811]){
+    const wrapped=tableColumnWidths(long,text,room,floors);
+    assert.equal(wrapped.reduce((sum,w)=>sum+w,0),room);
+    assert.ok(wrapped.every((w,i)=>w>=floors[i]&&w<=long[i]));
+  }
+  assert.deepEqual(tableColumnWidths(long,text,320,floors),floors);
+  assert.deepEqual(tableColumnWidths([220,93],[false,true],265,[120,93]),[172,93]);
   const wide=tableColumnWidths([96,80,80],[false,true,true],960);
   assert.equal(wide.reduce((sum,w)=>sum+w,0),960);
   assert.ok(wide[1]<=136&&wide[2]<=136,"wide numeric columns stay compact");

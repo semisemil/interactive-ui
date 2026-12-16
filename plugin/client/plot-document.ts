@@ -1,4 +1,4 @@
-import { displayValue,seriesColor,sizeStep,sizeSpace,type Colors } from "./design.ts";
+import { hasMaterial,displayValue,seriesColor,sizeStep,sizeSpace,type Colors } from "./design.ts";
 
 export type PlotKind = "line"|"stacked"|"scatter"|"heatmap";
 export type PlotData = {title:string;kind:PlotKind;labels:(string|number)[];series:{name:string;values:(number|null)[]}[];unit?:string};
@@ -105,7 +105,7 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false) 
     });
   }
   return `<style>
-body{margin:0;background:${escape(colors.surface0)};color:${escape(colors.foreground)};overflow:auto;font:${font}px system-ui}
+body{margin:0;background:${hasMaterial(colors)?"transparent":escape(colors.surface0)};color:${escape(colors.foreground)};overflow:auto;font:${font}px system-ui}
 svg{display:block;width:100%;min-width:240px}
 text{fill:${escape(colors.foregroundMuted)};font:${font}px system-ui;font-variant-numeric:tabular-nums}
 .mark{cursor:pointer;outline:none}

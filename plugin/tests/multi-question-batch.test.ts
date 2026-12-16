@@ -497,6 +497,7 @@ test("UI hides individual footers for multi-question surfaces and coordinates cr
   assert.ok(!texts(oneBlockTree).includes("모두 전달"));
 
   // Second question block activates cross-block bar and combines both blocks on submit.
+  Object.assign(values, {componentThemes:{byType:{InputForm:"glass"}}, componentSizes:{InputForm:"large"}});
   bridge.report(1, reports.get(1));
   resetHookCursor();
   const twoBlockTree = MessageBatchCoordinator({ agentId, colors: host, children: element("View", null) });
@@ -506,6 +507,10 @@ test("UI hides individual footers for multi-question surfaces and coordinates cr
   assert.ok(texts(twoBlockTree).some(t => t.includes("2. DB:") && t.includes("PostgreSQL")));
   const combinedButton = nodes(twoBlockTree).find(n => n.accessibilityRole === "button" && n.accessibilityLabel === "모두 전달");
   assert.ok(combinedButton && !combinedButton.disabled);
+  const buttonStyle = Object.assign({}, ...[combinedButton.style].flat(Infinity));
+  assert.match(buttonStyle.backdropFilter, /blur/);
+  assert.equal(buttonStyle.borderRadius, 999);
+  assert.equal(buttonStyle.paddingVertical, design.sizeSpace({size:"large"}, 9));
   await combinedButton.onPress();
   assert.deepEqual(delivered, [["1. 프레임워크: Next.js.\n\n2. DB: PostgreSQL.", "send"]]);
 });

@@ -5,9 +5,9 @@ import { answerErrors, formFields, type Answers, type FormField } from "../share
 import { useDeliveryPicker } from "./delivery-picker";
 import { Action, type Context } from "./surface-content";
 import { useFollowUps } from "./decisions";
-import { cardRadius, heading, row, sizeStep, type Colors } from "./design";
+import { isDesktop,hasMaterial, cardRadius, heading, row, sizeStep, type Colors } from "./design";
 import { formStyle } from "./form-styles";
-import { controlStackFor, HeaderRow, MotionTabs } from "./presentation";
+import { WindowCaption, controlStackFor, HeaderRow, MotionTabs } from "./presentation";
 import { FieldControl } from "./field-controls";
 import { useInputDraft } from "./field-draft";
 import { validControl } from "../shared/controls";
@@ -38,7 +38,7 @@ export function InputForm({ component, context, questions, bundled = false, inco
   const editingDisabled = sending || !component.editable?.includes("answers"), disabled = context.pending || editingDisabled;
   const { colors } = context, styles = formStyle(colors);
   return <View style={controlStackFor(colors)}>
-    <Text selectable style={heading(colors)}>{String(component.props.title)}</Text>
+    {colors.windowCaption?<WindowCaption colors={colors} title={String(component.props.title)}/>:<Text selectable style={heading(colors)}>{String(component.props.title)}</Text>}
     {fields.map(field => <FieldControl key={field.id} field={field} value={draft.value[field.id]} disabled={editingDisabled} colors={colors} error={attempted||incomplete?errors[field.id]:invalid[field.id]} ko={context.ko}
       autoFocus={context.focusField===field.id} onFocus={() => context.anchor({componentId:component.id,field:field.id})}
       onChange={value => { setSent(false); draft.change({...draft.value,[field.id]:value}); }}/>) }
@@ -101,10 +101,10 @@ export function Tabs({ component, colors, children, active, onSelect, trailingAc
   const frame = colors.styleId === "editorial"
     ? { borderLeftWidth: 2, borderLeftColor: colors.border, paddingLeft: sizeStep(colors, 10, 12, 14), paddingVertical: sizeStep(colors, 4, 6, 8) }
     : { borderWidth: 1, borderColor: colors.border, borderRadius: cardRadius(colors), backgroundColor: colors.surface0, padding: sizeStep(colors, 10, 12, 14) };
-  return <View style={[controlStackFor(colors), frame]}>
-    <HeaderRow trailing={trailingAction}>
+  return <View style={[controlStackFor(colors), !isDesktop(colors) && frame, hasMaterial(colors) && {backgroundColor:"transparent",borderWidth:0,padding:0,gap:14}]}>
+    {colors.windowCaption?<WindowCaption colors={colors} title={String(component.props.title)} trailing={trailingAction}/>:<HeaderRow trailing={trailingAction}>
       <Text selectable style={[heading(colors),{flex:1}]}>{String(component.props.title)}</Text>
-    </HeaderRow>
+    </HeaderRow>}
     <MotionTabs colors={colors} labels={labels} active={active} onSelect={onSelect} doneLabels={doneLabels} ko={ko}/>
     {labels.map((label,index) => <View key={label} style={{display:active===label?"flex":"none"}} accessibilityElementsHidden={active!==label} importantForAccessibility={active===label?"auto":"no-hide-descendants"}>{children[index]}</View>)}
   </View>;

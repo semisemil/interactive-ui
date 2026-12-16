@@ -1,5 +1,5 @@
 import type { TextStyle, ViewStyle } from "react-native";
-import { headerBand, headerText, row, seriesColor, sizedStyle, sizeStep, type Colors } from "./design.ts";
+import { isDesktop, desktopFace, desktopPanel, disabledFill, glassBorder, hasMaterial, materialAction, choiceFinish, materialPanel, headerBand, headerText, row, seriesColor, sizedStyle, sizeStep, type Colors } from "./design.ts";
 import { contrastForeground } from "./theme.ts";
 
 export function formStyle(colors: Colors) {
@@ -8,8 +8,11 @@ export function formStyle(colors: Colors) {
   const studio = styleId === "studio", fieldwork = styleId === "fieldwork", paseo = styleId === "paseo";
   const ink = colors.accentInk ?? seriesColor(colors, 0);
   const tint = colors.accentSoft ?? surface2, rim = colors.accentBorder ?? ink;
-  const radius = editorial ? 0 : ledger ? 2 : soft || fieldwork ? 10 : 8;
+  const glass = styleId==="glass", aurora = styleId==="aurora";
+  const desktop = isDesktop(colors), xp = styleId==="winxp";
+  const radius = desktop ? xp ? 4 : 0 : glass ? 14 : aurora ? 11 : editorial ? 0 : ledger ? 2 : soft || fieldwork ? 10 : 8;
   const field: ViewStyle = ledger ? { borderWidth: 1, borderColor: border }
+    : glass ? { gap: 7, paddingHorizontal: 3 } : aurora ? { gap: 8 }
     : soft ? { padding: 12, gap: 8, borderRadius: radius, backgroundColor: tint } : { gap: 6 };
   const label: TextStyle = {
     color: foreground, fontSize: ledger || studio || editorial ? 12 : 13,
@@ -23,17 +26,25 @@ export function formStyle(colors: Colors) {
     backgroundColor: editorial ? "transparent" : paseo ? surface1 : surface0,
     color: foreground, paddingHorizontal: editorial ? 0 : 11, paddingVertical: 8, fontSize: 14,
     ...(ledger ? { margin: 6 } : {}),
+    ...(desktop ? desktopPanel(colors,"well") : glass ? materialPanel(colors) : aurora ? {borderColor: colors.webMaterial ? colors.dark ? "#ffffff29" : "#18235029" : border, backgroundColor:surface0} : {}),
   };
-  const panel: ViewStyle = editorial ? { borderLeftWidth: 2, borderColor: border, paddingLeft: 12, paddingVertical: 6 }
+  const panel: ViewStyle = desktop ? {...desktopPanel(colors,"group"),padding:10} : hasMaterial(colors) ? {...materialPanel(colors),padding:14,borderRadius:radius} : editorial ? { borderLeftWidth: 2, borderColor: border, paddingLeft: 12, paddingVertical: 6 }
     : { padding: 12, borderRadius: radius, backgroundColor: studio ? surface0 : surface1,
         borderWidth: soft || paseo ? 0 : 1, borderColor: border };
   const options: ViewStyle = { ...row, gap: ledger ? 4 : 8, ...(ledger ? { padding: 6 } : {}) };
   const list: ViewStyle = ledger ? { borderWidth: 1, borderColor: border }
-    : { gap: editorial ? 0 : soft ? 10 : paseo ? 5 : 8 };
+    : desktop ? {...desktopPanel(colors,"well"),gap:xp?4:1,padding:xp?5:3} : { gap: glass ? 11 : aurora ? 9 : editorial ? 0 : soft ? 10 : paseo ? 5 : 8 };
   function choice(selected: boolean, index = 0): ViewStyle {
     const base: ViewStyle = { maxWidth: "100%", paddingHorizontal: 14, paddingVertical: 12,
       borderWidth: 1, borderColor: selected ? rim : border, borderRadius: radius };
     switch (styleId) {
+      case "win95": case "winxp":
+        return {...base, ...(selected?desktopPanel(colors,"selected"):{borderColor:"transparent",backgroundColor:surface0}),
+          paddingVertical:xp?12:10,paddingHorizontal:xp?14:12};
+      case "glass":
+        return {...base,...materialPanel(colors,selected),paddingHorizontal:16,paddingVertical:14};
+      case "aurora":
+        return {...base,...choiceFinish(colors,selected),paddingHorizontal:15,paddingVertical:13,borderRadius:14};
       case "ledger":
         return { ...base, borderWidth: 0, borderRadius: 0, borderTopWidth: index ? 1 : 0, borderColor: border,
           paddingVertical: 11, backgroundColor: selected ? surface2 : surface0,
@@ -54,6 +65,8 @@ export function formStyle(colors: Colors) {
     }
   }
   function choiceText(selected: boolean): TextStyle {
+    if (desktop) return {fontSize:14,lineHeight:20,fontWeight:selected?"700":"500",color:foreground};
+    if (glass || aurora) return {fontSize:15,lineHeight:21,fontWeight:aurora||selected?"700":"600",letterSpacing:glass?-0.3:-0.15,color:foreground};
     return { fontSize: editorial ? 15 : ledger ? 13 : 14, lineHeight: soft || fieldwork ? 20 : 21,
       color: foreground, fontWeight: selected || fieldwork || soft ? "700" : paseo ? "500" : "600",
       letterSpacing: ledger ? 0.35 : studio ? -0.2 : 0 };
@@ -62,9 +75,9 @@ export function formStyle(colors: Colors) {
   function indicator(selected: boolean, multiple: boolean) {
     const base = ledger || editorial ? 16 : soft || fieldwork ? 18 : 17;
     const size = sizeStep(colors,Math.min(16,base-1),base,Math.max(19,base+2));
-    const solid = selected && (multiple || fieldwork);
+    const solid = selected && (multiple || fieldwork || glass);
     const ring: ViewStyle = {
-      width: size, height: size, borderRadius: !multiple ? size / 2 : ledger || editorial ? 2 : soft ? 5 : 4,
+      width: size, height: size, borderRadius: !multiple ? size / 2 : desktop ? xp ? 2 : 0 : ledger || editorial ? 2 : soft ? 5 : 4,
       borderWidth: editorial || paseo ? 1 : selected && !solid ? 2 : 1.5,
       borderColor: selected ? ink : foregroundMuted,
       backgroundColor: solid ? ink : selected && (soft || studio) ? tint : "transparent",
@@ -76,35 +89,42 @@ export function formStyle(colors: Colors) {
     return { ring, dot, core, check: multiple };
   }
   // Recommendations are advisory. Keep selection indicators and actions primary.
-  const badgeBackground = soft ? colors.secondarySoft ?? surface2 : studio ? surface2 : editorial ? undefined : tint;
+  const badgeBackground = desktop ? surface0 : aurora ? surface1 : soft ? colors.secondarySoft ?? surface2 : studio ? surface2 : editorial ? undefined : tint;
   const badge: ViewStyle = { flexDirection: "row", alignItems: "center", gap: 5, maxWidth: "100%",
     backgroundColor: badgeBackground, borderWidth: ledger || fieldwork || studio ? 1 : 0,
-    borderColor: fieldwork || ledger ? rim : border, borderRadius: editorial ? 0 : ledger ? 2 : studio ? 5 : soft ? 6 : 999,
+    borderColor: fieldwork || ledger ? rim : border, borderRadius: desktop ? radius : editorial ? 0 : ledger ? 2 : studio ? 5 : soft ? 6 : 999,
     paddingHorizontal: editorial ? 0 : 7, paddingVertical: editorial ? 0 : 2 };
   const badgeText: TextStyle = { fontSize: 11, lineHeight: 15, flexShrink: 1,
     fontWeight: paseo ? "500" : studio ? "600" : "700",
     color: soft ? foreground : colors.accentSecondary ?? ink,
     ...(ledger || editorial ? { textTransform: "uppercase", letterSpacing: editorial ? 0.8 : 0.55 } : {}) };
   function chip(selected: boolean): ViewStyle {
-    return { ...choice(selected), borderRadius: radius, paddingHorizontal: editorial ? 4 : 11, paddingVertical: 7,
+    if (desktop) return {...desktopPanel(colors,selected?"selected":"button"),paddingHorizontal:10,paddingVertical:6,maxWidth:"100%"};
+    return { ...(aurora ? materialPanel(colors,selected) : choice(selected)), borderRadius: glass ? 999 : radius, paddingHorizontal: editorial ? 4 : 11, paddingVertical: 7,
       ...(ledger ? { borderWidth: 1, borderTopWidth: 1, borderColor: selected ? rim : border } : {}),
       ...(selected && (fieldwork || ledger) ? { paddingLeft: 9 } : {}),
+      ...(aurora ? {maxWidth:"100%"} : {}),
     };
   }
   const chipText = (selected: boolean): TextStyle => ({ ...choiceText(selected), fontSize: 13, lineHeight: 19, fontWeight: selected ? "700" : "500" });
-  const footer: ViewStyle = { ...row, ...(ledger || studio ? { borderTopWidth: 1, borderColor: border, paddingTop: 10 }
+  const footer: ViewStyle = { ...row, ...(desktop ? {paddingTop:6,borderTopWidth:1,borderTopColor:border} : ledger || studio ? { borderTopWidth: 1, borderColor: border, paddingTop: 10 }
     : { paddingTop: fieldwork || soft ? 4 : 0 }) };
-  const primary = studio ? tint : accent;
-  const primaryText = studio ? ink : colors.accentForeground;
+  const primary = soft ? colors.primarySoft ?? tint : studio ? tint : accent;
+  const primaryText = desktop || glass ? foreground : studio || soft ? ink : colors.accentForeground;
   const button: ViewStyle = { borderRadius: radius, paddingHorizontal: editorial ? 4 : paseo ? 12 : 16,
     paddingVertical: paseo ? 5 : 7, borderWidth: editorial ? 0 : 1, borderBottomWidth: editorial ? 2 : 1,
-    borderColor: editorial ? ink : studio ? rim : primary, backgroundColor: editorial ? "transparent" : primary };
+    borderColor: editorial ? ink : studio ? rim : primary, backgroundColor: editorial ? "transparent" : primary,
+    ...(soft ? { paddingHorizontal:18, paddingVertical:9 } : {}),
+    ...(glass ? { borderRadius:999, paddingHorizontal:20, paddingVertical:9 } : {}),
+    ...(aurora ? { paddingHorizontal:18, paddingVertical:8 } : {}),
+    ...(desktop ? {...desktopPanel(colors,"default"),minWidth:xp?83:77,paddingHorizontal:xp?17:14,paddingVertical:xp?7:6} : materialAction(colors)) };
   const buttonText: TextStyle = { color: editorial ? ink : primaryText, fontWeight: studio || paseo ? "600" : "700",
     letterSpacing: editorial ? 0.6 : ledger ? 0.4 : 0, ...(ledger ? { textTransform: "uppercase" } : {}) };
-  const disabledButton: ViewStyle = { backgroundColor: surface2, borderColor: border };
-  const doneButton: ViewStyle = { backgroundColor: soft ? colors.secondarySoft ?? tint : studio || ledger ? surface1 : tint,
+  const resting = !desktop && colors.webMaterial ? {backgroundImage:"none",boxShadow:"none"} : {};
+  const disabledButton: ViewStyle = desktop ? desktopPanel(colors,"button") : { ...resting, backgroundColor: disabledFill(colors), borderColor: glassBorder(colors,border) };
+  const doneButton: ViewStyle = desktop ? desktopPanel(colors,"selected") : { ...resting, backgroundColor: soft ? colors.secondarySoft ?? tint : studio || ledger ? surface1 : tint,
     borderColor: rim };
-  const doneText: TextStyle = { color: studio || ledger || soft ? foreground : ink };
+  const doneText: TextStyle = { color: desktop || studio || ledger || soft ? foreground : ink };
   const pressed: ViewStyle = { transform: [{ translateY: 1 }, { scale: 0.99 }], borderColor: studio ? rim : ink };
   const track: ViewStyle = { height: (editorial ? 3 : ledger || studio ? 4 : soft ? 8 : 6)+sizeStep(colors,-1,0,1),
     borderRadius: ledger || editorial ? 0 : 4, backgroundColor: border };
@@ -112,7 +132,7 @@ export function formStyle(colors: Colors) {
   return { field:scale(field),label:scale(label),input:scale(input),panel:scale(panel),options:scale(options),list:scale(list),
     choice:(selected:boolean,index=0)=>scale(choice(selected,index)),choiceText:(selected:boolean)=>scale(choiceText(selected)),
     detailText:scale(detailText),indicator,badge:scale(badge),badgeText:scale(badgeText),
-    badgeDot:studio,chip:(selected:boolean)=>scale(chip(selected)),chipText:(selected:boolean)=>scale(chipText(selected)),
+    badgeDot:studio||aurora,chip:(selected:boolean)=>scale(chip(selected)),chipText:(selected:boolean)=>scale(chipText(selected)),
     footer:scale(footer),button:scale(button),buttonText,disabledButton,disabledText: { color: foregroundMuted },
     doneButton, doneText, pressed, track, ink };
 }
@@ -126,6 +146,32 @@ export function tabStyle(colors: Colors) {
   const label: TextStyle = { fontWeight: "600", textAlign: "center" };
   let selectedText = foreground;
   switch (styleId) {
+    case "win95": case "winxp": {
+      const xp=styleId==="winxp";
+      Object.assign(list,{gap:xp?2:0,borderBottomWidth:1,borderBottomColor:xp?"#91A7B8":colors.dark?"#777777":"#FFFFFF",paddingHorizontal:xp?2:3});
+      Object.assign(item,desktopPanel(colors,"button"),{borderTopLeftRadius:xp?5:1,borderTopRightRadius:xp?5:1,
+        borderBottomLeftRadius:0,borderBottomRightRadius:0,paddingHorizontal:xp?13:11,flexGrow:0});
+      Object.assign(selected,{backgroundColor:xp?surface0:desktopFace(colors),borderTopWidth:xp?3:1,
+        borderTopColor:xp?"#F3A33E":colors.dark?"#a0a0a0":"#FFFFFF",borderBottomColor:desktopFace(colors),
+        ...(colors.webMaterial?{backgroundImage:"none",boxShadow:"none"}:{})});
+      label.fontWeight=xp?"600":"500";
+      break;
+    }
+    case "aurora":
+      Object.assign(list,materialPanel(colors),{gap:5,padding:4,borderRadius:12});
+      Object.assign(item,{paddingHorizontal:14,borderRadius:9,borderWidth:1,borderColor:"transparent"});
+      selected.backgroundColor=surface0;
+      selected.borderColor=colors.border;
+      if(colors.webMaterial) selected.boxShadow="0 1px 4px #10123212";
+      selectedText=ink;
+      label.fontWeight="700";
+      break;
+    case "glass":
+      Object.assign(list,{gap:3,padding:4,borderRadius:22,backgroundColor:surface2});
+      Object.assign(item,{borderRadius:18,paddingHorizontal:12,borderWidth:1,borderColor:"transparent"});
+      Object.assign(selected,materialPanel(colors,true));
+      label.letterSpacing=-0.25;
+      break;
     case "fieldwork": {
       const fill = colors.highlight ?? colors.accent;
       Object.assign(list, { backgroundColor: surface2, borderRadius: 10, padding: 3 });

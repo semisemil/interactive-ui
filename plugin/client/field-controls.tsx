@@ -6,7 +6,7 @@ import type { FormField } from "../shared/forms";
 import { isIsoDate } from "../shared/date";
 import { numberDraft } from "../shared/controls";
 import { decimalNumber } from "../shared/decimal";
-import { caption, row, sizeStep, type Colors } from "./design";
+import { glassBorder, materialFill, materialPanel, caption, row, sizeStep, type Colors } from "./design";
 import { formStyle } from "./form-styles";
 import { MotionDisclosure, MotionMark, MotionPressable } from "./motion";
 import { controlBoxFor, useMobileLayout } from "./presentation";
@@ -38,10 +38,11 @@ export function ValueTrack({ colors, ratio, disabled }: { colors: Colors; ratio:
   const fill = disabled ? (colors.styleId==="ledger" ? colors.border : colors.foregroundMuted) : ink;
   const size = sizeStep(colors,14,colors.styleId==="soft" ? 20 : 16,22);
   return <View pointerEvents="none" style={track}>
-    <View style={[track,{width:position,backgroundColor:fill}]}/>
+    <View style={[track,{width:position,backgroundColor:fill,...materialFill(colors)}]}/>
     <View style={{position:"absolute",left:position,marginLeft:-size/2,top:(Number(track.height)-size)/2,
       width:size,height:size,borderRadius:colors.styleId==="ledger"?1:size/2,
-      borderWidth:3,borderColor:fill,backgroundColor:colors.styleId==="studio"?fill:colors.surface0}}/>
+      backgroundColor:colors.styleId==="studio"?fill:colors.surface0,
+      ...(colors.styleId==="glass"?materialPanel(colors):{}),borderWidth:3,borderColor:glassBorder(colors,fill)}}/>
   </View>;
 }
 

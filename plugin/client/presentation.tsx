@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { MotionFill, TabHighlight } from "./motion";
 import { tabStyle } from "./form-styles";
 import { Animated, Pressable, type LayoutRectangle, type StyleProp, type ViewStyle, Platform,Text,View,useWindowDimensions } from "react-native";
-import { caption, controlRadius, numeric, progressStyle, row, sizeStep, space, toneColor, type Colors } from "./design";
+import { isDesktop,desktopPanel,desktopBar,desktopTitle,hasMaterial, materialPanel, materialFill, caption, controlRadius, numeric, progressStyle, row, sizeSpace, sizeStep, space, toneColor, type Colors } from "./design";
 
 export function useMobileLayout() {
   return useWindowDimensions().width <= 480;
@@ -30,6 +30,23 @@ export function HeaderRow({children, trailing, style}: {
   </View>;
 }
 
+// A caption is part of a real panel, not a decorative window behind the chat.
+// Nested panels retain their ordinary heading instead of a second title bar.
+export function WindowCaption({colors,title,trailing,children}:{
+  colors:Colors; title:string; trailing?:ReactNode; children?:ReactNode;
+}) {
+  const xp=colors.styleId==="winxp";
+  return <View style={[row,desktopBar(colors,sizeSpace(colors,12)),{flexWrap:"nowrap",gap:7}]}>
+    <View accessible={false} style={{width:15,height:14,backgroundColor:"#fff",borderWidth:1,borderColor:"#102758",borderRadius:xp?2:0}}>
+      <View style={{height:4,backgroundColor:xp?"#3277e7":"#000080"}}/>
+      <View style={{margin:2,height:3,backgroundColor:xp?"#87bbec":"#bcbcbc"}}/>
+    </View>
+    <Text selectable style={[desktopTitle(colors),{flex:1,minWidth:0}]}>{title}</Text>
+    {children}
+    {trailing?<View style={{backgroundColor:colors.surface1,borderRadius:xp?4:0}}>{trailing}</View>:null}
+  </View>;
+}
+
 export type PillShape = "dot" | "ring" | "active" | "check";
 
 export function StatusGlyph({colors,tone="neutral",shape}:{colors:Colors;tone?:unknown;shape?:PillShape}) {
@@ -50,15 +67,16 @@ export function StatusPill({colors,label,tone="neutral",shape}:{colors:Colors;la
   const editorial=colors.styleId==="editorial";
   const soft=colors.styleId==="soft";
   const studio=colors.styleId==="studio";
-  const bordered=studio||(!editorial&&(tone!=="neutral"||Boolean(shape)));
-  const pillRadius=studio?controlRadius(colors):colors.styleId==="ledger"?2:soft?6:4;
+  const bordered=hasMaterial(colors)||studio||(!editorial&&(tone!=="neutral"||Boolean(shape)));
+  const pillRadius=colors.styleId==="glass"?999:colors.styleId==="aurora"?8:studio?controlRadius(colors):colors.styleId==="ledger"?2:soft?6:4;
   const tinted=!studio&&(tone==="info"||tone==="good"||(tone==="neutral"&&soft));
   return <View style={{
     maxWidth:"100%",
     backgroundColor:bordered&&tinted?colors.accentSoft??colors.surface2:soft&&bordered?colors.surface2:bordered?colors.surface0:"transparent",
     borderWidth:bordered&&!soft?1:0,
     borderColor:tinted?colors.accentBorder??colors.border:colors.border,
-    borderRadius:pillRadius,
+    ...(isDesktop(colors)?desktopPanel(colors,"well"):hasMaterial(colors)?materialPanel(colors):{}),
+    borderRadius:isDesktop(colors)?controlRadius(colors):pillRadius,
     paddingHorizontal:bordered?sizeStep(colors,5,soft?9:7,11):2,
     paddingVertical:sizeStep(colors,2,soft?4:3,5),
     flexDirection:"row",
@@ -77,8 +95,8 @@ export function ProgressTrack({colors,value,max,tone="info"}:{colors:Colors;valu
   const {height:base, borderRadius, fill}=progressStyle(colors,tone);
   const height = base + sizeStep(colors,-1,0,2);
   return <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:100,now:Math.round(pct)}}
-    style={{height,borderRadius,backgroundColor:colors.border,overflow:"hidden"}}>
-    <MotionFill percent={pct} style={{height,backgroundColor:fill,borderRadius}}/>
+    style={{height,borderRadius,backgroundColor:colors.border,overflow:"hidden",...(isDesktop(colors)?desktopPanel(colors,"well"):{})}}>
+    <MotionFill percent={pct} style={{height,backgroundColor:fill,borderRadius,...materialFill(colors)}}/>
     {field||ledger?<View style={{position:"absolute",inset:0,flexDirection:"row"}}>
       {Array.from({length:field?10:20},(_,i)=><View key={i} style={{flex:1,borderLeftWidth:i?(field?3:1):0,borderLeftColor:colors.surface1}}/>)}
     </View>:null}
@@ -94,7 +112,7 @@ export function MotionTabs({colors,labels,active,onSelect,title,doneLabels,ko}:{
   const box = boxes.get(active);
   // onLayout reports from the outer edge; absolute offsets start inside the border.
   const inset = styles.list.borderWidth ?? 0;
-  const glide = Animated?.View != null && box?.width && box.height
+  const glide = !isDesktop(colors) && Animated?.View != null && box?.width && box.height
     ? {...box,x:box.x-inset,y:box.y-inset} : null;
   const control = controlBoxFor(colors);
   const item = [control,styles.item,{minWidth:mobile?44:60},

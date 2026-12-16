@@ -4,7 +4,7 @@ import { HtmlFrame,type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
 import { useRpc } from "@getpaseo/plugin/client";
 import type { SurfaceView } from "../shared/surface";
 import { diagramHeight,diagramRpc,type DiagramNode,type DiagramEdge,type DiagramSvg,type DiagramRenderInput } from "../shared/diagram";
-import { body,border,caption,heading,inset,row,stack } from "./design";
+import { hasMaterial,body,border,caption,heading,inset,row,stack } from "./design";
 import { Action, type Context } from "./surface-content";
 import { DataQuestion } from "./data-question";
 import { StatusPill } from "./presentation";
@@ -49,10 +49,10 @@ export function Diagram({component,context}:{component:SurfaceView["components"]
       <Text selectable style={[heading(colors),{flex:1}]}>{String(component.props.title)}</Text>
       <StatusPill colors={colors} label={ko?"노드 "+nodes.length+"개 / 연결 "+edges.length+"개":nodes.length+" nodes / "+edges.length+" links"}/>
     </View>
-    <View onLayout={event=>setWidth(Math.max(0,event.nativeEvent.layout.width-2))} style={{...border(colors),backgroundColor:colors.surface0,flexShrink:0,overflow:"hidden"}}>
+    <View onLayout={event=>setWidth(Math.max(0,event.nativeEvent.layout.width-2))} style={{...border(colors),backgroundColor:hasMaterial(colors)?"transparent":colors.surface0,flexShrink:0,overflow:"hidden"}}>
       {failure?<View style={{padding:16,gap:8}}><Text accessibilityRole="alert" style={{color:colors.statusDanger}}>Could not render diagram</Text><Text style={caption(colors)}>{failure}</Text>{nodes.map(node=><Pressable key={node.id} accessibilityRole="button" accessibilityState={{selected:node.id===selected}} onPress={()=>setSelected(previous=>previous===node.id?undefined:node.id)} style={{...inset(colors),borderColor:node.id===selected?colors.accent:colors.border}}><Text style={body(colors)}>{node.text}</Text></Pressable>)}</View>:null}
       {!image&&!failure?<View style={{padding:16}}><Text style={caption(colors)}>{ko?"다이어그램 준비 중…":"Rendering diagram…"}</Text></View>:null}
-      {image&&!failure?<HtmlFrame ref={frame} html={diagramDocument(image)} height={diagramHeight(image,width)}
+      {image&&!failure?<HtmlFrame ref={frame} html={diagramDocument(image,hasMaterial(colors))} height={diagramHeight(image,width)}
         autoHeight={false} scrollEnabled={false} csp={{resourceDomains:[],connectDomains:[]}}
         onMessage={message=>{
           if(message==="ready"){syncSelection();return;}
@@ -79,10 +79,10 @@ export function Diagram({component,context}:{component:SurfaceView["components"]
   </View>;
 }
 
-function diagramDocument({svg,theme}:DiagramSvg) {
+function diagramDocument({svg,theme}:DiagramSvg,transparent:boolean) {
   return `<style>
     :root{${theme}}
-    html,body{margin:0;height:100%;overflow:hidden;background:var(--pele-bg);font-family:system-ui,sans-serif}
+    html,body{margin:0;height:100%;overflow:hidden;background:${transparent?"transparent":"var(--pele-bg)"};font-family:system-ui,sans-serif}
     svg{display:block;margin:auto;max-width:100%;max-height:100%;height:auto}
     .pele-node{cursor:pointer;outline:none}
     .pele-node rect{stroke-width:var(--pele-node-stroke,1px)}

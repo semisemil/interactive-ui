@@ -27,6 +27,8 @@ module.exports = async function checkMobileLayout(page) {
   const steam = page.getByRole("checkbox", { name: "출시 플랫폼: Steam" });
   const sort = page.getByRole("button", { name: /정렬: 합계/ });
   for (const width of [320, 390, 1370]) {
+    // A pointer left on a mobile cell can open a workspace hover card when the sidebar returns.
+    await page.mouse.move(0, 0);
     await page.setViewportSize({ width, height: 980 });
     await tab("매출").click();
     await settle();

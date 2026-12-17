@@ -13,12 +13,13 @@ import type { Dataset } from "../shared/dataset";
 
 export type Sort = { column: number; descending: boolean };
 
-export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspect }: Dataset & {
+export function Table({ columns, rows, colors, literal, ko, sort, onSort, showCardSort, inspect }: Dataset & {
   colors: Colors;
   literal: boolean;
   ko?: boolean;
   sort?: Sort;
   onSort: (column: number) => void;
+  showCardSort: boolean;
   inspect?: { selected: number; toggle: (index: number) => void; question: (index: number) => ReactNode };
 }) {
   const visible = literal ? displayValue : (value: unknown) => plainText(displayValue(value));
@@ -76,7 +77,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
       {active ? <View style={{ padding: 8, width: available ? available - frameWidth : undefined }}>{inspect.question(index)}</View> : null}
     </View>;
   }
-  const headers = columns.map((label, index) => {
+  const headers = reflow && !showCardSort ? null : columns.map((label, index) => {
     const active = sort?.column === index;
     const direction = active ? sort?.descending ? " ↓" : " ↑" : " ↕";
     const order = !active ? "" : sort?.descending ? (ko ? ", 내림차순" : ", descending") : (ko ? ", 오름차순" : ", ascending");
@@ -84,7 +85,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
       accessibilityLabel={(ko ? "정렬: " : "Sort by ") + visible(label) + order}
       accessibilityState={{ selected: active }} onPress={() => onSort(index)}
       style={({ pressed }) => [
-        reflow ? { paddingHorizontal: 8, borderRadius: controlRadius(colors), backgroundColor: colors.surface2 } : cellStyle(index),
+        reflow ? { maxWidth: "100%", paddingHorizontal: 8, borderRadius: controlRadius(colors), backgroundColor: colors.surface2 } : cellStyle(index),
         controlBox, { justifyContent: "center" },
         pressed || active ? { backgroundColor: colors.accentSoft ?? colors.surface1 } : undefined,
       ]}>
@@ -98,7 +99,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
     </Pressable>;
   });
   return <View style={sizedStyle(colors, stack)} onLayout={event => setAvailable(event.nativeEvent.layout.width)}>
-    {reflow ? <View style={[row, { gap: 5 }]}>
+    {reflow && headers ? <View style={[row, { gap: 5 }]}>
       <Text style={caption(colors)}>{ko ? "정렬" : "Sort"}</Text>
       {headers}
     </View> : null}
@@ -107,7 +108,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
         {rows.map((cells, index) => {
           const card = studio ? { ...(index ? divider(colors) : {}), padding: pad(10) }
             : soft ? { ...(hasMaterial(colors) ? materialInset(colors) : { backgroundColor: colors.surface0 }), borderRadius: 10, padding: pad(10) }
-            : { ...divider(colors), paddingVertical: pad(10) };
+            : index ? { ...divider(colors), paddingVertical: pad(10) } : { paddingBottom: pad(10) };
           return tableRow(index, <View style={{ ...card, gap: pad(5) }}>
             <Cell selectable style={[heading(colors), fieldwork ? { backgroundColor: colors.surface2, borderRadius: 6, padding: 6 } : undefined]}>
               {displayValue(cells[0])}

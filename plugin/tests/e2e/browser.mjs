@@ -4,6 +4,7 @@ import {join} from "node:path";
 import {chromium} from "playwright";
 import direct from "../browser/direct-interactions.cjs";
 import inline from "../browser/inline-actions.cjs";
+import header from "../browser/table-header.cjs";
 import mobile from "../browser/mobile-layout.cjs";
 import promotion from "../browser/promotion.cjs";
 import values from "../browser/value-integrity.cjs";
@@ -34,6 +35,7 @@ const answers = {
   [livePreview.expected]:"설정 수신 확인",
   Direct:fixture("direct-interactions"), Layout:fixture("mobile-layout"),
   Inline:inline.message, Table:inline.message, Promotion:promotion.message,
+  TableHeader:chat(header.source),
   Quantity:pane(values.quantity), Measures:pane(values.measurements), Draft:pane(values.draft),
   Month:pane(values.november), December:pane(values.december),
   Price:chat('$n=150000.01\nprice=Slider("단가",$n,150000,150000.02,0.01)\nroot=Column([price,Button("단가 검토",["price"])])'),
@@ -48,6 +50,7 @@ const button = (page, name) => page.getByRole("button", {name, exact:typeof name
 const composer = page => page.locator("textarea[aria-label^='에이전트에게 메시지']:visible").last();
 const cases = {
   Direct:direct, Layout:mobile, Inline:inline.checkQuantity, Table:inline.checkTable, Promotion:promotion.check,
+  TableHeader:header.check,
   Quantity:values.checkQuantity, Measures:values.checkMeasurements, Draft:values.checkDraft, Month:values.checkMonth,
   async Price(page) {
     const next = button(page, "단가 0.01 증가");

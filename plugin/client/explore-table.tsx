@@ -8,7 +8,7 @@ import { Select } from "@getpaseo/plugin/client/ui";
 import { MotionPressable } from "./motion";
 import { Action, WindowCaption, controlBoxFor } from "./presentation";
 import type { Context, TableFilters } from "./surface-context";
-import { body,caption,heading,input,numeric,row,stack,displayValue,sizedStyle,sizeSpace } from "./design";
+import { body,caption,desktopTitle,heading,input,numeric,row,stack,displayValue,sizedStyle,sizeSpace } from "./design";
 import { DataQuestion } from "./data-question";
 import { Table, type Sort } from "./table";
 
@@ -93,20 +93,24 @@ export function ExploreTable({component,data,explore,context,plot}:{
   const sortColumns=sort&&!indices.includes(sort.column)?[sort.column,...indices]:indices;
   const sortLabel=ko?"정렬":"Sort";
   const disclosure=open?(ko?"접기 ▴":"Collapse ▴"):(ko?"탐색 ▾":"Explore ▾");
+  const windowTitle=colors.windowCaption && title;
+  const ink=windowTitle?desktopTitle(colors).color:colors.foreground;
+  const tools=<View style={[inline,{marginLeft:"auto",flexShrink:1}]}>
+    <Text selectable style={[caption(colors),numeric,{flexShrink:1},windowTitle?{color:ink}:null]}>{count}</Text>
+    <MotionPressable accessibilityRole="button" accessibilityLabel={disclosure} accessibilityState={{expanded:open}} aria-expanded={open}
+      onPress={()=>setOpen(!open)} style={[control,{minWidth:Platform.OS==="web"?32:44,alignItems:"center",justifyContent:"center",paddingHorizontal:sizeSpace(colors,6),
+        backgroundColor:filtered?colors.accentSoft??colors.surface2:undefined}]}>
+      <Text style={[caption(colors),{color:filtered?colors.accentInk??colors.accent:ink}]}>{disclosure}</Text>
+    </MotionPressable>
+  </View>;
   return <View testID="explore-table" style={sizedStyle(colors,stack)}>
-    {colors.windowCaption && title?<WindowCaption colors={colors} title={title} trailing={context.trailingAction}/>:null}
     <View style={{gap}}>
-      <View style={inline}>
-        <View style={{flex:1,minWidth:0}}>{title&&!colors.windowCaption?<DisplayText selectable style={heading(colors)}>{title}</DisplayText>:null}</View>
+      {windowTitle?<WindowCaption colors={colors} title={windowTitle} trailing={context.trailingAction}>{tools}</WindowCaption>:<View style={inline}>
+        <View style={{flex:1,minWidth:0}}>{title?<DisplayText selectable style={heading(colors)}>{title}</DisplayText>:null}</View>
         {plot?<Action colors={colors} label={displayChart?(ko?"표 보기":"Table"):(ko?"차트 보기":"Chart")} onPress={()=>setShowRows(displayChart)}/>:null}
-        <Text selectable style={[caption(colors),numeric]}>{count}</Text>
-        <MotionPressable accessibilityRole="button" accessibilityLabel={disclosure} accessibilityState={{expanded:open}} aria-expanded={open}
-          onPress={()=>setOpen(!open)} style={[control,{minWidth:Platform.OS==="web"?32:44,alignItems:"center",justifyContent:"center",paddingHorizontal:sizeSpace(colors,6),
-            backgroundColor:filtered?colors.accentSoft??colors.surface2:undefined}]}>
-          <Text style={[caption(colors),{color:filtered?colors.accentInk??colors.accent:colors.foreground}]}>{disclosure}</Text>
-        </MotionPressable>
-        {component.type==="Table"&&(!colors.windowCaption||!title)?context.trailingAction:null}
-      </View>
+        {tools}
+        {component.type==="Table"?context.trailingAction:null}
+      </View>}
       {open?<View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap}}>
         <View style={[inline,{flexGrow:1,flexShrink:1,flexBasis:displayChart?260:176,minWidth:0}]}>
           <TextInput accessibilityLabel={ko?"전체 열 검색":"Search all columns"} placeholder={ko?"전체 열 검색":"Search all columns"}
@@ -138,7 +142,7 @@ export function ExploreTable({component,data,explore,context,plot}:{
       <Action colors={colors} label={ko?"다음 열":"Next columns"} disabled={end===data.columns.length} onPress={()=>setColumnPage(currentColumnPage+1)}/>
     </View>:null}
     {!visible.length?<Text selectable style={body(colors)}>{ko?"일치하는 행이 없습니다. 검색어나 필터를 바꿔 보세요.":"No matching rows. Change the search or filter."}</Text>:
-      displayChart ? plot : <Table literal={component.type==="DataView"} columns={indices.map(i=>data.columns[i])} rows={rows} colors={colors} ko={ko}
+      displayChart ? plot : <Table literal={component.type==="DataView"} columns={indices.map(i=>data.columns[i])} rows={rows} colors={colors} ko={ko} showCardSort={open}
         sort={sort && { ...sort, column: indices.indexOf(sort.column) }} onSort={column => explore.toggleSort(indices[column])}
         inspect={context.ask?{
         selected:visible.findIndex(item=>item.index===selected),

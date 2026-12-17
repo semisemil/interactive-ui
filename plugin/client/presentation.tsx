@@ -46,14 +46,15 @@ export function WindowCaption({colors,title,trailing,children}:{
   colors:Colors; title:string; trailing?:ReactNode; children?:ReactNode;
 }) {
   const xp = colors.styleId === "winxp" ? xpPalette(colors) : undefined;
-  const bar=desktopBar(colors,desktopPadding(colors));
-  return <View style={[row,bar,{flexWrap:"nowrap",gap:7},!!trailing && {paddingVertical:0,paddingRight:0}]}>
+  // Only the title needs inset. Buttons already include their full touch height.
+  const {paddingVertical,...bar}=desktopBar(colors,desktopPadding(colors));
+  return <View style={[row,bar,{flexWrap:"nowrap",gap:7},!!trailing && {paddingRight:0}]}>
     <View accessible={false} style={{width:15,height:14,backgroundColor:"#fff",borderWidth:1,borderColor:"#102758",borderRadius:xp?2:0}}>
       <View style={{height:4,backgroundColor:xp?.bar ?? "#000080"}}/>
       <View style={{margin:2,height:3,backgroundColor:xp?.rim ?? "#bcbcbc"}}/>
     </View>
-    <View style={{flex:1,minWidth:0,flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:5,paddingVertical:trailing?bar.paddingVertical:0}}>
-      <DisplayText selectable style={[desktopTitle(colors),{flexGrow:1,maxWidth:"100%"}]}>{title}</DisplayText>
+    <View style={{flex:1,minWidth:0,flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:5}}>
+      <DisplayText selectable style={[desktopTitle(colors),{flexGrow:1,maxWidth:"100%",marginVertical:paddingVertical}]}>{title}</DisplayText>
       {children}
     </View>
     {trailing}

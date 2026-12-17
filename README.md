@@ -2,99 +2,61 @@
 
 [한국어](README.ko.md)
 
-Compare options, change the seat count to recalculate costs, or pick a follow-up question right in a Paseo reply.
-Choose **Copy to work pane** to keep a checklist or comparison beside the conversation.
+Interactive UI brings **generative UI** to Paseo. The agent chooses how to combine text, visuals, and interactive controls based on your question. You don’t need to specify a chart or ask for a form.
 
-![A test plan and a follow-up question selected for one reply](docs/images/choose-a-plan.png)
+> We launch tomorrow. How much testing should we do?
 
-## Features
+The agent can present each option as a card showing how long it takes and what it might miss. Pick a test scope and send it with your follow-up questions in one message.
 
-- Tabs for independent sections, with selectable text and inputs that survive tab switches
-- Choice cards with trade-offs, optional weighted comparisons and follow-up questions
-- Standalone text, number, date, choice, checkbox and slider controls, plus optional grouped forms
-- Searchable, sortable tables, line charts, stacked bars, scatter plots, heatmaps and step-by-step diagrams
-- On-demand CSV or JSON loading from the current workspace, with shared chart and table filters
-- Checklists, plans, Kanban boards, schedules, calculators, metrics, progress, timelines and calendars
-- Optional work panes with targeted updates, stale-edit checks, undo, redo and recent changes
-- Six light and dark themes with a live preview and per-component overrides in Settings
-- Narrow-pane responsive layouts, including automatic table reflow in Fieldwork
-- Built-in Component gallery with interactive previews and narrow-pane toggling
+![A reply with a test scope and a follow-up question selected](docs/images/choose-a-plan.png)
 
-## Try it in chat
+## Install
 
-> Compare a one-hour smoke test, a half-day check of sign-in and payments, and a two-day regression test.
-> We launch tomorrow. Explain the trade-offs, let me pick one and suggest follow-up questions.
+Requires Paseo 0.20.0 or later and npm on the machine running the Paseo daemon. No separate API key is needed.
 
-A recommendation is not a selection.
-Choose an option, check any follow-up questions and include a note in one reply.
-When an assistant asks several questions in one view, across tabs or across separate UI blocks in the same reply, their answers share one submit bar with a compact summary so you can send them together.
-Standalone questions still deliver just the question you click.
-Use the selector to the right of an action to send directly or append to your existing draft for review.
-Set the default in **Form responses**.
-Changing weights, editing a field or switching tabs does not start an agent turn.
+```sh
+paseo plugin add git:semisemil/interactive-ui:plugin
+```
 
-For a hands-on preview, open **Interactive UI: Component gallery** and try **Choose a scope** or **Independent inputs**.
-The gallery does not send messages or read your files.
-See the [usage and data guide](plugin/OVERVIEW.md) for file limits and examples.
+To install from the app instead, enter `git:semisemil/interactive-ui:plugin` on the plugin installation screen.
 
-## Choose a mode and runtime for a new conversation
+Update with `paseo plugin update interactive-ui`.
 
-The defaults are **UI: Chat + panels** and **OpenUI**. The two buttons in the new conversation composer work independently.
+## Try different inputs in a reply
 
-- **UI: Chat only** keeps agent-generated UI in replies. With **UI: Chat + panels**, you can also ask the agent to create a launch plan in a work pane and edit individual tasks later.
-- **OpenUI** runs OpenUI Lang directly. Choose **A2UI** to try A2UI 1.0 messages and data bindings. The plugin compiles the same OpenUI Lang into messages for its own A2UI catalog. You can use the same prompts and components with either runtime.
+A static table shows prices for a few quantities. With a calculator in the reply, you can move the slider to check other quantities without asking again.
 
-Set defaults in **Interactive UI → General**. Changes apply to new conversations. Existing conversations and saved panes keep their runtime. Conversations without a recorded choice use OpenUI.
-
-**Proactive UI** is on by default. Turn it off in General to use UI only when needed. The change applies the next time a session opens on this host.
-
-## Showcase
-
-### Explore sales in chat
-
-Select a bar to ask about a specific month and platform, or switch to the table to sort the same figures.
-In Table and DataView, select **Explore** beside the row count to search all columns or filter one column. The toolbar fits on one row when space allows and wraps to two in narrow views.
-
-![Moon Shop sales in a stacked chart with December Steam sales selected](plugin/assets/inline-ui.png)
-
-### Compare costs and try a different seat count
-
-| Without plugin (static Markdown) | With Interactive UI (inline OpenUI) |
+| Default reply | Interactive UI |
 | --- | --- |
-| ![Without plugin response](docs/images/benchmark-inline-off.png) | ![Inline Interactive UI response](docs/images/benchmark-inline-on.png) |
+| ![A table of costs for fixed quantities](docs/images/benchmark-inline-off.png) | ![A cost chart and a calculator with a quantity slider](docs/images/benchmark-inline-on.png) |
 
-### Persistent work pane beside chat
+## Explore data in a chart
 
-In **Chat UI + panels** mode, copy a reply to a pane without another model call.
-The copy keeps your inputs, checkmarks, selected options, weights and follow-up questions.
-The pane and the original reply are independent after copying.
-The agent can read ordinary inputs in the pane, but unsent form responses remain drafts.
-File contents are not copied.
+Select a bar to ask about a particular sales figure, or switch to the table to compare exact values. When you load a CSV or JSON file from your workspace, you can filter the chart and table together.
 
-The second message marks sign-in and checkout as done. The December 22 launch date stays in place.
+![Monthly sales chart with one platform’s sales selected](plugin/assets/inline-ui.png)
 
-![Persistent work pane beside chat](docs/images/benchmark-work-pane.png)
+## Keep a plan beside the conversation
 
-### Appearance themes
+Ask the agent to create a plan in a work pane. The plan stays in view as the chat grows. Mark tasks complete yourself or ask the agent to update specific items.
 
-Choose Fieldwork, Ledger, Paseo, Editorial, Soft or Studio in **Theme**.
-Turn off **Match Paseo color** to pick a custom accent and preview it before returning to chat. The secondary accent is derived from the primary color unless you choose it separately.
-In **Components**, use the seven groups to find one of 23 component types and set its theme and size (Compact, Default or Large).
-For example, choose Ledger for tables and Editorial for timelines.
-Select **Default** to make just that type follow the device theme again.
-**Reset all** resets both theme and size overrides for the listed types.
+![A launch plan in a work pane beside the conversation](docs/images/benchmark-work-pane.png)
 
-![Interactive UI appearance settings](docs/images/appearance-settings.png)
+To keep a view from an earlier reply, choose **Copy to work pane**. The copy includes your inputs and selections. Edits in the pane leave the original reply unchanged.
+
+## Appearance
+
+Preview styles and accent colors in **Interactive UI → Theme**. In **Components**, set a different theme or size for individual components such as tables or timelines.
+
+![Live preview of theme and accent color settings](docs/images/appearance-settings.png)
+
+[Conversation settings and data handling](plugin/OVERVIEW.md) · [OpenUI and A2UI runtimes](docs/a2ui.md)
 
 ## Benchmark (Before vs After Install)
 
-On 2026-12-14, we ran the same prompts with and without Interactive UI in Paseo 0.21.1 (`codex/gpt-6.2-sol`, low reasoning).
-Each value is the median of three fresh sessions.
-For the launch plan, each session includes all three turns.
+Paseo 0.21.1 · `codex/gpt-6.2-sol` · low reasoning · median of three runs per condition
 
-### Response time, token usage and API-equivalent cost
-
-| Scenario | State | Time | Input tokens (cached) | Output tokens | API equivalent (USD) | Result |
+| Scenario | State | Time | Input tokens (cached) | Output tokens | Est. API cost (USD) | Result |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
 | General question (1 turn) | Before install | 7.46 s | 16,638 (6,016) | 68 | $0.0226 | Text |
 | General question (1 turn) | After install | 7.18 s | 17,248 (7,552) | 67 | $0.0199 | Text |
@@ -103,37 +65,18 @@ For the launch plan, each session includes all three turns.
 | Launch plan and two edits (3 turns) | Before install | 20.01 s | 50,783 (32,000) | 466 | $0.0455 | Static Markdown |
 | Launch plan and two edits (3 turns) | After install | 16.80 s | 52,409 (34,688) | 276 | $0.0416 | One work pane updated twice |
 
-Cached tokens are part of the input total.
-API-equivalent cost uses [GPT-6.2 Sol Standard rates](https://developers.openai.com/api/docs/models/gpt-6.2-sol) per million tokens: $2.00 for uncached input, $0.10 for cached input and $10.00 for output.
-We calculated [each session's cost](benchmark/results/paseo-tokens-20261214/README.md) before taking the median.
-These estimates are not actual charges.
+[Methodology and cost estimates](benchmark/results/paseo-tokens-20261214/README.md)
 
-### Display speed
-
-Time to display a completed cost comparison when opening its tab, measured separately on 2026-12-09 (median of 18 measurements per state):
+**Time to reopen a cost comparison** · 2026-12-09 · median of 18 measurements per condition
 
 | State | Display time |
 | --- | ---: |
 | Before install (Markdown table) | 159.6 ms |
 | After install (Interactive UI chart, metrics, calculator) | 145.4 ms |
 
-## Install in Paseo
-
-Requires Paseo 0.20.0 or later and npm on the daemon host.
-
-```sh
-paseo plugin add git:semisemil/interactive-ui:plugin
-```
-
-In Paseo's plugin installation screen, enter the source `git:semisemil/interactive-ui:plugin`. Installation fetches the GitHub repository and prepares the locked runtime dependencies automatically. No API key is needed.
-
-Update a Git-installed copy with `paseo plugin update interactive-ui`.
-
 ## Development
 
-Requires Paseo 0.20.0 or later, Node.js 22 or later, and npm.
-
-From the repository root:
+Use Node.js 22 or later. From the repository root:
 
 ```sh
 npm --prefix plugin ci
@@ -142,22 +85,16 @@ npm --prefix plugin test
 paseo plugin install ./plugin
 ```
 
-Open Paseo's Command Center and search for **Interactive UI: Component gallery**.
+Run `paseo plugin reload interactive-ui` to pick up local changes.
 
-When making changes to the local plugin:
+See [Release checks](plugin/tests/README.md) for the upgrade, browser and Android tests.
 
-```sh
-paseo plugin reload interactive-ui
-```
+[Component design](plugin/COMPONENT-DESIGN.md) · [Architecture](docs/architecture/README.md)
 
-## Project documentation
+## License
 
-- [Plugin overview](plugin/OVERVIEW.md)
-- [Component design](plugin/COMPONENT-DESIGN.md)
-- [Architecture](docs/architecture/README.md)
+Interactive UI: [MIT License](LICENSE) · Copyright (c) 2026 semisemil
 
-## Third-party licenses
+### Third-party libraries
 
-This plugin includes a telemetry-free build of [@openuidev/lang-core 1.3.0-no-telemetry.1](https://github.com/semisemil/openui/tree/6e7c1c3a8b2daa2d33419e466137cefadf05ab7b).
-
-Copyright (c) 2011-2024 Thesys Inc. — [MIT License](plugin/shared/vendor/lang-core/LICENSE)
+[@openuidev/lang-core 1.3.0-no-telemetry.1](https://github.com/semisemil/openui/tree/6e7c1c3a8b2daa2d33419e466137cefadf05ab7b): [MIT License](plugin/shared/vendor/lang-core/LICENSE) · Copyright (c) 2011-2024 Thesys Inc.

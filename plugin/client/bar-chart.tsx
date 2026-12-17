@@ -1,5 +1,7 @@
+import { plainText } from "../shared/markdown";
+import { DisplayText } from "./display-text";
 import { useState, type ReactNode } from "react";
-import { Pressable, Text, View, type ViewStyle } from "react-native";
+import { Pressable, View, type ViewStyle } from "react-native";
 import type { Context } from "./surface-context";
 import { values, record, titleText, numberValue } from "./component-values";
 import type { Component } from "../shared/surface";
@@ -17,7 +19,7 @@ import { DataQuestion } from "./data-question";
 
 function BarValue({ text, colors, style, children }: { text: string; colors: Colors; style: ViewStyle; children: ReactNode }) {
   const [show, setShow] = useState(false);
-  return <Pressable accessibilityRole="image" accessibilityLabel={text} tabIndex={0}
+  return <Pressable accessibilityRole="image" accessibilityLabel={plainText(text)} tabIndex={0}
     onHoverIn={() => setShow(true)} onHoverOut={() => setShow(false)} onFocus={() => setShow(true)} onBlur={() => setShow(false)}
     style={[style, show ? { zIndex: 1 } : null]}>
     {children}
@@ -33,7 +35,7 @@ function Chart({ component, colors, marks, trailing }: { trailing?: ReactNode; c
   const [available, setAvailable] = useState(0);
 
   const unit = titleText(component.props.unit);
-  const maxLabel = labels.reduce<number>((best, label) => Math.max(best, estimateTextWidth(titleText(label))), 44);
+  const maxLabel = labels.reduce<number>((best, label) => Math.max(best, estimateTextWidth(plainText(titleText(label)))), 44);
   const labelWidth = Math.min(Math.min(148, available * 0.28), Math.max(44, maxLabel + 12));
   const styleId = colors.styleId ?? "fieldwork";
   const maxNumber = Math.max(48, ...numbers.map(n => estimateTextWidth(displayValue(n)) + 12));
@@ -67,8 +69,8 @@ function Chart({ component, colors, marks, trailing }: { trailing?: ReactNode; c
         {editorial && bar.width > 0 ? <MotionFill left={point} style={{ position: "absolute", top: 1 + extra / 2, height: 8, width: 8, borderRadius: 4, marginLeft: -4, backgroundColor: markColor }} /> : null}
         {domain.min < 0 && domain.max > 0 ? <View style={{ position: "absolute", left: (domain.zero + "%") as `${number}%`, top: 0, bottom: 0, width: 1, backgroundColor: colors.foregroundMuted }} /> : null}
       </View>;
-      const labelText = <Text selectable style={[body(colors), { flex: stacked ? 1 : undefined, width: stacked ? undefined : labelWidth }]}>{titleText(label)}</Text>;
-      const numberText = <Text selectable style={[body(colors), numeric, { fontWeight: fieldwork ? "700" : "600", minWidth: stacked ? 0 : maxNumber, textAlign: "right" }]}>{displayValue(num)}</Text>;
+      const labelText = <DisplayText selectable style={[body(colors), { flex: stacked ? 1 : undefined, width: stacked ? undefined : labelWidth }]}>{titleText(label)}</DisplayText>;
+      const numberText = <DisplayText selectable style={[body(colors), numeric, { fontWeight: fieldwork ? "700" : "600", minWidth: stacked ? 0 : maxNumber, textAlign: "right" }]}>{displayValue(num)}</DisplayText>;
       const style: ViewStyle = stacked ? { gap: 4 } : ledger ? { ...row, ...divider(colors), paddingVertical: 6 } : { flexDirection: "row", alignItems: "center", gap: 12 };
       return <BarValue key={index} text={marks[index]} colors={colors} style={style}>
         {stacked ? <><View style={[row, { justifyContent: "space-between" }]}>{labelText}{numberText}</View>{track}</> : <>{labelText}{track}{numberText}</>}
@@ -96,8 +98,8 @@ function Comparison({ component, colors, marks, trailing }: { component: Compone
       const barRadius = hasMaterial(colors) ? barHeight / 2 : soft ? 4 : 2;
       return <BarValue key={i} colors={colors} text={marks[i]} style={{ gap: sizeStep(colors, 4, 6, 9), ...(ledger && i ? divider(colors) : {}), paddingVertical: ledger ? 5 : 2 }}>
         <View style={[row, { justifyContent: "space-between" }]}>
-          <Text selectable style={[body(colors), { flex: 1 }]}>{titleText(item.name)}</Text>
-          <Text selectable style={[heading(colors), numeric]}>{displayValue(item.value)}</Text>
+          <DisplayText selectable style={[body(colors), { flex: 1 }]}>{titleText(item.name)}</DisplayText>
+          <DisplayText selectable style={[heading(colors), numeric]}>{displayValue(item.value)}</DisplayText>
         </View>
         {ledger || editorial ? <View style={{ height: 7, marginHorizontal: editorial ? 4 : 0, justifyContent: "center" }}>
           <View style={{ height: 1, backgroundColor: colors.border }} />

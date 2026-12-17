@@ -1,6 +1,9 @@
 # A2UI 지원 범위 · A2UI profile
 
-새 대화 입력창의 **OpenUI / A2UI** 버튼은 모델 문법이 아니라 실행 엔진을 선택합니다. 두 엔진은 같은 프롬프트와 카탈로그를 사용합니다. 채팅·패널 모드와 독립적이며 선택 기록이 없는 기존 대화는 OpenUI를 사용합니다.
+**Interactive UI → 일반 → 기본 UI 실행 엔진**에서 새 대화에 사용할 **OpenUI** 또는 **A2UI**를 선택합니다.
+두 엔진은 같은 프롬프트와 카탈로그를 사용합니다.
+입력창에서 UI 표시 위치를 바꿔도 실행 엔진은 바뀌지 않습니다.
+기존 대화는 저장된 엔진을 유지하며, 선택 기록이 없으면 OpenUI를 사용합니다.
 
 ## Compact authoring
 
@@ -19,11 +22,68 @@ root=Column([Todo("Tasks",$tasks),Plan("Milestones",$dates)])
 
 The model uses IDs and field names, not JSON array offsets. The compiler flattens children into component IDs and turns direct state references into `@path` bindings. Pane records and history keep compact source, live state, surface ID and the compiler revision. The runtime rebuilds the A2UI 1.0 graph on demand. Older compiled snapshots remain readable. Item edits become data updates for the affected lists. Model reads return compact declarations with current values. Use literal properties and direct state references, not computed expressions.
 
+### Editable examples
+
+Each call below works on its own in an `openui-lang` fence.
+
+```openui-lang
+root=Calculator("Total",3,12,"USD")
+```
+
+```openui-lang
+root=CacheCost("Cost",1000,40,5,1,"KRW")
+```
+
+```openui-lang
+root=CardPreview("Preview","Sample copy","Send styles")
+```
+
+- Literal quantities and prices create two number inputs. The existing `Calculator("Total",$qty,12)` keeps the price fixed.
+- Cache prices are per request, regular first. The example starts at 3,400 KRW, saving 1,600 KRW against uncached requests.
+- The card supplies five sliders and a shadow selector. To set the initial values, insert `[16,12,8,14,320,"Soft"]` before the button label: padding, corner radius, gap, font size and width in pixels, then shadow.
+- Append a submit label to send the selected inputs, or omit it for a local preview. A pane read returns the short declaration with its latest committed values. Replace that declaration to reset its inputs; editing another declaration preserves them.
+
+For custom controls, a reference such as `$qty` in a formula or button selects the editor bound to that variable, not the variable's current contents.
+When two editors share the variable, quote a specific component ID instead.
+If a numeric value has no editor, formulas use its current value, including after an update.
+In `Chart("Orders",["Count","Total"],[$qty,["*",$qty,5]])`, the first bar reads the number itself and the second evaluates a formula.
+Both reflect input edits. Calculations and comparison deltas use the decimal spelling of the operands and convert the final result to a number.
+
+Use `Button("Send",[$features])` to send a selection.
+An editable array or computed expression cannot choose which fields a button or decision sends.
+Removing an editor does not turn its former value into a list of field IDs. To change that list, declare the new IDs explicitly.
+
+Format choices and table cells with inline Markdown. Options must stay distinct in the delivered text: `**A**` and `A` are not different choices.
+Multiple selections use a comma separator. A label containing a comma, quote or line break is quoted so one option cannot read like two.
+A linked table matches displayed cell text, including `1,000` for the number 1000 and `—` for a null cell. It looks for an exact column name first, then a match without formatting.
+Typed answers and file data keep their original text.
+
+```openui-lang
+$qty=3
+$price=12
+root=Column([NumberInput("Quantity",$qty),NumberInput("Unit price",$price),Metric("Total",["*",$qty,$price],"USD"),Button("Send",[$qty,$price])])
+```
+
+`Diagram("Flow",[["a","Review","Check the proposal"],["b","Approve","Record the decision"]],[["a","b"]])` accepts positional node and edge rows as well as the existing object format.
+
 ## Native message compatibility
 
 This plugin uses a [Google A2UI v1.0 message subset](https://a2ui.org/specification/v1_0/agent_to_renderer.json) with a **custom catalog**, not the full Basic catalog. Both protocols share rendering, validation, editing and pane history. Protocol selection is pinned at conversation creation; changing the host default does not migrate existing documents.
 
 Native panes accept compact edits to named components and state without translating the rest of the graph. Native structural updates to compact panes switch the source to native JSON; data-only updates retain compact declarations. Undo and redo restore the source format with its state.
+
+In a mixed pane, a native read may show `{"@input":"/qty"}` in a formula or a list of input references.
+This catalog reference selects the editor bound to that path in the current tree, even if an update replaced the original editor.
+An ordinary `{"@path":"/qty"}` binding reads the value itself.
+Native IDs need not be OpenUI variable names.
+Generated controls keep existing sibling IDs intact, even when the sibling is temporarily absent from the visible layout.
+When a compact edit replaces a preset in native JSON, the pane retires only the generated controls and data it no longer needs.
+Other definitions, including disconnected ones, retain their references. Pane history stores this ownership locally, not in the model's read response.
+
+Copying an answer to a pane keeps unsubmitted forms private even when the layout has hidden them.
+Reopening a form restores its draft, including when another draft controls the layout.
+A disconnected form cannot claim a text edit just because it shares the same path.
+If free text can select any component as a child, use separate bindings for private answers and ordinary inputs. A snapshot cannot tell which editor last changed a shared value, so the pane protects a possible draft.
 
 New messages and snapshots use `"version":"1.0"`. Earlier v0.9 and v0.9.1 snapshots and chat messages remain readable. Only component bindings use `@path`; `updateDataModel.path` remains unprefixed. The default catalog can be omitted or selected explicitly at the surface or component level.
 

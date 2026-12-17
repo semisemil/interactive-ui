@@ -1,6 +1,7 @@
 ﻿{
   "name": "interactive-ui-protocol-benchmark",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "test": "node --test --experimental-test-isolation=none",

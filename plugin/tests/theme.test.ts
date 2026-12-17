@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { body, caption, card, componentSize, componentSizeIds, controlRadius, displayNumber, heading, input, inset, section, sectionTitle, sizeStep, type Colors } from "../client/design.ts";
+import { body, caption, card, componentSize, componentSizeIds, controlRadius, displayNumber, heading, input, inset, progressStyle, section, sectionTitle, sizeStep, type Colors } from "../client/design.ts";
 import { materialFill, materialPanel, metricFinish, sectionFinish } from "../client/materials.ts";
-import { desktopBar, desktopPanel } from "../client/desktop.ts";
-import { formStyle, tabStyle } from "../client/form-styles.ts";
+import { desktopBar, desktopPanel, desktopTitle } from "../client/desktop.ts";
+import { formStyle, paneCopyStyle, tabStyle } from "../client/form-styles.ts";
 import { plotDocument } from "../client/plot-document.ts";
 import { dataStyle } from "../client/data-styles.ts";
 import { buildPreview, editPreview, type PreviewState } from "../client/appearance-preview.ts";
@@ -66,6 +66,7 @@ test("theme headings and numbers leave font choice to the host", () => {
 test("XP and w99 retain caption gradients, bevels and button states on native and web", () => {
   for (const copy of [settingsCopy.en,settingsCopy.ko]) {
     assert.equal(copy.themes.winxp.label,"XP");
+    assert.match(copy.themes.winxp.summary, /Royale.*Embedded/);
     assert.equal(copy.themes.win95.label,"w99");
   }
   const saved = appearance.schema.parse({theme:"winxp",componentThemes:{byType:{InputForm:"win95"}}});
@@ -97,6 +98,29 @@ test("XP and w99 retain caption gradients, bevels and button states on native an
         }
       }
     }
+  }
+});
+
+test("XP follows the host from Royale to Embedded without replacing the user's accent", () => {
+  const light = themeColors({ ...hostColors("#FFFFFF", "#20744A", "#FFFFFF"), foreground: "#15191D" }, "winxp", "#BC356F");
+  const dark = themeColors(hostColors("#191B1A", "#20744A", "#FFFFFF"), "winxp", "#BC356F");
+  // Active title bars in the XP Display Properties reference screens, top to bottom.
+  for (const [colors, stops] of [[light, /#83c2ed.*#3980d2.*#2c55b1/i], [dark, /#013158.*#014880.*#145b93/i]] as const) {
+    const bar = desktopBar(colors, 12);
+    assert.match(String(bar.experimental_backgroundImage), stops);
+    assert.match(String(desktopBar({ ...colors, webMaterial: true }, 12).backgroundImage), stops);
+    assert.ok(wcagContrast(String(desktopTitle(colors).color), String(bar.backgroundColor)) >= 4.5);
+    assert.ok(wcagContrast(colors.foreground, String(desktopPanel(colors, "window").backgroundColor)) >= 4.5);
+    assert.ok(wcagContrast(colors.foreground, String(formStyle(colors).button.backgroundColor)) >= 4.5);
+    assert.equal(colors.accent, "#BC356F");
+    assert.equal(formStyle(colors).choice(true).borderColor, colors.accentInk);
+    assert.equal(progressStyle(colors, "good").fill, colors.statusSuccess);
+  }
+  assert.equal(desktopPanel(light, "window").backgroundColor, "#EBE9ED");
+  assert.notEqual(progressStyle(light, "info").fill, progressStyle(dark, "info").fill);
+  for (const highlighted of [false, true]) {
+    const copy = (colors: Colors) => paneCopyStyle(colors, highlighted).face.experimental_backgroundImage;
+    assert.notEqual(copy(light), copy(dark));
   }
 });
 

@@ -71,6 +71,14 @@
       "order": 70,
       "verified_at": null,
       "source_revision": null
+    },
+    {
+      "id": "ADR-0002",
+      "path": "decisions/ADR-0002-experience-led-composition.md",
+      "kind": "decision",
+      "order": 80,
+      "verified_at": null,
+      "source_revision": null
     }
   ]
 }

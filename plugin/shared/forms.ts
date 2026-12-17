@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { plainText, uniqueLabels } from "./markdown.ts";
 import type { Json } from "./surface.ts";
 
 export const formField = z.object({
@@ -15,7 +16,7 @@ export const formFields = z.array(formField).min(1).max(30).superRefine((fields,
   for (const field of fields) {
     if (["select", "multiselect"].includes(field.type) && !field.options.length)
       ctx.addIssue({ code: "custom", message: field.label + " needs options" });
-    if (new Set(field.options).size !== field.options.length)
+    if (!uniqueLabels(field.options))
       ctx.addIssue({ code: "custom", message: field.label + " has duplicate options" });
   }
 });
@@ -49,12 +50,20 @@ export function answerErrors(fields: FormField[], answers: Answers, required = t
   return errors;
 }
 
+export function answerText(type: string, value: Json): string {
+  if (Array.isArray(value)) return value.map(item => {
+    const label = plainText(String(item));
+    return /[,"\r\n]/.test(label) ? JSON.stringify(label) : label;
+  }).join(", ");
+  return type === "Select" || type === "select" ? plainText(String(value)) : String(value);
+}
+
 export function formMessage(component: { id: string; type: string; props: Record<string, Json> }): string {
   const { props } = component;
-  const title = String(props.title ?? "").trim();
+  const title = plainText(String(props.title ?? "")).trim();
   if (component.type !== "InputForm") {
     if (!props.selected) throw Error("Choose an option before submitting");
-    const selected = String(props.selected);
+    const selected = plainText(String(props.selected));
     return title ? title + ": " + selected : selected;
   }
   const fields = formFields.parse(props.fields);
@@ -63,8 +72,8 @@ export function formMessage(component: { id: string; type: string; props: Record
   if (errors.length) throw Error(errors.join("; "));
   const lines = fields.map(field => {
     const value = answers[field.id];
-    const text = isEmpty(value) ? "(empty)" : Array.isArray(value) ? value.join(", ") : String(value);
-    return field.label + ": " + text;
+    const text = isEmpty(value) ? "(empty)" : answerText(field.type, value);
+    return plainText(field.label) + ": " + text;
   });
   return [...(title ? [title] : []), ...lines].join("\n");
 }

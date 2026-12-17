@@ -4,13 +4,14 @@ import {createStore,evaluateRoot,isElementNode,isReactiveAssign,
 import {jsonValue} from "./surface.ts";
 import {library,projectTree} from "./catalog.ts";
 import type {Binding,Evaluation,Program,Runtime,State,UiNode} from "./program.ts";
-import {mergeCompact,parseSource,readCompact} from "./compact.ts";
+import {mergeCompact,parseSource,readCompact,resolveControlRefs} from "./compact.ts";
 
 function asState(value:unknown): State {
   return z.record(z.string(),jsonValue).parse(value);
 }
 function evaluate(program:Program):Evaluation{
   const parsed=parseSource(program.source);
+  const chartInputs=parsed.root?resolveControlRefs(parsed.root,program.dataModel,program.inputLists,parsed.stateDeclarations):undefined;
   const problems:string[]=[];
   const store=createStore();
   const bindings=new Map<string,Binding>();
@@ -40,7 +41,7 @@ function evaluate(program:Program):Evaluation{
       }
       return {id,typeName:element.typeName,props,bindings:fields};
     }
-    const projection=projectTree(node(evaluated),bindings);
+    const projection=projectTree(node(evaluated),bindings,chartInputs);
     problems.push(...runtimeErrors.map(error=>error.message));
     if(problems.length) throw new Error(problems.join("; "));
     return {components:projection,dataModel:asState(store.getSnapshot()),bindings,store};

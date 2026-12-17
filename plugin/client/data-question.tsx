@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from "react";
-import { Text, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
+import { plainText } from "../shared/markdown";
+import { DisplayText as Text } from "./display-text";
 import { useDeliveryPicker } from "./delivery-picker";
 import type { Context } from "./surface-context";
 import { Action } from "./presentation";
 import { caption, input, row } from "./design";
 
-export function DataQuestion({title, target, context, values, labels, navigation}: {
-  title: string; target: string; context: Context; values?: string[]; labels?: string[]; navigation?: ReactNode;
+export function DataQuestion({title, target, context, values, labels, navigation, literal}: {
+  title: string; target: string; context: Context; values?: string[]; labels?: string[]; navigation?: ReactNode; literal?: boolean;
 }) {
   const { ko, colors } = context;
   const [open, setOpen] = useState(false);
@@ -16,7 +18,7 @@ export function DataQuestion({title, target, context, values, labels, navigation
   const stacked = !!navigation && colors.narrow;
   return <View style={{gap:8}}>
     <View style={stacked ? {gap:8} : [row,{justifyContent:"space-between"}]}>
-      {navigation?<Text selectable style={{color:colors.foreground,fontWeight:"600",fontVariant:["tabular-nums"],maxWidth:"100%"}}>{target}</Text>:null}
+      {navigation?<Text literal={literal} selectable style={{color:colors.foreground,fontWeight:"600",fontVariant:["tabular-nums"],maxWidth:"100%"}}>{target}</Text>:null}
       <View style={[row,stacked?{justifyContent:"space-between",flexWrap:"nowrap"}:navigation?{marginLeft:"auto",justifyContent:"flex-end",maxWidth:"100%"}:null]}>
         {navigation}
         {context.ask && point ? <Action colors={colors} selected={open} style={stacked?{flexShrink:1,paddingHorizontal:8}:undefined} label={open ? ko ? "질문 접기" : "Hide question" : ko ? "이 항목에 질문" : "Ask about this"}
@@ -24,8 +26,8 @@ export function DataQuestion({title, target, context, values, labels, navigation
       </View>
     </View>
     {open && values ? <View style={row}>{values.map((label, index) =>
-      <Action key={index} colors={colors} label={labels?.[index]??label} selected={selected===index} onPress={()=>setSelected(index)}/>)}</View> : null}
-    {open ? <QuestionEditor key={JSON.stringify([title,point])} title={title} point={point} context={context}/> : null}
+      <Action key={index} colors={colors} literal={literal} label={labels?.[index]??label} selected={selected===index} onPress={()=>setSelected(index)}/>)}</View> : null}
+    {open ? <QuestionEditor key={JSON.stringify([title,point,literal])} title={plainText(title)} point={literal?point:plainText(point)} context={context}/> : null}
   </View>;
 }
 

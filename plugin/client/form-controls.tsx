@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { plainText } from "../shared/markdown";
+import { DisplayText } from "./display-text";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, Text, View, type HostInstance, type ViewStyle } from "react-native";
 import type { Component, Json } from "../shared/surface";
 import { answerErrors, formFields, type FormField } from "../shared/forms";
@@ -53,7 +55,7 @@ export function ChoiceForm(props: FormProps) {
   const selected = titleText(component.props.selected);
   const options = values(component.props.options);
   const compact = colors.styleId !== "ledger" && colors.styleId !== "editorial" &&
-    options.length <= 4 && options.every(option => titleText(option).length <= 24);
+    options.length <= 4 && options.every(option => plainText(titleText(option)).length <= 24);
   const { destination, picker, doneLabel, measureRow, actionStyle, sent, sending, submit, followUps } = useFormSubmission(props, selected);
   const label = sending ? (ko ? "전달 중…" : "Delivering…")
     : sent ? doneLabel
@@ -62,7 +64,7 @@ export function ChoiceForm(props: FormProps) {
     : ko ? "제출" : "Submit";
   return <View style={controlStackFor(colors)}>
     <Title value={component.props.title} colors={colors} trailing={bundled ? context.trailingAction : undefined} />
-    <View accessibilityRole="radiogroup" accessibilityLabel={titleText(component.props.title)} style={compact ? styles.options : styles.list}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={plainText(titleText(component.props.title))} style={compact ? styles.options : styles.list}>
       {options.map((option, index) => <ChoiceControl key={index} index={index} compact={compact}
         accessibilityLabel={titleText(option)} label={titleText(option)} multiple={false} selected={option === selected}
         disabled={context.pending || sending || !component.editable?.includes("selected")} colors={colors}
@@ -143,7 +145,7 @@ const fieldTypes: Record<string, FormField["type"] | "slider"> = {
   Checkbox: "checkbox", Select: "select", MultiSelect: "multiselect", Slider: "slider",
 };
 
-export function StandaloneInput({ component, context }: { component: Component; context: Context }) {
+export function StandaloneInput({ component, context, previewInput }: { component: Component; context: Context; previewInput?: (id:string,value?:Json)=>void }) {
   const { props } = component;
   const field = {
     id: component.id, label: String(props.label), type: fieldTypes[component.type], required: false, hint: "",
@@ -162,8 +164,16 @@ export function StandaloneInput({ component, context }: { component: Component; 
   const draft = useInputDraft<Json>({
     component, context, prop: "value", remote: props.value ?? "", invalid: value => Boolean(error(value)), paused: disabled,
   });
+  const [drag, setDrag] = useState<number>();
+  const pending = drag ?? (draft.dirty ? draft.value : undefined);
+  useLayoutEffect(() => {
+    if (!previewInput) return;
+    previewInput(component.id,pending);
+    return () => previewInput(component.id);
+  }, [previewInput,component.id,pending]);
   return <View style={{gap:8}}>
     <FieldControl field={field} value={draft.value} disabled={disabled} colors={colors} onChange={draft.change} error={error(draft.value)} onEditing={draft.setEditing} ko={context.ko}
+      onDrag={previewInput ? setDrag : undefined}
       autoFocus={context.focusField===component.id} onFocus={() => context.anchor({componentId:component.id,field:component.id})}/>
     {draft.conflict ? <View style={{gap:8}}>
       <Text selectable accessibilityRole="alert" style={{color:colors.statusWarning}}>{context.ko?"에이전트가 값을 변경했습니다. 입력은 유지됩니다.":"The agent changed this value. Your input has been kept."}</Text>
@@ -194,7 +204,7 @@ export function Tabs({ component, colors, children, active, onSelect, trailingAc
       : { ...borderEdges(1), borderColor: colors.border, borderRadius: cardRadius(colors), backgroundColor: colors.surface0, padding: sizeStep(colors, 10, 12, 14) };
   return <View style={[controlStackFor(colors), frame]}>
     {colors.windowCaption?<WindowCaption colors={colors} title={String(component.props.title)} trailing={trailingAction}/>:<HeaderRow trailing={trailingAction}>
-      <Text selectable style={[heading(colors),{flex:1}]}>{String(component.props.title)}</Text>
+      <DisplayText selectable style={[heading(colors),{flex:1}]}>{String(component.props.title)}</DisplayText>
     </HeaderRow>}
     <MotionTabs colors={colors} labels={labels} active={active} doneLabels={doneLabels} ko={ko}
       onSelect={label => {

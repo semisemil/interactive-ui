@@ -1,10 +1,10 @@
 import { z } from "zod";
 import { defineAgentTool, type PluginHandlerContext, type PluginServerContext } from "@getpaseo/plugin/server";
-import { catalogHelp } from "../shared/catalog.ts";
+import { catalogGroups, catalogHelp } from "../shared/catalog.ts";
 import { paneFence } from "../shared/pane-fence.ts";
 import type { Backend } from "../shared/program.ts";
 import { defaultProactiveUi, sessionPreferences, sessionProtocol, withDefaultMode, withDefaultProtocol } from "../shared/session-mode.ts";
-import { renderInput, surfaceIdSchema, type Result } from "../shared/surface.ts";
+import { renderInput, stateEditSchema, surfaceIdSchema, type Result } from "../shared/surface.ts";
 import { declarativeId, parsePaneBlock } from "./declarative.ts";
 import { projectionError, type TimelineProjection } from "./projection.ts";
 import type { SurfaceRepository } from "./repository.ts";
@@ -22,6 +22,17 @@ function concise(result: Result, pending = false) {
 
 const toolFailure = (error: unknown) => ({ isError: true, text: projectionError(error) });
 
+// Advertise field names, types and enums. Validate the full contract before tool execution.
+const editShape = stateEditSchema.extend({
+  state: z.string(), itemId: z.string().optional(),
+  value: z.unknown().optional(), item: z.looseObject({}).optional(),
+});
+const renderToolInput = renderInput.extend({
+  surfaceId: z.string(), operationId: z.string(), expectedRevision: z.number().optional(),
+  title: z.string().optional(), source: z.string().optional(), stateEdits: z.array(editShape).optional(),
+}).pipe(renderInput);
+const readInput = z.object({ surfaceId: surfaceIdSchema, declarations: z.array(z.string().min(1).max(128)).min(1).max(16).optional() });
+
 export function registerAgentHooks(server: PluginServerContext, repository: SurfaceRepository, projection: TimelineProjection) {
   const preferences = server.registerSettings(sessionPreferences);
   const turns = new Map<string, string>();
@@ -29,11 +40,11 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
 
   const catalog = defineAgentTool({
     name: "interactive_ui_catalog",
-    description: "OpenUI groups (comma-separated): layout,work,charts (Comparison),forms (ChoiceForm),input,controls,decisions,tabs,summary (Metric/Badge/Callout/Progress),data (Timeline),organize,planning,diagram; full=SDK.",
+    description: "Unlisted OpenUI only. Combine: summary,charts,data,organize,planning,forms,work.",
     input: z.object({ group: z.string().optional() }),
     execute({ group }) {
       try {
-        return { text: catalogHelp(group) };
+        return { text: catalogHelp(group, catalogGroups) };
       } catch (error) {
         return toolFailure(error);
       }
@@ -41,7 +52,7 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
   });
   const list = defineAgentTool({
     name: "interactive_ui_list",
-    description: "Session surfaces: ID, title, revision, presentation.",
+    description: "ID/title/revision/presentation.",
     input: z.object({}),
     async execute(_, { agent }) {
       try {
@@ -54,8 +65,8 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
   });
   const read = defineAgentTool({
     name: "interactive_ui_read",
-    description: "Live source and revision. Optional component IDs or state keys.",
-    input: z.object({ surfaceId: surfaceIdSchema, declarations: z.array(z.string().min(1).max(128)).min(1).max(16).optional() }),
+    description: "Source/revision by component/state.",
+    input: z.object({surfaceId:z.string(), declarations:z.array(z.string()).optional()}).pipe(readInput),
     async execute({ surfaceId, declarations }, { agent }) {
       try {
         const value = await repository.read(agent.id, surfaceId, declarations);
@@ -67,8 +78,8 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
   });
   const render = defineAgentTool({
     name: "interactive_ui_render",
-    description: "Fallback. Unique operationId. Create: title,source; presentation=pane only on request. Update/delete: expectedRevision. Patch source and/or stateEdits: set itemId+field+value, add item, remove itemId.",
-    input: renderInput,
+    description: "Fallback. Unique operationId; create:title,source; else expectedRevision. Edits:set/add/remove.",
+    input: renderToolInput,
     async execute(input, { agent, paseo }) {
       try {
         const result = await repository.mutate(agent.id, input, protocols.get(agent.id));

@@ -2,24 +2,49 @@ import type { TextStyle, ViewStyle } from "react-native";
 import type { Colors } from "./design.ts";
 import { gradient, type Finish } from "./finish.ts";
 
+// Royale has a bright upper reflection. Embedded lights the lower half instead.
+const royale = {
+  face: "#EBE9ED", frame: "#3262BD", rim: "#84B0DF", line: "#879BB3",
+  bar: "#3261BB", shadow: "#123675",
+  barGradient: "linear-gradient(#99C6F1, #83C2ED 6%, #5593DE 39%, #3980D2 42%, #3472C5 50%, #2C55B1 97%, #254394)",
+  copy: "linear-gradient(#9EC2EA, #649EE2 39%, #3B7DCB 44%, #3265B4 72%, #88AAD6)",
+  copyHover: "linear-gradient(#C5E3FF, #78B1EB 39%, #498BD9 44%, #3873C6 72%, #AECBE7)",
+  button: "#E9F1F5", buttonBorder: "#526E91", focus: "#8BC0EA",
+  buttonGradient: "linear-gradient(#FDFEFE, #E9F1F5 52%, #D0DCEB 72%, #ABBDD3)",
+  progress: "#37AD35",
+};
+
+const embedded = {
+  face: "#232A31", frame: "#1D649C", rim: "#145B93", line: "#687683",
+  bar: "#014880", shadow: "#001B31",
+  barGradient: "linear-gradient(#1D649C, #013158 6%, #013A68 39%, #014880 46%, #145B93 97%, #014880)",
+  copy: "linear-gradient(#034A82, #044B83 38%, #165D95 70%, #246BA3)",
+  copyHover: "linear-gradient(#186498, #10568F 38%, #2576AE 70%, #4089BA)",
+  button: "#343C44", buttonBorder: "#788590", focus: "#F1B860",
+  buttonGradient: "linear-gradient(#464F58, #343C44 52%, #2E353D 72%, #242B32)",
+  progress: "#429AD2",
+};
+
+export function xpPalette(c: Colors) {
+  return c.dark ? embedded : royale;
+}
+
 export function isDesktop(c: Colors) {
   return c.styleId === "win95" || c.styleId === "winxp";
 }
 
 export function desktopFace(c: Colors) {
-  return c.styleId === "winxp" ? c.dark ? "#292F3B" : "#ECE9D8" : c.dark ? "#343434" : "#D4D0C8";
+  return c.styleId === "winxp" ? xpPalette(c).face : c.dark ? "#343434" : "#D4D0C8";
 }
 
-// Classic uses opposing bevels. Luna uses a single blue keyline and a
-// curved highlight. Native clients keep the same silhouette without CSS.
 export function desktopPanel(c: Colors, kind: "window" | "button" | "default" | "well" | "selected" | "group"): Finish {
-  const xp = c.styleId === "winxp";
+  const xp = c.styleId === "winxp" ? xpPalette(c) : undefined;
   const well = kind === "well", active = kind === "selected", frame = kind === "window";
   const face = desktopFace(c);
   const fill = well ? c.surface0 : active ? c.accentSoft ?? c.surface0 : face;
   if (kind === "group") return {
     backgroundColor: xp ? c.surface0 : face, borderWidth:1, borderRadius:xp ? 5 : 0,
-    borderColor:c.dark ? "#626876" : xp ? "#B5BAC4" : "#878787",
+    borderColor:xp?.line ?? (c.dark ? "#626876" : "#878787"),
     ...(!xp ? {boxShadow:c.dark ? "0 1px #555" : "0 1px #fff"} : {}),
   };
   if (!xp) {
@@ -36,39 +61,36 @@ export function desktopPanel(c: Colors, kind: "window" | "button" | "default" | 
     };
   }
   if (frame) return {
-    backgroundColor:face, borderWidth:2, borderColor:c.dark ? "#285AAE" : "#0757D8",
+    backgroundColor:face, borderWidth:2, borderColor:xp.frame,
     borderTopLeftRadius:9, borderTopRightRadius:9, borderBottomLeftRadius:3, borderBottomRightRadius:3,
-    boxShadow:"0 3px 7px #0000001a",
+    boxShadow:`inset 0 0 0 1px ${xp.rim}, 0 3px 7px #0000001a`,
   };
   if (well || active) return {
     backgroundColor:fill, borderRadius:well ? 1 : 4, borderWidth:1,
-    borderColor:active ? c.accentInk : c.dark ? "#65758A" : "#7F9DB9",
+    borderColor:active ? c.accentInk : xp.line,
     ...gradient(c,"none"),boxShadow:"inset 0 1px 3px #00000021",
   };
   return {
-    backgroundColor:c.dark ? "#384355" : "#F8F7F1", borderRadius:4, borderWidth:1,
-    borderColor:c.dark ? "#7392BB" : "#003C74",
-    ...gradient(c,c.dark ? "linear-gradient(#47556a, #323c4c 62%, #252d39)" : "linear-gradient(#fff, #f6f5ef 57%, #dfddcf)"),
-    boxShadow:kind==="default" ? "inset 0 0 0 2px #6BAAF3, inset 0 3px 0 #ffffff88" : "inset 0 1px 0 #ffffff66, 0 1px 1px #00000020",
+    backgroundColor:xp.button, borderRadius:4, borderWidth:1, borderColor:xp.buttonBorder,
+    ...gradient(c,xp.buttonGradient),
+    boxShadow:kind==="default" ? `inset 0 0 0 2px ${xp.focus}, inset 0 3px 0 #ffffff55` : "inset 0 1px 0 #ffffff66, 0 1px 1px #00000020",
   };
 }
 
 export function desktopBar(c: Colors, pad: number): Finish {
-  const xp = c.styleId === "winxp";
+  const xp = c.styleId === "winxp" ? xpPalette(c) : undefined;
   const pull = pad - (xp ? 0 : 3);
   return {
-    backgroundColor:xp ? c.dark ? "#183974" : "#1258CF" : c.dark ? "#121566" : "#000080",
+    backgroundColor:xp?.bar ?? (c.dark ? "#121566" : "#000080"),
     marginHorizontal:-pull, marginTop:-pull, paddingHorizontal:xp ? 9 : 6, paddingVertical:xp ? 5 : 3,
     borderTopLeftRadius:xp ? 6 : 0, borderTopRightRadius:xp ? 6 : 0,
-    ...gradient(c, xp
-      ? c.dark ? "linear-gradient(#3971bd, #214e98 15%, #183974 87%, #122a56)" : "linear-gradient(#639cf5, #1065e6 14%, #0451df 52%, #0763ed 89%, #063dc0)"
-      : c.dark ? "linear-gradient(90deg, #121566, #274767)" : "linear-gradient(90deg, #000080, #10508c 80%, #3975a4)", 0),
+    ...gradient(c, xp?.barGradient ?? (c.dark ? "linear-gradient(90deg, #121566, #274767)" : "linear-gradient(90deg, #000080, #10508c 80%, #3975a4)"), 0),
   };
 }
 
 export function desktopTitle(c: Colors): TextStyle {
   return {color:"#FFFFFF",fontSize:c.styleId==="winxp"?15:14,fontWeight:"700",lineHeight:21,
-    ...(c.styleId==="winxp" ? {textShadowColor:"#123675",textShadowOffset:{width:1,height:1},textShadowRadius:1} : {})};
+    ...(c.styleId==="winxp" ? {textShadowColor:xpPalette(c).shadow,textShadowOffset:{width:1,height:1},textShadowRadius:1} : {})};
 }
 
 export function desktopFill(c: Colors): Finish {

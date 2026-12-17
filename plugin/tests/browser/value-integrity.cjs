@@ -27,16 +27,21 @@ exports.checkQuantity = async (page, open) => {
 
 exports.draft = create('$note = "A"\nnote = TextInput("메모",$note)\nroot = Column([note,Button("확인",["note"])])');
 exports.checkDraft = async (page, open) => {
-  // Hold the two deliveries of one edit, not the user's input or the next save.
+  // The input can mount from the timeline cache before the pane's initial snapshot.
+  // Hold only the two deliveries of edit B, never the snapshot that enables saving.
   const changed = Promise.withResolvers(), reply = Promise.withResolvers();
-  let paused = false;
+  const eventHeld = Promise.withResolvers(), replyHeld = Promise.withResolvers();
   await page.routeWebSocket(/^wss?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\//, ws => {
     const server = ws.connectToServer();
     server.onMessage(async message => {
       const data = message.toString();
-      if (paused && data.includes(surfaceId)) {
-        if (data.includes("plugin.rpc.event")) await changed.promise;
-        if (data.includes("plugin.rpc.invoke.response")) await reply.promise;
+      if (data.includes(surfaceId)) {
+        const {type, payload} = JSON.parse(data).message ?? {};
+        const surface = payload?.event?.surface ?? payload?.output?.surface;
+        if (surface?.surfaceId === surfaceId && surface.revision === 2) {
+          if (type === "plugin.rpc.event") { eventHeld.resolve(); await changed.promise; }
+          if (type === "plugin.rpc.invoke.response") { replyHeld.resolve(); await reply.promise; }
+        }
       }
       ws.send(message);
     });
@@ -44,16 +49,14 @@ exports.checkDraft = async (page, open) => {
   await open(exports.draft);
   const field = input(page, "메모");
   assert.equal(await field.inputValue(), "A");
-  paused = true;
   try {
     await field.fill("B");
-    await text(page, "Saving").waitFor();
+    await Promise.all([text(page, "Saving").waitFor(), eventHeld.promise, replyHeld.promise]);
     await field.fill("A");
     changed.resolve();
     await button(page, "변경 이력 (1)").waitFor();
     assert.equal(await field.inputValue(), "A", "A save notification must not replace a newer edit");
   } finally {
-    paused = false;
     changed.resolve();
     reply.resolve();
   }

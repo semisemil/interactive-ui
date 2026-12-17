@@ -1,49 +1,42 @@
 # Interactive UI
 
-Interactive UI lets agents reply with interactive views inside Paseo chat and open work panes beside the conversation.
+Interactive UI brings **generative UI** to Paseo. The agent chooses a format that fits your question. It might illustrate a trend with a chart or explain trade-offs on cards you can select directly in the reply.
 
-## How it works
+## Get started
 
-- **In chat:** Agents render interactive views inside chat replies.
-  Submitting a form, choice, or follow-up question sends your answer to the agent or adds it to your message input.
-  **Proactive UI** is on by default. Turn it off in General to use UI only when needed, starting the next time a session opens on this host.
+After installing the plugin in Paseo 0.20.0 or later, start a new conversation and ask a question as usual. **Proactive UI** is on by default. Turn it off in **Interactive UI → General** to use UI only when needed, starting with the next session.
 
-- **Work panes:** Agents can open a work pane beside chat and update individual items across turns.
-  You can also copy a chat view and its current edits into a separate work pane.
+- **Explore a reply:** Sort a table or adjust the weights in a comparison without another agent call.
+- **Format text in place:** Table cells, tab labels and other display strings support `**bold**`, `*italic*`, `~~strikethrough~~`, `` `code` `` and `<u>underline</u>`. Typed answers and imported file data stay literal.
+- **Change assumptions:** Edit quantity and unit price independently to update the total. The same inputs can drive a chart. When comparing products, switch the baseline or hide shared rows.
+- **Follow an explanation:** Step through changing values, expand supporting examples or try a question with hints and feedback.
+- **Inspect a screenshot:** Load a local image and select a numbered location to read its explanation.
+- **Preview settings:** Tune a web card's padding, corner radius, gap, font size, width and shadow without changing project files. For cache estimates, vary request volume and hit rate to see cost and savings at the supplied per-request prices.
+- **Send your choices:** Send the card settings or several answers together, or add them to the composer to edit first.
+- **Continue in a work pane:** Copy a plan or checklist to a pane to keep editing it beside the conversation. You can also ask the agent to create it there directly.
 
-- **Runtimes:** Interactive UI uses **OpenUI** by default and also supports **A2UI**.
+## Conversation settings
 
-## Requirements
+Set the default UI mode and runtime for new conversations in **Interactive UI → General**. Existing conversations keep their settings.
 
-Requires **Paseo 0.20.0 or later**.
+- **Where UI appears:** Select the speech bubble in the new conversation composer to switch modes for that conversation. A divider on the right means **Chat + panels** (default). No divider means **Chat only**.
+- **Runtime:** **OpenUI** is the default. **A2UI** supports the same prompts and components.
 
-## Capabilities
+To try the controls without sending messages or reading files, open **Interactive UI: Component gallery** in Paseo’s Command Center.
 
-- **Data and charts:** Explore interactive tables, charts, diagrams, and workspace CSV or JSON files.
-  In Table and DataView, select **Explore** beside the row count to search or filter. The toolbar wraps from one row to two in narrow views.
+## Data handling
 
-- **Decisions and forms:** Compare options, pick follow-up questions, fill out forms, and use calculators.
-  Multiple questions in one view, across tabs, or across separate UI blocks in the same reply share a single submit bar with a compact summary of your selections.
+- **Workspace files:** The plugin reads CSV, JSON and annotated PNG, JPEG or GIF images only when you load or refresh them. It doesn’t send file contents to the model or copy them into work panes.
+- **Work panes:** The Paseo daemon stores pane state and history locally. The agent can read ordinary inputs in a pane, but unsent form responses remain drafts.
+- **Agent provider:** The plugin adds UI instructions to the session’s system prompt and enables work-pane tools in panel mode. Your configured agent provider may receive submitted messages, tool results, and pane updates. The plugin itself makes no external network requests.
 
-- **Planning:** Track checklists, plans, Kanban boards, calendars, schedules, and timelines.
+**Per-file limits:** CSV and JSON default to 2 MiB and allow up to 100,000 cells. You can raise the size limit to 10 MiB in **General**.
+Images are limited to 8 MiB, 20 megapixels and 20,000 pixels per side.
 
-- **Customization:** Preview components in the gallery and choose from six themes, including Studio, in Settings. Set the theme and size for individual component types, and let the secondary accent follow the primary color or choose it separately.
+## License
 
-## Data and limits
+Interactive UI: [MIT License](LICENSE) · Copyright (c) 2026 semisemil
 
-- **Workspace files:** Files are read only when you load or refresh data, and their contents are not sent to the model.
-  CSV and JSON files inside the workspace have a default limit of 2 MiB per file. You can raise it to 10 MiB in General settings.
-  Each dataset can contain up to 100,000 cells.
+### Third-party libraries
 
-- **Local storage:** Work-pane state and history are stored locally on the Paseo daemon.
-
-- **Agent provider:** Enabled sessions add UI instructions to the system prompt, and panel mode adds work-pane tools.
-  Submitted messages, tool results, and pane updates can be sent to your configured agent provider.
-
-- **Network:** The plugin makes no external network requests and sends no data to third-party services.
-
-## Third-party licenses
-
-This plugin includes a telemetry-free build of [@openuidev/lang-core 1.3.0-no-telemetry.1](https://github.com/semisemil/openui/tree/6e7c1c3a8b2daa2d33419e466137cefadf05ab7b).
-
-Copyright (c) 2011-2024 Thesys Inc. — [MIT License](shared/vendor/lang-core/LICENSE)
+[@openuidev/lang-core 1.3.0-no-telemetry.1](https://github.com/semisemil/openui/tree/6e7c1c3a8b2daa2d33419e466137cefadf05ab7b): [MIT License](shared/vendor/lang-core/LICENSE) · Copyright (c) 2011-2024 Thesys Inc.

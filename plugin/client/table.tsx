@@ -7,17 +7,22 @@ import {
 import { controlBox, useMobileLayout } from "./presentation";
 import { dataStyle } from "./data-styles";
 import { estimateTextWidth, tableColumnWidths } from "./responsive";
+import { plainText } from "../shared/markdown";
+import { DisplayText } from "./display-text";
 import type { Dataset } from "../shared/dataset";
 
 export type Sort = { column: number; descending: boolean };
 
-export function Table({ columns, rows, colors, ko, sort, onSort, inspect }: Dataset & {
+export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspect }: Dataset & {
   colors: Colors;
+  literal: boolean;
   ko?: boolean;
   sort?: Sort;
   onSort: (column: number) => void;
   inspect?: { selected: number; toggle: (index: number) => void; question: (index: number) => ReactNode };
 }) {
+  const visible = literal ? displayValue : (value: unknown) => plainText(displayValue(value));
+  const Cell = literal ? Text : DisplayText;
   const mobile = useMobileLayout(), studio = colors.styleId === "studio";
   const pad = (n: number) => sizeSpace(colors, n);
   const [available, setAvailable] = useState(0);
@@ -27,15 +32,15 @@ export function Table({ columns, rows, colors, ko, sort, onSort, inspect }: Data
   const { size } = colors;
   const { preferred, floors, numericColumn } = useMemo(() => {
     const preferred = columns.map((label, index) => {
-      const header = estimateTextWidth(displayValue(label)) + sortWidth;
-      const content = Math.max(header, ...rows.map(r => estimateTextWidth(displayValue(r[index]))));
+      const header = estimateTextWidth(visible(label)) + sortWidth;
+      const content = Math.max(header, ...rows.map(r => estimateTextWidth(visible(r[index]))));
       return sizeSpace({ size }, Math.min(220, Math.max(mobile ? 44 : 64, content + (mobile ? 12 : 20))));
     });
     const numericColumn = columns.map((_, index) => rows.length > 0 && rows.every(r => typeof r[index] === "number"));
     const floors = preferred.map((width, i) => numericColumn[i] ? width : Math.min(width,
-      sizeSpace({ size }, Math.max(120, estimateTextWidth(displayValue(columns[i])) + sortWidth + 20))));
+      sizeSpace({ size }, Math.max(120, estimateTextWidth(visible(columns[i])) + sortWidth + 20))));
     return { preferred, floors, numericColumn };
-  }, [columns, rows, sortWidth, mobile, size]);
+  }, [columns, rows, sortWidth, mobile, size, literal]);
   const frameWidth = ledger || studio ? 2 : 0;
   const widths = tableColumnWidths(preferred, numericColumn, available - frameWidth, floors);
   const reflow = style.reflow && available > 0 && floors.reduce((a, b) => a + b, 0) > available - frameWidth;
@@ -60,7 +65,7 @@ export function Table({ columns, rows, colors, ko, sort, onSort, inspect }: Data
     const active = inspect.selected === index;
     return <View key={index}>
       <Pressable accessibilityRole="button" accessibilityState={{ expanded: active, selected: active }}
-        accessibilityLabel={(ko ? "행 선택: " : "Select row: ") + displayValue(rows[index][0])}
+        accessibilityLabel={(ko ? "행 선택: " : "Select row: ") + visible(rows[index][0])}
         onPress={() => inspect.toggle(index)}
         style={({ pressed }) => [
           Platform.OS === "web" ? undefined : { minHeight: 44, justifyContent: "center" },
@@ -76,20 +81,20 @@ export function Table({ columns, rows, colors, ko, sort, onSort, inspect }: Data
     const direction = active ? sort?.descending ? " ↓" : " ↑" : " ↕";
     const order = !active ? "" : sort?.descending ? (ko ? ", 내림차순" : ", descending") : (ko ? ", 오름차순" : ", ascending");
     return <Pressable key={index} accessibilityRole="button"
-      accessibilityLabel={(ko ? "정렬: " : "Sort by ") + displayValue(label) + order}
+      accessibilityLabel={(ko ? "정렬: " : "Sort by ") + visible(label) + order}
       accessibilityState={{ selected: active }} onPress={() => onSort(index)}
       style={({ pressed }) => [
         reflow ? { paddingHorizontal: 8, borderRadius: controlRadius(colors), backgroundColor: colors.surface2 } : cellStyle(index),
         controlBox, { justifyContent: "center" },
         pressed || active ? { backgroundColor: colors.accentSoft ?? colors.surface1 } : undefined,
       ]}>
-      <Text style={[
+      <Cell style={[
         caption(colors),
         { fontWeight: "600", textAlign: numericColumn[index] ? "right" : "left", color: active ? colors.foreground : colors.foregroundMuted },
         ledger || colors.styleId === "paseo" ? headerText(colors) : null,
       ]}>
         {displayValue(label)}{direction}
-      </Text>
+      </Cell>
     </Pressable>;
   });
   return <View style={sizedStyle(colors, stack)} onLayout={event => setAvailable(event.nativeEvent.layout.width)}>
@@ -104,15 +109,15 @@ export function Table({ columns, rows, colors, ko, sort, onSort, inspect }: Data
             : soft ? { ...(hasMaterial(colors) ? materialInset(colors) : { backgroundColor: colors.surface0 }), borderRadius: 10, padding: pad(10) }
             : { ...divider(colors), paddingVertical: pad(10) };
           return tableRow(index, <View style={{ ...card, gap: pad(5) }}>
-            <Text selectable style={[heading(colors), fieldwork ? { backgroundColor: colors.surface2, borderRadius: 6, padding: 6 } : undefined]}>
+            <Cell selectable style={[heading(colors), fieldwork ? { backgroundColor: colors.surface2, borderRadius: 6, padding: 6 } : undefined]}>
               {displayValue(cells[0])}
-            </Text>
+            </Cell>
             {columns.slice(1).map((label, i) => (
               <View key={i} style={{ flexDirection: "row", gap: 12, alignItems: "baseline", justifyContent: "space-between" }}>
-                <Text selectable style={[caption(colors), { width: "28%" }]}>{displayValue(label)}</Text>
-                <Text selectable style={[body(colors), numeric, { textAlign: numericColumn[i + 1] ? "right" : "left", flex: 1, minWidth: 0 }]}>
+                <Cell selectable style={[caption(colors), { width: "28%" }]}>{displayValue(label)}</Cell>
+                <Cell selectable style={[body(colors), numeric, { textAlign: numericColumn[i + 1] ? "right" : "left", flex: 1, minWidth: 0 }]}>
                   {displayValue(cells[i + 1])}
-                </Text>
+                </Cell>
               </View>
             ))}
           </View>);
@@ -128,10 +133,10 @@ export function Table({ columns, rows, colors, ko, sort, onSort, inspect }: Data
             ...(soft ? { backgroundColor: colors.surface1, borderRadius: 10, ...(hasMaterial(colors) ? materialInset(colors) : {}) }
               : index ? divider(colors) : {}),
           }}>
-            {cells.map((cell, column) => <Text selectable key={column}
+            {cells.map((cell, column) => <Cell selectable key={column}
               style={[body(colors), numeric, cellStyle(column), editorial && column === 0 ? { fontWeight: "700" } : undefined]}>
               {displayValue(cell)}
-            </Text>)}
+            </Cell>)}
           </View>))}
         </View>
       </ScrollView>

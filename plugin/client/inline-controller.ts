@@ -14,6 +14,8 @@ import type { Context } from "./surface-context";
 
 export type InlineProgram = {
   source: string;
+  streaming?: boolean;
+  draft?: DraftSlot;
   protocol?: Backend;
   colors: Colors;
   agentId?: string;
@@ -23,27 +25,63 @@ export type InlineProgram = {
 
 type Projection = z.infer<typeof inlineProjectRpc.output>;
 
-// Never cache edits: identical source in another message must start from its own initial projection.
+// Only the initial projection is shareable across replies.
 const previews = new Map<string, Projection>();
 
-export function useInlineSurface({ source, protocol = "openui", agentId, workspaceId, delivery, colors }: InlineProgram, ko: boolean) {
+// Paseo 0.20 rebuilds the timeline when switching between phone and desktop
+// layouts. It retains the row's Date object, not the component or item object.
+// A weak key lets discarded rows go and never equates two dates by milliseconds.
+type Draft = {
+  value?: Projection;
+  inputs: Map<string, { value: Json; valid: boolean }>;
+  selections: NonNullable<PromoteInput["selections"]>;
+  transfer?: { key: string; operationId: string; surfaceId?: string };
+  view: NonNullable<Context["inlineView"]>;
+};
+type DraftSlot = { current?: Draft };
+const drafts = new WeakMap<Date, Map<string, DraftSlot>>();
+
+// Keep the mounted program stable while trailing prose advances the row timestamp.
+export function useInlineDraft(timestamp?: Date, key?: string) {
+  const [draft] = useState<DraftSlot | undefined>(() =>
+    timestamp && key ? drafts.get(timestamp)?.get(key) ?? {} : undefined);
+  useEffect(() => {
+    if (!timestamp || !key || !draft) return;
+    let cards = drafts.get(timestamp);
+    if (!cards) drafts.set(timestamp, cards = new Map());
+    cards.set(key, draft);
+  }, [timestamp, key, draft]);
+  return draft;
+}
+
+export function useInlineSurface({ source, draft, protocol = "openui", agentId, workspaceId, delivery, colors, streaming }: InlineProgram, ko: boolean) {
   const preview = !delivery;
   const { dirtyFields, setDirty } = useDirtyFields();
   const enqueue = useEditQueue();
   const project = useRpc(inlineProjectRpc);
   const promote = useRpc(promoteRpc);
-  const selections = useRef<NonNullable<PromoteInput["selections"]>>(Object.create(null));
-  const transfer = useRef<{ key: string; operationId: string; surfaceId?: string } | undefined>(undefined);
+  const [initial] = useState(() => draft?.current);
+  const selections = useRef<Draft["selections"]>(initial?.selections ?? Object.create(null));
+  const transfer = useRef<Draft["transfer"]>(initial?.transfer);
+  const [view] = useState<Draft["view"]>(() => initial?.view ?? {tables:new Map()});
   const cacheKey = protocol + ":" + source;
-  const [value, setValue] = useState<Projection | undefined>(() => previews.get(cacheKey));
+  const [value, setValue] = useState<Projection | undefined>(() => initial?.value ?? previews.get(cacheKey));
   const current = useRef(value);
-  const [inputs, setInputs] = useState(new Map<string, { value: Json; valid: boolean }>());
+  const [inputs, setInputs] = useState<Draft["inputs"]>(() => initial?.inputs ?? new Map());
   const [loadError, setLoadError] = useState<string>();
   const [failure, setFailure] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [retry, setRetry] = useState(0);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+
+  useEffect(() => {
+    if (!draft) return;
+    draft.current = {
+      value: value === previews.get(cacheKey) ? undefined : value,
+      inputs, selections: selections.current, transfer: transfer.current, view,
+    };
+  }, [draft, cacheKey, value, inputs, pending, view]);
 
   useEffect(() => {
     if (current.current) return;
@@ -91,7 +129,7 @@ export function useInlineSurface({ source, protocol = "openui", agentId, workspa
   }, [value, inputs, source, protocol]);
 
   async function run(work: () => Promise<void>) {
-    if (busy.current) return false;
+    if (streaming || busy.current) return false;
     busy.current = true; setPending(true); setFailure(undefined);
     try { await work(); return true; }
     catch (error) { setFailure(errorText(error)); return false; }
@@ -140,14 +178,18 @@ export function useInlineSurface({ source, protocol = "openui", agentId, workspa
   const surface = useMemo<SurfaceView | undefined>(() => components ? {
     agentId: agentId ?? "gallery-preview", surfaceId: "inline-response", title: "Interactive response",
     revision: 1, presentation: "inline", deleted: false, conflicts: [], updatedAt: "", components,
-  } : undefined, [components, agentId]);
+    selections: initial?.selections,
+  } : undefined, [components, agentId, initial]);
 
   const context: Context = {
-    colors, pending, preview, dirty: setDirty, dirtyIds: dirtyFields, anchor: () => { }, ask, change,
+    colors, pending, preview, inlineView: draft ? view : undefined,
+    dirty: setDirty, dirtyIds: dirtyFields, anchor: () => { }, ask, change,
     select(id, choice) {
+      if (streaming) return;
       selections.current[id] = { ...selections.current[id], ...choice };
     },
     input(binding, value, valid) {
+      if (streaming) return;
       setInputs(previous => new Map(previous).set(binding, { value, valid }));
       setMessage(undefined);
       setFailure(undefined);

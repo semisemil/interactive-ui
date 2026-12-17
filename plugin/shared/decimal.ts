@@ -15,6 +15,13 @@ function decimalParts(text: string) {
   };
 }
 
+// Preserve the precision of a preset's initial value on its slider grid.
+export function decimalStep(value: number) {
+  const parts = decimalParts(String(value));
+  if (!parts) throw Error("Expected a finite slider value");
+  return Number("1e-" + Math.max(0, parts.digits.length - parts.point));
+}
+
 export function compareDecimalText(left: string, right: string): number | undefined {
   const a = decimalParts(left), b = decimalParts(right);
   if (!a || !b) return;
@@ -36,4 +43,88 @@ export function decimalNumber(value: unknown): number | "inexact" | undefined {
   const order = compareDecimalText(value, rendered);
   if (order === undefined) return;
   return order === 0 ? number : "inexact";
+}
+
+// Prices such as 150000.02 lose a tick when we subtract 150000 in binary.
+// Every finite JS number has a decimal spelling with at most 324 fractional
+// places. Slider grids use this common scale.
+const places = 324;
+function units(value: number) {
+  const {sign, digits, point} = decimalParts(String(value))!;
+  return BigInt(sign) * BigInt(digits.padEnd(point + places, "0"));
+}
+
+function fromUnits(value: bigint, scale = places) {
+  return Number(`${value}e${-scale}`);
+}
+
+export type Calculation = number | [unknown, Calculation, Calculation];
+
+// Keep the decimal operands as fractions throughout the bounded expression.
+// Rounding even one intermediate division changes e.g. (0.1 / 3) * 3.
+function fraction(value: Calculation): [bigint, bigint] {
+  if (typeof value === "number") {
+    if (Number.isSafeInteger(value)) return [BigInt(value), 1n];
+    if (!Number.isFinite(value)) return [0n, 0n];
+    const { sign, digits, point } = decimalParts(String(value))!;
+    const n = BigInt(sign) * BigInt(digits), scale = digits.length - point;
+    return scale > 0 ? [n, 10n ** BigInt(scale)] : [n * 10n ** BigInt(-scale), 1n];
+  }
+  const [a,b] = fraction(value[1]), [c,d] = fraction(value[2]);
+  switch (value[0]) {
+    case "+": return b === d ? [a+c, b] : [a*d + b*c, b*d];
+    case "-": return b === d ? [a-c, b] : [a*d - b*c, b*d];
+    case "*": return [a*c, b*d];
+    case "/": return d === 0n ? [0n, 0n] : b === d ? [a, c] : [a*d, b*c];
+    default: throw Error("Unsupported arithmetic operator");
+  }
+}
+
+export function decimalResult(expression: Calculation): number {
+  if (typeof expression === "number") return expression;
+  const [n,d] = fraction(expression);
+  if (!d) return NaN;
+  if (!n || d === 1n) return Number(n);
+  const numerator = Number(n), denominator = Number(d);
+  if (Number.isSafeInteger(numerator) && Number.isSafeInteger(denominator)) return numerator / denominator;
+  // Large coefficients can both overflow Number even when their ratio is small.
+  // Divide before formatting with guard digits beyond the smallest subnormal.
+  const scale = places + 20;
+  return fromUnits(n * 10n ** BigInt(scale) / d, scale);
+}
+
+export function sliderGrid(min: number, limit: number, step: number) {
+  const start = units(min), stride = units(step), one = units(1);
+  const count = (units(limit) - start) / stride;
+  const max = fromUnits(start + count * stride);
+
+  function at(index: bigint) {
+    if (index <= 0n) return min;
+    if (index >= count) return max;
+    return fromUnits(start + index * stride);
+  }
+
+  return {
+    max,
+    aligned(value: number) {
+      const distance = units(value) - start;
+      const remainder = distance % stride;
+      // Keep the original tolerance of 1e-7 steps for existing slider values.
+      if (remainder * 10_000_000n < stride || (stride - remainder) * 10_000_000n < stride) return true;
+      // At the precision limit, the displayed number can round to either side of a tick.
+      const lower = distance / stride;
+      return at(lower) === value || at(lower + 1n) === value;
+    },
+    ratio(value: number) {
+      if (value <= min || !count) return 0;
+      if (value >= max) return 1;
+      return fromUnits((units(value) - start) * one / (count * stride));
+    },
+    snap(x: number) {
+      return at((units(x) * count + one / 2n) / one);
+    },
+    adjust(value: number, direction: number) {
+      return at((units(value) - start + stride / 2n) / stride + BigInt(direction));
+    },
+  };
 }

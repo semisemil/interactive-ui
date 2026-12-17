@@ -1,8 +1,9 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { TextStyle, ViewStyle } from "react-native";
 import type { ComponentSize, ThemeId } from "../shared/themes.ts";
-import { isDesktop, desktopPanel } from "./desktop.ts";
-export { isDesktop, trackGaps, desktopBar, desktopTitle, desktopPanel, desktopFace } from "./desktop.ts";
+export { displayValue } from "../shared/markdown.ts";
+import { isDesktop, desktopPanel, xpPalette } from "./desktop.ts";
+export { isDesktop, trackGaps, desktopBar, desktopTitle, desktopPanel, desktopFace, xpPalette } from "./desktop.ts";
 import { materialPanel, sectionFinish } from "./materials.ts";
 export { disabledFill, glassBorder, hasMaterial, materialAction, choiceFinish, metricFinish, materialPanel, materialSection, materialInset, materialFill } from "./materials.ts";
 export type StyleId = ThemeId;
@@ -156,14 +157,8 @@ export function progressStyle(colors: Colors, tone: unknown) {
   const height = isDesktop(colors) ? 15 : styleId==="glass" ? 9 : styleId==="aurora" ? 7 : styleId==="editorial" ? 2 : styleId==="soft" ? 14 : styleId==="fieldwork" ? 10
     : styleId==="ledger" ? 8 : styleId==="studio" ? 5 : 4;
   const borderRadius = isDesktop(colors) ? styleId==="winxp"?3:0 : styleId==="glass" || styleId==="aurora" ? height/2 : styleId==="editorial" ? 0 : styleId==="ledger" || styleId==="studio" ? 1 : 4;
-  return { height, borderRadius, fill: isDesktop(colors)&&tone==="info" ? styleId==="winxp" ? "#37AD35" : colors.dark ? "#588BDE" : "#000080" : toneColor(colors,tone) };
-}
-
-export function displayValue(value:unknown):string {
-  if(value===null||value===undefined)return "—";
-  if(typeof value!=="number"||!Number.isFinite(value))return String(value);
-  const raw=String(value);
-  if(raw.includes("e"))return raw;
-  const [whole,fraction]=raw.split(".");
-  return whole.replace(/\B(?=(\d{3})+(?!\d))/g,",")+(fraction===undefined?"":"."+fraction);
+  const fill = tone !== "info" || !isDesktop(colors) ? toneColor(colors, tone)
+    : styleId === "winxp" ? xpPalette(colors).progress
+    : colors.dark ? "#588BDE" : "#000080";
+  return { height, borderRadius, fill };
 }

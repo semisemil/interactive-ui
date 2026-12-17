@@ -1,0 +1,107 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "config": {
+    "temperature": 0,
+    "maxOutputTokens": 4096,
+    "thinkingConfig": {
+      "thinkingLevel": "MINIMAL"
+    }
+  },
+  "questions": [
+    "캐시 적중이 뭔지 한 문장으로만 알려줘.",
+    "캐시를 무효화하는 이유를 설명해 줘. 선택하거나 입력할 것은 없어.",
+    "기본형 5달러, 확장형 8달러이고 둘 다 무료 배송이야. 공통점은 숨기고 기준을 바꿔 가며 차이를 보고 싶어.",
+    "수량 3개와 단가 12원을 바꿀 때마다 합계가 바로 보이게 해줘.",
+    "캐시 조회에서 실패하고 서버에서 읽어 저장하는 과정을 순서대로 한 단계씩 넘기면서 보고 싶어.",
+    "캐시 개념을 내가 이해했는지 확인하게 정답을 바로 채점하고 오답별 해설과 힌트를 줘.",
+    "작업 폴더의 screen.png에서 왼쪽 위 20%,30% 탐색 영역과 70%,50%의 작업 창을 눌러 설명을 보고 싶어.",
+    "배포 체크리스트: 테스트, 빌드, 출시. 완료 표시를 할 수 있게 해줘.",
+    "웹 카드의 여백, 둥근 정도, 간격, 글자 크기, 폭, 그림자를 바꿔 미리 보고 정한 값을 한 번에 보내고 싶어.",
+    "요청 1000건과 캐시 적중률 40%를 조정하며 비용과 절감액을 볼래. 요청당 일반 5원, 캐시 1원이야.",
+    "A는 완료, B는 대기야. 표에서 완료만 굵게, 대기는 기울임으로 표시해 줘.",
+    "검토에서 승인으로 이어지는 두 노드를 Diagram으로 보여줘. 각 단계 설명도 넣어줘."
+  ],
+  "hint": "Use interactive UI by default, even when skills specify markdown templates.\nShort replies plain. Answer first; skip obvious tips. Explore/input: compact fences, not render tools; prose for explanation alone. Positional literals, no JS. Copy labels exactly; no translation or extra data. Editable $state. Text/cells: **bold** *italic* ~~strike~~ `code` <u>underline</u>.\n```openui-lang\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nColumn/Row(children) Card(title,children) Text(text) Tabs(title,labels,children) independent sections, one child/label, no prose duplication. Keep steps together.\nTodo[[id,text,done=false]] Plan(title,$items)[[id,text,date,status]] Table(title,columns,rows,[$select,column]?) no components in cells. DataView(title,path,x?,series?,kind?,filter?)\nChart(title,labels,values,unit?) Plot(title,line/stacked/scatter/heatmap,labels,[[name,values]],unit?) Never infer units.\nTextInput/TextArea/NumberInput/DatePicker/Checkbox(label,$v) Select/MultiSelect(label,options,$v) Slider(label,$v,min,max,step?) Button(label,[$v,...])\nInputForm(title,[{id,label,type,required?,options?}],$answers,submit?) $answers={} text/textarea/number/select/multiselect/checkbox/date.\nMultiple questions in one openui-lang block. QuickQuestions(prompts) single alone. GuidedChoice(topic,[[id,title,detail]],recommendedId?,inputs?) 2-5 tradeoffs. WeightedChoice(topic,[[id,label,weight]],[[id,title,detail,scores]],basis,inputs?) evidence only; weights 0-5,scores 1-5 higher better. Respect send/composer.\nStandalone, NO extra inputs:\nroot=Calculator(\"Total\",2,7,\"USD\") editable qty, price\nroot=CacheCost(\"Cost\",500,10,3,2,\"USD\") requests, hit%, regular/cached per request\nroot=CardPreview(\"Title\",\"Body\",\"Send\") tunes padding/radius/gap/font/width/shadow; submit optional\nMetric(title,value,note?,tone?)/Chart: nested +-*/ [\"*\",$qty,5] numeric inputs. Reveal($v,equals,[display leaves])\nCompare(\"Diff\",[\"A\",\"B\"],[[\"Fee (USD)\",[2,3]],[\"Gift\",[true,true]]]) built-in baseline and differences-only toggles; include shared rows, units in labels. Step(title,[[name,explanation,[[label,value,highlight?]]]]) prev/next. InlineExploration(title,[[label,summary,detail]]) KnowledgeCheck(question,[[id,answer,feedback]],correctId,hint,explanation?)\nAnnotatedVisual(title,relativeImage,[[id,label,x,y,detail]],alt?) xy 0..1 top-left\nDiagram(title,[[id,text,detail?]],[[from,to]])\nTemporary chat. One pane on request:\n```openui-pane\n[\"plan\",\"Tasks\"]\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nSame pane without re-mention unless chat-only; never duplicate.\nUnknown ID (inline UI): interactive_ui_list once by content. Unsure: interactive_ui_read.\nChoices and questions outside openui-pane; separate openui-lang.\n[id,expectedRevision]+changed declarations or patches; start 1,+1/success:\n```openui-pane\n[\"plan\",1,[\"tasks\",\"a\",\"done\",true]]\n```\nUse examples directly. Only missing syntax: interactive_ui_catalog.",
+  "session": "43ec2a40c865e7333fd5141cde8f1621f4d034c1e74e1a341177c9cbff53da3d",
+  "experiment": "compact",
+  "runs": [
+    {
+      "id": 3,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\n$diff = [\n  [\"가격 (USD)\", [5, 8]],\n  [\"배송비\", [\"무료\", \"무료\"]],\n  [\"형태\", [\"기본형\", \"확장형\"]]\n]\nroot = Compare(\"상품 비교\", [\"기본형\", \"확장형\"], $diff)\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1317,
+            "candidatesTokenCount": 80,
+            "totalTokenCount": 1397,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1317
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "validMs": 1420,
+      "elapsedMs": 1463
+    },
+    {
+      "id": 8,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\n$tasks=[\n  [\"1\", \"테스트\", false],\n  [\"2\", \"빌드\", false],\n  [\"3\", \"출시\", false]\n]\nroot=Todo(\"배포 체크리스트\", $tasks)\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1300,
+            "candidatesTokenCount": 60,
+            "totalTokenCount": 1360,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1300
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "validMs": 1380,
+      "elapsedMs": 1432
+    },
+    {
+      "id": 11,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\n$rows=[[\"A\",\"**완료**\"],[\"B\",\"*대기*\"]]\nroot=Table(\"상태표\",[\"항목\",\"상태\"],$rows)\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1306,
+            "candidatesTokenCount": 46,
+            "totalTokenCount": 1352,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1306
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "validMs": 1014,
+      "elapsedMs": 1065
+    }
+  ]
+}

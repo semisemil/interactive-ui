@@ -1,11 +1,13 @@
+import { plainText } from "../shared/markdown";
+import { DisplayText } from "./display-text";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { useEffect, useRef, useState } from "react";
-import { Text, TextInput, View } from "react-native";
+import { TextInput, View } from "react-native";
 import type { Json } from "../shared/surface";
 import type { FormField } from "../shared/forms";
 import { isIsoDate } from "../shared/date";
 import { numberDraft } from "../shared/controls";
-import { decimalNumber } from "../shared/decimal";
+import { decimalNumber, sliderGrid } from "../shared/decimal";
 import { glassBorder, materialFill, materialPanel, caption, row, sizeStep, type Colors } from "./design";
 import { formStyle } from "./form-styles";
 import { borderEdges } from "./finish";
@@ -54,12 +56,12 @@ export function ChoiceControl({ label, accessibilityLabel, selected, multiple, d
     flexBasis:columns===2?"45%" as const:"28%" as const,flexGrow:1,alignSelf:"stretch" as const,
     paddingHorizontal:5,gap:5,minHeight:Math.max(sizeStep(colors,28,36,38),controlBoxFor(colors).minHeight),paddingVertical:sizeStep(colors,3,5,7),
   }:null;
-  return <MotionPressable accessibilityRole={multiple ? "checkbox" : "radio"} accessibilityLabel={accessibilityLabel} accessibilityState={{checked:selected,disabled}} aria-checked={selected} aria-disabled={disabled} disabled={disabled} onPress={onPress}
+  return <MotionPressable accessibilityRole={multiple ? "checkbox" : "radio"} accessibilityLabel={plainText(accessibilityLabel)} accessibilityState={{checked:selected,disabled}} aria-checked={selected} aria-disabled={disabled} disabled={disabled} onPress={onPress}
     style={[controlBoxFor(colors), index === undefined ? styles.chip(selected) : styles.choice(selected,index),
       {flexDirection:"row",alignItems:index===undefined || compact?"center":"flex-start",gap:sizeStep(colors,6,8,10)}, compact && {flexGrow:1,flexBasis:112,minWidth:0},tile,disabled && !selected && styles.disabledButton]}>
-    {index !== undefined && colors.styleId==="ledger" ? <Text style={[styles.detailText,{lineHeight:textStyle.lineHeight,fontVariant:["tabular-nums"]}]}>{String(index+1).padStart(2,"0")}</Text> : null}
+    {index !== undefined && colors.styleId==="ledger" ? <DisplayText style={[styles.detailText,{lineHeight:textStyle.lineHeight,fontVariant:["tabular-nums"]}]}>{String(index+1).padStart(2,"0")}</DisplayText> : null}
     <ChoiceIndicator styles={styles} selected={selected} multiple={multiple} lineHeight={Number(textStyle.lineHeight)}/>
-    <Text style={[textStyle, {flexShrink:1},disabled && !selected && styles.disabledText,columns&&label.length>12?{fontSize:12}:null]}>{label}</Text>
+    <DisplayText style={[textStyle, {flexShrink:1},disabled && !selected && styles.disabledText,columns&&plainText(label).length>12?{fontSize:12}:null]}>{label}</DisplayText>
   </MotionPressable>;
 }
 
@@ -74,12 +76,12 @@ function DateControl({ value, label, required, disabled, colors, onChange, onFoc
   const styles = formStyle(colors);
   return <View style={{gap:8}}>
     <View style={[row,{justifyContent:"space-between"}]}>
-      <Text selectable style={[styles.label,{maxWidth:"100%"}]}>{label}{required?" *":""}</Text>
+      <DisplayText selectable style={[styles.label,{maxWidth:"100%"}]}>{label}{required?" *":""}</DisplayText>
       <View style={{...row,flexWrap:"nowrap",maxWidth:"100%",gap:4}}>
-        <TextInput accessibilityLabel={label} value={value} editable={!disabled} autoFocus={autoFocus} onFocus={onFocus} onChangeText={onChange}
+        <TextInput accessibilityLabel={plainText(label)} value={value} editable={!disabled} autoFocus={autoFocus} onFocus={onFocus} onChangeText={onChange}
           placeholder="YYYY-MM-DD" placeholderTextColor={colors.foregroundMuted} autoCapitalize="none"
           style={[controlBoxFor(colors),styles.input,disabled && styles.disabledButton,{width:124,flexShrink:1,margin:0,textAlign:"center",fontVariant:["tabular-nums"]}]}/>
-        <MotionPressable accessibilityRole="button" accessibilityLabel={ko?label+" 달력 "+(open?"닫기":"열기"):(open?"Close":"Open")+" calendar for "+label}
+        <MotionPressable accessibilityRole="button" accessibilityLabel={ko?plainText(label)+" 달력 "+(open?"닫기":"열기"):(open?"Close":"Open")+" calendar for "+plainText(label)}
           accessibilityState={{expanded:open,disabled}} disabled={disabled} onPress={() => setOpen(previous => !previous)}
           style={{...styles.chip(open),height:controlBoxFor(colors).minHeight,width:controlBoxFor(colors).minHeight,paddingHorizontal:0,paddingVertical:0,
             alignItems:"center",justifyContent:"center",...(disabled?styles.disabledButton:{})}}>
@@ -90,7 +92,7 @@ function DateControl({ value, label, required, disabled, colors, onChange, onFoc
     {open ? <MotionDisclosure style={[styles.panel,{gap:8,width:"100%",maxWidth:380,alignSelf:"flex-end"}]}>
       <View style={[row,{justifyContent:"space-between"}]}>
         <Action label="‹" textStyle={{fontSize:18}} accessibilityLabel={label+(ko?": 이전 달":": previous month")} colors={colors} disabled={disabled||shiftMonth(month,-1)===month} onPress={() => setMonth(previous => shiftMonth(previous,-1))}/>
-        <Text selectable style={[styles.label,{fontVariant:["tabular-nums"]}]}>{month}</Text>
+        <DisplayText selectable style={[styles.label,{fontVariant:["tabular-nums"]}]}>{month}</DisplayText>
         <Action label="›" textStyle={{fontSize:18}} accessibilityLabel={label+(ko?": 다음 달":": next month")} colors={colors} disabled={disabled||shiftMonth(month,1)===month} onPress={() => setMonth(previous => shiftMonth(previous,1))}/>
       </View>
       <CalendarGrid month={month} ko={ko} selected={isIsoDate(value)?value:undefined} colors={colors} onPick={disabled?undefined:date => { onChange(date); setOpen(false); }}/>
@@ -98,43 +100,41 @@ function DateControl({ value, label, required, disabled, colors, onChange, onFoc
   </View>;
 }
 
-function SliderControl({ field, value, disabled, colors, onChange, onEditing, ko }: { field: Field; value: Json | undefined; disabled: boolean; colors: Colors; onChange: (value: Json) => void; onEditing?: (editing: boolean) => void; ko?: boolean }) {
+function SliderControl({ field, value, disabled, colors, onChange, onEditing, onDrag, ko }: { field: Field; value: Json | undefined; disabled: boolean; colors: Colors; onChange: (value: Json) => void; onDrag?: (value?: number) => void; onEditing?: (editing: boolean) => void; ko?: boolean }) {
   const min = field.min ?? 0, step = field.step ?? 1;
-  const steps = Math.max(0,Math.floor(((field.max??100)-min)/step+1e-9));
-  const max = Number((min+steps*step).toPrecision(15));
+  const grid = sliderGrid(min, field.max ?? 100, step);
+  const {max, snap} = grid;
   const current = typeof value === "number" ? value : min;
   const [preview, setPreview] = useState(current), [dragging, setDragging] = useState(false);
   const shown = dragging ? preview : current;
-  const ratio = max > min ? Math.max(0,Math.min(1,(shown-min)/(max-min))) : 0;
-  function snap(value: number) {
-    const result = min+Math.max(0,Math.min(steps,Math.round((value-min)/step)))*step;
-    return Number(result.toPrecision(15));
+  const ratio = grid.ratio(shown);
+  function adjust(direction: number) {
+    if (!disabled) onChange(grid.adjust(current, direction));
   }
-  function adjust(direction: number) { if (!disabled) onChange(snap(current+direction*step)); }
   return <View style={{gap:2}}>
     <View style={[row,{justifyContent:"space-between"}]}>
-      <Text selectable style={[formStyle(colors).label,{maxWidth:"100%"}]}>{field.label}</Text>
+      <DisplayText selectable style={[formStyle(colors).label,{maxWidth:"100%"}]}>{field.label}</DisplayText>
       <View style={{...row,flexWrap:"nowrap",maxWidth:"100%"}}>
         <Action label="−" accessibilityLabel={ko?field.label+" "+step+" 감소":"Decrease "+field.label+" by "+step} colors={colors} disabled={disabled||shown<=min} onPress={() => adjust(-1)}/>
-        <Text selectable style={{color:colors.foreground,fontVariant:["tabular-nums"],fontWeight:"600",textAlign:"center",minWidth:48,flexShrink:1}}>{shown}</Text>
+        <DisplayText selectable style={{color:colors.foreground,fontVariant:["tabular-nums"],fontWeight:"600",textAlign:"center",minWidth:48,flexShrink:1}}>{shown}</DisplayText>
         <Action label="+" accessibilityLabel={ko?field.label+" "+step+" 증가":"Increase "+field.label+" by "+step} colors={colors} disabled={disabled||shown>=max} onPress={() => adjust(1)}/>
       </View>
     </View>
-    <DragArea accessibilityRole="adjustable" accessibilityLabel={field.label} accessibilityValue={{min,max,now:shown}} accessibilityActions={[{name:"increment",label:ko?"증가":"Increase"},{name:"decrement",label:ko?"감소":"Decrease"}]} disabled={disabled}
+    <DragArea accessibilityRole="adjustable" accessibilityLabel={plainText(field.label)} accessibilityValue={{min,max,now:shown}} accessibilityActions={[{name:"increment",label:ko?"증가":"Increase"},{name:"decrement",label:ko?"감소":"Decrease"}]} disabled={disabled}
       onAccessibilityAction={event => { if(event.nativeEvent.actionName==="increment")adjust(1); else if(event.nativeEvent.actionName==="decrement")adjust(-1); }}
-      onStart={() => { setPreview(current); setDragging(true); onEditing?.(true); }} onPreview={({x}) => setPreview(snap(min+x*(max-min)))}
-      onCommit={({x}) => { setDragging(false); onChange(snap(min+x*(max-min))); onEditing?.(false); }} onCancel={() => { setDragging(false); onEditing?.(false); }} style={{height:controlBoxFor(colors).minHeight,justifyContent:"center",marginHorizontal:10}}>
+      onStart={() => { setPreview(current); setDragging(true); onEditing?.(true); }} onPreview={({x}) => { const next = snap(x); setPreview(next); onDrag?.(next); }}
+      onCommit={({x}) => { setDragging(false); onDrag?.(); onChange(snap(x)); onEditing?.(false); }} onCancel={() => { setDragging(false); onDrag?.(); onEditing?.(false); }} style={{height:controlBoxFor(colors).minHeight,justifyContent:"center",marginHorizontal:10}}>
       <ValueTrack colors={colors} ratio={ratio} disabled={disabled}/>
     </DragArea>
-    <View style={[row,{justifyContent:"space-between"}]}><Text selectable style={caption(colors)}>{min}</Text><Text selectable style={caption(colors)}>{max}</Text></View>
+    <View style={[row,{justifyContent:"space-between"}]}><DisplayText selectable style={caption(colors)}>{min}</DisplayText><DisplayText selectable style={caption(colors)}>{max}</DisplayText></View>
   </View>;
 }
 
-export function FieldControl({ field, value, disabled, colors, onChange, error, onFocus, autoFocus, onEditing, ko }: { field: Field; value: Json | undefined; disabled: boolean; colors: Colors; onChange: (value: Json) => void; error?: string; onFocus?: () => void; autoFocus?: boolean; onEditing?: (editing: boolean) => void; ko?: boolean }) {
+export function FieldControl({ field, value, disabled, colors, onChange, error, onFocus, autoFocus, onEditing, onDrag, ko }: { field: Field; value: Json | undefined; disabled: boolean; colors: Colors; onChange: (value: Json) => void; error?: string; onFocus?: () => void; autoFocus?: boolean; onDrag?: (value?: number) => void; onEditing?: (editing: boolean) => void; ko?: boolean }) {
   const styles = formStyle(colors);
   const mobile = useMobileLayout();
   const [focused,setFocused] = useState(false);
-  const columns = field.options.length>=5 && field.options.every(option=>option.length<=8)?3:2;
+  const columns = field.options.length>=5 && field.options.every(option=>plainText(option).length<=8)?3:2;
   const stringValue = value === undefined || value === null ? "" : String(value);
   const [numberText, setNumberText] = useState(stringValue);
   // Keep the spelling while typing: replacing "10.0" with "10" turns the
@@ -146,21 +146,21 @@ export function FieldControl({ field, value, disabled, colors, onChange, error, 
   }
   const label = field.label+(field.required?" *":"");
   return <View style={styles.field}>
-    {field.type!=="checkbox" && field.type!=="slider" && field.type!=="date" ? <Text selectable style={styles.label}>{label}</Text> : null}
-    {field.hint ? <Text selectable style={caption(colors)}>{field.hint}</Text> : null}
+    {field.type!=="checkbox" && field.type!=="slider" && field.type!=="date" ? <DisplayText selectable style={styles.label}>{label}</DisplayText> : null}
+    {field.hint ? <DisplayText selectable style={caption(colors)}>{field.hint}</DisplayText> : null}
     {field.type === "checkbox" ? <ChoiceControl label={label} accessibilityLabel={field.label} colors={colors} multiple selected={value===true} disabled={disabled} onPress={() => onChange(value!==true)}/> :
-      field.type === "select" || field.type === "multiselect" ? <View style={styles.options} accessibilityRole={field.type==="select"?"radiogroup":undefined} accessibilityLabel={field.label}>{field.options.map(option => {
+      field.type === "select" || field.type === "multiselect" ? <View style={styles.options} accessibilityRole={field.type==="select"?"radiogroup":undefined} accessibilityLabel={plainText(field.label)}>{field.options.map(option => {
         const selected = field.type==="select" ? value===option : Array.isArray(value)&&value.includes(option);
         return <ChoiceControl key={option} columns={mobile?columns:undefined} label={option} colors={colors} multiple={field.type==="multiselect"} accessibilityLabel={field.label+": "+option} selected={selected} disabled={disabled}
           onPress={() => onChange(field.type==="select" ? option : selected ? (Array.isArray(value)?value.filter(item => item!==option):[]) : [...(Array.isArray(value)?value:[]),option])}/>;
-      })}</View> : field.type === "slider" ? <SliderControl field={field} value={value} disabled={disabled} colors={colors} onChange={onChange} onEditing={onEditing} ko={ko}/> :
+      })}</View> : field.type === "slider" ? <SliderControl field={field} value={value} disabled={disabled} colors={colors} onChange={onChange} onEditing={onEditing} onDrag={onDrag} ko={ko}/> :
       field.type === "date" ? <DateControl value={stringValue} label={field.label} required={field.required} disabled={disabled} colors={colors} onChange={onChange} onFocus={onFocus} autoFocus={autoFocus} ko={ko}/> :
-      <TextInput accessibilityLabel={field.label} value={inputText} editable={!disabled} multiline={field.type==="textarea"} keyboardType={field.type==="number"?"numeric":"default"} autoFocus={autoFocus} onFocus={()=>{setFocused(true);onFocus?.();}} onBlur={()=>setFocused(false)} placeholderTextColor={colors.foregroundMuted}
+      <TextInput accessibilityLabel={plainText(field.label)} value={inputText} editable={!disabled} multiline={field.type==="textarea"} keyboardType={field.type==="number"?"numeric":"default"} autoFocus={autoFocus} onFocus={()=>{setFocused(true);onFocus?.();}} onBlur={()=>setFocused(false)} placeholderTextColor={colors.foregroundMuted}
         onChangeText={text => {
           if (field.type!=="number") { onChange(text); return; }
           setNumberText(text);
           onChange(numberDraft(text));
         }} style={[controlBoxFor(colors),styles.input,disabled && styles.disabledButton,focused && {borderColor:styles.ink},error ? {borderColor:colors.statusDanger} : null,field.type==="textarea"?{minHeight:sizeStep(colors,84,100,124),textAlignVertical:"top"}:{textAlignVertical:"center"}]}/>}
-    {error ? <Text selectable accessibilityRole="alert" style={{color:colors.statusDanger}}>{error}</Text> : null}
+    {error ? <DisplayText selectable accessibilityRole="alert" style={{color:colors.statusDanger}}>{error}</DisplayText> : null}
   </View>;
 }

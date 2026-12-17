@@ -1,3 +1,5 @@
+import { experienceGallery } from "./experience-gallery.ts";
+
 export const gallery = [
   {id:"decision",title:"Choose a scope",description:"Priorities, trade-offs and follow-up questions",source:`$note = ""
 note = TextInput("Constraint",$note)
@@ -60,4 +62,43 @@ questions = QuickQuestions(["예상 소요 시간은?","빠지는 검증 항목�
 note = TextArea("추가 의견",$note)
 send = Button("한 번에 전달",["scope","questions","note"])
 root = Column([scope,questions,note,send])`},
+  {id:"unit-price",title:"Estimate an order",description:"Edit quantity and unit price to update the total",source:'root=Calculator("Order total",3,12,"USD")'},
+  {id:"card-preview",title:"Tune a web card",description:"Preview typography, spacing and elevation before sending the settings",source:`$p=16
+$r=12
+$g=8
+$f=14
+$w=320
+$s="Soft"
+p=Slider("Padding (px)",$p,0,48,2)
+r=Slider("Corner radius (px)",$r,0,32,2)
+g=Slider("Gap (px)",$g,0,32,2)
+f=Slider("Body font (px)",$f,10,24)
+w=Slider("Width (px)",$w,200,500,10)
+s=Select("Shadow",["None","Soft","Medium","Strong"],$s)
+sample=CardPreview("Release notes","See what changed in this week’s update.",["p","r","g","f","w","s"])
+send=Button("Use these styles",["p","r","g","f","w","s"])
+root=Column([sample,Row([p,r]),Row([g,f]),w,s,send])`},
+  {id:"cache-cost",title:"Explore cache costs",description:"Compare estimated cost to uncached requests using example rates",source:`$n=10000
+$h=60
+n=Slider("Requests",$n,0,100000,1000)
+h=Slider("Hit rate (%)",$h,0,100,5)
+cost=CacheCost("Estimated cost","n","h",0.002,0.0005,"USD")
+send=Button("Use this scenario",["n","h"])
+root=Column([cost,n,h,send])`},
+  ...experienceGallery,
+  {id:"links",title:"What if sales change?",description:"One slider updates a total and two bars. Show the math or filter the channel list.",source:`$qty=10
+$price=15
+$more=false
+$channel="Online"
+n=Slider("Orders",$qty,0,50)
+p=NumberInput("Price (USD)",$price)
+total=Metric("Revenue (USD)",["*","n","p"])
+bars=Chart("Revenue by scenario",["Current","+5 orders"],[["*","n","p"],["*",["+","n",5],"p"]],"USD")
+more=Checkbox("Show formula",$more)
+detail=Reveal("more",true,[Text("**Revenue** = orders × price")])
+channel=Select("Channel",["Online","Store"],$channel)
+items=Table("Sales channels",["Channel","Location"],[["Online","Website"],["Store","Downtown"]],["channel","Channel"])
+send=Button("Send scenario",["n","p","channel"])
+root=Column([n,p,total,bars,more,detail,channel,items,send])`},
+  {id:"annotations",title:"Annotated image",description:"Inspect a local image in chat. Gallery previews do not read workspace files.",source:`root=AnnotatedVisual("Workspace","screen.png",[["nav","Navigation",0.15,0.18,"Switch between projects."],["main","Work area",0.6,0.5,"Inspect the selected project."]])`},
 ] as const;

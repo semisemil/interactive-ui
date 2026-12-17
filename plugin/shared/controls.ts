@@ -1,5 +1,6 @@
 import { isIsoDate } from "./date.ts";
-import { decimalNumber } from "./decimal.ts";
+import { decimalNumber, sliderGrid } from "./decimal.ts";
+import { uniqueLabels } from "./markdown.ts";
 import type { Json, SurfaceView } from "./surface.ts";
 
 export const controlNames = ["TextInput", "TextArea", "NumberInput", "DatePicker", "Checkbox", "Select", "MultiSelect", "Slider"] as const;
@@ -30,15 +31,14 @@ export function validControl(type: string, props: Record<string, Json>): boolean
     case "DatePicker": return typeof value === "string" && (!value || isIsoDate(value));
     case "Checkbox": return typeof value === "boolean";
     case "Select": case "MultiSelect": {
-      if (!Array.isArray(options) || !options.length || new Set(options).size !== options.length) return false;
+      if (!Array.isArray(options) || !options.length || !options.every(item => typeof item === "string") || !uniqueLabels(options)) return false;
       if (type === "Select") return typeof value === "string" && (!value || options.includes(value));
       return Array.isArray(value) && new Set(value).size === value.length && value.every(item => typeof item === "string" && options.includes(item));
     }
     case "Slider": {
       if (typeof value !== "number" || typeof min !== "number" || typeof max !== "number" || typeof step !== "number" ||
-          min >= max || value < min || value > max || step <= 0) return false;
-      const ticks = (value - min) / step;
-      return Number.isFinite(ticks) && Math.abs(ticks - Math.round(ticks)) < 1e-7;
+          ![min,max,step,value].every(Number.isFinite) || min >= max || value < min || value > max || step <= 0) return false;
+      return sliderGrid(min, max, step).aligned(value);
     }
     default: return false;
   }

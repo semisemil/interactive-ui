@@ -1,4 +1,5 @@
 import { parse,render } from "pele";
+import { inlineRuns } from "../shared/markdown.ts";
 import { diagramSvgSchema,type DiagramRenderInput,type DiagramSvg } from "../shared/diagram.ts";
 
 function safeColor(value:string,fallback:string) {
@@ -31,7 +32,16 @@ export function renderDiagram({nodes,edges,width,colors,styleId="fieldwork",size
   const source=["flowchart "+(width>=560?"LR":"TB"),...nodes.map(node=>ids.get(node.id)+'["Node"]'),...edges.map(edge=>ids.get(edge.from)+" --> "+ids.get(edge.to))].join("\n");
   const model=parse(source,{limit:10000,maxEdges:80});
   if(model.type!=="flowchart")throw Error("Expected a flowchart");
-  for(const node of nodes)model.nodes.get(ids.get(node.id)!)!.text=node.text;
+  for(const node of nodes)model.nodes.get(ids.get(node.id)!)!.text=inlineRuns(node.text).map(run=>{
+    let text=run.text.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+    if(run.code)text="<code>"+text+"</code>";
+    if(run.bold)text="<b>"+text+"</b>";
+    if(run.italic)text="<i>"+text+"</i>";
+    if(run.underline)text="<u>"+text+"</u>";
+    // Pele wraps styled runs but has no strike tag. Reserve subscript as a marker through layout.
+    if(run.strike)text="<sub>"+text+"</sub>";
+    return text;
+  }).join("");
   const result=render(model,{fontFamily:"inherit",...diagramSizes[size],responsive:false,maxWidth:width,autoDirection:false,links:false,images:false,outputLimit:500000});
   const node=nodeStyles[styleId];
   const accent=safeColor(colors.accent,"#5b7bd5");
@@ -43,5 +53,7 @@ export function renderDiagram({nodes,edges,width,colors,styleId="fieldwork",size
     accent,secondary:safeColor(colors.secondary??accent,accent),radius:node.radius+"px","node-stroke":node.stroke+"px",
   };
   const theme=Object.entries(palette).map(([key,value])=>"--pele-"+key+":"+value).join(";");
-  return diagramSvgSchema.parse({svg:result.svg,theme,width:result.width,height:result.height});
+  const svg=result.svg.replace(/(<tspan\b[^>]*?)( text-decoration="underline")? baseline-shift="sub" font-size="smaller"/g,
+    (_,start,underline)=>start+' text-decoration="'+(underline?"underline ":"")+'line-through"');
+  return diagramSvgSchema.parse({svg,theme,width:result.width,height:result.height});
 }

@@ -22,13 +22,19 @@ Paseo 0.20 이상이 필요하다.
 표는 최대 100,000셀이다.
 
 ## 인라인과 지속 작업물의 분리
-<!-- am: {"id":"AM-dd3800df-e595-4e4b-94e2-9cd99c7e0652","paths":["plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/surfaces.tsx","plugin/server/inline.ts","plugin/server/agent.ts","plugin/server/repository.ts","plugin/server/surface-record.ts","plugin/server/surface-changes.ts","plugin/server/projection.ts","plugin/server/storage.ts","plugin/shared/engine.ts"]} -->
+<!-- am: {"id":"AM-dd3800df-e595-4e4b-94e2-9cd99c7e0652","paths":["plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/surfaces.tsx","plugin/server/inline.ts","plugin/server/agent.ts","plugin/server/repository.ts","plugin/server/surface-record.ts","plugin/server/surface-changes.ts","plugin/server/projection.ts","plugin/server/storage.ts","plugin/shared/engine.ts","plugin/shared/compact.ts","plugin/shared/control-presets.ts","plugin/shared/openui.ts","plugin/shared/a2ui.ts"]} -->
 
 **confirmed/current**
 
 클라이언트는 완결된 `openui-lang` 블록을 임시 RPC로 표시한다.
 같은 소스라도 카드마다 입력 상태를 따로 유지한다.
+인라인 호출은 원본 선언과 현재 데이터를 전달하지만 편집 순서는 남기지 않는다.
+네이티브 화면에서 선택지를 바꿨다가 되돌리면 그 사이에 편집한 폼이 숨겨질 수 있다.
+`shared/a2ui.ts`는 루트부터 표시할 수 있는 입력을 추적한다.
+연결되지 않은 폼이 같은 경로를 쓴다는 이유만으로 일반 입력을 초안으로 바꾸지 않는다.
+자유 입력으로 어떤 폼이든 표시할 수 있어 출처가 모호하면 미전송 답변 보호를 우선한다.
 패널 모드에서 사용자가 복사하면 현재 상태와 선택값으로 별도 Pane을 만든다.
+`surface-record.ts`는 숨은 폼의 미전송 답변도 초안으로 분리하고, 사용자가 그 폼을 다시 열면 답변을 보여 준다.
 파일 내용은 복사하지 않으며 이후 원본과 복사본의 편집은 동기화하지 않는다.
 
 데몬은 완료된 응답의 `openui-pane` 블록을 처리한다.
@@ -37,11 +43,27 @@ Paseo 0.20 이상이 필요하다.
 A2UI 세션에서는 네이티브 메시지 블록도 지원한다.
 명령과 도구는 같은 저장소를 사용하며 예상 버전이 맞지 않으면 기존 편집을 덮어쓰지 않는다.
 
+두 엔진은 `shared/control-presets.ts`에서 계산기, 캐시 비용과 웹 카드의 축약 선언을 기존 입력과 표시 컴포넌트로 변환한다.
+`shared/compact.ts`는 갱신한 화면에서 수식과 전송 대상이 참조할 편집기를 찾는다.
+같은 상태를 편집하는 입력이 여럿이면 컴포넌트 ID로 구분한다.
+`Chart`가 상태에서 숫자를 직접 읽을 때는 편집기를 지정할 필요가 없다.
+
+`shared/engine.ts`는 사용자가 바꿀 수 있는 목록의 출처를 상태와 함께 보관한다.
+편집기를 제거하거나 항목 순서가 바뀌어도 기존 입력값을 전송 대상 ID 목록으로 해석하지 않는다.
+`shared/a2ui.ts`는 네이티브 패널에서 축약 선언을 교체할 때 그 선언이 만든 컴포넌트와 데이터 중 다른 정의가 참조하지 않는 것만 정리한다.
+화면에서 분리된 네이티브 정의도 참조를 유지한다.
+이력 복원에는 목록 출처와 생성 정보가 필요하지만 에이전트가 읽는 선언에는 포함하지 않는다.
+
 `SurfaceRepository`는 에이전트별 요청 순서를 지키고 중복 요청을 식별한다.
 `surface-changes.ts`는 편집, 이력 이동과 제출 규칙을 적용한다.
 `surface-record.ts`는 같은 저장 데이터에서 사용자에게 보이는 초안과 에이전트가 읽을 수 있는 제출된 상태를 구분한다.
 메시지 전송 중에도 편집은 계속할 수 있다.
-전송 성공 시 제출 당시와 버전이 같은 초안만 반영하므로 새 입력이 사라지지 않는다.
+한 답변이 다른 입력의 선택지나 표시 여부를 결정할 수 있다.
+초안을 하나씩 검증하면 유효한 선택도 순서에 따라 거부된다.
+모든 초안을 반영한 사용자 화면에서 입력을 검증하고, 에이전트가 읽는 상태에는 일반 입력과 제출된 답변만 저장한다.
+전송 성공 시 실제로 전달한 경로, 속성, 값이 일치하고 제출 때와 버전이 같은 초안만 한 번에 반영한다.
+과거의 일반 입력을 표시하려면 당시의 비공개 선택지가 필요한 경우가 있다.
+실행 취소 이력은 화면 복원에 필요한 초안을 별도로 보관하며 메시지를 다시 보내지 않는다.
 
 데몬은 저장에 성공한 뒤 변경을 구독자에게 알린다.
 타임라인은 명령 원문 대신 설명이나 실패를 표시한다.

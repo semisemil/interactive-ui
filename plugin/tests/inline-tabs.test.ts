@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { act, createElement as h } from "react";
 import type { ComponentThemes, ThemeId } from "../client/theme.ts";
-import { createProgram, project } from "../shared/engine.ts";
+import { projectInline } from "../server/inline.ts";
 import { renderDiagram } from "../server/diagram-renderer.ts";
 import { colors, loadClient, renderer } from "./render-client.ts";
 
@@ -38,7 +38,7 @@ async function mountInlineTabs(t: TestContext, text = nestedTabs, settings: { th
   let diagramRequests = 0;
   const sent: unknown[] = [];
   const rpc: Record<string, Function> = {
-    "inline.project": async ({ source }: { source: string }) => project(createProgram(source)),
+    "inline.project": async (input: Parameters<typeof projectInline>[0]) => projectInline(input),
     "diagram.render": async (input: Parameters<typeof renderDiagram>[0]) => {
       diagramRequests++;
       return renderDiagram(input);
@@ -55,8 +55,9 @@ async function mountInlineTabs(t: TestContext, text = nestedTabs, settings: { th
     Platform: { OS: "android" }, useWindowDimensions: () => ({ width: 390, height: 844 }),
   };
   const { ProtocolTimeline } = loadClient(host, native, () => {})("./client/protocol-timeline");
+  let timestamp = new Date(0), generation = 0;
   const timeline = () => h(ProtocolTimeline, {
-    agentId: "a", host: { id: "h" }, theme: { colors }, item: { data: { text, phase: "complete" } },
+    key:generation, timestamp, agentId: "a", host: { id: "h" }, theme: { colors }, item: { data: { text, phase: "complete" } },
   });
   await act(async () => {
     tree = renderer.create(timeline(), {
@@ -78,6 +79,11 @@ async function mountInlineTabs(t: TestContext, text = nestedTabs, settings: { th
     settings = { ...settings, theme };
     await act(async () => tree.update(timeline()));
   }
+  async function remount(row = timestamp) {
+    timestamp = row;
+    generation++;
+    await act(async () => tree.update(timeline()));
+  }
   async function press(label: string) {
     const target = button(label);
     assert.ok(target, label);
@@ -87,8 +93,44 @@ async function mountInlineTabs(t: TestContext, text = nestedTabs, settings: { th
   const hasText = (text: string) => tree.root.findAllByType("Text")
     .some(({ props: { children } }: { props: { children: unknown } }) =>
       (Array.isArray(children) ? children.join("") : children) === text);
-  return { tree, press, button, buttons, changeTheme, documents, hasText, sent, diagramRequests: () => diagramRequests };
+  return { tree, press, button, buttons, changeTheme, remount, documents, hasText, sent, diagramRequests: () => diagramRequests };
 }
+
+test("rebuilding the same timeline row keeps drafts, tab and table order without seeding an identical reply", async t => {
+  t.mock.timers.enable({apis:["setTimeout"]});
+  const text = [
+    "```openui-lang",
+    '$platforms=["Steam","Mobile"]',
+    'options=MultiSelect("Platforms",["Steam","Mobile"],$platforms)',
+    'choice=GuidedChoice("Scope",[["app","App","Mobile"],["all","All","Desktop too"]])',
+    'table=Table("Totals",["Month","Total"],[["May",80],["June",110]])',
+    'root=Tabs("Release",["Setup","Results"],[Column([options,choice]),table])',
+    "```",
+  ].join("\n");
+  const { press, button, remount } = await mountInlineTabs(t, text);
+  await press("Platforms: Steam");
+  await press("All. Desktop too");
+  await press("Results");
+  await press("Sort by Total");
+  await press("Sort by Total, ascending");
+  await remount();
+  assert.equal(button("Results").props.accessibilityState.selected, true);
+  assert.ok(button("Sort by Total, descending"));
+  await press("Setup");
+  assert.equal(button("Platforms: Steam").props.accessibilityState.checked, false);
+  assert.equal(button("All. Desktop too").props.accessibilityState.checked, true);
+  // Keep the same choice after the debounced projection replaces the input overlay.
+  await act(async () => t.mock.timers.tick(1000));
+  await remount();
+  assert.equal(button("Platforms: Steam").props.accessibilityState.checked, false);
+  assert.equal(button("All. Desktop too").props.accessibilityState.checked, true);
+
+  // A different row can contain the same source and have the same millisecond timestamp.
+  await remount(new Date(0));
+  assert.equal(button("Platforms: Steam").props.accessibilityState.checked, true);
+  assert.equal(button("All. Desktop too").props.accessibilityState.checked, false);
+  assert.ok(button("Sort by Total"));
+});
 
 test("Android XP keeps a numeric top inset when the previous tab regains its gradient", async t => {
   const { press, button } = await mountInlineTabs(t, simpleTabs, { theme: "winxp" });

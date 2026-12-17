@@ -1,4 +1,6 @@
 import { useEffect,useMemo,useRef,useState } from "react";
+import { plainText } from "../shared/markdown";
+import { DisplayText } from "./display-text";
 import { Text,View } from "react-native";
 import { useRpc } from "@getpaseo/plugin/client";
 import { datasetRpc } from "../shared/dataset";
@@ -37,7 +39,16 @@ function InlineTable({component,context}:{component:Component;context:Context}) 
       rows.every((row,index)=>equalCells(row,last.rows[index]))) return last;
     return previous.current={columns,rows};
   },[columns,rows]);
-  const explore=useExplore(data);
+  const searchable=useMemo(()=>({
+    columns:data.columns.map(plainText),
+    rows:data.rows.map(row=>row.map(cell=>typeof cell==="string"?plainText(cell):cell)),
+  }),[data]);
+  const tables = context.inlineView?.tables;
+  const explore=useExplore(searchable, "", tables?.get(component.id));
+  const {query,column,filter,sort} = explore;
+  useEffect(() => {
+    tables?.set(component.id, {query,column,filter,sort});
+  }, [tables,component.id,query,column,filter,sort]);
   return <ExploreTable component={component} data={data} explore={explore} context={context}/>;
 }
 
@@ -66,7 +77,7 @@ function FileData({component,context}:{component:Component;context:Context}) {
   return <View style={sizedStyle(context.colors,stack)}>
     <HeaderRow trailing={context.trailingAction}>
       <View style={{flex:1,minWidth:0,gap:4}}>
-        {!visible&&component.props.title?<Text selectable style={heading(context.colors)}>{String(component.props.title)}</Text>:null}
+        {!visible&&component.props.title?<DisplayText selectable style={heading(context.colors)}>{String(component.props.title)}</DisplayText>:null}
         <Text selectable style={caption(context.colors)}>{path}</Text>
       </View>
     </HeaderRow>

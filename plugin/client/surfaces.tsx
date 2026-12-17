@@ -1,3 +1,5 @@
+import { plainText } from "../shared/markdown";
+import { DisplayText } from "./display-text";
 import type { PluginAgentPanelProps, PluginComposerPillItemProps, PluginTimelineItemProps, PluginWorkspaceLayout } from "@getpaseo/plugin/client";
 import { useAgent, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
 import type { PluginTheme } from "@getpaseo/plugin";
@@ -50,7 +52,7 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
   const dirty = dirtyFields.size > 0 || pending;
   const {setModified,setTitle} = tab ?? {};
   useEffect(() => { setModified?.(dirty); return () => setModified?.(false); }, [dirty,setModified]);
-  useEffect(() => { if (surface) setTitle?.(surface.title); }, [surface?.title,setTitle]);
+  useEffect(() => { if (surface) setTitle?.(plainText(surface.title)); }, [surface?.title,setTitle]);
   const showPane = () => {
     if (!workspaceLayout || dirty) return;
     try {
@@ -84,7 +86,7 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
   return <View style={{backgroundColor:colors.surface0,...(tab?{}:card(colors)),gap:14}}>
     <View style={[row,{justifyContent:"space-between"}]}>
       <View style={{flex:1,minWidth:120,gap:2}}>
-        <Text style={sectionTitle(colors)}>{surface.title}</Text>
+        <DisplayText style={sectionTitle(colors)}>{surface.title}</DisplayText>
         {surface.deleted||pending||!ready||disconnected?<StatusPill colors={colors} label={surface.deleted?"Deleted":pending?"Saving":!ready?"Refreshing":"Disconnected"} tone={surface.deleted||disconnected?"warn":"info"}/>:null}
       </View>
       {workspaceLayout && !surface.deleted ? <Action colors={colors} label={ko?"패널 열기":"Open pane"} disabled={dirty} onPress={showPane}/> : null}
@@ -123,7 +125,7 @@ function TimelineWithWorkspace(props: PluginTimelineItemProps<TimelineData> & { 
   const [openError,setOpenError] = useState<string>();
   const colors = chromeColors(theme.colors,preferences.status==="ready"?preferences.values:undefined);
   if (item.data.retired) return <View style={{...card(colors),gap:6,marginVertical:6,padding:10}}>
-    <Text style={heading(colors)}>{item.data.title}</Text>
+    <DisplayText style={heading(colors)}>{item.data.title}</DisplayText>
     <Text style={caption(colors)}>Updated later in this conversation</Text>
     <Action colors={colors} label={ko?"패널 열기":"Open pane"} onPress={()=>{try{openSurface(workspaceLayout,agentId,item.data.surfaceId,paneLocation);setOpenError(undefined);}catch(error){setOpenError(errorText(error));}}}/>
     {openError?<Notice text={openError} colors={colors}/>:null}

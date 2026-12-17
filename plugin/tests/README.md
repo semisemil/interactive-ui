@@ -1,0 +1,67 @@
+# Verifying Interactive UI
+
+Run the commands from the repository root.
+Use a full Git checkout with Node.js 22.17.1 or newer, npm and tar on PATH.
+The quick checks do not require Paseo, a browser or an Android SDK.
+
+```sh
+npm --prefix plugin ci
+npm --prefix plugin run typecheck
+npm --prefix plugin test
+```
+
+## Release checks
+
+The host checks use the `paseo` CLI on PATH and its web client.
+Install the browser for the locked Playwright version and configure the Android SDK.
+For example, in PowerShell with `sdkmanager` on PATH:
+
+```powershell
+$env:PLAYWRIGHT_SKIP_BROWSER_GC = "1"
+node plugin/node_modules/playwright/cli.js install chromium
+$env:ANDROID_HOME = "$env:LOCALAPPDATA\Android\Sdk"
+sdkmanager --sdk_root="$env:ANDROID_HOME" "platform-tools" "emulator" "system-images;android-35;default;x86_64"
+$env:E2E_APK = (Resolve-Path "$env:USERPROFILE\Downloads\paseo-v0.20.3-android.apk").Path
+npm --prefix plugin run test:full
+```
+
+Download the [Paseo 0.20.3 Android APK](https://github.com/getpaseo/paseo/releases/download/v0.20.3/paseo-v0.20.3-android.apk) before setting `E2E_APK`, or set it to an existing trusted copy outside the checkout.
+The tested file has SHA-256 `628e0a1026dae170d4a83cea49955a08fb6f4753032bc33ec812d1fb5ce6a8f8`.
+Use an x86-64 host with virtualization, GPU acceleration and free local ports 5582 and 5583.
+The reference environment used Windows 11, emulator 37.3.10, platform-tools 37.0.4 and API 35 default x86_64 image revision 2.
+No attached phone, saved virtual device or signed-in model account is required.
+
+`test:full` runs typecheck, the quick tests and the three checks below in order.
+Missing prerequisites fail the run rather than silently skipping coverage.
+
+| Command | What the result establishes |
+| --- | --- |
+| `npm --prefix plugin run test:upgrade` | The previous release and this checkout can resume identical saved OpenUI and A2UI panes. It compares edits, private drafts, stale revisions, undo, redo and delivery after restart. |
+| `npm --prefix plugin run test:web` | Chromium drives real Korean Paseo conversations, composer and panes. It checks layout at narrow and wide widths, hidden tabs, dates, sorting, copy state, exact values, delayed saves, combined replies and chat-only mode. |
+| `npm --prefix plugin run test:android` | A fresh English Android emulator runs the APK. It switches to the second XP tab, makes 24 more taps, changes through all ten themes, opens a copy and switches tabs in the copy. It checks the same process, accessibility state, visible text contrast, a 44 dp copy target and logs for crashes and application not responding (ANR) events. |
+
+Run selected web scenarios with `npm --prefix plugin run test:web -- Price Mode Promotion`.
+Other case names are `Direct Layout Inline Table Quantity Measures Draft Month Batch LivePreview Compact PreviewSend Links Computed Filtered Explore Annotations Markdown Streaming`.
+`Compact` changes both factors, adjusts the cache hit rate and checks delivery of all six card settings after editing padding and shadow at 390 px.
+`Computed` checks decimal totals, equal cached and regular prices, comparison deltas and a chart with direct and calculated values. `Filtered` checks Markdown on either side of a selector match, grouped numbers and empty cells.
+Run `ComputedNative` and `FilteredNative` to repeat those scenarios with A2UI.
+`PromotionNative` copies ordinary text and a hidden form draft, reopens the draft and verifies that a former selector cannot redirect a submission.
+The text must stay edited even if a disconnected form shares the same data path.
+For browser replay of saved model replies, see [compact controls validation](../../benchmark/answer-routing/COMPACT.md).
+
+For minimum-version coverage, put Paseo 0.20.0 first on PATH, confirm with `paseo --version` and use its matching APK.
+Run `Layout` on both 0.20.0 and 0.21.5: only the earlier web client rebuilt the chat row during the 390 to 1370 pixel resize in this release check.
+Run Android jobs one at a time. Each job owns the emulator console and its adb connection.
+The Android test is necessary even when all React and browser checks pass.
+Earlier code terminated the Android process in `LinearGradient` on the second XP tab and on the Editorial to Glass transition.
+
+## Inputs and isolation
+
+- Run `node plugin/tests/e2e/browser.mjs Links Explore Annotations Streaming` for linked calculations, conditional content, narrow-screen explanations, comparison, local feedback, Markdown styles, explicit image loading and preview keyboard isolation. The local provider emits two chunks for the streaming case. Only the closed reply accepts input.
+
+- [Slider properties](slider.test.ts) use seed `20261217` and 100 cases including shrunk regressions. An integer cents oracle checks the last reachable price, a non-divisible upper bound, the accessibility action, drag and server validation. Separate finite-number boundaries cover overflowing spans and tiny steps. A failure reports the seed and shrunk input.
+- [Inline tabs](inline-tabs.test.ts) remount the same row before and after a delayed update and check that an identical reply with a distinct date object starts clean. [Render checks](perf-render.test.ts) also advance the row timestamp while streaming trailing prose.
+- [Upgrade comparison](upgrade.mjs) archives v0.4.1 at `9279440942c06c8e27c6463b536624762a952c72` from local Git. It installs that release's locked dependencies in a temporary folder and fixes the clock. Each version gets its own copy of the old data. Both must also satisfy the explicit privacy and delivery assertions.
+- [Host setup](e2e/host.mjs) starts a loopback daemon with a temporary home, new workspaces and a [local fixture provider](e2e/provider.js) instead of a model. Relay, dictation and voice mode are disabled in this home to avoid external connections for speech model downloads. Only fixture prompts are accepted. [Browser cases](e2e/browser.mjs) reuse [the existing interactions](browser/). [Android](e2e/android.mjs) uses a [private adb server and disposable emulator](e2e/emulator.mjs).
+- By default both host tests load `plugin/`. To test a prepared folder, first run `npm ci --omit=dev --ignore-scripts` inside that folder and set `E2E_PLUGIN` to its absolute path. Typecheck, quick tests and the upgrade target still use the checkout.
+- Each normal run stops its own daemon and emulator and removes temporary state. On failure, follow the printed `Failure evidence` path for the inputs, daemon log and available screenshots, accessibility trees or Android logs. If the Android connection drops during an interaction, `failure.txt` preserves the failed step even when no screenshot can be taken. The paths belong to the temporary test, not a user workspace.

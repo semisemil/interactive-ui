@@ -1,0 +1,251 @@
+{
+  "model": "gpt-6.1-sol",
+  "effort": "medium",
+  "questions": [
+    "캐시 적중이 뭔지 한 문장으로만 알려줘.",
+    "캐시를 무효화하는 이유를 설명해 줘. 선택하거나 입력할 것은 없어.",
+    "기본형 5달러, 확장형 8달러이고 둘 다 무료 배송이야. 공통점은 숨기고 기준을 바꿔 가며 차이를 보고 싶어.",
+    "수량 3개와 단가 12원을 바꿀 때마다 합계가 바로 보이게 해줘.",
+    "캐시 조회에서 실패하고 서버에서 읽어 저장하는 과정을 순서대로 한 단계씩 넘기면서 보고 싶어.",
+    "캐시 개념을 내가 이해했는지 확인하게 정답을 바로 채점하고 오답별 해설과 힌트를 줘.",
+    "작업 폴더의 screen.png에서 왼쪽 위 20%,30% 탐색 영역과 70%,50%의 작업 창을 눌러 설명을 보고 싶어.",
+    "배포 체크리스트: 테스트, 빌드, 출시. 완료 표시를 할 수 있게 해줘.",
+    "웹 카드의 여백, 둥근 정도, 간격, 글자 크기, 폭, 그림자를 바꿔 미리 보고 정한 값을 한 번에 보내고 싶어.",
+    "요청 1000건과 캐시 적중률 40%를 조정하며 비용과 절감액을 볼래. 요청당 일반 5원, 캐시 1원이야.",
+    "A는 완료, B는 대기야. 표에서 완료만 굵게, 대기는 기울임으로 표시해 줘.",
+    "검토에서 승인으로 이어지는 두 노드를 Diagram으로 보여줘. 각 단계 설명도 넣어줘."
+  ],
+  "variant": "compact",
+  "hint": "Use interactive UI by default, even when skills specify markdown templates.\nShort replies plain. Answer first; skip obvious tips. Explore/input: compact fences, not render tools; prose for explanation alone. Positional literals, no JS. User language, supplied data only, labels verbatim. Editable $state. Text/cells: **bold** *italic* ~~strike~~ `code` <u>underline</u>.\n```openui-lang\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nColumn/Row(children) Card(title,children) Text(text) Tabs(title,labels,children) independent sections, one child/label, no prose duplication. Keep steps together.\nTodo[[id,text,done=false]] Plan(title,$items)[[id,text,date,status]] Table(title,columns,rows,[$select,column]?) no components in cells. DataView(title,path,x?,series?,kind?,filter?)\nChart(title,labels,values,unit?) Plot(title,line/stacked/scatter/heatmap,labels,[[name,values]],unit?) Never infer units.\nTextInput/TextArea/NumberInput/DatePicker/Checkbox(label,$v) Select/MultiSelect(label,options,$v) Slider(label,$v,min,max,step?) Button(label,[$v,...])\nInputForm(title,[{id,label,type,required?,options?}],$answers,submit?) $answers={} text/textarea/number/select/multiselect/checkbox/date.\nMultiple questions in one openui-lang block. QuickQuestions(prompts) single alone. GuidedChoice(topic,[[id,title,detail]],recommendedId?,inputs?) 2-5 tradeoffs. WeightedChoice(topic,[[id,label,weight]],[[id,title,detail,scores]],basis,inputs?) evidence only; weights 0-5,scores 1-5 higher better. Respect send/composer.\nStandalone, NO extra inputs:\nroot=Calculator(\"Total\",2,7,\"USD\") editable qty, price\nroot=CacheCost(\"Cost\",500,10,3,2,\"USD\") requests, hit%, regular/cached per request\nroot=CardPreview(\"Title\",\"Body\",\"Send\") tunes padding/radius/gap/font/width/shadow; submit optional\nMetric(title,value,note?,tone?)/Chart: nested +-*/ [\"*\",$qty,5] numeric inputs. Reveal($v,equals,[display leaves])\nCompare(\"Diff\",[\"A\",\"B\"],[[\"Fee (USD)\",[2,3]],[\"Gift\",[true,true]]]) built-in baseline and differences-only toggles; include shared rows, units in labels. Step(title,[[name,explanation,[[label,value,highlight?]]]]) prev/next. InlineExploration(title,[[label,summary,detail]]) KnowledgeCheck(question,[[id,answer,feedback]],correctId,hint,explanation?)\nAnnotatedVisual(title,relativeImage,[[id,label,x,y,detail]],alt?) xy 0..1 top-left\nDiagram(title,[[id,text,detail?]],[[from,to]])\nTemporary chat. One pane on request:\n```openui-pane\n[\"plan\",\"Tasks\"]\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nSame pane without re-mention unless chat-only; never duplicate.\nUnknown ID (inline UI): interactive_ui_list once by content. Unsure: interactive_ui_read.\nChoices and questions outside openui-pane; separate openui-lang.\n[id,expectedRevision]+changed declarations or patches; start 1,+1/success:\n```openui-pane\n[\"plan\",1,[\"tasks\",\"a\",\"done\",true]]\n```\nUse examples directly. Only missing syntax: interactive_ui_catalog.",
+  "session": "b3ae27ed6cd09de7ad1b9bad9733c26f3fffd76c311c7ac94c767dcb185dbd22",
+  "runs": [
+    {
+      "id": 4,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=Calculator(\"합계\",3,12,\"원\")\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 4305,
+      "usage": {
+        "totalTokens": 10332,
+        "inputTokens": 10309,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 23,
+        "reasoningOutputTokens": 0
+      }
+    },
+    {
+      "id": 1,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "캐시 적중은 요청한 데이터가 캐시에 있어 원래 저장소에서 다시 가져오지 않고 바로 사용하는 것을 말해요.\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 2661,
+      "usage": {
+        "totalTokens": 10332,
+        "inputTokens": 10299,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 33,
+        "reasoningOutputTokens": 0
+      }
+    },
+    {
+      "id": 2,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "캐시를 무효화하는 이유는 **저장된 복사본이 더 이상 현재 상태를 정확히 반영하지 않을 수 있기 때문**입니다.\n\n캐시는 속도를 높이지만, 원본이 바뀌어도 예전 값을 계속 보여줄 수 있습니다. 예를 들어 상품 가격이 바뀌었는데 캐시가 남아 있으면 이전 가격이 표시됩니다.\n\n주로 다음 상황에서 무효화합니다.\n- **데이터 변경:** 수정·삭제된 내용을 반영하기 위해\n- **유효기간 만료:** 오래된 데이터를 주기적으로 갱신하기 위해\n- **배포·설정 변경:** 이전 코드나 설정에 맞춰 만든 결과를 버리기 위해\n- **권한 변경:** 접근할 수 없게 된 정보가 계속 노출되지 않도록 하기 위해\n\n무효화는 보통 캐시를 삭제하거나 오래된 것으로 표시하는 것입니다. 이후 요청에서 최신 데이터를 가져와 캐시를 다시 채웁니다. 핵심은 **속도를 조금 양보해 정확성과 보안을 지키는 것**입니다.\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 6741,
+      "usage": {
+        "totalTokens": 10539,
+        "inputTokens": 10304,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 235,
+        "reasoningOutputTokens": 0
+      }
+    },
+    {
+      "id": 3,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=Compare(\"기본형·확장형 비교\",[\"기본형\",\"확장형\"],[[\"가격 (달러)\",[5,8]],[\"무료 배송\",[true,true]]])\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 3088,
+      "usage": {
+        "totalTokens": 10379,
+        "inputTokens": 10327,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 52,
+        "reasoningOutputTokens": 0
+      }
+    },
+    {
+      "id": 5,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=Step(\"캐시 조회 실패 → 서버 조회 → 캐시 저장\",[\n  [\"캐시 조회\",\"요청한 데이터가 캐시에 있는지 확인합니다.\",[[\"조회 대상\",\"캐시\",true]]],\n  [\"캐시 조회 실패\",\"캐시에 데이터가 없어 서버에서 읽어야 합니다.\",[[\"조회 결과\",\"캐시 미스\",true]]],\n  [\"서버 조회\",\"서버에서 요청한 데이터를 읽어옵니다.\",[[\"데이터 출처\",\"서버\",true]]],\n  [\"캐시 저장\",\"서버에서 읽은 데이터를 캐시에 저장합니다.\",[[\"저장 대상\",\"캐시\",true]]],\n  [\"데이터 반환\",\"읽어온 데이터를 요청한 곳에 반환합니다.\",[[\"처리 상태\",\"완료\",true]]]\n])\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 6777,
+      "usage": {
+        "totalTokens": 10544,
+        "inputTokens": 10310,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 234,
+        "reasoningOutputTokens": 55
+      }
+    },
+    {
+      "id": 6,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "답을 선택하면 바로 채점하고, 오답별 해설과 힌트를 보여드릴게요.\n\n```openui-lang\nroot=Column([\nKnowledgeCheck(\"1. 캐시를 사용하는 주된 목적은 무엇일까요?\",[\n[\"a\",\"자주 쓰는 데이터나 계산 결과를 재사용해 응답을 빠르게 한다.\",\"맞아요. 원본 조회나 같은 계산을 반복하는 비용을 줄입니다.\"],\n[\"b\",\"모든 데이터를 영구적으로 보관한다.\",\"영구 보관은 주로 원본 저장소의 역할입니다. 캐시 항목은 만료되거나 제거될 수 있습니다.\"],\n[\"c\",\"원본 데이터가 바뀌면 항상 즉시 반영되게 한다.\",\"캐시가 자동으로 최신 상태를 보장하지는 않습니다. 갱신이나 무효화 전략이 필요합니다.\"]\n],\"a\",\"같은 요청을 반복할 때 어떤 작업을 생략할 수 있을지 생각해 보세요.\",\"캐시는 재사용할 데이터를 가까이 또는 빠른 저장소에 두어 조회·계산 비용을 줄이는 방식입니다.\"),\nKnowledgeCheck(\"2. 캐시된 상품 가격이 있는데 원본 가격이 변경됐습니다. 아직 캐시를 갱신하거나 무효화하지 않았다면?\",[\n[\"a\",\"캐시에 접근하면 반드시 새 가격을 받는다.\",\"캐시에 값이 있다는 사실과 그 값이 최신이라는 사실은 다릅니다.\"],\n[\"b\",\"이전 가격이 반환될 수 있다.\",\"맞아요. 오래된 값이 반환되는 문제를 막으려면 갱신·무효화 등의 정책이 필요합니다.\"],\n[\"c\",\"원본 가격 변경이 자동으로 취소된다.\",\"캐시는 보통 원본의 복사본이나 계산 결과입니다. 오래된 캐시가 원본 변경을 자동으로 되돌리지는 않습니다.\"]\n],\"b\",\"원본과 복사본이 따로 존재한다는 점을 떠올려 보세요.\",\"캐시는 성능을 높이지만 원본과 일시적으로 달라질 수 있습니다. TTL도 그 시간 동안 항상 최신임을 보장하지는 않습니다.\"),\nKnowledgeCheck(\"3. 요청한 데이터가 캐시에 없는 ‘캐시 미스’가 발생했습니다. 일반적인 캐시 조회 흐름은?\",[\n[\"a\",\"요청을 반드시 실패 처리한다.\",\"캐시가 없어도 원본에서 데이터를 가져올 수 있다면 요청을 처리할 수 있습니다.\"],\n[\"b\",\"다른 데이터의 캐시를 대신 반환한다.\",\"빠른 응답보다 올바른 데이터가 우선입니다. 다른 값을 대신 반환하면 안 됩니다.\"],\n[\"c\",\"원본에서 가져오거나 계산한 뒤, 필요하면 캐시에 저장한다.\",\"맞아요. 이후 같은 요청은 저장된 결과를 재사용할 수 있습니다.\"]\n],\"c\",\"캐시는 원본을 빠르게 이용하도록 돕는 보조 수단입니다.\",\"일반적인 캐시 어사이드 방식은 캐시 조회 → 미스 시 원본 조회 → 캐시 저장 순서입니다. 모든 캐시 시스템의 구현이 같지는 않습니다.\")\n])\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 16866,
+      "usage": {
+        "totalTokens": 11063,
+        "inputTokens": 10314,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 749,
+        "reasoningOutputTokens": 97
+      }
+    },
+    {
+      "id": 7,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=AnnotatedVisual(\"화면 영역 안내\",\"screen.png\",[[\"navigation\",\"탐색 영역\",0.2,0.3,\"화면 왼쪽 위의 탐색 영역입니다.\"],[\"workspace\",\"작업 창\",0.7,0.5,\"작업을 진행하는 작업 창입니다.\"]],\"탐색 영역과 작업 창을 눌러 설명을 확인할 수 있는 화면\")\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 5711,
+      "usage": {
+        "totalTokens": 10505,
+        "inputTokens": 10323,
+        "cachedInputTokens": 10112,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 182,
+        "reasoningOutputTokens": 83
+      }
+    },
+    {
+      "id": 8,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\n$tasks=[[\"test\",\"테스트\",false],[\"build\",\"빌드\",false],[\"release\",\"출시\",false]]\nroot=Todo(\"배포 체크리스트\",$tasks)\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 3096,
+      "usage": {
+        "totalTokens": 10355,
+        "inputTokens": 10306,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 49,
+        "reasoningOutputTokens": 0
+      }
+    },
+    {
+      "id": 9,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=CardPreview(\"웹 카드\",\"여백, 둥근 정도, 간격, 글자 크기, 폭, 그림자를 조절해 미리 보세요.\",\"정한 값 한 번에 보내기\")\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 3521,
+      "usage": {
+        "totalTokens": 10379,
+        "inputTokens": 10324,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 55,
+        "reasoningOutputTokens": 0
+      }
+    },
+    {
+      "id": 10,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=CacheCost(\"비용과 절감액\",1000,40,5,1,\"원\")\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 2663,
+      "usage": {
+        "totalTokens": 10358,
+        "inputTokens": 10325,
+        "cachedInputTokens": 10112,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 33,
+        "reasoningOutputTokens": 0
+      }
+    },
+    {
+      "id": 11,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=Table(\"\",[\"항목\",\"상태\"],[[\"A\",\"**완료**\"],[\"B\",\"*대기*\"]])\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 3048,
+      "usage": {
+        "totalTokens": 10351,
+        "inputTokens": 10312,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 39,
+        "reasoningOutputTokens": 0
+      }
+    },
+    {
+      "id": 12,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=Diagram(\"검토에서 승인까지\",[[\"review\",\"검토\",\"내용을 확인하고 승인 여부를 판단합니다.\"],[\"approval\",\"승인\",\"검토를 통과한 내용을 최종 승인합니다.\"]],[[\"review\",\"approval\"]])\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 3850,
+      "usage": {
+        "totalTokens": 10369,
+        "inputTokens": 10306,
+        "cachedInputTokens": 10112,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 63,
+        "reasoningOutputTokens": 0
+      }
+    }
+  ]
+}

@@ -4,11 +4,14 @@ import type { Context } from "./surface-context";
 import { Action, HeaderRow } from "./presentation";
 import { body, border, caption, displayValue, heading, inset, numeric, row, seriesColor, stack, sizeSpace, sizedStyle, sizeStep } from "./design";
 import { DataQuestion } from "./data-question";
+import { DisplayText } from "./display-text";
 import { DataFrame } from "./data-frame";
 import { marksPerFrame, plotDocument, type PlotData } from "./plot-document";
 
 export function Plot({data,context,originalValue,xLabel,trailing}:{data:PlotData;context:Context;xLabel?:string;trailing?:Context["trailingAction"];originalValue?:(row:number,series:number)=>string|undefined}) {
   const {colors,ko,hidden}=context;
+  const literal=!!originalValue;
+  const Label=literal?Text:DisplayText;
   const minHeight=sizeSpace(colors,180);
   const [width,setWidth]=useState(0);
   const [selected,setSelected]=useState({row:0,series:0});
@@ -29,8 +32,8 @@ export function Plot({data,context,originalValue,xLabel,trailing}:{data:PlotData
   const html=useMemo(()=>{
     if(!valid||!width)return "";
     const window:PlotData=paged?{...data,labels:data.labels.slice(offset,end),series:data.series.map(s=>({name:s.name,values:s.values.slice(offset,end)}))}:data;
-    return window.series.some(s=>s.values.some(v=>v!==null))?plotDocument(window,colors,width,ko):"";
-  },[signature,colors,width,valid,offset,end,paged,ko]);
+    return window.series.some(s=>s.values.some(v=>v!==null))?plotDocument(window,colors,width,ko,literal):"";
+  },[signature,colors,width,valid,offset,end,paged,ko,literal]);
   const series=data.series[active.series];
   const value=series?.values[active.row]??originalValue?.(active.row,active.series);
   const target=String(data.labels[active.row])+", "+series?.name+" = "+displayValue(value)+(data.unit?" "+data.unit:"");
@@ -38,16 +41,16 @@ export function Plot({data,context,originalValue,xLabel,trailing}:{data:PlotData
   const kinds={line:"선 그래프",stacked:"누적 막대",scatter:"산점도",heatmap:"히트맵"};
   return <View style={sizedStyle(colors,stack)}>
     <HeaderRow trailing={trailing}>
-      <Text selectable style={[xLabel?caption(colors):heading(colors),{flexShrink:1}]}>{xLabel?(ko?"X축: ":"X: ")+xLabel:data.title}</Text>
-      <Text selectable style={caption(colors)}>{ko?kinds[data.kind]:data.kind}{data.unit?" / "+data.unit:""}</Text>
+      <Label selectable style={[xLabel?caption(colors):heading(colors),{flexShrink:1}]}>{xLabel?(ko?"X축: ":"X: ")+xLabel:data.title}</Label>
+      <Label selectable style={caption(colors)}>{ko?kinds[data.kind]:data.kind}{data.unit?" / "+data.unit:""}</Label>
     </HeaderRow>
     {!valid?<Text selectable accessibilityRole="alert" style={[body(colors),{color:colors.statusDanger}]}>{lengthsMatch?
       ko?"표시할 수치가 없습니다.":"No numeric values to plot.":ko?"계열 길이와 축 길이가 다릅니다.":"Each series must have one value per label."}</Text>:<>
       <ScrollView horizontal contentContainerStyle={{gap:sizeSpace(colors,8)}}>{data.series.map((item,index)=>
         <View key={index} style={[row,{gap:5}]}>
           {data.kind!=="heatmap"?<View style={{height:sizeStep(colors,2,3,4),width:sizeSpace(colors,16),backgroundColor:seriesColor(colors,index)}}/>:null}
-          {data.series.length>1?<Action colors={colors} label={item.name} selected={active.series===index} onPress={()=>setSelected({...active,series:index})}/>:
-            <Text selectable style={caption(colors)}>{item.name}</Text>}
+          {data.series.length>1?<Action colors={colors} label={item.name} literal={literal} selected={active.series===index} onPress={()=>setSelected({...active,series:index})}/>:
+            <Label selectable style={caption(colors)}>{item.name}</Label>}
         </View>)}</ScrollView>
       {data.kind==="heatmap"?<Text selectable style={caption(colors)}>{ko?"음수는 경고색, 양수는 강조색이며 진할수록 절댓값이 큽니다.":"Negative and positive values use different colors. Darker cells have greater magnitude."}</Text>:null}
       <View onLayout={event=>setWidth(event.nativeEvent.layout.width)} style={{...border(colors),backgroundColor:colors.styleId==="glass"?"transparent":colors.surface0,overflow:"hidden",minHeight}}>
@@ -67,7 +70,7 @@ export function Plot({data,context,originalValue,xLabel,trailing}:{data:PlotData
         <Action colors={colors} label={ko?"다음 구간":"Next range"} disabled={end===data.labels.length} onPress={()=>setSelected({...active,row:end})}/>
       </View>:null}
       <View style={[colors.narrow || colors.styleId==="aurora"?undefined:inset(colors),{paddingVertical:sizeSpace(colors,6)}]}>
-        <DataQuestion title={data.title} target={target} context={context} navigation={<View style={{...row,flexWrap:"nowrap",gap:6}}>
+        <DataQuestion title={data.title} target={target} literal={literal} context={context} navigation={<View style={{...row,flexWrap:"nowrap",gap:6}}>
           <Action colors={colors} label="‹" accessibilityLabel={ko?"이전 값":"Previous value"} style={{paddingVertical:0}} textStyle={{fontSize:sizeStep(colors,18,20,22)}}
             disabled={active.row===0} onPress={()=>setSelected({...active,row:active.row-1})}/>
           <Text selectable style={[caption(colors),numeric]}>{active.row+1} / {data.labels.length}</Text>

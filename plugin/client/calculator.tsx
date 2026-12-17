@@ -3,6 +3,7 @@ import { Text, View } from "react-native";
 import type { Context } from "./surface-context";
 import { numberValue } from "./component-values";
 import type { Component } from "../shared/surface";
+import { decimalResult } from "../shared/decimal";
 import { metricFinish, displayNumber, heading, numeric, row, sizeStep } from "./design";
 import { Action, Title, Caption, controlBoxFor, controlStackFor } from "./presentation";
 import { DragArea } from "./drag-area";
@@ -33,7 +34,7 @@ export function Calculator({ component, context }: { component: Component; conte
     <Title value={component.props.title} colors={colors} trailing={context.trailingAction} />
     <View style={{ ...styles.panel, ...(colors.styleId === "aurora" ? metricFinish(colors) : {}), gap: sizeStep(colors, 3, 4, 6) }}>
       <Caption colors={colors}>Estimated total</Caption>
-      <Text selectable style={displayNumber(colors)}>{Number((preview * price).toFixed(8))}</Text>
+      <Text selectable style={displayNumber(colors)}>{decimalResult(["*", preview, price])}</Text>
       <Caption colors={colors}>{preview} × {price} per unit</Caption>
     </View>
     <Text selectable style={styles.label}>Quantity</Text>

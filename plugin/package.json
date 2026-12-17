@@ -1,7 +1,8 @@
 {
     "name":  "interactive-ui",
     "private":  true,
-    "version":  "0.4.1",
+    "license":  "MIT",
+    "version":  "0.5.0",
     "files":  [
                   "paseo-plugin.json",
                   "OVERVIEW.md",
@@ -17,12 +18,20 @@
               ],
     "scripts":  {
                     "typecheck":  "tsc --noEmit",
-                    "test":  "node --experimental-transform-types --test --experimental-test-isolation=none tests/*.test.ts"
+                    "test":  "node --experimental-transform-types --test --experimental-test-isolation=none tests/*.test.ts",
+                    "test:web":  "node tests/e2e/browser.mjs",
+                    "test:android":  "node tests/e2e/android.mjs",
+                    "test:upgrade":  "node --experimental-transform-types --test tests/upgrade.mjs",
+                    "test:full":  "npm run typecheck && npm test && npm run test:upgrade && npm run test:web && npm run test:android"
                 },
     "devDependencies":  {
                             "@getpaseo/plugin":  "0.20.0",
                             "@tanstack/react-query":  "^5.90.11",
                             "@types/react":  "~19.2.0",
+                            "cross-spawn":  "7.1.2",
+                            "fast-check":  "4.5.3",
+                            "playwright":  "1.61.0",
+                            "pngjs":  "7.0.0",
                             "react":  "19.1.0",
                             "react-native":  "0.81.5",
                             "react-test-renderer":  "19.1.0",

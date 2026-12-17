@@ -9,13 +9,38 @@ export function targetFor(path:string){
   return "$"+path.slice(1);
 }
 
-export function readTarget(model:Model,target:string):Json {
+export function findTarget(model:Model,target:string):Json|undefined {
   let value:Json=model;
   for(const key of target.split("/")){
-    if(!value||typeof value!=="object"||!Object.hasOwn(value,key))throw Error("Missing data: "+target);
+    if(!value||typeof value!=="object"||!Object.hasOwn(value,key))return;
     value=(value as Model)[key];
   }
   return value;
+}
+
+export function readTarget(model:Model,target:string):Json {
+  const value=findTarget(model,target);
+  if(value===undefined)throw Error("Missing data: "+target);
+  return value;
+}
+
+// Either an edit to a list item or a replacement of its parent changes the list.
+export function pathsOverlap(left:string,right:string){
+  return left===right||left.startsWith(right+"/")||right.startsWith(left+"/");
+}
+
+// Explicit replacements retire only the affected paths. When an array item
+// disappears, the remaining paths must follow the items, not their old indices.
+export function rebaseInputLists(paths:string[]|undefined,target:string,spliced=false) {
+  const kept=paths?.filter(path=>path!==target&&!path.startsWith(target+"/"));
+  if(!spliced||!kept?.length)return kept;
+  const prefix=target.slice(0,target.lastIndexOf("/")+1);
+  const removed=Number(target.slice(prefix.length));
+  return kept.map(path=>{
+    if(!path.startsWith(prefix))return path;
+    const [index,...tail]=path.slice(prefix.length).split("/");
+    return Number(index)>removed?prefix+[Number(index)-1,...tail].join("/"):path;
+  });
 }
 
 export function writeTarget(model:Model,target:string,value:Json|undefined){
@@ -35,6 +60,9 @@ export function writeTarget(model:Model,target:string,value:Json|undefined){
   }
   assertIndex(last);
   if(value!==undefined)parent[last]=value;
-  else if(Array.isArray(parent))parent.splice(Number(last),1);
+  else if(Array.isArray(parent)){
+    parent.splice(Number(last),1);
+    return true;
+  }
   else delete parent[last];
 }

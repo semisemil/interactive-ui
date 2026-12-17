@@ -1,5 +1,6 @@
 import { fieldLines, isDecision, type BatchGroup, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices.ts";
-import { answerErrors, formFields, isEmpty } from "../shared/forms.ts";
+import { answerErrors, answerText, formFields, isEmpty } from "../shared/forms.ts";
+import { plainText } from "../shared/markdown.ts";
 import type { ChoiceSubmission, Component, Submission } from "../shared/surface.ts";
 import { record } from "./component-values.ts";
 import type { Destination } from "./form-delivery";
@@ -60,9 +61,9 @@ function inputFormSummary(component: Component) {
   for (const field of fields) {
     const value = answers[field.id];
     if (field.type === "checkbox") {
-      if (value === true) values.push(field.label);
+      if (value === true) values.push(plainText(field.label));
     } else if (!isEmpty(value)) {
-      values.push(Array.isArray(value) ? value.join(", ") : String(value));
+      values.push(answerText(field.type, value));
     }
   }
   if (!values.length) return { state: "empty" } as const;
@@ -116,7 +117,7 @@ export function evaluateBatch(
         }
         included.push(id);
         answers[id] = entry;
-        summary.push({ id, label: compactText(String(item.props.topic ?? ""), 20), value: compactText(chosen.title, 28) });
+        summary.push({ id, label: compactText(plainText(String(item.props.topic ?? "")), 20), value: compactText(plainText(chosen.title), 28) });
       }
     } else if (item.type === "ChoiceForm" || item.type === "Form") {
       if (dirtyIds?.has(id)) dirty = true;
@@ -127,7 +128,7 @@ export function evaluateBatch(
           answers[id] = { promptIndices: itemPromptIndices };
           followUpCount += itemPromptIndices.length;
         }
-        summary.push({ id, label: compactText(String(item.props.title ?? ""), 20), value: compactText(item.props.selected, 28) });
+        summary.push({ id, label: compactText(plainText(String(item.props.title ?? "")), 20), value: compactText(plainText(item.props.selected), 28) });
       }
     } else if (item.type === "InputForm") {
       if (dirtyIds?.has(id)) dirty = true;
@@ -140,7 +141,7 @@ export function evaluateBatch(
           answers[id] = { promptIndices: itemPromptIndices };
           followUpCount += itemPromptIndices.length;
         }
-        summary.push({ id, label: compactText(String(item.props.title ?? ""), 20), value: form.value });
+        summary.push({ id, label: compactText(plainText(String(item.props.title ?? "")), 20), value: form.value });
       }
     }
   }

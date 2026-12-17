@@ -12,7 +12,7 @@ import { InlineTimeline } from "./client/inline";
 import { GalleryScreen } from "./client/gallery";
 import { ComponentThemeSettings, ThemeSettings } from "./client/appearance-settings";
 import { GeneralSettings } from "./client/general-settings";
-import { SessionMode,SessionProtocol } from "./client/session-mode";
+import { SessionMode } from "./client/session-mode";
 import { pluginMessages } from "./client/i18n";
 
 export default function contribute(client: PluginClientContext) {
@@ -47,7 +47,6 @@ export default function contribute(client: PluginClientContext) {
     client.addTimelineRenderer({kind:"surface",version:1,schema:timelineSchema,Component:withComposerLookup(SurfaceTimeline)}),
     client.addComposerPillItem({id:"pane-auto-open",title:"Interactive UI",Component:PaneAutoOpen}),
     client.addComposerItem({id:"session-mode",Component:SessionMode}),
-    client.addComposerItem({id:"session-protocol",Component:SessionProtocol}),
   ];
   return () => { for(const dispose of cleanup.reverse()) dispose(); };
 }

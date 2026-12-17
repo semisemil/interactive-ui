@@ -1,0 +1,61 @@
+{
+  "conditions": {
+    "runs": 7,
+    "chunkDelayMs": 20,
+    "rpcDelayMs": 8,
+    "settleMs": 12,
+    "chunks": 7,
+    "source": "$name=\"Draft\"\nroot=Card(\"Release\",[TextInput(\"Name\",$name),Text(\"Review the release\")])"
+  },
+  "runs": [
+    {
+      "run": 1,
+      "firstSurfaceMs": 209.34929999999986,
+      "firstSurfaceChunk": 4,
+      "requests": 1,
+      "surfaceCommits": 3
+    },
+    {
+      "run": 2,
+      "firstSurfaceMs": 190.70540000000028,
+      "firstSurfaceChunk": 4,
+      "requests": 1,
+      "surfaceCommits": 3
+    },
+    {
+      "run": 3,
+      "firstSurfaceMs": 190.36569999999983,
+      "firstSurfaceChunk": 4,
+      "requests": 1,
+      "surfaceCommits": 3
+    },
+    {
+      "run": 4,
+      "firstSurfaceMs": 186.85459999999966,
+      "firstSurfaceChunk": 4,
+      "requests": 1,
+      "surfaceCommits": 3
+    },
+    {
+      "run": 5,
+      "firstSurfaceMs": 187.42640000000029,
+      "firstSurfaceChunk": 4,
+      "requests": 1,
+      "surfaceCommits": 3
+    },
+    {
+      "run": 6,
+      "firstSurfaceMs": 187.9399000000003,
+      "firstSurfaceChunk": 4,
+      "requests": 1,
+      "surfaceCommits": 3
+    },
+    {
+      "run": 7,
+      "firstSurfaceMs": 186.8147999999992,
+      "firstSurfaceChunk": 4,
+      "requests": 1,
+      "surfaceCommits": 3
+    }
+  ]
+}

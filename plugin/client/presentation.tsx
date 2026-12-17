@@ -1,12 +1,14 @@
+import { plainText } from "../shared/markdown";
+import { DisplayText } from "./display-text";
 import { useState, type ReactNode } from "react";
 import { MotionFill, TabHighlight, MotionPressable } from "./motion";
 import { tabStyle, formStyle } from "./form-styles";
 import {
-  Animated, Pressable, type LayoutRectangle, type StyleProp, type ViewStyle, Platform, Text, View,
+  Animated, Pressable, type LayoutRectangle, type StyleProp, type ViewStyle, Platform, View,
   useWindowDimensions, type TextStyle,
 } from "react-native";
 import {
-  isDesktop, trackGaps, desktopPanel, desktopBar, desktopTitle, hasMaterial, materialPanel, materialFill, caption,
+  isDesktop, trackGaps, desktopPanel, desktopBar, desktopTitle, xpPalette, hasMaterial, materialPanel, materialFill, caption,
   controlRadius, numeric, progressStyle, row, desktopPadding, sizeStep, space, toneColor, type Colors, heading, border,
 } from "./design";
 import type { Json } from "../shared/surface";
@@ -43,15 +45,15 @@ export function HeaderRow({children, trailing, style}: {
 export function WindowCaption({colors,title,trailing,children}:{
   colors:Colors; title:string; trailing?:ReactNode; children?:ReactNode;
 }) {
-  const xp=colors.styleId==="winxp";
+  const xp = colors.styleId === "winxp" ? xpPalette(colors) : undefined;
   const bar=desktopBar(colors,desktopPadding(colors));
   return <View style={[row,bar,{flexWrap:"nowrap",gap:7},!!trailing && {paddingVertical:0,paddingRight:0}]}>
     <View accessible={false} style={{width:15,height:14,backgroundColor:"#fff",borderWidth:1,borderColor:"#102758",borderRadius:xp?2:0}}>
-      <View style={{height:4,backgroundColor:xp?"#3277e7":"#000080"}}/>
-      <View style={{margin:2,height:3,backgroundColor:xp?"#87bbec":"#bcbcbc"}}/>
+      <View style={{height:4,backgroundColor:xp?.bar ?? "#000080"}}/>
+      <View style={{margin:2,height:3,backgroundColor:xp?.rim ?? "#bcbcbc"}}/>
     </View>
     <View style={{flex:1,minWidth:0,flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:5,paddingVertical:trailing?bar.paddingVertical:0}}>
-      <Text selectable style={[desktopTitle(colors),{flexGrow:1,maxWidth:"100%"}]}>{title}</Text>
+      <DisplayText selectable style={[desktopTitle(colors),{flexGrow:1,maxWidth:"100%"}]}>{title}</DisplayText>
       {children}
     </View>
     {trailing}
@@ -59,10 +61,10 @@ export function WindowCaption({colors,title,trailing,children}:{
 }
 
 export function Action({
-  label, colors, onPress, disabled, selected, primary, done, busy, chip, accessibilityLabel, accessibilityRole = "button", style, textStyle,
+  label, colors, onPress, disabled, selected, primary, done, busy, chip, literal, accessibilityLabel, accessibilityRole = "button", style, textStyle,
 }: {
   label: string; colors: Colors; onPress: () => void; disabled?: boolean; selected?: boolean;
-  primary?: boolean; done?: boolean; busy?: boolean; chip?: boolean;
+  literal?: boolean; primary?: boolean; done?: boolean; busy?: boolean; chip?: boolean;
   accessibilityLabel?: string; accessibilityRole?: "button" | "checkbox"; style?: ViewStyle; textStyle?: TextStyle;
 }) {
   const styles = formStyle(colors);
@@ -75,14 +77,14 @@ export function Action({
     <MotionPressable disabled={disabled} accessibilityRole={accessibilityRole}
       pressedStyle={isDesktop(colors) ? {...desktopPanel(colors,"selected"), transform:[{translateY:1}]} : undefined}
       aria-checked={accessibilityRole === "checkbox" ? selected : undefined}
-      accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled, busy, selected, checked: accessibilityRole === "checkbox" ? selected : undefined }}
+      accessibilityLabel={literal ? accessibilityLabel ?? label : plainText(accessibilityLabel ?? label)} accessibilityState={{ disabled, busy, selected, checked: accessibilityRole === "checkbox" ? selected : undefined }}
       onPress={onPress} style={[controlBox, {
         minWidth:controlBox.minHeight, maxWidth:"100%", alignItems:"center", justifyContent:"center", paddingHorizontal:sizeStep(colors,8,10,12),
         flexDirection:"row", gap:6, backgroundColor:selected ? colors.accentSoft ?? colors.surface2 : colors.surface0,
       }, action, style, done ? styles.doneButton : inactive ? styles.disabledButton : null ]}>
-      {done || (selected && !primary) ? <Text accessible={false} style={[labelStyle,stateText,{fontSize:13,fontWeight:"700"}]}>✓</Text> : null}
-      <Text style={[{fontSize:sizeStep(colors,12,13,15),fontWeight:"600",lineHeight:sizeStep(colors,16,18,21),textAlign:"center",flexShrink:1},labelStyle,textStyle,stateText]}>{label}</Text>
-      {primary && colors.styleId==="editorial" && !done && !busy ? <Text accessible={false} style={[labelStyle,stateText]}>→</Text> : null}
+      {done || (selected && !primary) ? <DisplayText accessible={false} style={[labelStyle,stateText,{fontSize:13,fontWeight:"700"}]}>✓</DisplayText> : null}
+      <DisplayText literal={literal} style={[{fontSize:sizeStep(colors,12,13,15),fontWeight:"600",lineHeight:sizeStep(colors,16,18,21),textAlign:"center",flexShrink:1},labelStyle,textStyle,stateText]}>{label}</DisplayText>
+      {primary && colors.styleId==="editorial" && !done && !busy ? <DisplayText accessible={false} style={[labelStyle,stateText]}>→</DisplayText> : null}
     </MotionPressable>
   );
 }
@@ -90,11 +92,11 @@ export function Action({
 export function Title({ value, colors, trailing }: { value: Json | undefined; colors: Colors; trailing?:ReactNode }) {
   const text = titleText(value);
   if (colors.windowCaption && text) return <WindowCaption colors={colors} title={text} trailing={trailing}/>;
-  const label = text ? <Text selectable style={[heading(colors),{flexShrink:1}]}>{text}</Text> : null;
+  const label = text ? <DisplayText selectable style={[heading(colors),{flexShrink:1}]}>{text}</DisplayText> : null;
   return trailing ? <HeaderRow trailing={trailing}>{label}</HeaderRow> : label;
 }
 export function Caption({ children, colors }: { children: ReactNode; colors: Colors }) {
-  return <Text selectable style={caption(colors)}>{children}</Text>;
+  return <DisplayText selectable style={caption(colors)}>{children}</DisplayText>;
 }
 
 export type PillShape = "dot" | "ring" | "active" | "check";
@@ -108,7 +110,7 @@ export function StatusGlyph({colors,tone="neutral",shape}:{colors:Colors;tone?:u
     <View style={{width:4,height:4,borderRadius:2,backgroundColor:color}}/>
   </View>;
   if(kind==="check")return <View style={{width:11,height:11,borderRadius:5.5,backgroundColor:color,alignItems:"center",justifyContent:"center"}}>
-    <Text style={{color:colors.surface0,fontSize:8,lineHeight:9,fontWeight:"700"}}>✓</Text>
+    <DisplayText style={{color:colors.surface0,fontSize:8,lineHeight:9,fontWeight:"700"}}>✓</DisplayText>
   </View>;
   return <View style={{width:6,height:6,borderRadius:3,backgroundColor:color}}/>;
 }
@@ -135,7 +137,7 @@ export function StatusPill({colors,label,tone="neutral",shape}:{colors:Colors;la
   }}>
     {studio&&!shape ? tone!=="neutral"&&<StatusGlyph colors={colors} tone={tone} shape="dot"/> :
       bordered||editorial?<StatusGlyph colors={colors} tone={tone} shape={shape}/>:null}
-    <Text selectable style={{...caption(colors),...numeric,flexShrink:1,color:colors.foreground,fontWeight:"600"}}>{label}</Text>
+    <DisplayText selectable style={{...caption(colors),...numeric,flexShrink:1,color:colors.foreground,fontWeight:"600"}}>{label}</DisplayText>
   </View>;
 }
 
@@ -180,21 +182,21 @@ export function MotionTabs({colors,labels,active,onSelect,title,doneLabels,ko}:{
   // Android can retain stale border insets on the tab buttons and the clipped
   // label. Rebuild only the strip on theme changes, never the panels or drafts.
   return <View key={Platform.OS === "android" ? colors.styleId : undefined}
-    accessibilityRole="tablist" accessibilityLabel={title} style={styles.list}>
+    accessibilityRole="tablist" accessibilityLabel={title && plainText(title)} style={styles.list}>
     {glide && <TabHighlight rect={glide} style={{borderRadius:styles.item.borderRadius,
       borderWidth:styles.item.borderWidth,borderBottomWidth:styles.item.borderBottomWidth,...styles.selected}}>
       {mask ? labels.map(label=>{
         const bounds=boxes.get(label);
         return bounds && <View key={label} style={[item,{position:"absolute",left:bounds.x-inset,top:bounds.y-inset,
           width:bounds.width,height:bounds.height,maxWidth:bounds.width}]}>
-          <Text style={[labelStyle,{color:styles.selectedText}]}>{display(label)}</Text>
+          <DisplayText style={[labelStyle,{color:styles.selectedText}]}>{display(label)}</DisplayText>
         </View>;
       }) : null}
     </TabHighlight>}
     {labels.map(label=>{
       const current=active===label;
       const done=Boolean(doneLabels?.has(label));
-      return <Pressable key={label} accessibilityRole="tab" accessibilityLabel={done ? label + (ko ? ", 답변 완료" : ", answered") : label}
+      return <Pressable key={label} accessibilityRole="tab" accessibilityLabel={done ? plainText(label) + (ko ? ", 답변 완료" : ", answered") : plainText(label)}
         aria-selected={current} accessibilityState={{selected:current}} onPress={()=>onSelect(label)}
         onLayout={({nativeEvent:{layout}})=>{
           const {x,y,width,height}=layout;
@@ -207,7 +209,7 @@ export function MotionTabs({colors,labels,active,onSelect,title,doneLabels,ko}:{
         }}
         style={[item,
           current && (glide ? {backgroundColor:"transparent",borderColor:"transparent"} : styles.selected)]}>
-        <Text style={[labelStyle,{color:current && !mask?styles.selectedText:styles.inactiveText}]}>{display(label)}</Text>
+        <DisplayText style={[labelStyle,{color:current && !mask?styles.selectedText:styles.inactiveText}]}>{display(label)}</DisplayText>
       </Pressable>;
     })}
   </View>;

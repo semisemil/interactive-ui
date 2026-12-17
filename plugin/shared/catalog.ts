@@ -4,8 +4,14 @@ import {reactive} from "./vendor/lang-core/runtime.mjs";
 import {jsonValue,type Component,type Json} from "./surface.ts";
 import {bindingKey,type Binding,type UiNode} from "./program.ts";
 import { isIsoDate } from "./date.ts";
+import { decimalResult } from "./decimal.ts";
 import { formFields, answerErrors } from "./forms.ts";
 import { controlNames, validControl } from "./controls.ts";
+import { livePreview, previewSyntax } from "./live-preview.ts";
+import { linkedDisplay, linkSyntax } from "./links.ts";
+import { annotatedSchema, annotatedSyntax } from "./annotated.ts";
+import { markdownSyntax, uniqueLabels } from "./markdown.ts";
+import { experiences, experienceSyntax } from "./experiences.ts";
 import { decisionProps, fieldLines, submissionLayout } from "./choices.ts";
 const title = z.string().max(200);
 const itemId = z.string().min(1).max(128);
@@ -20,10 +26,14 @@ function uniqueItems(items: {id:string}[]) {
 const choice = () => z.object({ title, options: z.array(z.string()).min(1), selected: reactive(z.string()) }).strict();
 const tone = z.enum(["neutral","info","good","warn","bad"]);
 const cell = z.union([z.string(),z.number(),z.boolean(),z.null()]);
+const formula = z.array(jsonValue).length(3);
 const label = z.string().trim().min(1).max(200);
 const nonempty = z.string().trim().min(1);
 const optionList = z.array(nonempty).min(1);
-const fields = z.array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]*$/)).default([]);
+// Native component IDs are opaque. The projected graph checks each target and its type.
+const fields = z.array(itemId).default([]);
+const diagramNode = z.union([z.object({id:itemId,text,detail:text.optional()}).strict(),z.tuple([itemId,text,text.optional()])]);
+const diagramEdge = z.union([z.object({from:itemId,to:itemId}).strict(),z.tuple([itemId,itemId])]);
 const option = z.object({id:nonempty,title:nonempty,detail:nonempty}).strict();
 const criterion = z.object({id:nonempty,title:nonempty,weight:z.number().int().min(0).max(5).default(1)}).strict();
 const scoredOption = option.extend({scores:z.record(z.string(),z.number().int().min(1).max(5)).optional()});
@@ -32,20 +42,22 @@ const scoreRow=z.tuple([nonempty,nonempty,nonempty,z.array(z.number().int().min(
 const numbers=z.array(z.number());
 const kind = z.enum(["line","stacked","scatter","heatmap"]);
 export const schemas = {
+  ...experiences,
+  AnnotatedVisual: annotatedSchema,
   RenderError: z.object({component:z.string().regex(/^[A-Za-z]+$/).max(64)}).strict(),
   Text: z.object({ text }).strict(),
-  Metric: z.object({title,value:cell,note:z.string().default(""),tone:tone.default("neutral")}).strict(),
+  Metric: z.object({title,value:z.union([cell,formula]),note:z.string().default(""),tone:tone.default("neutral")}).strict(),
   Badge: z.object({text,tone}).strict(),
   Callout: z.object({title,text,tone}).strict(),
   Progress: z.object({title,value:z.number().min(0),max:z.number().positive()}).strict(),
-  Table: z.object({title,columns:z.array(z.string()).min(1).max(20),rows:z.array(z.array(cell)).max(200)}).strict(),
+  Table: z.object({title,columns:z.array(z.string()).min(1).max(20),rows:z.array(z.array(cell)).max(200),filter:z.tuple([itemId,text]).optional()}).strict(),
   Timeline: z.object({title,items:z.array(z.object({time:z.string(),title,text}).strict())}).strict(),
   Board: z.object({title,columns:z.array(z.object({title,items:z.array(z.string())}).strict()).min(1).max(12)}).strict(),
   Calendar: z.object({title,month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),events:z.array(z.object({date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),title}).strict())}).strict(),
   Kanban: z.object({title,columns:z.array(z.string().min(1)).min(1).max(12),items:reactive(z.array(kanbanItem).max(200))}).strict(),
   Schedule: z.object({title,month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),items:reactive(z.array(scheduleItem).max(200))}).strict(),
-  Diagram: z.object({title,nodes:z.array(z.object({id:itemId,text,detail:text.optional()}).strict()).min(1).max(32),edges:z.array(z.object({from:itemId,to:itemId}).strict()).max(80)}).strict(),
-  Chart: z.object({ title, labels: z.array(z.string()), values: z.array(z.number()),unit:z.string().default("") }).strict(),
+  Diagram: z.object({title,nodes:z.array(diagramNode).min(1).max(32),edges:z.array(diagramEdge).max(80)}).strict(),
+  Chart: z.object({ title, labels: z.array(z.string()), values: z.array(z.union([z.number(),formula])),unit:z.string().default("") }).strict(),
   Plot: z.object({ title, kind, labels:z.array(z.union([z.string(),z.number()])).min(1),
     series:z.array(z.union([z.object({name:nonempty,values:numbers}).strict(),z.tuple([nonempty,numbers])])).min(1),unit:z.string().default("") }).strict(),
   DataView: z.object({ title,path:nonempty,x:z.string().optional(),series:z.array(nonempty).optional(),kind:kind.default("line"),filter:z.string().default("") }).strict(),
@@ -68,17 +80,24 @@ export const schemas = {
   Todo: z.object({ title, items: reactive(z.array(z.union([todoItem,z.tuple([itemId,text,z.boolean().optional()])]))) }).strict(),
   Plan: z.object({ title, items: reactive(z.array(z.union([planItem,z.tuple([itemId,text,z.string(),z.string()])]))) }).strict(),
   Calculator: z.object({ title, quantity: reactive(z.number()), unitPrice: z.number() }).strict(),
+  CardPreview: z.object({title,body:text,inputs:fields.unwrap().length(6)}).strict(),
+  CacheCost: z.object({title,requestsId:itemId,hitPctId:itemId,regularPerRequest:z.number().nonnegative(),
+    cachedPerRequest:z.number().nonnegative(),unit:label}).strict(),
 };
 type SemanticName = keyof typeof schemas;
-const editableProps: Partial<Record<SemanticName,string>> = {
+export const editableProps: Readonly<Partial<Record<SemanticName,string>>> = {
   ChoiceForm: "selected", Form: "selected", Todo: "items", Plan: "items", Calculator: "quantity",
   Kanban: "items", Schedule: "items",
   InputForm: "answers",
   ...Object.fromEntries(controlNames.map(name => [name,"value"])),
 };
 
-const components = Object.entries(schemas).map(([name, props]) =>
+const leaves = Object.entries(schemas).map(([name, props]) =>
   defineComponent({ name, props, description: name, component: null }));
+const condition = z.object({inputId:itemId,equals:cell});
+const reveal = defineComponent({name:"Reveal",props:condition.extend({children:z.array(z.union(leaves.map(leaf=>leaf.ref)))}).strict(),
+  description:"Show display content when an input equals a literal",component:null});
+const components = [...leaves,reveal];
 const semanticChildren = z.array(z.union(components.map(component => component.ref)));
 const card = defineComponent({
   name: "Card", props: z.object({title, children: semanticChildren}).strict(), description: "A titled group", component: null,
@@ -95,18 +114,21 @@ const authoringLibrary = library.extend({components:{remove:["RenderError"]}});
 const fullInstructions = () => generateSystemPrompt({
   library:authoringLibrary.toSpec(),
   promptOptions:{bindings:true,toolCalls:false,editMode:true,inlineMode:false,builtinFunctions:false,
-    additionalRules:["Root may be one component or a Column.", "Bind editable properties to mutable $variables. Keep explicit ids and update only changed declarations."]},
+    additionalRules:[markdownSyntax,"Root may be one component or a Column.", previewSyntax,linkSyntax,"Bind editable properties to mutable $variables. Keep explicit ids and update only changed declarations."]},
 });
 
 const signatures = [
-  ["layout","Column(children[]), Row(children[]), Card(title, children[]), Text(text)"],
+  ["explore",markdownSyntax,experienceSyntax+" Compare: scalar values, baseline index defaults to 0. InlineExploration: expand. KnowledgeCheck: hint/check/retry.\n"+annotatedSyntax+". Existing workspace PNG/JPEG/GIF only; no hidden paths, URLs, SVG or substitutes. User loads locally and selects a point; no image bytes sent."],
+  ["preview",previewSyntax,'Optional last argument: submit label. CardPreview accepts [padding,radius,gap,font,width,shadow] before submit, e.g. [16,12,8,14,320,"Soft"]. For existing controls use six IDs or $refs in the array; CacheCost also accepts two Slider IDs or $refs.'],
+  ["links",linkSyntax+" Table arg4 [$select,column]. Each $ref must identify one editor; quote a component ID to disambiguate."],
+  ["layout",markdownSyntax,"Column(children[]), Row(children[]), Card(title, children[]), Text(text)"],
   ["work",'Todo(title,$items) [[id,text,done?]] default false; Plan(title,$items) [[id,text,date,status]]. Pane add/remove: {"operation":"update","surfaceId":"plan","expectedRevision":1,"stateEdits":[{"state":"tasks","op":"add","item":{"id":"b","text":"Publish","done":false}},{"state":"tasks","op":"remove","itemId":"a"}]}'],
   ["charts",'Chart(title,labels:string[],values:number[],unit?), Comparison(title,rows:[{name,value:number}]); Plot(title,kind,labels,[[name,values:number[]]],unit?). kind: "line", "stacked", "scatter" (numeric x labels) or "heatmap". Use equal lengths, distinct series names.'],
-  ["forms",'ChoiceForm(title,options:string[],$selected) alias Form; $selected="" or exact option. Calculator(title,$quantity,unitPrice:number)'],
+  ["forms",'ChoiceForm(title,options:string[],$selected) alias Form; $selected="" or exact option. Calculator(title,$quantity,unitPrice:number) fixes price.',previewSyntax],
   ["input",'InputForm(title,fields:[{id,label,type,required?,hint?,options?:string[]}],$answers,submitLabel?); types: text,textarea,number,select,multiselect,checkbox,date. $answers = {fieldId:value}; empty {} allowed until submit.'],
-  ["controls",'TextInput/TextArea/DatePicker(label,$string) date YYYY-MM-DD or "". Checkbox(label,$boolean) NumberInput(label,$number) Slider(label,$number,min,max,step?) default step 1. Select/MultiSelect(label,options,$value) option or "" / unique options or []. Shared state links controls. Button(label,fields?) input IDs or sibling decisions/forms/QuickQuestions/input IDs. Example: note=TextArea("Note",$v) then root=Column([note,Button("Apply",["note"])])'],
+  ["controls",'TextInput/TextArea/DatePicker(label,$string) date YYYY-MM-DD or "". Checkbox(label,$boolean) NumberInput(label,$number) Slider(label,$number,min,max,step?) default step 1. Select/MultiSelect(label,options,$value) option or "" / unique options or []. Shared state links controls. Button(label,fields?) [$input,...] or quoted sibling decision/form/QuickQuestions/input IDs. Example: note=TextArea("Note",$v) then root=Column([note,Button("Apply",["note"])])'],
   ["decisions",`QuickQuestions(prompts): unique visible questions, no count limit. Single alone; multi-select and submit with sibling decision(s)/form/Button in Column/Card/Row.
-GuidedChoice(topic,[[id,title,detail]],recommendedId?,fields?): 2-5 trade-offs, unique IDs and titles. No hidden prompts or preselection. fields: named input IDs only.
+GuidedChoice(topic,[[id,title,detail]],recommendedId?,fields?): 2-5 trade-offs, unique IDs and titles. No hidden prompts or preselection. fields: input $refs or quoted input IDs.
 WeightedChoice(topic,[[id,title,weight]],[[id,title,detail,[scores]]],basis,fields?): 2-4 weights 0-5. Scores 1-5 in criterion order, higher better. No evidence or incomplete scores: no ranking.
 Multiple GuidedChoice/WeightedChoice/InputForm/ChoiceForm in one view share one combined submit (or bind to one Button).
 \`\`\`openui-lang
@@ -117,30 +139,42 @@ root=Column([GuidedChoice("Plan",[["a","Basic","Cheaper"],["b","Pro","Faster"]])
   ["data",'Table(title,columns:string[],rows:scalar[][]) Timeline(title,[{time,title,text}]) DataView(title,path,x?,series?,kind?,filter?): user loads workspace-relative UTF-8 .csv or .json (scalar object rows). x column, series=[numeric column names], Plot kind (default line). Share filter $state with TextInput/Select.'],
   ["organize",'Board(title,columns:[{title,items:string[]}]), Calendar(title,month:"YYYY-MM",events:[{date:"YYYY-MM-DD",title}])'],
   ["planning",'Kanban(title,columns:string[],$items), Schedule(title,month:"YYYY-MM",$items); Kanban items: [{id,text,status}] (status must match a column); Schedule items: [{id,text,date:"YYYY-MM-DD"}]'],
-  ["diagram",'Diagram(title,nodes:[{id,text,detail?}],edges:[{from,to}]); nodes in walkthrough order, detail explains a step.'],
+  ["diagram",'Diagram(title,[[id,text,detail?]],[[from,to]]) also accepts [{id,text,detail?}] and [{from,to}]; nodes in walkthrough order, detail explains a step.'],
 ];
 
-export function catalogHelp(group?: string): string {
+export const catalogGroups = signatures.map(([key])=>key).join(",");
+
+export function catalogHelp(group?: string, fallback?: string): string {
   if (group?.toLowerCase()==="full") return fullInstructions();
   const names=group?.toLowerCase().split(",").map(name=>name.trim());
   const selected=signatures.filter(([key])=>names?.includes(key));
-  if(selected.length)return selected.map(([,description])=>description).join("\n");
+  if(!selected.length&&fallback!==undefined)return fallback;
+  const sections=new Set((selected.length?selected:signatures).flatMap(([, ...parts])=>parts));
+  if(selected.length)return [...sections].join("\n");
   return [
     "OpenUI: root=Component(...), $state=JSON. Patch changed declarations only; keep IDs. No JS/tools. SDK: group=full.",
-    ...signatures.map(([,description])=>description),
+    ...sections,
   ].join("\n");
 }
 
-export function projectTree(root:UiNode,bindings:Map<string,Binding>){
+export function projectTree(root:UiNode,bindings:Map<string,Binding>,chartInputs?:ReadonlyMap<string,Record<number,string>>){
   const projection:Component[]=[];
   const visited=new Set<string>();
   function visit(node:UiNode):string {
     const {id}=node;
     if(!id || visited.has(id)) throw new Error("Missing or duplicate component ID");
     visited.add(id);
-    if(node.typeName==="Column" || node.typeName==="Card" || node.typeName==="Row" || node.typeName==="Tabs"){
+    if(node.typeName==="Column" || node.typeName==="Card" || node.typeName==="Row" || node.typeName==="Tabs" || node.typeName==="Reveal"){
       if(!Array.isArray(node.props.children)||!node.props.children.length) throw new Error("Container must have children");
       const props: Record<string, Json> = node.typeName==="Card"?{title:title.parse(node.props.title)}:{};
+      if(node.typeName==="Reveal"){
+        Object.assign(props,condition.parse(node.props));
+        for(const child of node.props.children as UiNode[]){
+          if(!Object.hasOwn(schemas,child.typeName) || Object.hasOwn(editableProps,child.typeName) ||
+            ["Button","QuickQuestions","GuidedChoice","WeightedChoice"].includes(child.typeName))
+            throw Error("Reveal accepts display leaves only");
+        }
+      }
       if(node.typeName==="Tabs") {
         props.title=title.parse(node.props.title); props.labels=z.array(z.string().min(1)).min(1).max(12).parse(node.props.labels);
         if(props.labels.length!==node.props.children.length || new Set(props.labels).size!==props.labels.length) throw Error("Tabs require unique labels and one child per label");
@@ -200,15 +234,23 @@ export function projectTree(root:UiNode,bindings:Map<string,Binding>){
       if((plain.items as {date:string}[]).some(item=>!isIsoDate(item.date)))throw Error("Invalid schedule date");
     }
     if(type==="Diagram"){
+      plain.nodes=(plain.nodes as Json[]).map(row=>!Array.isArray(row)?row:
+        {id:row[0],text:row[1],...(row.length===3?{detail:row[2]}:{})});
+      plain.edges=(plain.edges as Json[]).map(row=>Array.isArray(row)?{from:row[0],to:row[1]}:row);
       const nodes=plain.nodes as {id:string}[], edges=plain.edges as {from:string;to:string}[];
       const ids=new Set(nodes.map(node=>node.id));
       if(ids.size!==nodes.length||edges.some(edge=>!ids.has(edge.from)||!ids.has(edge.to)||edge.from===edge.to))throw Error("Diagram requires unique nodes and valid distinct edge endpoints");
       if(new Set(edges.map(edge=>JSON.stringify([edge.from,edge.to]))).size!==edges.length)throw Error("Duplicate diagram edge");
     }
     if(type==="ChoiceForm"||type==="Form"){
+      if(!uniqueLabels(plain.options as string[]))throw new Error("Choice options must be unique");
       if(plain.selected!=="" && !(plain.options as string[]).includes(plain.selected as string)) throw new Error("Selected choice must be an option");
     }
-    if(type==="Chart" && (plain.labels as string[]).length!==(plain.values as number[]).length) throw new Error("Chart labels and values must have equal lengths");
+    if(type==="Chart"){
+      if((plain.labels as string[]).length!==(plain.values as Json[]).length)throw new Error("Chart labels and values must have equal lengths");
+      const inputs=chartInputs?.get(id);
+      if(inputs)plain.inputs=inputs;
+    }
     if(type==="Plot"){
       const series=plain.series as {name:string;values:number[]}[];
       if(new Set(series.map(s=>s.name)).size!==series.length)throw Error("Series names must be unique");
@@ -216,14 +258,17 @@ export function projectTree(root:UiNode,bindings:Map<string,Binding>){
     }
     if(type==="DataView" && Array.isArray(plain.series) && new Set(plain.series).size!==plain.series.length)throw Error("Data columns must be unique");
     if(type==="Table" && (plain.rows as Json[][]).some(row=>row.length!==(plain.columns as string[]).length)) throw new Error("Table rows must match the column count");
-    if(type==="Calculator") plain.total=jsonValue.parse(Number(plain.quantity)*Number(plain.unitPrice));
+    if(type==="Calculator") plain.total=jsonValue.parse(decimalResult(["*",Number(plain.quantity),Number(plain.unitPrice)]));
     projection.push({id,...decisionProps(type,plain),editable:mutable?[mutable]:[],...(binding?{binding:binding.target}:{})});
     return id;
   }
   visit(root);
   const byId=new Map(projection.map(component=>[component.id,component]));
   const {groups,attached}=submissionLayout(byId);
-  for(const {id,type,props} of projection){
+  for(const component of projection){
+    const {id,type,props}=component;
+    if(type==="CardPreview"||type==="CacheCost")livePreview(component,byId);
+    linkedDisplay(component,byId);
     if(type==="Button" && !attached.has(id))fieldLines(groups.get(id)?.fields ?? props.fields as string[],byId);
     if(type==="WeightedChoice"||type==="GuidedChoice"){
       fieldLines(props.fields as string[],byId);

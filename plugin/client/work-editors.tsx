@@ -1,3 +1,5 @@
+import { plainText } from "../shared/markdown";
+import { DisplayText } from "./display-text";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, ScrollView, Text, TextInput, View } from "react-native";
 import type { Context } from "./surface-context";
@@ -68,7 +70,7 @@ function EditField({ fieldKey, value, label, save, context, componentId, validat
           value={draft} colors={context.colors} ko={context.ko} disabled={context.pending}
           onChange={value => setDraft(String(value))} />
       ) : (
-        <TextInput {...focus} accessibilityLabel={label} value={draft} editable={!context.pending}
+        <TextInput {...focus} accessibilityLabel={plainText(label)} value={draft} editable={!context.pending}
           onChangeText={setDraft} autoCapitalize="none"
           style={[
             { ...input(context.colors), borderColor: invalid ? context.colors.statusDanger : context.colors.border, minWidth: 112 },
@@ -99,16 +101,16 @@ function TodoItem({ id, label, done, index, colors, disabled, onToggle }: {
   const ledger = colors.styleId === "ledger", soft = colors.styleId === "soft";
   const styles = formStyle(colors), itemText = body(colors);
   return <MotionPressable accessibilityRole="checkbox" aria-checked={done} accessibilityState={{ checked: done, disabled }}
-    accessibilityLabel={label} disabled={disabled}
+    accessibilityLabel={plainText(label)} disabled={disabled}
     onPress={() => onToggle(id, !done)}
     style={[row, controlBoxFor(colors), {
       paddingHorizontal: soft ? 10 : 4, gap: sizeStep(colors, 8, 10, 12), alignItems: "flex-start", flexWrap: "nowrap",
       ...(soft ? { borderRadius: controlRadius(colors) } : ledger || index ? divider(colors) : {}),
       backgroundColor: soft ? colors.surface0 : "transparent"
     }]}>
-    {ledger ? <Text style={[caption(colors), numeric, { lineHeight: itemText.lineHeight }]}>{String(index + 1).padStart(2, "0")}</Text> : null}
+    {ledger ? <DisplayText style={[caption(colors), numeric, { lineHeight: itemText.lineHeight }]}>{String(index + 1).padStart(2, "0")}</DisplayText> : null}
     <ChoiceIndicator styles={styles} selected={done} multiple lineHeight={Number(itemText.lineHeight)} />
-    <Text style={[itemText, { color: done ? colors.foregroundMuted : colors.foreground, textDecorationLine: done ? "line-through" : "none", flex: 1 }]}>{label}</Text>
+    <DisplayText style={[itemText, { color: done ? colors.foregroundMuted : colors.foreground, textDecorationLine: done ? "line-through" : "none", flex: 1 }]}>{label}</DisplayText>
   </MotionPressable>;
 }
 const TodoRow = memo(TodoItem);
@@ -184,7 +186,7 @@ export function Plan({ component, context }: EditorProps) {
         borderRadius: expanded || tiled ? controlRadius(colors) : 0, paddingVertical: sizeStep(colors, 7, 10, 14),
         paddingHorizontal: expanded || tiled ? 10 : 2, gap: 10
       }}>
-        <MotionPressable accessibilityRole="button" accessibilityLabel={"Edit " + titleText(item.text)}
+        <MotionPressable accessibilityRole="button" accessibilityLabel={"Edit " + plainText(titleText(item.text))}
           accessibilityState={{ expanded, disabled: !editable || dirty }} disabled={!editable || dirty}
           onPress={() => {
             context.anchor({ componentId: component.id });
@@ -192,13 +194,13 @@ export function Plan({ component, context }: EditorProps) {
           }}
           style={[row, { justifyContent: "space-between", flexWrap: "nowrap", minHeight: controlBoxFor(colors).minHeight }]}>
           <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <Text style={heading(colors)}>{titleText(item.text)}</Text>
-            <Text style={[caption(colors), numeric]}>{titleText(item.date) || "No date"}</Text>
+            <DisplayText style={heading(colors)}>{titleText(item.text)}</DisplayText>
+            <DisplayText style={[caption(colors), numeric]}>{titleText(item.date) || "No date"}</DisplayText>
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 }}>
             <StatusPill colors={colors} label={planStatusLabel(status)} tone={pillTone} shape={pillShape} />
             {editable ? <View style={{ width: 20, height: 20, alignItems: "center", justifyContent: "center" }}>
-              <Text style={{ color: colors.foregroundMuted, fontSize: 14, lineHeight: 16 }}>{expanded ? "▴" : "▾"}</Text>
+              <DisplayText style={{ color: colors.foregroundMuted, fontSize: 14, lineHeight: 16 }}>{expanded ? "▴" : "▾"}</DisplayText>
             </View> : null}
           </View>
         </MotionPressable>
@@ -223,7 +225,7 @@ function AddItem({ component, context, label, create }: EditorProps & { label: s
   useFieldDirty(component.id + ":new-item", text.length > 0, context.dirty);
   return <View style={row}>
     <TextInput value={text} onChangeText={setText} editable={!context.pending} maxLength={3000}
-      accessibilityLabel={label} placeholder={label} placeholderTextColor={context.colors.foregroundMuted}
+      accessibilityLabel={plainText(label)} placeholder={plainText(label)} placeholderTextColor={context.colors.foregroundMuted}
       style={[input(context.colors), nativeInputFloor, { flex: 1, minWidth: 100 }]} />
     <Action label={context.ko ? "＋ 추가" : "＋ Add"} colors={context.colors} disabled={context.pending || !text.trim()}
       onPress={async () => {
@@ -254,14 +256,14 @@ export function Kanban({ component, context }: EditorProps) {
           const cards = items.filter(row => row.status === status);
           return <View key={status} style={{ ...inset(colors), width: widths[index], gap: 8 }}>
             <View style={[row, { justifyContent: "space-between" }]}>
-              <Text selectable style={[heading(colors), { flex: 1 }]}>{status}</Text>
+              <DisplayText selectable style={[heading(colors), { flex: 1 }]}>{status}</DisplayText>
               <StatusPill colors={colors} label={String(cards.length)} />
             </View>
             {cards.map(card => {
               const active = selected === card.id, disabled = dirty && !active;
               const text = titleText(card.text);
               return <MotionPressable key={titleText(card.id)} accessibilityRole="button"
-                accessibilityState={{ selected: active, disabled }} disabled={disabled} accessibilityLabel={text + ", " + status}
+                accessibilityState={{ selected: active, disabled }} disabled={disabled} accessibilityLabel={plainText(text) + ", " + plainText(status)}
                 onPress={() => { context.anchor({ componentId: component.id }); setSelected(titleText(card.id)); }}
                 style={{
                   ...border(colors), borderColor: active ? colors.accentBorder ?? colors.accent : colors.border,
@@ -270,7 +272,7 @@ export function Kanban({ component, context }: EditorProps) {
                   }),
                   padding: gutter, minHeight: sizeStep(colors, 44, 52, 62), justifyContent: "center",
                 }}>
-                <Text style={body(colors)}>{text}</Text>
+                <DisplayText style={body(colors)}>{text}</DisplayText>
               </MotionPressable>;
             })}
             {!cards.length ? <Caption colors={colors}>No cards</Caption> : null}
@@ -331,25 +333,25 @@ export function Schedule({ component, context }: EditorProps) {
     </HeaderRow>
     <View style={[row, { justifyContent: "space-between" }]}>
       <Action colors={colors} label="‹" accessibilityLabel={ko ? "이전 달" : "Previous month"} disabled={locked || shiftMonth(month, -1) === month} onPress={() => changeMonth(shiftMonth(month, -1))} />
-      <Text selectable style={heading(colors)}>{month}</Text>
+      <DisplayText selectable style={heading(colors)}>{month}</DisplayText>
       <Action colors={colors} label="›" accessibilityLabel={ko ? "다음 달" : "Next month"} disabled={locked || shiftMonth(month, 1) === month} onPress={() => changeMonth(shiftMonth(month, 1))} />
     </View>
     <CalendarGrid month={month} events={events} selected={day} colors={colors} ko={ko} onPick={locked ? undefined : browse} />
     {day ? <View style={[row, { justifyContent: "space-between" }]}>
-      <Text selectable style={heading(colors)}>{day}</Text>
+      <DisplayText selectable style={heading(colors)}>{day}</DisplayText>
       <Action colors={colors} label={ko ? "전체 일정" : "All events"} disabled={locked} onPress={() => browse()} />
     </View> : null}
     {visible.map(event => <View key={event.id} style={{ gap: 8 }}>
-      <MotionPressable accessibilityRole="button" accessibilityLabel={event.date + " " + event.title}
+      <MotionPressable accessibilityRole="button" accessibilityLabel={event.date + " " + plainText(event.title)}
         accessibilityState={{ selected: event.id === selected, expanded: event.id === selected, disabled: locked }} disabled={locked}
         onPress={() => { setEditing(false); pickEvent(event.id); setMonth(event.date.slice(0, 7)); context.anchor({ componentId: component.id }); }}
         style={[row, controlBoxFor(colors), {
           ...border(colors), borderColor: event.id === selected ? colors.accentBorder ?? colors.accent : colors.border, paddingHorizontal: 10,
           ...(hasMaterial(colors) && event.id !== selected ? materialInset(colors) : { backgroundColor: event.id === selected ? colors.accentSoft ?? colors.surface2 : colors.surface0 })
         }]}>
-        {!day || event.date !== day ? <Text style={[caption(colors), numeric]}>{mobile && event.date.slice(0, 4) === month.slice(0, 4) ? event.date.slice(5) : event.date}</Text> : null}
-        <Text selectable={event.id === selected} numberOfLines={event.id === selected ? undefined : mobile ? 2 : 1} style={[body(colors), { flex: 1 }]}>{event.title}</Text>
-        <Text style={caption(colors)}>{event.id === selected ? "▴" : "▾"}</Text>
+        {!day || event.date !== day ? <DisplayText style={[caption(colors), numeric]}>{mobile && event.date.slice(0, 4) === month.slice(0, 4) ? event.date.slice(5) : event.date}</DisplayText> : null}
+        <DisplayText selectable={event.id === selected} numberOfLines={event.id === selected ? undefined : mobile ? 2 : 1} style={[body(colors), { flex: 1 }]}>{event.title}</DisplayText>
+        <DisplayText style={caption(colors)}>{event.id === selected ? "▴" : "▾"}</DisplayText>
       </MotionPressable>
       {event.id === selected && editable ? <View style={controlStackFor(colors)}>
         <View style={row}>

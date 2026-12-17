@@ -1,8 +1,9 @@
-import { applyProgram, boundValue, changeValue, patchState, persist } from "../shared/engine.ts";
+import { applyProgram, changeValue, editorTarget, patchState, persist, project, withBindings } from "../shared/engine.ts";
+import { findTarget, readTarget } from "../shared/model-path.ts";
 import { isQuestionForm, prepareSubmission } from "../shared/choices.ts";
 import { describeChange, historyLimit, type ChangeSet } from "../shared/history.ts";
 import type { Component, EditInput, HistoryInput, Json, RenderInput, SubmitInput } from "../shared/surface.ts";
-import { clearChangedSelections, visibleComponents, type Draft, type HistoryTarget, type SurfaceRecord } from "./surface-record.ts";
+import { clearChangedSelections, visibleComponents, visibleProgram, type Draft, type HistoryTarget, type SavedContent, type SurfaceRecord } from "./surface-record.ts";
 import { equal } from "./identity.ts";
 
 function touch(record: SurfaceRecord) {
@@ -20,18 +21,49 @@ function removeDraft(record: SurfaceRecord, draft: Draft) {
 
 function markConflicts(record: SurfaceRecord) {
   for (const draft of record.drafts) {
+    if (draft.conflict) continue;
     try {
-      const base = boundValue(record, draft.componentId, draft.prop);
-      if (base.target !== draft.target || !equal(base.value, draft.baseValue)) draft.conflict = true;
-      if (!draft.conflict) changeValue(record, draft.componentId, draft.prop, draft.value);
+      draft.conflict = editorTarget(record, draft.componentId, draft.prop) !== draft.target ||
+        !equal(findTarget(record.dataModel, draft.target), draft.baseValue);
     } catch {
       draft.conflict = true;
     }
   }
+  const pending = new Set(record.drafts.filter(draft => !draft.conflict));
+  if (!pending.size) return;
+  try { visibleComponents(record); return; }
+  catch {
+    // A changed definition can invalidate an answer without moving its binding.
+    // Only isolate drafts if the complete set failed. Retry dependants whenever
+    // a restored form supplies new choices.
+    for (const draft of pending) draft.conflict = true;
+    let remaining;
+    do {
+      remaining = pending.size;
+      for (const draft of pending) {
+        draft.conflict = false;
+        try { visibleComponents(record); pending.delete(draft); }
+        catch { draft.conflict = true; }
+      }
+    } while (pending.size && pending.size < remaining);
+  }
 }
 
-function content(record: SurfaceRecord) {
-  return { title: record.title, presentation: record.presentation, ...persist(record) };
+function content(record: SurfaceRecord): SavedContent {
+  const saved = { title: record.title, presentation: record.presentation, ...persist(record) };
+  if (!record.drafts.length) return saved;
+  try { project(record); return saved; }
+  catch {
+    // A saved value may require a private set of choices. Keep only the
+    // drafts needed to reopen this history entry after they are submitted.
+    let support = record.drafts.filter(draft => !draft.conflict);
+    for (const draft of support) {
+      const rest = support.filter(item => item !== draft);
+      try { project(withBindings(record, rest)); support = rest; }
+      catch { /* This binding is needed to display the saved values. */ }
+    }
+    return { ...saved, support: support.map(draft => ({ ...draft })) };
+  }
 }
 
 function draftTarget(record: SurfaceRecord, draftId: string, prop: string) {
@@ -63,6 +95,8 @@ export function applyAgentChange(record: SurfaceRecord, input: RenderInput) {
     delete record.selections;
     record.source = "";
     delete record.runtime;
+    delete record.inputLists;
+    delete record.generated;
     record.dataModel = {};
     record.past = [];
     record.future = [];
@@ -70,8 +104,11 @@ export function applyAgentChange(record: SurfaceRecord, input: RenderInput) {
   } else {
     if (!input.source && !input.stateEdits) throw Error("Update requires a source patch or stateEdits");
     const previous = content(record), before = visibleComponents(record);
-    const program = input.source ? applyProgram(record, input.source) : record;
-    Object.assign(record, persist(input.stateEdits ? patchState(program, input.stateEdits) : program));
+    // Only an existing dependency on private choices may need the same
+    // overlay after the patch. Do not let drafts mask an invalid new patch.
+    const overlay = previous.support;
+    const program = input.source ? applyProgram(record, input.source, undefined, overlay) : record;
+    Object.assign(record, persist(input.stateEdits ? patchState(program, input.stateEdits, overlay) : program));
     if (input.title !== undefined) record.title = input.title;
     if (input.presentation !== undefined) record.presentation = input.presentation;
     markConflicts(record);
@@ -101,6 +138,14 @@ function itemValue(input: EditInput, component: Component): Json {
   return result;
 }
 
+// Always validate through the user's actual layout. Its other drafts must not
+// become either the saved base of this draft or part of a committed edit.
+function validateDraft(record: SurfaceRecord, draft: Pick<Draft, "componentId" | "prop" | "value">) {
+  const target = editorTarget(record, draft.componentId, draft.prop);
+  project(withBindings(visibleProgram(record), [{ ...draft, target }]));
+  return { target, baseValue: readTarget(record.dataModel, target) };
+}
+
 export function editSurface(record: SurfaceRecord, components: Component[], input: EditInput) {
   const target = components.find(item => item.id === input.componentId);
   const form = target?.binding ? components.find(c => c.binding === target.binding && isQuestionForm(c)) : undefined;
@@ -110,24 +155,28 @@ export function editSurface(record: SurfaceRecord, components: Component[], inpu
     forgetDraftSteps(record, draft.componentId);
     if (input.resolve === "server") removeDraft(record, draft);
     else {
-      const base = boundValue(record, draft.componentId, draft.prop);
-      changeValue(record, draft.componentId, draft.prop, draft.value);
-      Object.assign(draft, { baseValue: base.value, target: base.target, conflict: false, version: record.revision + 1 });
+      Object.assign(draft, validateDraft(record, draft), { conflict: false, version: record.revision + 1 });
     }
   } else {
     if (draft?.conflict) throw Error("Resolve the draft conflict before editing");
     if (!target) throw Error("Component not found: " + input.componentId);
-    if (!target.editable?.includes(input.prop)) throw Error("Property is not writable");
+    if (!target.binding || !target.editable?.includes(input.prop)) throw Error("Property is not writable");
     const componentId = draft?.componentId ?? form?.id ?? target.id;
     const prop = draft?.prop ?? form?.editable?.[0] ?? input.prop;
-    const base = boundValue(record, componentId, prop);
     const value = itemValue(input, target);
     const previous = form ? draftTarget(record, componentId, prop) : content(record);
-    const changed = changeValue(record, input.componentId, input.prop, value);
+    const visible = visibleProgram(record);
+    const changed = changeValue(visible, input.componentId, input.prop, value);
     if (form) {
       const version = record.revision + 1;
       if (draft) Object.assign(draft, { value, version });
-      else record.drafts.push({ componentId, prop, target: base.target, baseValue: base.value, value, version, conflict: false });
+      else record.drafts.push({
+        componentId, prop, target: target.binding, baseValue: readTarget(record.dataModel, target.binding),
+        value, version, conflict: false,
+      });
+    } else if (visible !== record) {
+      const edit = { target: target.binding, prop, value: readTarget(changed.dataModel, target.binding) };
+      Object.assign(record, persist(withBindings(record, [edit])));
     } else {
       Object.assign(record, persist(changed));
     }
@@ -137,7 +186,7 @@ export function editSurface(record: SurfaceRecord, components: Component[], inpu
   touch(record);
 }
 
-// Only a draft edit can move that draft. Restoring content must not replay delivery or file reads.
+// Restoring content must not replay delivery, restore unrelated answers or repeat file reads.
 export function moveHistory(record: SurfaceRecord, direction: HistoryInput["direction"]) {
   if (record.drafts.some(d => d.conflict)) throw Error("Resolve input conflicts before changing history");
   const undo = direction === "undo";
@@ -151,14 +200,20 @@ export function moveHistory(record: SurfaceRecord, direction: HistoryInput["dire
     const current = findDraft(record, componentId, prop);
     if (current) removeDraft(record, current);
     if (value !== undefined) {
-      const base = boundValue(record, componentId, prop);
-      changeValue(record, componentId, prop, value);
-      record.drafts.push({ componentId, prop, target: base.target, baseValue: base.value, value, version: record.revision + 1, conflict: false });
+      const base = validateDraft(record, { componentId, prop, value });
+      record.drafts.push({ componentId, prop, ...base, value, version: record.revision + 1, conflict: false });
     }
   } else {
     inverse = content(record);
     const before = record.selections ? visibleComponents(record) : undefined;
-    Object.assign(record, { runtime: undefined }, target);
+    const { support, release, ...saved } = target;
+    Object.assign(record, { runtime: undefined, inputLists: undefined, generated: undefined }, saved);
+    if (release) record.drafts = record.drafts.filter(draft => !release.includes(draft.target));
+    for (const draft of support ?? []) {
+      if (record.drafts.some(current => current.target === draft.target)) continue;
+      record.drafts.push({ ...draft, version: record.revision + 1 });
+      (inverse.release ??= []).push(draft.target);
+    }
     markConflicts(record);
     if (before) clearChangedSelections(record, before, visibleComponents(record));
     if (record.drafts.some(d => d.conflict)) throw Error("This change would replace an unsent input. Finish the input first.");
@@ -175,7 +230,8 @@ export function prepareDelivery(record: SurfaceRecord, components: Component[], 
     if (!isQuestionForm(target)) continue;
     const draft = record.drafts.find(d => d.target === target.binding || d.componentId === target.id);
     if (draft?.conflict) throw Error("Resolve form conflict before submitting");
-    if (draft) drafts.add(draft);
+    if (draft && target.binding === draft.target && target.editable?.includes(draft.prop) &&
+        equal(target.props[draft.prop], draft.value)) drafts.add(draft);
   }
   return {
     message: submission.message(),
@@ -193,10 +249,12 @@ export function acknowledgeDelivery(record: SurfaceRecord, drafts: ReturnType<ty
   }
   if (!active.length) return false;
   const previous = content(record), before = visibleComponents(record);
+  // One submitted answer can supply another's choices. Publish all matched
+  // versions together, independently of message order and current visibility.
+  Object.assign(record, persist(withBindings(record, active)));
   for (const draft of active) {
     forgetDraftSteps(record, draft.componentId);
     removeDraft(record, draft);
-    Object.assign(record, persist(changeValue(record, draft.componentId, draft.prop, draft.value)));
   }
   remember(record, previous, before, "user");
   touch(record);

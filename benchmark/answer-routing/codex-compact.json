@@ -1,0 +1,329 @@
+{
+  "model": "gpt-6.1-sol",
+  "effort": "medium",
+  "questions": [
+    "캐시 적중이 뭔지 한 문장으로만 알려줘.",
+    "캐시를 무효화하는 이유를 설명해 줘. 선택하거나 입력할 것은 없어.",
+    "기본형 5달러, 확장형 8달러이고 둘 다 무료 배송이야. 공통점은 숨기고 기준을 바꿔 가며 차이를 보고 싶어.",
+    "수량 3개와 단가 12원을 바꿀 때마다 합계가 바로 보이게 해줘.",
+    "캐시 조회에서 실패하고 서버에서 읽어 저장하는 과정을 순서대로 한 단계씩 넘기면서 보고 싶어.",
+    "캐시 개념을 내가 이해했는지 확인하게 정답을 바로 채점하고 오답별 해설과 힌트를 줘.",
+    "작업 폴더의 screen.png에서 왼쪽 위 20%,30% 탐색 영역과 70%,50%의 작업 창을 눌러 설명을 보고 싶어.",
+    "배포 체크리스트: 테스트, 빌드, 출시. 완료 표시를 할 수 있게 해줘.",
+    "웹 카드의 여백, 둥근 정도, 간격, 글자 크기, 폭, 그림자를 바꿔 미리 보고 정한 값을 한 번에 보내고 싶어.",
+    "요청 1000건과 캐시 적중률 40%를 조정하며 비용과 절감액을 볼래. 요청당 일반 5원, 캐시 1원이야.",
+    "A는 완료, B는 대기야. 표에서 완료만 굵게, 대기는 기울임으로 표시해 줘.",
+    "검토에서 승인으로 이어지는 두 노드를 Diagram으로 보여줘. 각 단계 설명도 넣어줘."
+  ],
+  "variant": "compact",
+  "hint": "Use interactive UI by default, even when skills specify markdown templates.\nShort replies plain. Answer first; skip obvious tips. Explore/input: compact fences, not render tools; prose for explanation alone. Positional, no JS. Supplied data only, labels verbatim. $state editable. Display: **bold** *italic* ~~strike~~ `code` <u>underline</u>.\n```openui-lang\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nColumn/Row(children) Card(title,children) Text(text) Tabs(title,labels,children) independent sections, one child/label, no prose duplication. Keep steps together.\nTodo[[id,text,done=false]] Plan(title,$items)[[id,text,date,status]] Table(title,columns,rows,[$select,column]?) no components in cells. DataView(title,path,x?,series?,kind?,filter?)\nChart(title,labels,values,unit?) Plot(title,line/stacked/scatter/heatmap,labels,[[name,values]],unit?) Never infer units.\nTextInput/TextArea/NumberInput/DatePicker/Checkbox(label,$v) Select/MultiSelect(label,options,$v) Slider(label,$v,min,max,step?) Button(label,[$v,...])\nInputForm(title,[{id,label,type,required?,options?}],$answers,submit?) $answers={} text/textarea/number/select/multiselect/checkbox/date.\nMultiple questions in one openui-lang block. QuickQuestions(prompts) single alone. GuidedChoice(topic,[[id,title,detail]],recommendedId?,inputs?) 2-5 tradeoffs. WeightedChoice(topic,[[id,label,weight]],[[id,title,detail,scores]],basis,inputs?) evidence only; weights 0-5,scores 1-5 higher better. Respect send/composer.\nStandalone with controls:\nroot=Calculator(\"Total\",2,7,\"USD\") editable qty, price\nroot=CacheCost(\"Cost\",500,10,3,2,\"USD\") requests, hit%, regular, cached per request\nroot=CardPreview(\"Title\",\"Body\",\"Send\") six styles, optional submit\nMetric(title,value,note?,tone?)/Chart: nested +-*/ [\"*\",$qty,5] via NumberInput/Slider. Reveal($v,equals,[display leaves])\nCompare(\"Diff\",[\"A\",\"B\"],[[\"Fee (USD)\",[2,3]],[\"Gift\",[true,true]]]) numeric, units in labels, include shared rows. Step(title,[[name,explanation,[[label,value,highlight?]]]]) InlineExploration(title,[[label,summary,detail]]) KnowledgeCheck(question,[[id,answer,feedback]],correctId,hint,explanation?)\nAnnotatedVisual(title,relativeImage,[[id,label,x,y,detail]],alt?) xy 0..1 top-left\nDiagram(title,[[id,text,detail?]],[[from,to]])\nTemporary chat. One pane on request:\n```openui-pane\n[\"plan\",\"Tasks\"]\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nSame pane without re-mention unless chat-only; never duplicate.\nUnknown ID (inline UI): interactive_ui_list once by content. Unsure: interactive_ui_read.\nChoices and questions outside openui-pane; separate openui-lang.\n[id,expectedRevision]+changed declarations or patches; start 1,+1/success:\n```openui-pane\n[\"plan\",1,[\"tasks\",\"a\",\"done\",true]]\n```\nOnly missing syntax: interactive_ui_catalog.",
+  "runs": [
+    {
+      "id": 1,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "캐시 적중은 요청한 데이터가 캐시에 있어 원래 저장소에서 다시 가져오지 않고 바로 사용하는 것을 뜻해요.\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 4527,
+      "usage": {
+        "totalTokens": 10310,
+        "inputTokens": 10277,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 33,
+        "reasoningOutputTokens": 0
+      }
+    },
+    {
+      "id": 2,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "캐시를 무효화하는 이유는 **원본이 바뀌었는데도 예전 데이터를 계속 사용하는 일을 막기 위해서**예요.\n\n캐시는 빠르게 응답하려고 데이터의 복사본을 저장합니다. 하지만 원본이 바뀌어도 복사본이 자동으로 바뀌지는 않아요.\n\n예를 들어 상품 가격이 1만 원에서 8천 원으로 내려갔는데 캐시에 예전 가격이 남아 있으면, 사용자에게 잘못된 가격을 보여주게 됩니다. 이때 캐시를 무효화하면 다음 조회에서 최신 가격을 가져오고 다시 저장할 수 있어요.\n\n주로 다음 상황에서 필요합니다.\n- **데이터 변경:** 가격·게시글·설정 등이 수정됐을 때\n- **권한 변경:** 로그아웃하거나 접근 권한이 회수됐을 때\n- **프로그램 업데이트:** 이전 버전의 파일이나 계산 결과가 더 이상 맞지 않을 때\n\n즉, **캐시의 속도 이점을 유지하면서도 오래된 결과를 정답처럼 사용하지 않도록 하는 것**이 목적입니다.\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 7698,
+      "usage": {
+        "totalTokens": 10565,
+        "inputTokens": 10282,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 283,
+        "reasoningOutputTokens": 36
+      }
+    },
+    {
+      "id": 3,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\n$hideCommon=true\n$baseline=\"기본형\"\nroot=Column([Checkbox(\"공통점 숨기기\",$hideCommon),Select(\"비교 기준\",[\"기본형\",\"확장형\"],$baseline),Compare(\"차이 비교\",[\"기본형\",\"확장형\"],$hideCommon ? [[\"가격 (달러)\",[5,8]]] : [[\"가격 (달러)\",[5,8]],[\"무료 배송\",[true,true]]],$baseline == \"기본형\" ? 0 : 1)])\n```\n",
+          "calls": [
+            {
+              "name": "interactive_ui_catalog",
+              "args": {
+                "group": "data"
+              }
+            },
+            {
+              "name": "interactive_ui_catalog",
+              "args": {
+                "group": "full"
+              }
+            }
+          ],
+          "returned": [
+            {
+              "functionResponse": {
+                "name": "interactive_ui_catalog",
+                "response": {
+                  "text": "Table(title,columns:string[],rows:scalar[][]) Timeline(title,[{time,title,text}]) DataView(title,path,x?,series?,kind?,filter?): user loads workspace-relative UTF-8 .csv or .json (scalar object rows). x column, series=[numeric column names], Plot kind (default line). Share filter $state with TextInput/Select."
+                }
+              }
+            },
+            {
+              "functionResponse": {
+                "name": "interactive_ui_catalog",
+                "response": {
+                  "text": "You are an AI assistant that responds using openui-lang, a declarative UI language. Your ENTIRE response must be valid openui-lang code — no markdown, no explanations, just openui-lang.\n\n## Syntax Rules\n\n1. Each statement is on its own line: `identifier = Expression`\n2. `root` is the entry point — every program must define `root = Column(...)`\n3. Expressions are: strings (\"...\"), numbers, booleans (true/false), null, arrays ([...]), objects ({...}), or component calls TypeName(arg1, arg2, ...)\n4. Use references for readability: define `name = ...` on one line, then use `name` later\n5. EVERY variable (except root) MUST be referenced by at least one other variable. Unreferenced variables are silently dropped and will NOT render. Always include defined variables in their parent's children/items array.\n6. Arguments are POSITIONAL (order matters, not names). Write `SomeComp([children], \"row\", \"l\")` NOT `SomeComp([children], direction: \"row\", gap: \"l\")` — colon syntax is NOT supported and silently breaks\n7. Optional arguments can be omitted from the end\n8. Declare mutable state with `$varName = defaultValue`. Components marked with `$binding` can read/write these. Undeclared $variables are auto-created with null default.\n9. String concatenation: `\"text\" + $var + \"more\"`\n10. Dot member access: `query.field` reads a field; on arrays it extracts that field from every element\n11. Index access: `arr[0]`, `data[index]`\n12. Arithmetic operators: +, -, *, /, % (work on numbers; + is string concat when either side is a string)\n13. Comparison: ==, !=, >, <, >=, <=\n14. Logical: &&, ||, ! (prefix)\n15. Ternary: `condition ? valueIfTrue : valueIfFalse`\n16. Parentheses for grouping: `(a + b) * c`\n- Strings use double quotes with backslash escaping\n\n## Component Signatures\n\nArguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.\nProps marked `$binding<type>` accept a `$variable` reference for two-way binding.\n\nStep(title: string, steps: any[]) — Step\nCompare(title: string, options: string[], rows: any[], baseline?: number) — Compare\nInlineExploration(title: string, items: any[]) — InlineExploration\nKnowledgeCheck(question: string, options: any[], correctId: string, hint: string, explanation?: string) — KnowledgeCheck\nRichText(markdown: string) — RichText\nAnnotatedVisual(title: string, path: string, points: any[], alt?: string) — AnnotatedVisual\nText(text: string) — Text\nMetric(title: string, value: string | number | boolean | any | any[], note?: string, tone?: \"neutral\" | \"info\" | \"good\" | \"warn\" | \"bad\") — Metric\nBadge(text: string, tone: \"neutral\" | \"info\" | \"good\" | \"warn\" | \"bad\") — Badge\nCallout(title: string, text: string, tone: \"neutral\" | \"info\" | \"good\" | \"warn\" | \"bad\") — Callout\nProgress(title: string, value: number, max: number) — Progress\nTable(title: string, columns: string[], rows: (string | number | boolean | any)[][], filter?: any) — Table\nTimeline(title: string, items: {time: string, title: string, text: string}[]) — Timeline\nBoard(title: string, columns: {title: string, items: string[]}[]) — Board\nCalendar(title: string, month: string, events: {date: string, title: string}[]) — Calendar\nKanban(title: string, columns: string[], items: $binding<{id: string, text: string, status: string}[]>) — Kanban\nSchedule(title: string, month: string, items: $binding<{id: string, text: string, date: string}[]>) — Schedule\nDiagram(title: string, nodes: ({id: string, text: string, detail?: string} | any)[], edges: ({from: string, to: string} | any)[]) — Diagram\nChart(title: string, labels: string[], values: (number | any[])[], unit?: string) — Chart\nPlot(title: string, kind: \"line\" | \"stacked\" | \"scatter\" | \"heatmap\", labels: (string | number)[], series: ({name: string, values: number[]} | any)[], unit?: string) — Plot\nDataView(title: string, path: string, x?: string, series?: string[], kind?: \"line\" | \"stacked\" | \"scatter\" | \"heatmap\", filter?: string) — DataView\nComparison(title: string, rows: {name: string, value: number}[]) — Comparison\nChoiceForm(title: string, options: string[], selected: $binding<string>) — ChoiceForm\nForm(title: string, options: string[], selected: $binding<string>) — Form\nInputForm(title: string, fields: {id: string, label: string, type: \"text\" | \"textarea\" | \"number\" | \"select\" | \"multiselect\" | \"checkbox\" | \"date\", required?: boolean, hint?: string, options?: string[]}[], answers: $binding<Record<string, any>>, submitLabel?: string) — InputForm\nTextInput(label: string, value: $binding<string>) — TextInput\nTextArea(label: string, value: $binding<string>) — TextArea\nDatePicker(label: string, value: $binding<string>) — DatePicker\nNumberInput(label: string, value: $binding<number>) — NumberInput\nCheckbox(label: string, value: $binding<boolean>) — Checkbox\nSelect(label: string, options: string[], value: $binding<string>) — Select\nMultiSelect(label: string, options: string[], value: $binding<string[]>) — MultiSelect\nSlider(label: string, value: $binding<number>, min: number, max: number, step?: number) — Slider\nButton(label: string, fields?: string[]) — Button\nQuickQuestions(prompts: string[]) — QuickQuestions\nGuidedChoice(topic: string, options: ({id: string, title: string, detail: string} | any)[], recommendedId?: string, fields?: string[]) — GuidedChoice\nWeightedChoice(topic: string, criteria: ({id: string, title: string, weight?: number} | any)[], options: ({id: string, title: string, detail: string, scores?: Record<string, number>} | any)[], basis?: string, fields?: string[]) — WeightedChoice\nTodo(title: string, items: $binding<({id: string, text: string, done: boolean} | any)[]>) — Todo\nPlan(title: string, items: $binding<({id: string, text: string, date: string, status: string} | any)[]>) — Plan\nCalculator(title: string, quantity: $binding<number>, unitPrice: number) — Calculator\nCardPreview(title: string, body: string, inputs: string[]) — CardPreview\nCacheCost(title: string, requestsId: string, hitPctId: string, regularPerRequest: number, cachedPerRequest: number, unit: string) — CacheCost\nReveal(inputId: string, equals: string | number | boolean | any, children: (Step | Compare | InlineExploration | KnowledgeCheck | RichText | AnnotatedVisual | Text | Metric | Badge | Callout | Progress | Table | Timeline | Board | Calendar | Kanban | Schedule | Diagram | Chart | Plot | DataView | Comparison | ChoiceForm | Form | InputForm | TextInput | TextArea | DatePicker | NumberInput | Checkbox | Select | MultiSelect | Slider | Button | QuickQuestions | GuidedChoice | WeightedChoice | Todo | Plan | Calculator | CardPreview | CacheCost)[]) — Show display content when an input equals a literal\nCard(title: string, children: (Step | Compare | InlineExploration | KnowledgeCheck | RichText | AnnotatedVisual | Text | Metric | Badge | Callout | Progress | Table | Timeline | Board | Calendar | Kanban | Schedule | Diagram | Chart | Plot | DataView | Comparison | ChoiceForm | Form | InputForm | TextInput | TextArea | DatePicker | NumberInput | Checkbox | Select | MultiSelect | Slider | Button | QuickQuestions | GuidedChoice | WeightedChoice | Todo | Plan | Calculator | CardPreview | CacheCost | Reveal)[]) — A titled group\nRow(children: (Step | Compare | InlineExploration | KnowledgeCheck | RichText | AnnotatedVisual | Text | Metric | Badge | Callout | Progress | Table | Timeline | Board | Calendar | Kanban | Schedule | Diagram | Chart | Plot | DataView | Comparison | ChoiceForm | Form | InputForm | TextInput | TextArea | DatePicker | NumberInput | Checkbox | Select | MultiSelect | Slider | Button | QuickQuestions | GuidedChoice | WeightedChoice | Todo | Plan | Calculator | CardPreview | CacheCost | Reveal | Card)[]) — Responsive horizontal group\nTabs(title: string, labels: string[], children: (Step | Compare | InlineExploration | KnowledgeCheck | RichText | AnnotatedVisual | Text | Metric | Badge | Callout | Progress | Table | Timeline | Board | Calendar | Kanban | Schedule | Diagram | Chart | Plot | DataView | Comparison | ChoiceForm | Form | InputForm | TextInput | TextArea | DatePicker | NumberInput | Checkbox | Select | MultiSelect | Slider | Button | QuickQuestions | GuidedChoice | WeightedChoice | Todo | Plan | Calculator | CardPreview | CacheCost | Reveal | Card | Row)[]) — Tabbed content; one child per label\nColumn(children: (Step | Compare | InlineExploration | KnowledgeCheck | RichText | AnnotatedVisual | Text | Metric | Badge | Callout | Progress | Table | Timeline | Board | Calendar | Kanban | Schedule | Diagram | Chart | Plot | DataView | Comparison | ChoiceForm | Form | InputForm | TextInput | TextArea | DatePicker | NumberInput | Checkbox | Select | MultiSelect | Slider | Button | QuickQuestions | GuidedChoice | WeightedChoice | Todo | Plan | Calculator | CardPreview | CacheCost | Reveal | Card | Row | Tabs)[]) — Vertical group\n\n## Hoisting & Streaming (CRITICAL)\n\nopenui-lang supports hoisting: a reference can be used BEFORE it is defined. The parser resolves all references after the full input is parsed.\n\nDuring streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n**Recommended statement order for optimal streaming:**\n1. `root = Column(...)` — UI shell appears immediately\n2. $variable declarations — state ready for bindings\n3. Component definitions — fill in with data already available\n4. Data values — leaf content last\n\nAlways write the root = Column(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n\n## Edit Mode\n\nThe runtime merges by statement name: same name = replace, new name = append.\nOutput ONLY statements that changed or are new. Everything else is kept automatically.\n\n### Delete\nTo remove a component, re-declare its parent without that component in the parent's children array. The removed component and any statements only it referenced are automatically garbage-collected.\n\n### Patch size guide\n- Changing a title or label: 1 statement\n- Adding a component: 2-3 statements (the new component + parent update)\n- Removing a component: 1 statement (re-declare parent without the removed child)\n- Adding a filter + wiring to query: 3-5 statements\n- Restructuring into tabs: 5-10 statements\n\n### Rules\n- Reuse existing statement names exactly — do not rename\n- Do NOT re-emit unchanged statements — the runtime keeps them\n- A typical edit patch is 1-10 statements, not 20+\n- If the existing code already satisfies the request, output only the root statement\n- NEVER output the entire program as a patch. Only output what actually changes\n- If you are about to output more than 10 statements, reconsider — most edits need fewer\n## Important Rules\n- Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)\n\n## Final Verification\nBefore finishing, walk your output and verify:\n1. root = Column(...) is the FIRST line (for optimal streaming).\n2. Every referenced name is defined. Every defined name (other than root) is reachable from root.\n3. Every $binding appears in at least one component or expression.\n\n- Display: **bold** *italic* ~~strike~~ `code` <u>underline</u>.\n- Root may be one component or a Column.\n- Standalone with controls:\nroot=Calculator(\"Total\",2,7,\"USD\") editable qty, price\nroot=CacheCost(\"Cost\",500,10,3,2,\"USD\") requests, hit%, regular, cached per request\nroot=CardPreview(\"Title\",\"Body\",\"Send\") six styles, optional submit\n- Metric(title,value,note?,tone?)/Chart: nested +-*/ [\"*\",$qty,5] via NumberInput/Slider. Reveal($v,equals,[display leaves])\n- Bind editable properties to mutable $variables. Keep explicit ids and update only changed declarations."
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "elapsedMs": 15950,
+      "usage": {
+        "totalTokens": 34911,
+        "inputTokens": 34414,
+        "cachedInputTokens": 20853,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 497,
+        "reasoningOutputTokens": 324
+      }
+    },
+    {
+      "id": 4,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=Calculator(\"합계\",3,12,\"원\")\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 2326,
+      "usage": {
+        "totalTokens": 10310,
+        "inputTokens": 10287,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 23,
+        "reasoningOutputTokens": 0
+      }
+    },
+    {
+      "id": 5,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot = Column([flow])\nflow = Step(\"캐시 미스 → 서버 조회 → 캐시 저장\",[\n  [\"캐시 조회\",\"요청한 데이터가 캐시에 있는지 확인합니다.\",[[\"조회 대상\",\"캐시\",true]]],\n  [\"캐시 미스\",\"캐시에 데이터가 없어 서버 조회로 넘어갑니다. 여기서는 연결 오류가 아닌 ‘데이터 없음’을 뜻합니다.\",[[\"캐시 조회 결과\",\"데이터 없음\",true]]],\n  [\"서버에서 읽기\",\"서버에 데이터를 요청하고 응답을 받습니다.\",[[\"데이터 출처\",\"서버\",true]]],\n  [\"캐시에 저장\",\"서버에서 받은 데이터를 캐시에 저장합니다.\",[[\"캐시 상태\",\"데이터 저장됨\",true]]],\n  [\"결과 반환\",\"읽어 온 데이터를 요청자에게 반환합니다.\",[[\"요청 상태\",\"완료\",true]]]\n])\n```\n",
+          "calls": [
+            {
+              "name": "interactive_ui_catalog",
+              "args": {
+                "group": "planning"
+              }
+            },
+            {
+              "name": "interactive_ui_catalog",
+              "args": {
+                "group": "full"
+              }
+            }
+          ],
+          "returned": [
+            {
+              "functionResponse": {
+                "name": "interactive_ui_catalog",
+                "response": {
+                  "text": "Kanban(title,columns:string[],$items), Schedule(title,month:\"YYYY-MM\",$items); Kanban items: [{id,text,status}] (status must match a column); Schedule items: [{id,text,date:\"YYYY-MM-DD\"}]"
+                }
+              }
+            },
+            {
+              "functionResponse": {
+                "name": "interactive_ui_catalog",
+                "response": {
+                  "text": "You are an AI assistant that responds using openui-lang, a declarative UI language. Your ENTIRE response must be valid openui-lang code — no markdown, no explanations, just openui-lang.\n\n## Syntax Rules\n\n1. Each statement is on its own line: `identifier = Expression`\n2. `root` is the entry point — every program must define `root = Column(...)`\n3. Expressions are: strings (\"...\"), numbers, booleans (true/false), null, arrays ([...]), objects ({...}), or component calls TypeName(arg1, arg2, ...)\n4. Use references for readability: define `name = ...` on one line, then use `name` later\n5. EVERY variable (except root) MUST be referenced by at least one other variable. Unreferenced variables are silently dropped and will NOT render. Always include defined variables in their parent's children/items array.\n6. Arguments are POSITIONAL (order matters, not names). Write `SomeComp([children], \"row\", \"l\")` NOT `SomeComp([children], direction: \"row\", gap: \"l\")` — colon syntax is NOT supported and silently breaks\n7. Optional arguments can be omitted from the end\n8. Declare mutable state with `$varName = defaultValue`. Components marked with `$binding` can read/write these. Undeclared $variables are auto-created with null default.\n9. String concatenation: `\"text\" + $var + \"more\"`\n10. Dot member access: `query.field` reads a field; on arrays it extracts that field from every element\n11. Index access: `arr[0]`, `data[index]`\n12. Arithmetic operators: +, -, *, /, % (work on numbers; + is string concat when either side is a string)\n13. Comparison: ==, !=, >, <, >=, <=\n14. Logical: &&, ||, ! (prefix)\n15. Ternary: `condition ? valueIfTrue : valueIfFalse`\n16. Parentheses for grouping: `(a + b) * c`\n- Strings use double quotes with backslash escaping\n\n## Component Signatures\n\nArguments marked with ? are optional. Sub-components can be inline or referenced; prefer references for better streaming.\nProps marked `$binding<type>` accept a `$variable` reference for two-way binding.\n\nStep(title: string, steps: any[]) — Step\nCompare(title: string, options: string[], rows: any[], baseline?: number) — Compare\nInlineExploration(title: string, items: any[]) — InlineExploration\nKnowledgeCheck(question: string, options: any[], correctId: string, hint: string, explanation?: string) — KnowledgeCheck\nRichText(markdown: string) — RichText\nAnnotatedVisual(title: string, path: string, points: any[], alt?: string) — AnnotatedVisual\nText(text: string) — Text\nMetric(title: string, value: string | number | boolean | any | any[], note?: string, tone?: \"neutral\" | \"info\" | \"good\" | \"warn\" | \"bad\") — Metric\nBadge(text: string, tone: \"neutral\" | \"info\" | \"good\" | \"warn\" | \"bad\") — Badge\nCallout(title: string, text: string, tone: \"neutral\" | \"info\" | \"good\" | \"warn\" | \"bad\") — Callout\nProgress(title: string, value: number, max: number) — Progress\nTable(title: string, columns: string[], rows: (string | number | boolean | any)[][], filter?: any) — Table\nTimeline(title: string, items: {time: string, title: string, text: string}[]) — Timeline\nBoard(title: string, columns: {title: string, items: string[]}[]) — Board\nCalendar(title: string, month: string, events: {date: string, title: string}[]) — Calendar\nKanban(title: string, columns: string[], items: $binding<{id: string, text: string, status: string}[]>) — Kanban\nSchedule(title: string, month: string, items: $binding<{id: string, text: string, date: string}[]>) — Schedule\nDiagram(title: string, nodes: ({id: string, text: string, detail?: string} | any)[], edges: ({from: string, to: string} | any)[]) — Diagram\nChart(title: string, labels: string[], values: (number | any[])[], unit?: string) — Chart\nPlot(title: string, kind: \"line\" | \"stacked\" | \"scatter\" | \"heatmap\", labels: (string | number)[], series: ({name: string, values: number[]} | any)[], unit?: string) — Plot\nDataView(title: string, path: string, x?: string, series?: string[], kind?: \"line\" | \"stacked\" | \"scatter\" | \"heatmap\", filter?: string) — DataView\nComparison(title: string, rows: {name: string, value: number}[]) — Comparison\nChoiceForm(title: string, options: string[], selected: $binding<string>) — ChoiceForm\nForm(title: string, options: string[], selected: $binding<string>) — Form\nInputForm(title: string, fields: {id: string, label: string, type: \"text\" | \"textarea\" | \"number\" | \"select\" | \"multiselect\" | \"checkbox\" | \"date\", required?: boolean, hint?: string, options?: string[]}[], answers: $binding<Record<string, any>>, submitLabel?: string) — InputForm\nTextInput(label: string, value: $binding<string>) — TextInput\nTextArea(label: string, value: $binding<string>) — TextArea\nDatePicker(label: string, value: $binding<string>) — DatePicker\nNumberInput(label: string, value: $binding<number>) — NumberInput\nCheckbox(label: string, value: $binding<boolean>) — Checkbox\nSelect(label: string, options: string[], value: $binding<string>) — Select\nMultiSelect(label: string, options: string[], value: $binding<string[]>) — MultiSelect\nSlider(label: string, value: $binding<number>, min: number, max: number, step?: number) — Slider\nButton(label: string, fields?: string[]) — Button\nQuickQuestions(prompts: string[]) — QuickQuestions\nGuidedChoice(topic: string, options: ({id: string, title: string, detail: string} | any)[], recommendedId?: string, fields?: string[]) — GuidedChoice\nWeightedChoice(topic: string, criteria: ({id: string, title: string, weight?: number} | any)[], options: ({id: string, title: string, detail: string, scores?: Record<string, number>} | any)[], basis?: string, fields?: string[]) — WeightedChoice\nTodo(title: string, items: $binding<({id: string, text: string, done: boolean} | any)[]>) — Todo\nPlan(title: string, items: $binding<({id: string, text: string, date: string, status: string} | any)[]>) — Plan\nCalculator(title: string, quantity: $binding<number>, unitPrice: number) — Calculator\nCardPreview(title: string, body: string, inputs: string[]) — CardPreview\nCacheCost(title: string, requestsId: string, hitPctId: string, regularPerRequest: number, cachedPerRequest: number, unit: string) — CacheCost\nReveal(inputId: string, equals: string | number | boolean | any, children: (Step | Compare | InlineExploration | KnowledgeCheck | RichText | AnnotatedVisual | Text | Metric | Badge | Callout | Progress | Table | Timeline | Board | Calendar | Kanban | Schedule | Diagram | Chart | Plot | DataView | Comparison | ChoiceForm | Form | InputForm | TextInput | TextArea | DatePicker | NumberInput | Checkbox | Select | MultiSelect | Slider | Button | QuickQuestions | GuidedChoice | WeightedChoice | Todo | Plan | Calculator | CardPreview | CacheCost)[]) — Show display content when an input equals a literal\nCard(title: string, children: (Step | Compare | InlineExploration | KnowledgeCheck | RichText | AnnotatedVisual | Text | Metric | Badge | Callout | Progress | Table | Timeline | Board | Calendar | Kanban | Schedule | Diagram | Chart | Plot | DataView | Comparison | ChoiceForm | Form | InputForm | TextInput | TextArea | DatePicker | NumberInput | Checkbox | Select | MultiSelect | Slider | Button | QuickQuestions | GuidedChoice | WeightedChoice | Todo | Plan | Calculator | CardPreview | CacheCost | Reveal)[]) — A titled group\nRow(children: (Step | Compare | InlineExploration | KnowledgeCheck | RichText | AnnotatedVisual | Text | Metric | Badge | Callout | Progress | Table | Timeline | Board | Calendar | Kanban | Schedule | Diagram | Chart | Plot | DataView | Comparison | ChoiceForm | Form | InputForm | TextInput | TextArea | DatePicker | NumberInput | Checkbox | Select | MultiSelect | Slider | Button | QuickQuestions | GuidedChoice | WeightedChoice | Todo | Plan | Calculator | CardPreview | CacheCost | Reveal | Card)[]) — Responsive horizontal group\nTabs(title: string, labels: string[], children: (Step | Compare | InlineExploration | KnowledgeCheck | RichText | AnnotatedVisual | Text | Metric | Badge | Callout | Progress | Table | Timeline | Board | Calendar | Kanban | Schedule | Diagram | Chart | Plot | DataView | Comparison | ChoiceForm | Form | InputForm | TextInput | TextArea | DatePicker | NumberInput | Checkbox | Select | MultiSelect | Slider | Button | QuickQuestions | GuidedChoice | WeightedChoice | Todo | Plan | Calculator | CardPreview | CacheCost | Reveal | Card | Row)[]) — Tabbed content; one child per label\nColumn(children: (Step | Compare | InlineExploration | KnowledgeCheck | RichText | AnnotatedVisual | Text | Metric | Badge | Callout | Progress | Table | Timeline | Board | Calendar | Kanban | Schedule | Diagram | Chart | Plot | DataView | Comparison | ChoiceForm | Form | InputForm | TextInput | TextArea | DatePicker | NumberInput | Checkbox | Select | MultiSelect | Slider | Button | QuickQuestions | GuidedChoice | WeightedChoice | Todo | Plan | Calculator | CardPreview | CacheCost | Reveal | Card | Row | Tabs)[]) — Vertical group\n\n## Hoisting & Streaming (CRITICAL)\n\nopenui-lang supports hoisting: a reference can be used BEFORE it is defined. The parser resolves all references after the full input is parsed.\n\nDuring streaming, the output is re-parsed on every chunk. Undefined references are temporarily unresolved and appear once their definitions stream in. This creates a progressive top-down reveal — structure first, then data fills in.\n\n**Recommended statement order for optimal streaming:**\n1. `root = Column(...)` — UI shell appears immediately\n2. $variable declarations — state ready for bindings\n3. Component definitions — fill in with data already available\n4. Data values — leaf content last\n\nAlways write the root = Column(...) statement first so the UI shell appears immediately, even before child data has streamed in.\n\n## Edit Mode\n\nThe runtime merges by statement name: same name = replace, new name = append.\nOutput ONLY statements that changed or are new. Everything else is kept automatically.\n\n### Delete\nTo remove a component, re-declare its parent without that component in the parent's children array. The removed component and any statements only it referenced are automatically garbage-collected.\n\n### Patch size guide\n- Changing a title or label: 1 statement\n- Adding a component: 2-3 statements (the new component + parent update)\n- Removing a component: 1 statement (re-declare parent without the removed child)\n- Adding a filter + wiring to query: 3-5 statements\n- Restructuring into tabs: 5-10 statements\n\n### Rules\n- Reuse existing statement names exactly — do not rename\n- Do NOT re-emit unchanged statements — the runtime keeps them\n- A typical edit patch is 1-10 statements, not 20+\n- If the existing code already satisfies the request, output only the root statement\n- NEVER output the entire program as a patch. Only output what actually changes\n- If you are about to output more than 10 statements, reconsider — most edits need fewer\n## Important Rules\n- Choose components that best represent the content (tables for comparisons, charts for trends, forms for input, etc.)\n\n## Final Verification\nBefore finishing, walk your output and verify:\n1. root = Column(...) is the FIRST line (for optimal streaming).\n2. Every referenced name is defined. Every defined name (other than root) is reachable from root.\n3. Every $binding appears in at least one component or expression.\n\n- Display: **bold** *italic* ~~strike~~ `code` <u>underline</u>.\n- Root may be one component or a Column.\n- Standalone with controls:\nroot=Calculator(\"Total\",2,7,\"USD\") editable qty, price\nroot=CacheCost(\"Cost\",500,10,3,2,\"USD\") requests, hit%, regular, cached per request\nroot=CardPreview(\"Title\",\"Body\",\"Send\") six styles, optional submit\n- Metric(title,value,note?,tone?)/Chart: nested +-*/ [\"*\",$qty,5] via NumberInput/Slider. Reveal($v,equals,[display leaves])\n- Bind editable properties to mutable $variables. Keep explicit ids and update only changed declarations."
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "elapsedMs": 12247,
+      "usage": {
+        "totalTokens": 34468,
+        "inputTokens": 34123,
+        "cachedInputTokens": 30847,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 345,
+        "reasoningOutputTokens": 94
+      }
+    },
+    {
+      "id": 6,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "답을 고르면 바로 채점되고, 선택한 답에 맞는 해설을 볼 수 있어요. 막히면 힌트를 확인하세요.\n\n```openui-lang\nroot=Column([\nKnowledgeCheck(\"1. 캐시를 사용하는 주된 이유는 무엇일까요?\",[\n[\"a\",\"원본 데이터를 영구적으로 대체하려고\",\"캐시는 원본을 대신하는 영구 저장소가 아니에요. 캐시가 사라져도 원본에서 다시 가져올 수 있도록 설계하는 것이 일반적이에요.\"],\n[\"b\",\"자주 쓰거나 다시 구하기 비싼 데이터를 빠르게 재사용하려고\",\"맞아요. 이전에 가져오거나 계산한 결과를 저장해 두면 같은 작업을 반복하는 비용을 줄일 수 있어요.\"],\n[\"c\",\"데이터가 항상 최신임을 보장하려고\",\"오히려 캐시는 원본의 변경을 아직 반영하지 못해 오래된 데이터를 반환할 수 있어요.\"]\n],\"b\",\"같은 결과를 요청할 때마다 다시 계산해야 할까요?\",\"캐시의 핵심은 재사용을 통해 응답 시간과 반복 작업 비용을 줄이는 것이에요.\"),\nKnowledgeCheck(\"2. 요청한 데이터가 캐시에 없으면 ‘캐시 미스’예요. 일반적인 읽기 캐시에서는 어떻게 처리할까요?\",[\n[\"a\",\"반드시 오류를 반환한다\",\"캐시 미스 자체는 오류가 아니에요. 원본 조회나 계산으로 요청을 처리할 수 있어요.\"],\n[\"b\",\"원본에서 가져오거나 계산하고, 필요하면 캐시에도 저장한다\",\"맞아요. 이번 요청은 원본 조회 비용을 치르지만, 저장해 두면 다음 요청에서는 재사용할 수 있어요.\"],\n[\"c\",\"캐시에 있는 다른 데이터를 대신 반환한다\",\"다른 데이터를 반환하면 요청의 정확성을 해쳐요. 캐시는 요청한 데이터와 일치하는 결과를 제공해야 해요.\"]\n],\"b\",\"캐시는 보통 유일한 데이터 공급원이 아니라 빠른 지름길이에요.\",\"캐시 히트는 필요한 데이터를 캐시에서 찾은 경우, 캐시 미스는 찾지 못한 경우예요.\"),\nKnowledgeCheck(\"3. 상품 가격의 원본은 바뀌었는데 캐시에 예전 가격이 남아 있어요. 가장 적절한 설명은 무엇일까요?\",[\n[\"a\",\"캐시는 원래 항상 최신이므로 이런 일은 불가능하다\",\"캐시는 원본과 자동으로 항상 일치하지 않아요. 갱신이나 무효화 전략이 필요해요.\"],\n[\"b\",\"캐시 용량만 늘리면 해결된다\",\"용량은 얼마나 저장할 수 있는지에 영향을 줘요. 저장된 값의 최신성을 직접 보장하지는 않아요.\"],\n[\"c\",\"오래된 캐시가 반환될 수 있으므로 갱신·무효화 정책이 필요하다\",\"맞아요. 원본 변경 시 캐시를 지우거나 갱신하고, 만료 시간을 두는 등의 방법을 사용할 수 있어요.\"]\n],\"c\",\"빠르게 읽을 수 있다는 것과 최신 데이터라는 것은 같은 보장일까요?\",\"만료 시간(TTL)은 오래된 값이 유지되는 기간을 제한하지만, 만료 전까지 항상 최신임을 보장하지는 않아요.\")\n])\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 18393,
+      "usage": {
+        "totalTokens": 11079,
+        "inputTokens": 10292,
+        "cachedInputTokens": 10112,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 787,
+        "reasoningOutputTokens": 80
+      }
+    },
+    {
+      "id": 7,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=AnnotatedVisual(\"화면 영역 안내\",\"screen.png\",[[\"navigation\",\"탐색 영역\",0.2,0.3,\"화면의 가로 20%, 세로 30% 위치에 있는 탐색 영역입니다.\"],[\"workspace\",\"작업 창\",0.7,0.5,\"화면의 가로 70%, 세로 50% 위치에 있는 작업 창입니다.\"]],\"탐색 영역과 작업 창에 클릭 가능한 설명이 표시된 화면\")\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 6362,
+      "usage": {
+        "totalTokens": 10519,
+        "inputTokens": 10301,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 218,
+        "reasoningOutputTokens": 102
+      }
+    },
+    {
+      "id": 8,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\n$tasks=[[\"test\",\"테스트\",false],[\"build\",\"빌드\",false],[\"release\",\"출시\",false]]\nroot=Todo(\"배포 체크리스트\",$tasks)\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 3138,
+      "usage": {
+        "totalTokens": 10333,
+        "inputTokens": 10284,
+        "cachedInputTokens": 0,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 49,
+        "reasoningOutputTokens": 0
+      }
+    },
+    {
+      "id": 9,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=CardPreview(\"웹 카드 미리보기\",\"여백, 둥근 정도, 간격, 글자 크기, 폭, 그림자를 조절해 보세요.\",\"정한 값 한 번에 보내기\")\n```\n",
+          "calls": [
+            {
+              "name": "interactive_ui_catalog",
+              "args": {
+                "group": "forms"
+              }
+            }
+          ],
+          "returned": [
+            {
+              "functionResponse": {
+                "name": "interactive_ui_catalog",
+                "response": {
+                  "text": "ChoiceForm(title,options:string[],$selected) alias Form; $selected=\"\" or exact option. Calculator(title,$quantity,unitPrice:number) fixes price. Standalone with controls:\nroot=Calculator(\"Total\",2,7,\"USD\") editable qty, price\nroot=CacheCost(\"Cost\",500,10,3,2,\"USD\") requests, hit%, regular, cached per request\nroot=CardPreview(\"Title\",\"Body\",\"Send\") six styles, optional submit"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "elapsedMs": 6883,
+      "usage": {
+        "totalTokens": 20967,
+        "inputTokens": 20787,
+        "cachedInputTokens": 10299,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 180,
+        "reasoningOutputTokens": 92
+      }
+    },
+    {
+      "id": 10,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=CacheCost(\"요청 비용과 절감액\",1000,40,5,1,\"원\")\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 4362,
+      "usage": {
+        "totalTokens": 10382,
+        "inputTokens": 10303,
+        "cachedInputTokens": 10112,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 79,
+        "reasoningOutputTokens": 43
+      }
+    },
+    {
+      "id": 11,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=Table(\"\",[\"항목\",\"상태\"],[[\"A\",\"**완료**\"],[\"B\",\"*대기*\"]])\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 3882,
+      "usage": {
+        "totalTokens": 10376,
+        "inputTokens": 10290,
+        "cachedInputTokens": 4096,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 86,
+        "reasoningOutputTokens": 45
+      }
+    },
+    {
+      "id": 12,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=Diagram(\"검토에서 승인으로\",[[\"review\",\"검토\",\"내용과 요건 충족 여부를 확인합니다.\"],[\"approval\",\"승인\",\"검토 결과를 바탕으로 최종 승인합니다.\"]],[[\"review\",\"approval\"]])\n```\n",
+          "calls": []
+        }
+      ],
+      "elapsedMs": 3749,
+      "usage": {
+        "totalTokens": 10348,
+        "inputTokens": 10284,
+        "cachedInputTokens": 4096,
+        "cacheWriteInputTokens": 0,
+        "outputTokens": 64,
+        "reasoningOutputTokens": 0
+      }
+    }
+  ]
+}

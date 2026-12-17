@@ -1,6 +1,7 @@
 import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin/server";
 import { datasetPreferences, datasetRpc } from "../shared/dataset.ts";
 import { diagramRpc } from "../shared/diagram.ts";
+import { annotatedRpc } from "../shared/annotated.ts";
 import { applyProgram, project } from "../shared/engine.ts";
 import { gallery } from "../shared/gallery.ts";
 import { inlineProjectRpc, promoteRpc } from "../shared/inline.ts";
@@ -8,6 +9,7 @@ import { isInlineOnly, sessionProtocol } from "../shared/session-mode.ts";
 import { editRpc, galleryRpc, getRpc, historyRpc, submitRpc, watchRpc, type SurfaceEvent } from "../shared/surface.ts";
 import { readDataset } from "./data.ts";
 import { renderDiagram } from "./diagram-renderer.ts";
+import { readAnnotatedImage } from "./annotated.ts";
 import { projectInline } from "./inline.ts";
 import type { TimelineProjection } from "./projection.ts";
 import type { SurfaceRepository } from "./repository.ts";
@@ -23,6 +25,10 @@ export function registerClientRpc(server: PluginServerContext, repository: Surfa
   const shutdown = new AbortController();
 
   server.handle(diagramRpc, input => renderDiagram(input));
+  server.handle(annotatedRpc, async ({ agentId, path }, { paseo }) => {
+    const agent = await activeAgent(paseo, agentId);
+    return readAnnotatedImage(agent.cwd, path);
+  });
   server.handle(datasetRpc, async ({ agentId, path }, { paseo }) => {
     const agent = await activeAgent(paseo, agentId);
     const settings = await datasets.read();

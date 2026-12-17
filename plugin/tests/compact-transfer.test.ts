@@ -8,6 +8,7 @@ import type { Result, SurfaceView } from "../shared/surface.ts";
 
 import { SurfaceRepository } from "../server/repository.ts";
 import { applyProgram, project } from "../shared/engine.ts";
+import { projectInline } from "../server/inline.ts";
 import { paneCommand } from "../server/declarative.ts";
 import { resultSchema } from "../shared/surface.ts";
 
@@ -46,6 +47,34 @@ form = InputForm("Details",[{id:"note",label:"Note",type:"text"}],$answers)
 root = Column([todo,qty,total,choice,form])`;
 const tasks = [{id:"a",text:"검토",done:true},{id:"b",text:"Build",done:false}];
 const answers = {note:'"quoted"\n$plan = "Free" 🐾'};
+
+for (const protocol of ["openui","a2ui"] as const) test(protocol + ": compact edits survive copying, restart and pane revisions", async t => {
+  const {dir,repo} = await fixture(t);
+  const source = 'bill=Calculator("금액",3,12,"원","전달")\nlabel=Text("초기")\nroot=Column([bill,label])';
+  const initial = projectInline({source,protocol});
+  const unit = initial.components.find(c=>c.props.label==="단가")!;
+  const qty = initial.components.find(c=>c.props.label==="수량")!;
+  const send = initial.components.find(c=>c.type==="Button")!;
+  const {dataModel} = projectInline({source,protocol,edit:{componentId:unit.id,prop:"value",value:13}});
+  const {surfaceId} = saved(await repo.promote({agentId,operationId:"copy",source,dataModel},protocol));
+  const reopened = new SurfaceRepository(dir);
+  const change = {agentId,surfaceId,expectedRevision:1,operationId:"volume",componentId:qty.id,prop:"value",value:4};
+  const edited = saved(await reopened.edit(change));
+  assert.equal(props(edited,unit.id).value,13);
+  assert.equal(props(edited,qty.id).value,4);
+  assert.equal((await reopened.read(agentId,surfaceId,["bill"]))?.source,'bill=Calculator("금액",4,13,"원","전달")');
+  const update = (revision:number) => paneCommand(fence(JSON.stringify([surfaceId,revision])+'\nlabel=Text("변경")'),"rename-"+revision)!;
+  assert.equal((await reopened.mutate(agentId,update(1))).ok,false);
+  const patched = saved(await reopened.mutate(agentId,update(2)));
+  assert.equal(props(patched,"label").text,"변경");
+  const messages:string[] = [];
+  const request = {agentId,surfaceId,expectedRevision:3,operationId:"send",componentId:send.id};
+  for (let i=0;i<2;i++) {
+    const result = await new SurfaceRepository(dir).submit(request,async text=>{messages.push(text);});
+    assert.ok(result.ok,result.error);
+  }
+  assert.deepEqual(messages,["전달\n수량: 4\n단가: 13"]);
+});
 
 test("a chat copy survives restart, keeps unsent forms private and accepts user edits and revisioned patches", async t => {
   const { dir, repo } = await fixture(t);

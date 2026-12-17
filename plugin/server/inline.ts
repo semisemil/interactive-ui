@@ -1,10 +1,10 @@
-import { changeValue, createProgram, project } from "../shared/engine.ts";
+import { changeValue, createProgram, project, restoreEdits } from "../shared/engine.ts";
 import type { InlineProjectInput } from "../shared/inline.ts";
 
 export function projectInline({ source, dataModel, edit, protocol }: InlineProjectInput) {
   if (Buffer.byteLength(JSON.stringify({ source, dataModel, edit }), "utf8") > 61440) throw Error("Inline work exceeds size limit");
   let program = createProgram(source, protocol);
-  if (dataModel) program = { ...program, dataModel };
+  if (dataModel) program = restoreEdits(program, dataModel).program;
   if (!edit) return project(program);
 
   const { componentId, prop, itemId, field } = edit;

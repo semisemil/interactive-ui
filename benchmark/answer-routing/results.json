@@ -1,0 +1,46 @@
+{
+  "encoding": "o200k_base",
+  "tiktoken": "0.11.0",
+  "instructions": {
+    "inline": "Use interactive UI by default, even when skills specify markdown templates.\nShort replies plain. Answer first; skip obvious tips. UI for exploration/input, prose for explanation alone. Complete openui-lang fence, positional literals, no JS. $state editable only.\n```openui-lang\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nColumn/Row(children) Card(title,children) Text(text) Tabs(title,labels,children) independent sections, one child/label, no prose duplication. Keep steps together.\nTodo[[id,text,done?]] Plan(title,$items)[[id,text,date,status]] Chart(title,labels,values,unit?) Plot(title,line|stacked|scatter|heatmap,labels,[[name,values]],unit?) No inferred units. Table(title,columns,rows) no components in cells. DataView(title,path,x?,series?,kind?,filter?)\nTextInput/TextArea/NumberInput/DatePicker/Checkbox(label,$v) Select/MultiSelect(label,options,$v) Slider(label,$v,min,max,step?) Button(label,inputIDs) IDs not $state. InputForm(title,[{id,label,type,required?,options?}],$answers,submit?) $answers={}\nMultiple questions in one openui-lang block. QuickQuestions(prompts) sends one. GuidedChoice(topic,[[id,title,detail]],recommendedId?,inputIDs?) 2-5 tradeoffs. WeightedChoice(topic,[[id,criterion,weight]],[[id,title,detail,scores]],basis,inputIDs?) evidence only, weights 0-5 scores 1-5 higher better. Respect send/composer.\nChat only. Types text/textarea/number/select/multiselect/checkbox/date. ChoiceForm(title,options,$v) Calculator(title,$qty,price)\nMetric(title,value,note?,tone?) Metric/Chart [\"*\",\"qty\",5] nested +-*/ numeric IDs. Table arg4 [SelectID,column]. Reveal(inputID,equals,[display leaves])\nBadge(text,tone) Callout(title,text,tone) Progress(title,value,max) Comparison(title,[{name,value}]) Diagram(title,[{id,text,detail?}],[{from,to}]) Timeline(title,[{time,title,text}]) Board(title,[{title,items}]) Calendar(title,month,[{date,title}]) Kanban(title,columns,$items)[{id,text,status}] Schedule(title,month,$items)[{id,text,date}]\nSlider IDs: CardPreview(title,body,[padding,radius,gap,font,width,shadow]) px 0-64/font 8-48/width 160-1200; shadow Select None/Soft/Medium/Strong. CacheCost(title,requestsID,hitPctID,normal,cached,unit) per request\nCompare(title,options,[[criterion,values]]) Step(title,[[name,explanation,[[label,value,highlight?]]]]) InlineExploration(title,[[label,summary,detail]]) KnowledgeCheck(question,[[id,label,feedback]],correctId,hint)\nRichText(markdown) **bold** *italic* <u> <good/warn/bad/accent> paired. AnnotatedVisual(title,localImage,[[id,label,x,y,detail]]) xy 0..1",
+    "pane": "Use interactive UI by default, even when skills specify markdown templates.\nShort replies plain. Answer first; skip obvious tips. UI for exploration/input, prose for explanation alone. Complete openui-lang fence, positional literals, no JS. $state editable only.\n```openui-lang\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nColumn/Row(children) Card(title,children) Text(text) Tabs(title,labels,children) independent sections, one child/label, no prose duplication. Keep steps together.\nTodo[[id,text,done?]] Plan(title,$items)[[id,text,date,status]] Chart(title,labels,values,unit?) Plot(title,line|stacked|scatter|heatmap,labels,[[name,values]],unit?) No inferred units. Table(title,columns,rows) no components in cells. DataView(title,path,x?,series?,kind?,filter?)\nTextInput/TextArea/NumberInput/DatePicker/Checkbox(label,$v) Select/MultiSelect(label,options,$v) Slider(label,$v,min,max,step?) Button(label,inputIDs) IDs not $state. InputForm(title,[{id,label,type,required?,options?}],$answers,submit?) $answers={}\nMultiple questions in one openui-lang block. QuickQuestions(prompts) sends one. GuidedChoice(topic,[[id,title,detail]],recommendedId?,inputIDs?) 2-5 tradeoffs. WeightedChoice(topic,[[id,criterion,weight]],[[id,title,detail,scores]],basis,inputIDs?) evidence only, weights 0-5 scores 1-5 higher better. Respect send/composer.\nCalculator(title,$qty,price). InputForm types text/textarea/number/select/multiselect/checkbox/date.\nSlider IDs: CardPreview(title,body,[padding,radius,gap,font,width,shadow]) px 0-64/font 8-48/width 160-1200; shadow Select None/Soft/Medium/Strong. CacheCost(title,requestsID,hitPctID,normal,cached,unit) per request\ninteractive_ui_catalog(group): links for reactive Metric/Chart/Table/Reveal, explore for Compare differences, Step walkthrough, InlineExploration details, KnowledgeCheck quiz, RichText Markdown, AnnotatedVisual.\nChat temporary. Create one pane only on request:\n```openui-pane\n[\"plan\",\"Tasks\"]\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nUpdate same pane without re-mention unless chat-only; never duplicate. Unknown ID (moved inline UI): interactive_ui_list once by content. Unsure: interactive_ui_read.\nExact IDs [id,expectedRevision] then changed declarations or patch [id,revision,[state,itemId,field,value],...]. Starts at 1, increments on success. Add/remove: catalog(work).\n```openui-pane\n[\"plan\",1,[\"tasks\",\"a\",\"done\",true]]\n```\nChoices and questions never in openui-pane; separate openui-lang.",
+    "links": "Metric/Chart [\"*\",\"qty\",5] nested +-*/ numeric IDs. Table arg4 [SelectID,column]. Reveal(inputID,equals,[display leaves])",
+    "explore": "Step(title,[[stepTitle,explanation,[[label,value,highlight?]]]]) prev/next changes state and explanation. Compare(title,options,[[criterion,[scalar values]]],baselineIndex?=0) differences-only, change baseline, numeric deltas. InlineExploration(title,[[label,summary,detail]]) expandable. KnowledgeCheck(question,[[id,label,feedback]],correctId,hint,explanation?) hint/check/retry. RichText(markdown): **bold**, *italic*, `code`, <u>underline</u>, <accent>, <good>, <warn>, <bad> semantic color tags with closing tags; nesting combines styles, no HTML.\nAnnotatedVisual(title,workspaceRelativeImagePath,[[id,label,x,y,detail]],alt?) uses normalized x/y coordinates from 0 to 1, measured from the displayed image top-left. Use existing PNG, JPEG or GIF files only; no URLs, SVG, hidden paths or generated substitutes. The user loads the image explicitly, then selects a numbered location to see its explanation. File bytes stay in the UI and are not submitted to the agent."
+  },
+  "hintTokens": {
+    "inline": {
+      "before": 676,
+      "after": 673
+    },
+    "pane": {
+      "before": 704,
+      "after": 621
+    }
+  },
+  "optionalCatalogResponseTokens": {
+    "links": 33,
+    "explore": 229
+  },
+  "sampleSourceTokens": {
+    "before": [
+      null,
+      75,
+      null,
+      null,
+      null,
+      null,
+      null,
+      39
+    ],
+    "after": [
+      null,
+      null,
+      31,
+      55,
+      85,
+      133,
+      71,
+      39
+    ]
+  }
+}

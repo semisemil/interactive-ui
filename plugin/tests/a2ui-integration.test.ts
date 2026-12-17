@@ -14,6 +14,7 @@ import { SurfaceRepository } from "../server/repository.ts";
 import { applyDisplay, project, changeValue, applyProgram, readDeclarations } from "../shared/engine.ts";
 import { gallery } from "../shared/gallery.ts";
 import { catalogId } from "../shared/a2ui.ts";
+import { z } from "zod";
 
 const request={purpose:"interactive",agentId:"session",background:false,labels:{},metadata:{},tools:[]} as unknown as PluginSessionOpenRequest;
 const key="interactive-ui.protocol";
@@ -56,6 +57,31 @@ test("real create/open hooks freeze the protocol and inject a matching catalog a
   const descriptions=json.tools.map((tool:{description:string})=>tool.description).join("\n");
   assert.doesNotMatch(descriptions,/A2UI/);
   assert.match(descriptions,/OpenUI/i);
+  const catalog=json.tools.find((tool:{name:string})=>tool.name==="interactive_ui_catalog");
+  const index=(await catalog.execute({group:"unknown"})).text;
+  assert.ok(index.split(",").includes("explore"));
+  assert.doesNotMatch(index,/\(/);
+  const scoped=(await catalog.execute({group:"links,explore"})).text;
+  assert.match(scoped,/Reveal\(/);
+  assert.match(scoped,/Step\(/);
+  assert.doesNotMatch(scoped,/Diagram\(/);
+  const toolInput=(name:string)=>json.tools.find((tool:{name:string})=>tool.name==="interactive_ui_"+name).input;
+  const render=toolInput("render");
+  const advertised=render.toJSONSchema({target:"draft-7",io:"input"});
+  assert.doesNotMatch(JSON.stringify(advertised),/\$ref/);
+  const update={operation:"update",surfaceId,operationId:"apply",expectedRevision:1,
+    stateEdits:[{state:"tasks",op:"add",item:{id:"new",text:"A",done:false}},
+      {state:"answers",value:{nested:[false,0,null]}}]};
+  assert.deepEqual(z.fromJSONSchema(advertised).parse(update),update);
+  assert.deepEqual(render.parse(update),update);
+  for(const invalid of [{surfaceId:""},{operationId:""},{expectedRevision:1.5},{expectedRevision:0},
+    {source:"a".repeat(61441)},{stateEdits:[]},{stateEdits:[{state:"!"}]},
+    {stateEdits:[{state:"tasks",value:Infinity}]},{stateEdits:Array(33).fill({state:"tasks"})}])
+    assert.equal(render.safeParse({...update,...invalid}).success,false);
+  const read=toolInput("read");
+  assert.deepEqual(read.parse({surfaceId,declarations:["tasks"]}),{surfaceId,declarations:["tasks"]});
+  for(const declarations of [[],[""],["x".repeat(129)],Array(17).fill("id")])
+    assert.equal(read.safeParse({surfaceId,declarations}).success,false);
   const example=inlineMessage(json.appendSystemPrompt[0])!;
   assert.deepEqual(project(applyDisplay(example.source,"inline")),project(applyDisplay(openSource)));
   cleanup();
@@ -328,6 +354,7 @@ test("compact native replacements update generated descendants and preserve unre
   )]));
   const next=applyProgram(base,'group=Column([Text("new")])');
   assert.deepEqual(project(next).components.filter(c=>c.type==="Text").map(c=>c.props.text),["new","keep"]);
+  assert.equal(project(next).components.find(c=>c.id==="group.0")?.props.text,"new");
   const both=applyProgram(next,'group=Column([other])\nother=Text("changed")\nroot=Column([group])');
   assert.equal(project(both).components.find(c=>c.type==="Text")?.props.text,"changed");
 });

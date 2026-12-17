@@ -8,11 +8,14 @@ export type Backend="openui"|"a2ui";
 // revision and surface identity; native JSON remains its own source of truth.
 export const programFields={
   source:z.string(),dataModel:z.record(z.string(),jsonValue),
+  inputLists:z.array(z.string()).optional(),
+  generated:z.record(z.string(),z.object({keys:z.array(z.string()),nodes:z.array(z.string())})).optional(),
   runtime:z.union([z.string(),z.strictObject({kind:z.literal("a2ui"),compiler:z.literal(1),surfaceId:surfaceIdSchema})]).optional(),
 };
 const programSchema=z.object(programFields);
 export type SavedProgram=z.infer<typeof programSchema>;
-export type Program={source:string;dataModel:State;runtime?:string};
+export type PresetOwnership=NonNullable<SavedProgram["generated"]>;
+export type Program=Omit<SavedProgram,"runtime">&{runtime?:string};
 export type Binding={field:{value:unknown;setValue:(value:Json)=>void};target:string};
 export type UiNode={id:string;typeName:string;props:Record<string,unknown>;bindings?:Map<string,Binding>};
 export type Evaluation={

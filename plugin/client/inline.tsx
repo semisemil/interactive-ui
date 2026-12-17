@@ -19,7 +19,7 @@ import { paneCopyStyle } from "./form-styles";
 import { useFormDelivery } from "./form-delivery";
 import { RenderDiagnostic } from "./feedback";
 import { chromeColors } from "./theme";
-import { useInlineSurface, type InlineProgram } from "./inline-controller";
+import { useInlineDraft, useInlineSurface, type InlineProgram } from "./inline-controller";
 
 type InlineData = z.infer<typeof inlineViewSchema>;
 
@@ -46,25 +46,29 @@ export function useTimelineAgent(agentId: string) {
   return useAgent(agentId, select) ?? defaultTimelineAgent;
 }
 
-export function InlineTimeline({item, theme, agentId, host}: PluginTimelineItemProps<InlineData>) {
+export function InlineTimeline({item, theme, agentId, host, timestamp}: PluginTimelineItemProps<InlineData>) {
   const agent = useTimelineAgent(agentId);
   return <PluginPreferencesProvider>
-    <InlineSegment {...item.data} colors={theme.colors} hostId={host.id} agentId={agentId} {...agent}/>
+    <InlineSegment {...item.data} colors={theme.colors} hostId={host.id} agentId={agentId} timestamp={timestamp} {...agent}/>
   </PluginPreferencesProvider>;
 }
 
 export const InlineSegment = memo(function InlineSegment(props: InlineData & {
-  colors: Colors; hostId: string; agentId: string; segmentId?: number;
+  colors: Colors; hostId: string; agentId: string; timestamp: Date; segmentId?: number; streamingSource?: string;
 } & TimelineAgent) {
-  const {before, after, hostId, agentId, protocol, workspaceId, colors, segmentId} = props;
+  const {before, after, hostId, agentId, protocol, workspaceId, colors, segmentId, timestamp} = props;
   const delivery = useFormDelivery(agentId);
-  // Paseo owns row identity. Its timestamp can change as more prose arrives.
+  // Streaming can change the timestamp without changing the mounted card.
+  const key = JSON.stringify([hostId, agentId, protocol, segmentId, "source" in props && props.source]);
   return <View style={{ gap: 10 }}>
     {before ? <Markdown>{before}</Markdown> : null}
     {"source" in props
-      ? <ProgramWithPreferences key={JSON.stringify([hostId, agentId, protocol, props.source])} protocol={protocol} source={props.source}
+      ? <ProgramWithPreferences key={key} timestamp={timestamp} cardKey={key} protocol={protocol} source={props.source}
           colors={colors} agentId={agentId} workspaceId={workspaceId} delivery={delivery} segmentId={segmentId} compact/>
-      : <InlineStatus colors={colors} incomplete={props.status==="incomplete"}/>}
+      : props.streamingSource ? <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+          ref={node=>{if(Platform.OS==="web") (node as unknown as {setAttribute?:(name:string,value:string)=>void})?.setAttribute?.("inert","");}}>
+          <ProgramWithPreferences key={props.streamingSource} source={props.streamingSource} streaming colors={colors} protocol={protocol} compact/>
+        </View> : <InlineStatus colors={colors} incomplete={props.status==="incomplete"}/>}
     {after ? <Markdown>{after}</Markdown> : null}
   </View>;
 });
@@ -119,13 +123,14 @@ function PromoteAction({workspaceId,agentId,colors,blocked,pending,save}:{
 
 type ProgramProps = InlineProgram & Omit<SurfaceOverrides, "accentOverride"> & { compact?: boolean; segmentId?: number };
 
-const ProgramWithPreferences = memo(function ProgramWithPreferences(props: ProgramProps) {
-  return <PluginPreferencesProvider><TransientProgram {...props}/></PluginPreferencesProvider>;
-});
+function ProgramWithPreferences({timestamp, cardKey, ...props}: ProgramProps & { timestamp?: Date; cardKey?: string }) {
+  const draft = useInlineDraft(timestamp, cardKey);
+  return <PluginPreferencesProvider><TransientProgram {...props} draft={draft}/></PluginPreferencesProvider>;
+}
 
 export { ProgramWithPreferences as TransientProgram };
 
-function TransientProgram(props: ProgramProps) {
+const TransientProgram = memo(function TransientProgram(props: ProgramProps) {
   const { source, colors: hostColors, compact, agentId, workspaceId, delivery, segmentId, themeOverride, secondaryAccentOverride,
     componentThemesOverride, componentSizesOverride } = props;
   const messageBatch = useMessageBatch();
@@ -147,9 +152,10 @@ function TransientProgram(props: ProgramProps) {
       externalBatch={Boolean(messageBatch?.active && segmentId !== undefined)} onBatchReport={onBatchReport}
       themeOverride={themeOverride} secondaryAccentOverride={activeSecondary}
       componentThemesOverride={componentThemesOverride} componentSizesOverride={componentSizesOverride}/>
-      : loadError ? <RenderDiagnostic source={source} error={loadError} retry={retry}
+      : loadError && !props.streaming ? <RenderDiagnostic source={source} error={loadError} retry={retry}
         context={{ colors, ko, pending, ask, preview, formDestination: delivery?.destination }}/>
       : <InlineStatus colors={colors}/>}
+    {surface && props.streaming ? <InlineStatus colors={colors}/> : null}
     {surface&&renderTrailingAction&&blocked?<Text style={caption(colors)}>{ko?"입력값을 확인하고 편집을 마친 뒤 복사하세요.":"Check the input values and finish editing before copying."}</Text>:null}
     {failure ? <Text selectable accessibilityRole="alert" style={{color:colors.statusDanger}}>{failure}</Text> : null}
     {preview && message ? <View style={{ ...inset(colors), gap: 4 }}>
@@ -157,4 +163,4 @@ function TransientProgram(props: ProgramProps) {
       <Text selectable style={body(colors)}>{message}</Text>
     </View> : null}
   </View>;
-}
+});

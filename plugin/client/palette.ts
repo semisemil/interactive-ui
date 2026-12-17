@@ -55,7 +55,7 @@ export function parseColorInput(input: string): `#${string}` | null {
   return null;
 }
 
-function luminance(rgb: Rgb): number {
+export function luminance(rgb: Rgb): number {
   const [r, g, b] = [rgb.r, rgb.g, rgb.b].map(channel => {
     const s = channel / 255;
     return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;

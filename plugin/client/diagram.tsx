@@ -9,6 +9,7 @@ import { DataQuestion } from "./data-question";
 import { Action, StatusPill } from "./presentation";
 import { errorText } from "./requests";
 import { DataFrame } from "./data-frame";
+import { DisplayText } from "./display-text";
 
 export function Diagram({component,context}:{component:SurfaceView["components"][number];context:Context}) {
   const {colors,ko,hidden}=context;
@@ -48,11 +49,11 @@ export function Diagram({component,context}:{component:SurfaceView["components"]
   },[graph,selected]);
   return <View style={stack}>
     <View style={[row,{justifyContent:"space-between"}]}>
-      <Text selectable style={[heading(colors),{flex:1}]}>{String(component.props.title)}</Text>
+      <DisplayText selectable style={[heading(colors),{flex:1}]}>{String(component.props.title)}</DisplayText>
       <StatusPill colors={colors} label={ko?"노드 "+nodes.length+"개 / 연결 "+edges.length+"개":nodes.length+" nodes / "+edges.length+" links"}/>
     </View>
     <View onLayout={event=>setWidth(Math.max(0,event.nativeEvent.layout.width-2))} style={{...border(colors),backgroundColor:hasMaterial(colors)?"transparent":colors.surface0,flexShrink:0,overflow:"hidden"}}>
-      {failure?<View style={{padding:16,gap:8}}><Text accessibilityRole="alert" style={{color:colors.statusDanger}}>Could not render diagram</Text><Text style={caption(colors)}>{failure}</Text>{nodes.map(node=><Pressable key={node.id} accessibilityRole="button" accessibilityState={{selected:node.id===selected}} onPress={()=>setSelected(previous=>previous===node.id?undefined:node.id)} style={{...inset(colors),borderColor:node.id===selected?colors.accent:colors.border}}><Text style={body(colors)}>{node.text}</Text></Pressable>)}</View>:null}
+      {failure?<View style={{padding:16,gap:8}}><Text accessibilityRole="alert" style={{color:colors.statusDanger}}>Could not render diagram</Text><Text style={caption(colors)}>{failure}</Text>{nodes.map(node=><Pressable key={node.id} accessibilityRole="button" accessibilityState={{selected:node.id===selected}} onPress={()=>setSelected(previous=>previous===node.id?undefined:node.id)} style={{...inset(colors),borderColor:node.id===selected?colors.accent:colors.border}}><DisplayText style={body(colors)}>{node.text}</DisplayText></Pressable>)}</View>:null}
       {!image&&!failure?<View style={{padding:16}}><Text style={caption(colors)}>{ko?"다이어그램 준비 중…":"Rendering diagram…"}</Text></View>:null}
       {image&&!failure&&!hidden?<DataFrame html={diagramDocument(image,hasMaterial(colors))} height={diagramHeight(image,width)}
         autoHeight={false} scrollEnabled={false} selection={selection} onFailure={setFailure} onSelect={message=>{
@@ -67,12 +68,12 @@ export function Diagram({component,context}:{component:SurfaceView["components"]
       <Action colors={colors} label={compact?(index<0?(ko?"시작":"Start"):(ko?"다음":"Next")):next} accessibilityLabel={next} disabled={index===nodes.length-1} onPress={()=>setSelected(nodes[index+1].id)}/>
     </View>
     {active?<View style={{...inset(colors),gap:8}}>
-      <Text selectable style={heading(colors)}>{active.text}</Text>
-      {active.detail?<Text selectable style={body(colors)}>{active.detail}</Text>:null}
+      <DisplayText selectable style={heading(colors)}>{active.text}</DisplayText>
+      {active.detail?<DisplayText selectable style={body(colors)}>{active.detail}</DisplayText>:null}
       {edges.some(edge=>edge.to===active.id)?<Text selectable style={caption(colors)}>{ko?"들어오는 연결":"Incoming"}</Text>:null}
-      {edges.filter(edge=>edge.to===active.id).map(edge=><Text selectable key={"in:"+edge.from} style={body(colors)}>← {nodes.find(node=>node.id===edge.from)?.text}</Text>)}
+      {edges.filter(edge=>edge.to===active.id).map(edge=><DisplayText selectable key={"in:"+edge.from} style={body(colors)}>← {nodes.find(node=>node.id===edge.from)?.text}</DisplayText>)}
       {edges.some(edge=>edge.from===active.id)?<Text selectable style={caption(colors)}>{ko?"나가는 연결":"Outgoing"}</Text>:null}
-      {edges.filter(edge=>edge.from===active.id).map(edge=><Text selectable key={"out:"+edge.to} style={body(colors)}>→ {nodes.find(node=>node.id===edge.to)?.text}</Text>)}
+      {edges.filter(edge=>edge.from===active.id).map(edge=><DisplayText selectable key={"out:"+edge.to} style={body(colors)}>→ {nodes.find(node=>node.id===edge.to)?.text}</DisplayText>)}
       {!edges.some(edge=>edge.from===active.id||edge.to===active.id)?<Text selectable style={caption(colors)}>{ko?"연결 없음":"No connections"}</Text>:null}
       <DataQuestion title={String(component.props.title)} target={active.text} context={context}/>
     </View>:null}

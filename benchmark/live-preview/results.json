@@ -1,0 +1,396 @@
+{
+  "schemaVersion": 1,
+  "baselineCommit": "f28c4bac2fce0edb2c8d85b18c4c7e5c94096d12",
+  "encoding": "o200k_base",
+  "tiktokenVersion": "0.11.0",
+  "runCount": 3,
+  "tokenSpread": 0,
+  "method": "Deterministic exact-text counts, not recorded model usage. Input is buildHint + LF + fixed user request. Output includes the complete openui-lang fence. No tool schemas, host prompt, provider framing or submission messages.",
+  "comparison": "Additive feature overhead: baseline has identical controls and Button but no live preview. It is not a functionality-equivalent implementation of the preview requirement.",
+  "inputs": [
+    {
+      "mode": "inline",
+      "case": "web-card",
+      "hintTokens": {
+        "baseline": 602,
+        "current": 676,
+        "delta": 74
+      },
+      "requestTokens": 59,
+      "inputTokens": {
+        "baseline": 661,
+        "current": 735,
+        "delta": 74
+      }
+    },
+    {
+      "mode": "inline",
+      "case": "cache-cost",
+      "hintTokens": {
+        "baseline": 602,
+        "current": 676,
+        "delta": 74
+      },
+      "requestTokens": 59,
+      "inputTokens": {
+        "baseline": 661,
+        "current": 735,
+        "delta": 74
+      }
+    },
+    {
+      "mode": "pane",
+      "case": "web-card",
+      "hintTokens": {
+        "baseline": 630,
+        "current": 704,
+        "delta": 74
+      },
+      "requestTokens": 59,
+      "inputTokens": {
+        "baseline": 689,
+        "current": 763,
+        "delta": 74
+      }
+    },
+    {
+      "mode": "pane",
+      "case": "cache-cost",
+      "hintTokens": {
+        "baseline": 630,
+        "current": 704,
+        "delta": 74
+      },
+      "requestTokens": 59,
+      "inputTokens": {
+        "baseline": 689,
+        "current": 763,
+        "delta": 74
+      }
+    }
+  ],
+  "outputs": [
+    {
+      "case": "web-card",
+      "outputTokens": {
+        "baseline": 159,
+        "current": 189,
+        "delta": 30
+      }
+    },
+    {
+      "case": "cache-cost",
+      "outputTokens": {
+        "baseline": 66,
+        "current": 91,
+        "delta": 25
+      }
+    }
+  ],
+  "runs": [
+    {
+      "inputs": [
+        {
+          "mode": "inline",
+          "case": "web-card",
+          "hintTokens": {
+            "baseline": 602,
+            "current": 676,
+            "delta": 74
+          },
+          "requestTokens": 59,
+          "inputTokens": {
+            "baseline": 661,
+            "current": 735,
+            "delta": 74
+          }
+        },
+        {
+          "mode": "inline",
+          "case": "cache-cost",
+          "hintTokens": {
+            "baseline": 602,
+            "current": 676,
+            "delta": 74
+          },
+          "requestTokens": 59,
+          "inputTokens": {
+            "baseline": 661,
+            "current": 735,
+            "delta": 74
+          }
+        },
+        {
+          "mode": "pane",
+          "case": "web-card",
+          "hintTokens": {
+            "baseline": 630,
+            "current": 704,
+            "delta": 74
+          },
+          "requestTokens": 59,
+          "inputTokens": {
+            "baseline": 689,
+            "current": 763,
+            "delta": 74
+          }
+        },
+        {
+          "mode": "pane",
+          "case": "cache-cost",
+          "hintTokens": {
+            "baseline": 630,
+            "current": 704,
+            "delta": 74
+          },
+          "requestTokens": 59,
+          "inputTokens": {
+            "baseline": 689,
+            "current": 763,
+            "delta": 74
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "case": "web-card",
+          "outputTokens": {
+            "baseline": 159,
+            "current": 189,
+            "delta": 30
+          }
+        },
+        {
+          "case": "cache-cost",
+          "outputTokens": {
+            "baseline": 66,
+            "current": 91,
+            "delta": 25
+          }
+        }
+      ]
+    },
+    {
+      "inputs": [
+        {
+          "mode": "inline",
+          "case": "web-card",
+          "hintTokens": {
+            "baseline": 602,
+            "current": 676,
+            "delta": 74
+          },
+          "requestTokens": 59,
+          "inputTokens": {
+            "baseline": 661,
+            "current": 735,
+            "delta": 74
+          }
+        },
+        {
+          "mode": "inline",
+          "case": "cache-cost",
+          "hintTokens": {
+            "baseline": 602,
+            "current": 676,
+            "delta": 74
+          },
+          "requestTokens": 59,
+          "inputTokens": {
+            "baseline": 661,
+            "current": 735,
+            "delta": 74
+          }
+        },
+        {
+          "mode": "pane",
+          "case": "web-card",
+          "hintTokens": {
+            "baseline": 630,
+            "current": 704,
+            "delta": 74
+          },
+          "requestTokens": 59,
+          "inputTokens": {
+            "baseline": 689,
+            "current": 763,
+            "delta": 74
+          }
+        },
+        {
+          "mode": "pane",
+          "case": "cache-cost",
+          "hintTokens": {
+            "baseline": 630,
+            "current": 704,
+            "delta": 74
+          },
+          "requestTokens": 59,
+          "inputTokens": {
+            "baseline": 689,
+            "current": 763,
+            "delta": 74
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "case": "web-card",
+          "outputTokens": {
+            "baseline": 159,
+            "current": 189,
+            "delta": 30
+          }
+        },
+        {
+          "case": "cache-cost",
+          "outputTokens": {
+            "baseline": 66,
+            "current": 91,
+            "delta": 25
+          }
+        }
+      ]
+    },
+    {
+      "inputs": [
+        {
+          "mode": "inline",
+          "case": "web-card",
+          "hintTokens": {
+            "baseline": 602,
+            "current": 676,
+            "delta": 74
+          },
+          "requestTokens": 59,
+          "inputTokens": {
+            "baseline": 661,
+            "current": 735,
+            "delta": 74
+          }
+        },
+        {
+          "mode": "inline",
+          "case": "cache-cost",
+          "hintTokens": {
+            "baseline": 602,
+            "current": 676,
+            "delta": 74
+          },
+          "requestTokens": 59,
+          "inputTokens": {
+            "baseline": 661,
+            "current": 735,
+            "delta": 74
+          }
+        },
+        {
+          "mode": "pane",
+          "case": "web-card",
+          "hintTokens": {
+            "baseline": 630,
+            "current": 704,
+            "delta": 74
+          },
+          "requestTokens": 59,
+          "inputTokens": {
+            "baseline": 689,
+            "current": 763,
+            "delta": 74
+          }
+        },
+        {
+          "mode": "pane",
+          "case": "cache-cost",
+          "hintTokens": {
+            "baseline": 630,
+            "current": 704,
+            "delta": 74
+          },
+          "requestTokens": 59,
+          "inputTokens": {
+            "baseline": 689,
+            "current": 763,
+            "delta": 74
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "case": "web-card",
+          "outputTokens": {
+            "baseline": 159,
+            "current": 189,
+            "delta": 30
+          }
+        },
+        {
+          "case": "cache-cost",
+          "outputTokens": {
+            "baseline": 66,
+            "current": 91,
+            "delta": 25
+          }
+        }
+      ]
+    }
+  ],
+  "validation": [
+    {
+      "case": "web-card",
+      "variant": "baseline",
+      "backend": "openui",
+      "components": 8,
+      "valid": true
+    },
+    {
+      "case": "web-card",
+      "variant": "baseline",
+      "backend": "a2ui",
+      "components": 8,
+      "valid": true
+    },
+    {
+      "case": "web-card",
+      "variant": "current",
+      "backend": "openui",
+      "components": 9,
+      "valid": true
+    },
+    {
+      "case": "web-card",
+      "variant": "current",
+      "backend": "a2ui",
+      "components": 9,
+      "valid": true
+    },
+    {
+      "case": "cache-cost",
+      "variant": "baseline",
+      "backend": "openui",
+      "components": 4,
+      "valid": true
+    },
+    {
+      "case": "cache-cost",
+      "variant": "baseline",
+      "backend": "a2ui",
+      "components": 4,
+      "valid": true
+    },
+    {
+      "case": "cache-cost",
+      "variant": "current",
+      "backend": "openui",
+      "components": 5,
+      "valid": true
+    },
+    {
+      "case": "cache-cost",
+      "variant": "current",
+      "backend": "a2ui",
+      "components": 5,
+      "valid": true
+    }
+  ]
+}

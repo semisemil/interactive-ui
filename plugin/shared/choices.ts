@@ -1,5 +1,6 @@
 import { validControl } from "./controls.ts";
-import { formMessage } from "./forms.ts";
+import { answerText, formMessage } from "./forms.ts";
+import { plainText } from "./markdown.ts";
 import type { ChoiceSubmission, Component, Json, Submission } from "./surface.ts";
 
 export type ChoiceOption = { id: string; title: string; detail: string; scores?: Record<string, number> };
@@ -7,7 +8,7 @@ export type Criterion = { id: string; title: string; weight: number };
 export const BATCH_SUBMIT_ID = "__batch__";
 
 export const isDecision = (item: Component) => item.type === "GuidedChoice" || item.type === "WeightedChoice";
-export const isQuestionForm = (item: Component) => item.type === "ChoiceForm" || item.type === "Form" || item.type === "InputForm";
+export const isQuestionForm = (item: Pick<Component,"type">) => item.type === "ChoiceForm" || item.type === "Form" || item.type === "InputForm";
 export const isQuestionItem = (item: Component) => isDecision(item) || isQuestionForm(item);
 
 export function rankChoices(options: ChoiceOption[], criteria: Criterion[], weights: Record<string, number>) {
@@ -25,19 +26,24 @@ function distinct(items: string[] | number[], label: string) {
   if (new Set<string | number>(items).size !== items.length) throw Error(label + " must be unique");
 }
 
+function decisionTitle(title: string) {
+  const text = plainText(title);
+  return /[.!?。！？]$/.test(text) ? text : text + ".";
+}
+
 export function decisionProps(type: string, props: Record<string, Json>): Pick<Component, "type" | "props"> {
-  if (type === "QuickQuestions") distinct(props.prompts as string[], "Questions");
+  if (type === "QuickQuestions") distinct((props.prompts as string[]).map(plainText), "Questions");
   if (type === "GuidedChoice" || type === "WeightedChoice") {
     const options = props.options as ChoiceOption[];
     distinct(options.map(option => option.id), "Option IDs");
-    distinct(options.map(option => option.title), "Option titles");
+    distinct(options.map(option => decisionTitle(option.title)), "Option titles");
     if (props.recommendedId && !options.some(option => option.id === props.recommendedId))
       throw Error("The recommended ID must match an option");
     if (type === "WeightedChoice") {
       const criteria = props.criteria as Criterion[];
       const ids = criteria.map(criterion => criterion.id);
       distinct(ids, "Criterion IDs");
-      distinct(criteria.map(criterion => criterion.title), "Criterion titles");
+      distinct(criteria.map(criterion => plainText(criterion.title)), "Criterion titles");
       if (options.some(option => Object.keys(option.scores ?? {}).some(key => !ids.includes(key))))
         throw Error("Scores must use the specified criterion IDs");
       if (!props.basis || options.some(option => ids.some(id => !Object.hasOwn(option.scores ?? {}, id)))) {
@@ -57,7 +63,7 @@ export function fieldLines(fields: string[], components: ReadonlyMap<string, Com
     const field = components.get(id);
     if (!field || !validControl(field.type, field.props)) throw Error("Expected a named input: " + id);
     const { label, value } = field.props;
-    return String(label) + ": " + (Array.isArray(value) ? value.join(", ") : String(value));
+    return plainText(String(label)) + ": " + answerText(field.type, value);
   });
 }
 
@@ -173,7 +179,7 @@ function selectedPrompts(questions: Component | undefined, promptIndices: number
     throw Error("Choose visible follow-up questions");
   distinct(promptIndices, "Selected questions");
   const checked = new Set(promptIndices);
-  return prompts.filter((_, index) => checked.has(index));
+  return prompts.filter((_, index) => checked.has(index)).map(plainText);
 }
 
 function formatQuestionItem(
@@ -193,14 +199,14 @@ function formatQuestionItem(
   if (weights !== undefined && type !== "WeightedChoice") throw Error("Unexpected selection fields");
   const option = (props.options as ChoiceOption[]).find(item => item.id === optionId);
   if (!option) throw Error("Choose one of the visible options");
-  const lines: string[] = [String(props.topic) + ": " + option.title + (/[.!?。！？]$/.test(option.title) ? "" : ".")];
+  const lines: string[] = [plainText(String(props.topic)) + ": " + decisionTitle(option.title)];
   if (type === "WeightedChoice") {
     const criteria = props.criteria as Criterion[];
     if (!weights || Object.keys(weights).length !== criteria.length || criteria.some(({ id }) => !Object.hasOwn(weights, id) ||
         !Number.isInteger(weights[id]) || weights[id] < 0 || weights[id] > 5))
       throw Error("Provide one importance from 0 to 5 for each criterion");
     if (criteria.some(({ id, weight }) => weights[id] !== weight))
-      lines.push(...criteria.map(({ id, title }) => title + ": " + weights[id]));
+      lines.push(...criteria.map(({ id, title }) => plainText(title) + ": " + weights[id]));
   }
   return lines.concat(fieldLines(group?.fields ?? props.fields as string[], byId), followUps).join("\n");
 }
@@ -281,10 +287,10 @@ function formatSubmission(byId: ReadonlyMap<string, Component>, { groups, attach
     const prompts = props.prompts as string[];
     if (optionId !== undefined || weights !== undefined || promptIndex === undefined || !Number.isInteger(promptIndex) || !prompts[promptIndex])
       throw Error("Choose a visible question");
-    return prompts[promptIndex];
+    return plainText(prompts[promptIndex]);
   }
   if (promptIndex !== undefined) throw Error("Unexpected selection fields");
   if (optionId !== undefined || weights !== undefined) throw Error("Unexpected selection fields");
   if (type !== "Button") throw Error("Component has no submit action");
-  return [String(props.label), ...fieldLines(group?.fields ?? props.fields as string[], byId), ...followUps].join("\n");
+  return [plainText(String(props.label)), ...fieldLines(group?.fields ?? props.fields as string[], byId), ...followUps].join("\n");
 }

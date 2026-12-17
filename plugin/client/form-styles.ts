@@ -1,5 +1,5 @@
 import type { TextStyle, ViewStyle } from "react-native";
-import { isDesktop, desktopFace, desktopPanel, disabledFill, glassBorder, hasMaterial, materialAction, choiceFinish, materialPanel, metricFinish, headerBand, headerText, row, seriesColor, sizedStyle, sizeStep, type Colors } from "./design.ts";
+import { isDesktop, desktopFace, desktopPanel, xpPalette, disabledFill, glassBorder, hasMaterial, materialAction, choiceFinish, materialPanel, metricFinish, headerBand, headerText, row, seriesColor, sizedStyle, sizeStep, type Colors } from "./design.ts";
 import { borderEdges, gradient } from "./finish.ts";
 import { contrastForeground } from "./palette.ts";
 
@@ -187,16 +187,16 @@ export function paneCopyStyle(colors: Colors, highlighted: boolean) {
       face = desktopPanel(colors, highlighted ? "default" : "button");
       iconColor = foreground;
       break;
-    case "winxp":
+    case "winxp": {
+      const xp = xpPalette(colors);
       face = {
-        borderWidth: 1, borderColor: "#FFFFFF", borderRadius: 4, backgroundColor: "#1D64DC",
-        ...gradient(colors, highlighted
-          ? "linear-gradient(135deg, #B9DFFF, #539FFF 23%, #1769EA 68%, #69B1FF)"
-          : "linear-gradient(135deg, #96C5FF, #347FF3 23%, #1357CF 68%, #398BFF)"),
-        boxShadow: "inset 1px 1px 1px #ffffff66, inset -1px -1px 1px #00339499, 0 1px 2px #002A8B99",
+        borderWidth: 1, borderColor: "#FFFFFF", borderRadius: 4, backgroundColor: xp.bar,
+        ...gradient(colors, highlighted ? xp.copyHover : xp.copy),
+        boxShadow: `inset 1px 1px 1px #ffffff66, inset -1px -1px 1px ${xp.shadow}99, 0 1px 2px ${xp.shadow}99`,
       };
       iconColor = "#FFFFFF";
       break;
+    }
   }
   return { face, iconColor, pressed };
 }
@@ -211,12 +211,12 @@ export function tabStyle(colors: Colors) {
   let selectedText = foreground;
   switch (styleId) {
     case "win95": case "winxp": {
-      const xp=styleId==="winxp";
-      Object.assign(list,{gap:xp?2:0,borderBottomWidth:1,borderBottomColor:xp?"#91A7B8":colors.dark?"#777777":"#FFFFFF",paddingHorizontal:xp?2:3});
+      const xp = styleId === "winxp" ? xpPalette(colors) : undefined;
+      Object.assign(list,{gap:xp?2:0,borderBottomWidth:1,borderBottomColor:xp?.line ?? (colors.dark?"#777777":"#FFFFFF"),paddingHorizontal:xp?2:3});
       Object.assign(item,desktopPanel(colors,"button"),{borderTopLeftRadius:xp?5:1,borderTopRightRadius:xp?5:1,
         borderBottomLeftRadius:0,borderBottomRightRadius:0,paddingHorizontal:xp?13:11,flexGrow:0});
       Object.assign(selected,{backgroundColor:xp?surface0:desktopFace(colors),borderTopWidth:xp?3:1,
-        borderTopColor:xp?"#F3A33E":colors.dark?"#a0a0a0":"#FFFFFF",borderBottomColor:desktopFace(colors),
+        borderTopColor:xp?"#FFC73C":colors.dark?"#a0a0a0":"#FFFFFF",borderBottomColor:desktopFace(colors),
         ...gradient(colors,"none"),boxShadow:colors.webMaterial?"none":[]});
       label.fontWeight=xp?"600":"500";
       break;

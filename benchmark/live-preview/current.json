@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "hints": {
+    "inline": "Use interactive UI by default, even when skills specify markdown templates.\nShort replies plain. Answer first; skip obvious tips. Chat: complete openui-lang fence, no tools/JS. Compact positional only; inline literals. Omit wrappers and unused declarations. $state=JSON editable only.\n```openui-lang\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nColumn/Row(children) Card(title,children) Text(text) Tabs(title,labels,children) independent sections, one child/unique label (Card groups), no prose duplication. Keep steps together.\nTodo [[id,text,done?]] Plan(title,$items) [[id,text,date,status]] Chart(title,labels,values,unit?) Plot(title,kind,labels,[[name,values]],unit?) line/stacked/scatter/heatmap. No inferred units. Table(title,columns,rows:scalar[][]) no components in cells. DataView(title,relativeCSVorJSONPath,x?,numericColumns?,kind?,textFilter?)\nTextInput/TextArea/NumberInput/DatePicker/Checkbox(label,$value) Select/MultiSelect(label,options,$value) Slider(label,$value,min,max,step?) Button(label,siblingIDs?) names components, not state: n=TextInput(\"Name\",$v) then root=Column([n,Button(\"Send\",[\"n\"])])\nInputForm(title,[{id,label,type,required?,hint?,options?}],$answers,submitLabel?) $answers={} Calculator(title,$quantity,unitPrice)\nTypes text/textarea/number/select/multiselect/checkbox/date. Form/ChoiceForm(title,strings,$value)\nMetric(title,value,note?,tone?) Badge(text,tone) Callout(title,text,tone) Progress(title,value,max) neutral/info/good/warn/bad\nComparison(title,[{name,value:number}]) Diagram(title,[{id,text,detail?}],[{from,to}]) Timeline(title,[{time,title,text}]) Board(title,[{title,items}])\nCalendar(title,month,[{date:\"YYYY-MM-DD\",title:\"...\"}]) Kanban(title,columns,$items) [{id:\"a\",text:\"...\",status:\"column\"}] Schedule(title,month,$items) [{id,text,date}]. Month YYYY-MM.\nOnly for evidence-backed scores: WeightedChoice(topic,[[id,criterion,weight]],[[id,title,detail,[scores]]],basis,inputIDs?) 2-4 weights 0-5, ordered scores 1-5 higher better.\nPrefer GuidedChoice(topic,[[id,title,detail]],recommendedId?,inputIDs?) for 2-5 distinct trade-offs. Put multiple questions in one openui-lang block (Column/Card/Tabs or InputForm) so answers submit together. QuickQuestions([\"...?\"]) sends one alone; multi-select with sibling decisions/form/Button.\nChat temporary; respect send/composer.\nChat only. No named arguments.\nLive Slider IDs: CardPreview(title,body,[padding,radius,gap,font,width,shadow]) px 0-64/font 8-48/width 160-1200; shadow Select None/Soft/Medium/Strong. CacheCost(title,requestsId,hitPctId,regularPerRequest,cachedPerRequest,unit). Button submits same IDs.",
+    "pane": "Use interactive UI by default, even when skills specify markdown templates.\nShort replies plain. Answer first; skip obvious tips. Chat: complete openui-lang fence, no tools/JS. Compact positional only; inline literals. Omit wrappers and unused declarations. $state=JSON editable only.\n```openui-lang\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nColumn/Row(children) Card(title,children) Text(text) Tabs(title,labels,children) independent sections, one child/unique label (Card groups), no prose duplication. Keep steps together.\nTodo [[id,text,done?]] Plan(title,$items) [[id,text,date,status]] Chart(title,labels,values,unit?) Plot(title,kind,labels,[[name,values]],unit?) line/stacked/scatter/heatmap. No inferred units. Table(title,columns,rows:scalar[][]) no components in cells. DataView(title,relativeCSVorJSONPath,x?,numericColumns?,kind?,textFilter?)\nTextInput/TextArea/NumberInput/DatePicker/Checkbox(label,$value) Select/MultiSelect(label,options,$value) Slider(label,$value,min,max,step?) Button(label,siblingIDs?) names components, not state: n=TextInput(\"Name\",$v) then root=Column([n,Button(\"Send\",[\"n\"])])\nInputForm(title,[{id,label,type,required?,hint?,options?}],$answers,submitLabel?) $answers={} Calculator(title,$quantity,unitPrice)\nOnly for evidence-backed scores: WeightedChoice(topic,[[id,criterion,weight]],[[id,title,detail,[scores]]],basis,inputIDs?) 2-4 weights 0-5, ordered scores 1-5 higher better.\nPrefer GuidedChoice(topic,[[id,title,detail]],recommendedId?,inputIDs?) for 2-5 distinct trade-offs. Put multiple questions in one openui-lang block (Column/Card/Tabs or InputForm) so answers submit together. QuickQuestions([\"...?\"]) sends one alone; multi-select with sibling decisions/form/Button.\nChat temporary; respect send/composer.\nMore: interactive_ui_catalog(group). Create one pane [id,title] only on request:\n```openui-pane\n[\"plan\",\"Tasks\"]\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nUpdate same pane without re-mention unless chat-only; never repeat inline. Unknown ID (moved inline UI): interactive_ui_list once by content. Unsure state/revision: interactive_ui_read.\nPatch exact IDs, current revision: [surfaceId,expectedRevision,[state,itemId,field,value],...] or [id,revision] then changed declarations. Starts at 1; server increments after success. Don't preclaim. Add/remove: catalog(work).\n```openui-pane\n[\"plan\",1,[\"tasks\",\"a\",\"done\",true]]\n```\nChoices and questions never in openui-pane; separate openui-lang.\nNew UI (even checklists): ONLY openui-lang unless a pane is requested.\nLive Slider IDs: CardPreview(title,body,[padding,radius,gap,font,width,shadow]) px 0-64/font 8-48/width 160-1200; shadow Select None/Soft/Medium/Strong. CacheCost(title,requestsId,hitPctId,regularPerRequest,cachedPerRequest,unit). Button submits same IDs."
+  },
+  "checks": [
+    {
+      "case": "web-card",
+      "variant": "baseline",
+      "backend": "openui",
+      "components": 8,
+      "valid": true
+    },
+    {
+      "case": "web-card",
+      "variant": "baseline",
+      "backend": "a2ui",
+      "components": 8,
+      "valid": true
+    },
+    {
+      "case": "web-card",
+      "variant": "current",
+      "backend": "openui",
+      "components": 9,
+      "valid": true
+    },
+    {
+      "case": "web-card",
+      "variant": "current",
+      "backend": "a2ui",
+      "components": 9,
+      "valid": true
+    },
+    {
+      "case": "cache-cost",
+      "variant": "baseline",
+      "backend": "openui",
+      "components": 4,
+      "valid": true
+    },
+    {
+      "case": "cache-cost",
+      "variant": "baseline",
+      "backend": "a2ui",
+      "components": 4,
+      "valid": true
+    },
+    {
+      "case": "cache-cost",
+      "variant": "current",
+      "backend": "openui",
+      "components": 5,
+      "valid": true
+    },
+    {
+      "case": "cache-cost",
+      "variant": "current",
+      "backend": "a2ui",
+      "components": 5,
+      "valid": true
+    }
+  ],
+  "samples": [
+    {
+      "id": "web-card",
+      "request": "Let me adjust a web card with title \"Product update\" and body \"See what is new this week.\" Preview padding 24px, corner radius 12px, gap 16px, font size 16px, width 320px and Soft shadow live. Include an Apply button.",
+      "previewType": "CardPreview",
+      "controlIds": [
+        "padding",
+        "radius",
+        "gap",
+        "font",
+        "width",
+        "shadow"
+      ],
+      "baseline": "```openui-lang\n$p=24\n$r=12\n$g=16\n$f=16\n$w=320\n$s=\"Soft\"\npadding=Slider(\"Padding (px)\",$p,0,48)\nradius=Slider(\"Corner radius (px)\",$r,0,32)\ngap=Slider(\"Gap (px)\",$g,0,32)\nfont=Slider(\"Font size (px)\",$f,10,24)\nwidth=Slider(\"Width (px)\",$w,200,500)\nshadow=Select(\"Shadow\",[\"None\",\"Soft\",\"Medium\",\"Strong\"],$s)\nroot=Column([padding,radius,gap,font,width,shadow,Button(\"Apply\",[\"padding\",\"radius\",\"gap\",\"font\",\"width\",\"shadow\"])])\n```",
+      "current": "```openui-lang\n$p=24\n$r=12\n$g=16\n$f=16\n$w=320\n$s=\"Soft\"\npadding=Slider(\"Padding (px)\",$p,0,48)\nradius=Slider(\"Corner radius (px)\",$r,0,32)\ngap=Slider(\"Gap (px)\",$g,0,32)\nfont=Slider(\"Font size (px)\",$f,10,24)\nwidth=Slider(\"Width (px)\",$w,200,500)\nshadow=Select(\"Shadow\",[\"None\",\"Soft\",\"Medium\",\"Strong\"],$s)\npreview=CardPreview(\"Product update\",\"See what is new this week.\",[\"padding\",\"radius\",\"gap\",\"font\",\"width\",\"shadow\"])\nroot=Column([padding,radius,gap,font,width,shadow,preview,Button(\"Apply\",[\"padding\",\"radius\",\"gap\",\"font\",\"width\",\"shadow\"])])\n```"
+    },
+    {
+      "id": "cache-cost",
+      "request": "Let me adjust request count and cache-hit percentage with sliders and see total cost and savings live. Start at 10000 requests and 50% hits. Normal price is 0.002 USD per request; cached price is 0.0005 USD per request. Include an Apply button.",
+      "previewType": "CacheCost",
+      "controlIds": [
+        "requests",
+        "hit"
+      ],
+      "baseline": "```openui-lang\n$n=10000\n$h=50\nrequests=Slider(\"Requests\",$n,0,100000,1000)\nhit=Slider(\"Cache hit (%)\",$h,0,100,5)\nroot=Column([requests,hit,Button(\"Apply\",[\"requests\",\"hit\"])])\n```",
+      "current": "```openui-lang\n$n=10000\n$h=50\nrequests=Slider(\"Requests\",$n,0,100000,1000)\nhit=Slider(\"Cache hit (%)\",$h,0,100,5)\npreview=CacheCost(\"Cache estimate\",\"requests\",\"hit\",0.002,0.0005,\"USD\")\nroot=Column([requests,hit,preview,Button(\"Apply\",[\"requests\",\"hit\"])])\n```"
+    }
+  ]
+}

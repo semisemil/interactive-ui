@@ -2,11 +2,12 @@ import { useEffect,useMemo,useState,type ReactNode } from "react";
 import { Platform,Text,TextInput,View } from "react-native";
 import type { Component } from "../shared/surface";
 import type { Dataset } from "../shared/dataset";
+import { DisplayText } from "./display-text";
 import { compareDecimalText } from "../shared/decimal";
 import { Select } from "@getpaseo/plugin/client/ui";
 import { MotionPressable } from "./motion";
 import { Action, WindowCaption, controlBoxFor } from "./presentation";
-import type { Context } from "./surface-context";
+import type { Context, TableFilters } from "./surface-context";
 import { body,caption,heading,input,numeric,row,stack,displayValue,sizedStyle,sizeSpace } from "./design";
 import { DataQuestion } from "./data-question";
 import { Table, type Sort } from "./table";
@@ -17,11 +18,11 @@ export type Scalar = Dataset["rows"][number][number];
 
 const match=(value:Scalar|undefined,query:string)=>displayValue(value).toLocaleLowerCase().includes(query.toLocaleLowerCase())||String(value??"").toLocaleLowerCase().includes(query.toLocaleLowerCase());
 
-export function useExplore(data:Dataset,linkedFilter="") {
-  const [query,setQuery]=useState("");
-  const [column,setColumn]=useState(0);
-  const [filter,setFilter]=useState("");
-  const [sort,setSort]=useState<Sort>();
+export function useExplore(data:Dataset, linkedFilter="", initial?: TableFilters) {
+  const [query,setQuery]=useState(initial?.query ?? "");
+  const [column,setColumn]=useState(initial?.column ?? 0);
+  const [filter,setFilter]=useState(initial?.filter ?? "");
+  const [sort,setSort]=useState<Sort | undefined>(initial?.sort);
   const rows=useMemo(()=>{
     const result=data.rows.map((values,index)=>({index,values})).filter(item=>
       (!linkedFilter||item.values.some(value=>match(value,linkedFilter)))&&
@@ -37,7 +38,7 @@ export function useExplore(data:Dataset,linkedFilter="") {
   function toggleSort(index:number) {
     setSort(previous=>previous?.column===index?(previous.descending?undefined:{column:index,descending:true}):{column:index,descending:false});
   }
-  return {rows,linkedFilter,query,setQuery,column,setColumn,filter,setFilter,sort,setSort,toggleSort};
+  return {columns:data.columns,rows,linkedFilter,query,setQuery,column,setColumn,filter,setFilter,sort,setSort,toggleSort};
 }
 
 export function ExploreTable({component,data,explore,context,plot}:{
@@ -62,8 +63,8 @@ export function ExploreTable({component,data,explore,context,plot}:{
   const end=Math.min(start+pageWidth,data.columns.length);
   const indices=Array.from({length:end-start},(_,i)=>start+i);
   if(start)indices.unshift(0);
-  const columns=indices.map(i=>data.columns[i]);
-  const activeColumn=data.columns[explore.column];
+  const columns=indices.map(i=>explore.columns[i]);
+  const activeColumn=explore.columns[explore.column];
   const filtered=!!explore.query||!!explore.filter||!!explore.sort;
   const displayChart=!!plot&&!showRows;
   useEffect(()=>setPage(0),[explore.query,explore.filter,explore.column,explore.sort,explore.linkedFilter,data]);
@@ -74,18 +75,18 @@ export function ExploreTable({component,data,explore,context,plot}:{
   function question(index:number) {
     const item=visible[index];
     const label=displayValue(item.values[0]);
-    const values=indices.map(i=>i===0?data.columns[0]+" = "+label:label+", "+data.columns[i]+" = "+displayValue(item.values[i]));
-    return <DataQuestion key={item.index} title={String(component.props.title??"Data")} context={context}
+    const values=indices.map(i=>i===0?explore.columns[0]+" = "+label:label+", "+explore.columns[i]+" = "+displayValue(item.values[i]));
+    return <DataQuestion key={item.index} literal title={String(component.props.title??"Data")} context={context}
       target={label} values={values} labels={columns}/>;
   }
-  const rows = visible.map(item => indices.map(i => item.values[i]));
+  const rows = visible.map(item => indices.map(i => data.rows[item.index][i]));
   const count=ko?explore.rows.length+" / "+data.rows.length+"행":explore.rows.length+" of "+data.rows.length+" rows";
   const title=String(component.props.title??"").trim();
   const gap=sizeSpace(colors,4);
   const control=controlBoxFor(colors);
   const filterInputStyle=[input(colors),control,{flex:1,minWidth:0}];
   const inline={flexDirection:"row",alignItems:"center",gap} as const;
-  const options=indices.map(index=>({value:String(index),label:data.columns[index]}));
+  const options=indices.map(index=>({value:String(index),label:explore.columns[index]}));
   // Keep an off-page selection readable while browsing another column page.
   if(activeColumn!==undefined&&!indices.includes(explore.column))options.unshift({value:String(explore.column),label:activeColumn});
   const sort=explore.sort;
@@ -96,7 +97,7 @@ export function ExploreTable({component,data,explore,context,plot}:{
     {colors.windowCaption && title?<WindowCaption colors={colors} title={title} trailing={context.trailingAction}/>:null}
     <View style={{gap}}>
       <View style={inline}>
-        <View style={{flex:1,minWidth:0}}>{title&&!colors.windowCaption?<Text selectable style={heading(colors)}>{title}</Text>:null}</View>
+        <View style={{flex:1,minWidth:0}}>{title&&!colors.windowCaption?<DisplayText selectable style={heading(colors)}>{title}</DisplayText>:null}</View>
         {plot?<Action colors={colors} label={displayChart?(ko?"표 보기":"Table"):(ko?"차트 보기":"Chart")} onPress={()=>setShowRows(displayChart)}/>:null}
         <Text selectable style={[caption(colors),numeric]}>{count}</Text>
         <MotionPressable accessibilityRole="button" accessibilityLabel={disclosure} accessibilityState={{expanded:open}} aria-expanded={open}
@@ -113,7 +114,7 @@ export function ExploreTable({component,data,explore,context,plot}:{
           {displayChart?<View style={{maxWidth:"42%",minWidth:0}}>
             <Select icon="ArrowUpDown" title={sortLabel} value={sort?sort.column+(sort.descending?":desc":":asc"):""}
               options={[{value:"",label:ko?"기본 순서":"Original order"},...sortColumns.flatMap(index=>[
-                {value:index+":asc",label:data.columns[index]+" ↑"},{value:index+":desc",label:data.columns[index]+" ↓"},
+                {value:index+":asc",label:explore.columns[index]+" ↑"},{value:index+":desc",label:explore.columns[index]+" ↓"},
               ])]} onValueChange={({value})=>{
                 const [index,direction]=value.split(":");
                 explore.setSort(value?{column:Number(index),descending:direction==="desc"}:undefined);
@@ -137,7 +138,7 @@ export function ExploreTable({component,data,explore,context,plot}:{
       <Action colors={colors} label={ko?"다음 열":"Next columns"} disabled={end===data.columns.length} onPress={()=>setColumnPage(currentColumnPage+1)}/>
     </View>:null}
     {!visible.length?<Text selectable style={body(colors)}>{ko?"일치하는 행이 없습니다. 검색어나 필터를 바꿔 보세요.":"No matching rows. Change the search or filter."}</Text>:
-      displayChart ? plot : <Table columns={columns} rows={rows} colors={colors} ko={ko}
+      displayChart ? plot : <Table literal={component.type==="DataView"} columns={indices.map(i=>data.columns[i])} rows={rows} colors={colors} ko={ko}
         sort={sort && { ...sort, column: indices.indexOf(sort.column) }} onSort={column => explore.toggleSort(indices[column])}
         inspect={context.ask?{
         selected:visible.findIndex(item=>item.index===selected),

@@ -1,14 +1,20 @@
+import { DisplayText } from "./display-text";
 import { useUiPreferences } from "./preferences";
 import {
   resolveComponentSize, withComponentSize, type ComponentSizes, resolveComponentTheme, themeColors,
   type AccentSetting, type SecondaryAccentSetting, type ComponentThemes, type ThemeId,
 } from "./theme";
-import { memo, useMemo, useRef, useState, type ReactNode } from "react";
-import { Platform, Text, View } from "react-native";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { hexToRgb, luminance } from "./palette";
+import { Platform, View } from "react-native";
 import { borderEdges } from "./finish";
 import type { Context } from "./surface-context";
 import { values, titleText } from "./component-values";
-import type { SurfaceView, Component } from "../shared/surface";
+import type { SurfaceView, Component, Json } from "../shared/surface";
+import { LivePreview } from "./live-preview";
+import { linkedDisplay } from "../shared/links";
+import { Experience } from "./experiences";
+import { AnnotatedVisual } from "./annotated";
 import { isDesktop, hasMaterial, body, type Colors } from "./design";
 import { Caption, HeaderRow, useMobileLayout } from "./presentation";
 import { Visual } from "./visuals";
@@ -37,11 +43,27 @@ function SurfaceContent({ surface, context, onMeasure, compact = false, themeOve
   const mobile = useMobileLayout();
   const { preferences, ko } = useUiPreferences();
   const [showHistory, setShowHistory] = useState(false);
-  const [tabs, setTabs] = useState<Map<string, string>>(() => new Map());
+  const [tabs, setTabs] = useState<Map<string, string>>(() => context.inlineView?.tabs ?? new Map());
+  useEffect(() => {
+    if (context.inlineView) context.inlineView.tabs = tabs;
+  }, [context.inlineView, tabs]);
   const { externalBatch = false } = batchOptions;
   const submissions = useSurfaceSubmissions(surface, context, ko, batchOptions);
   const { layout, suppressed, footer } = submissions;
   const { components, roots, groups, attached, batch, inputs } = layout;
+  const [drafts, setDrafts] = useState(() => new Map<string, Json>());
+  const linked = useMemo(() => surface.components.some(({type,props}) =>
+    type==="CardPreview" || type==="CacheCost" || type==="Reveal" || (type==="Table" && props.filter) ||
+    (type==="Metric" && Array.isArray(props.value)) || (type==="Chart" && (props.inputs || (props.values as Json[]).some(Array.isArray)))),[surface.components]);
+  const previewInput = useCallback((id: string, value?: Json) => {
+    setDrafts(previous => {
+      if (previous.get(id) === value) return previous;
+      const next = new Map(previous);
+      if (value === undefined) next.delete(id);
+      else next.set(id,value);
+      return next;
+    });
+  }, []);
   const saved = preferences.status === "ready" ? preferences.values : undefined;
   const activeSizes = componentSizesOverride ?? saved?.componentSizes;
   const activeTheme = themeOverride ?? saved?.theme ?? "fieldwork";
@@ -88,6 +110,12 @@ function SurfaceContent({ surface, context, onMeasure, compact = false, themeOve
   function renderNode(component: Component, ancestors: string[], insideWindow: boolean, placement: Placement = {}): ReactNode {
     const { id, type } = component;
     if (ancestors.includes(id)) return null;
+    const display = linkedDisplay(component,components,drafts);
+    if (display === null) return null;
+    if (!display) return <DisplayText key={id} accessibilityRole="alert" style={{color:context.colors.statusDanger}}>
+      {String(component.props.title)}: {ko ? "입력값과 0으로 나누는 식을 확인하세요." : "Check inputs and division by zero."}
+    </DisplayText>;
+    component = display;
     const next = [...ancestors, id];
     const colors = windowColors(component, colorsFor(type), insideWindow);
     function render(child: Component, childPlacement: Placement = {}) {
@@ -121,7 +149,7 @@ function SurfaceContent({ surface, context, onMeasure, compact = false, themeOve
         break;
       case "TextInput": case "TextArea": case "NumberInput": case "DatePicker":
       case "Checkbox": case "Select": case "MultiSelect": case "Slider":
-        content = <StandaloneInput component={component} context={compContext} />; break;
+        content = <StandaloneInput component={component} context={compContext} previewInput={linked ? previewInput : undefined} />; break;
       case "Button": case "QuickQuestions": case "GuidedChoice": case "WeightedChoice":
         content = <DecisionControl component={component} context={compContext} components={components} group={group} actionColors={actionColors}
           inputs={inputs.get(id)?.map(child => render(components.get(child)!, { contained: true }))}
@@ -143,10 +171,15 @@ function SurfaceContent({ surface, context, onMeasure, compact = false, themeOve
         content = <ChoiceForm component={component} context={compContext} questions={group?.questions} bundled={isBundled} />;
         break;
       case "Calculator": content = <Calculator component={component} context={compContext} />; break;
+      case "CardPreview": case "CacheCost":
+        content = <LivePreview component={component} components={components} drafts={drafts} colors={colors} ko={ko}/>; break;
       case "Metric": case "Badge": case "Callout": case "Progress": case "Timeline": case "Board": case "Calendar":
         content = <Visual component={component} colors={colors} ko={ko} />; break;
-      case "Text": content = <Text selectable style={body(colors)}>{titleText(component.props.text)}</Text>; break;
-      case "Card": case "Row": case "Column":
+      case "Text": content = <DisplayText selectable style={body(colors)}>{titleText(component.props.text)}</DisplayText>; break;
+      case "Step": case "Compare": case "InlineExploration": case "KnowledgeCheck": case "RichText":
+        content = <Experience component={component} colors={colors} ko={ko}/>; break;
+      case "AnnotatedVisual": content = <AnnotatedVisual component={component} context={compContext}/>; break;
+      case "Reveal": case "Card": case "Row": case "Column":
         content = renderContainer(component, compContext, containers, render);
         break;
       default: content = <Caption colors={colors}>Unsupported view: {component.type}</Caption>;
@@ -175,13 +208,20 @@ function SurfaceContent({ surface, context, onMeasure, compact = false, themeOve
       {content}
     </View>;
   }
-  return <View ref={onMeasure ? rootRef : undefined} collapsable={onMeasure ? false : undefined}
+  // Paseo Markdown uses a translucent selection. The plugin theme exposes only the surface colors.
+  const background = Platform.OS === "web" && hexToRgb(context.colors.surface0);
+  const selection = background && luminance(background) < 0.18 ? "dark" : "light";
+  return <View testID={Platform.OS === "web" ? "iui-" + selection : undefined} ref={onMeasure ? rootRef : undefined} collapsable={onMeasure ? false : undefined}
     onLayout={onMeasure ? event => { rootOffset.current = event.nativeEvent.layout.y; } : undefined} style={{ gap: 24 }}>
     {roots.map(component => renderNode(component, [], false))}
     {externalBatch && batch?.questions ? batchFollowUps.picker : null}
     {footer && <BatchActionFooter {...footer} context={{ ...baseContext, trailingAction: renderTrailingAction?.(colorsFor("Button")) }}
       followUps={batchFollowUps.picker} />}
     <HistoryBar surface={surface} context={baseContext} expanded={showHistory} toggle={() => setShowHistory(value => !value)} />
+    {Platform.OS === "web" && <style href="iui-selection" precedence="iui">{`
+      [data-testid="iui-light"] ::selection { background-color: rgba(0,0,0,.15) }
+      [data-testid="iui-dark"] ::selection { background-color: rgba(255,255,255,.2) }
+    `}</style>}
   </View>;
 }
 

@@ -49,9 +49,10 @@ test("mounted timeline, pane and composer avoid unrelated commits", async t => {
       });
     }),
   };
+  const composer={context:"agent",agent:{metadata:{}},setMetadata:async(patch:object)=>{composer.agent.metadata=patch;}};
   const host={
-    defineTranslations:()=>({message:(key:string)=>key}), useComposer:()=>({context:"agent"}),
-    useSettings:()=>{settingsCalls++;return {...React.useSyncExternalStore(subscribeSettings,()=>settings)};},useTranslation:()=>{translationCalls++;return {locale:"en"};},
+    defineTranslations:()=>({message:(key:string)=>key}), useComposer:()=>composer,
+    useSettings:()=>{settingsCalls++;return {...React.useSyncExternalStore(subscribeSettings,()=>settings)};},useTranslation:()=>{translationCalls++;return {locale:"en",t:(key:string)=>key};},
     usePaseo:()=>paseo,useComposers:()=>{composerHooks++;return [];},useWorkspaceLayout:()=>({}),
     useAgent:(_:string,select=(value:typeof agent)=>value)=>React.useSyncExternalStore(subscribe,()=>select(agent)),
     useRpc:(spec:{name:string})=>rpc[spec.name],
@@ -67,11 +68,15 @@ test("mounted timeline, pane and composer avoid unrelated commits", async t => {
   const load = loadClient(host,native,cb=>frames.push(cb),commits);
   load("./index.client").default(client);
   const props = {agentId:"a",host:{id:"h"},theme:{colors}};
-  const Mode=components.get("session-mode"),Protocol=components.get("session-protocol");
-  await act(async()=>{tree=renderer.create(h(React.Fragment,null,h(Mode,props),h(Protocol,props)));});
+  const Mode=components.get("session-mode");
+  assert.equal(components.has("session-protocol"),false,"runtime selection belongs in settings only");
+  await act(async()=>{tree=renderer.create(h(Mode,props));});
+  assert.equal(tree.toJSON(),null);
   assert.deepEqual([settingsCalls,translationCalls],[0,0],"existing agent mode controls observed preferences");
   const Timeline=components.get("protocol-message");
-  function message(text:string,phase:string,key:string){return h(Timeline,{...props,key,item:{data:{text,phase}}});}
+  function message(text:string,phase:string,key:string){
+    return h(Timeline,{...props,key,timestamp:new Date(text.length),item:{data:{text,phase}}});
+  }
   const fence=(name:string)=>"\x60\x60\x60openui-lang\nroot=QuickQuestions("+JSON.stringify([name])+")\n\x60\x60\x60";
   const history=Array.from({length:32},(_,i)=>message(fence("History "+i),"complete","h"+i));
   const multi=Array.from({length:10},(_,i)=>fence("Segment "+i)).join("\n")+"\n";
@@ -197,6 +202,21 @@ test("mounted timeline, pane and composer avoid unrelated commits", async t => {
       [settings.values,settings.revision],
     ]);
   });
+  await t.test("new chat toggles only the display mode with a single icon",async()=>{
+    composer.context="draft";
+    await act(async()=>tree.update(h(Mode,props)));
+    assert.equal(tree.root.findAllByType("Text").length,0);
+    const panels=tree.root.findByType("Icon").props.icon.svg;
+    await act(async()=>press("modePanels"));
+    assert.deepEqual(composer.agent.metadata,{"interactive-ui.mode":"inline"});
+    await act(async()=>tree.update(h(Mode,props)));
+    assert.notEqual(tree.root.findByType("Icon").props.icon.svg,panels);
+    await act(async()=>press("modeChat"));
+    assert.deepEqual(composer.agent.metadata,{"interactive-ui.mode":"panels"});
+    await act(async()=>tree.update(h(Mode,props)));
+    assert.equal(tree.root.findByType("Icon").props.icon.svg,panels);
+  });
+
   await t.test("each component override paints its own material, never the compact reply", async()=>{
     const {SurfaceContent}=load("./client/surface-content");
     const {styledComponents}=load("./client/theme");

@@ -1,0 +1,155 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "config": {
+    "temperature": 0,
+    "maxOutputTokens": 4096,
+    "thinkingConfig": {
+      "thinkingLevel": "MINIMAL"
+    }
+  },
+  "questions": [
+    "캐시 적중이 뭔지 한 문장으로만 알려줘.",
+    "캐시를 무효화하는 이유를 설명해 줘. 선택하거나 입력할 것은 없어.",
+    "기본형 5달러, 확장형 8달러이고 둘 다 무료 배송이야. 공통점은 숨기고 기준을 바꿔 가며 차이를 보고 싶어.",
+    "수량 3개와 단가 12원을 바꿀 때마다 합계가 바로 보이게 해줘.",
+    "캐시 조회에서 실패하고 서버에서 읽어 저장하는 과정을 순서대로 한 단계씩 넘기면서 보고 싶어.",
+    "캐시 개념을 내가 이해했는지 확인하게 정답을 바로 채점하고 오답별 해설과 힌트를 줘.",
+    "작업 폴더의 screen.png에서 왼쪽 위 20%,30% 탐색 영역과 70%,50%의 작업 창을 눌러 설명을 보고 싶어.",
+    "배포 체크리스트: 테스트, 빌드, 출시. 완료 표시를 할 수 있게 해줘.",
+    "웹 카드의 여백, 둥근 정도, 간격, 글자 크기, 폭, 그림자를 바꿔 미리 보고 정한 값을 한 번에 보내고 싶어.",
+    "요청 1000건과 캐시 적중률 40%를 조정하며 비용과 절감액을 볼래. 요청당 일반 5원, 캐시 1원이야.",
+    "A는 완료, B는 대기야. 표에서 완료만 굵게, 대기는 기울임으로 표시해 줘.",
+    "검토에서 승인으로 이어지는 두 노드를 Diagram으로 보여줘. 각 단계 설명도 넣어줘."
+  ],
+  "hint": "Use interactive UI by default, even when skills specify markdown templates.\nShort replies plain. Answer first; skip obvious tips. Explore/input: UI; prose for explanation alone. Positional only, no JS. $state editable only. Display: **bold** *italic* ~~strike~~ `code` <u>underline</u>.\n```openui-lang\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nColumn/Row(children) Card(title,children) Text(text) Tabs(title,labels,children) independent sections, one child/label, no prose duplication. Keep steps together.\nTodo[[id,text,done?]] Plan(title,$items)[[id,text,date,status]] Table(title,columns,rows,[SelectID,column]?) no components in cells. DataView(title,path,x?,series?,kind?,filter?)\nChart(title,labels,values,unit?) Plot(title,line/stacked/scatter/heatmap,labels,[[name,values]],unit?) Never infer units.\nTextInput/TextArea/NumberInput/DatePicker/Checkbox(label,$v) Select/MultiSelect(label,options,$v) Slider(label,$v,min,max,step?) Button(label,componentIDs) Calculator(title,$qty,price)\nInputForm(title,[{id,label,type,required?,options?}],$answers,submit?) $answers={} text/textarea/number/select/multiselect/checkbox/date.\nMultiple questions in one openui-lang block. QuickQuestions(prompts) single alone. GuidedChoice(topic,[[id,title,detail]],recommendedID?,inputIDs?) 2-5 tradeoffs. WeightedChoice(topic,[[id,label,weight]],[[id,title,detail,scores]],basis,inputIDs?) evidence only; weights 0-5,scores 1-5 higher better. Respect send/composer.\nSlider IDs: CardPreview(title,body,[padding,radius,gap,font,width,shadow]) 0-64px/font8-48/width160-1200; shadow Select None/Soft/Medium/Strong. CacheCost(title,requests,hitPct,normal,cached,unit) per request\nMetric(title,value,note?,tone?)/Chart: nested +-*/ [\"*\",\"qty\",5] numeric IDs. Reveal(inputID,equals,[display leaves])\nCompare(title,options,[[criterion,values]],baselineIndex?) Step(title,[[name,explanation,[[label,value,highlight?]]]]) InlineExploration(title,[[label,summary,detail]]) KnowledgeCheck(question,[[id,label,feedback]],correctId,hint,explanation?)\nAnnotatedVisual(title,relativeImage,[[id,label,x,y,detail]],alt?) xy 0..1 top-left\nChat temporary. One pane only on request:\n```openui-pane\n[\"plan\",\"Tasks\"]\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nSame pane without re-mention unless chat-only; never duplicate.\nUnknown ID (inline UI): interactive_ui_list once by content. Unsure: interactive_ui_read.\nChoices and questions outside openui-pane; separate openui-lang.\nExact [id,expectedRevision]+changed declarations or patches; revision 1,+1/success:\n```openui-pane\n[\"plan\",1,[\"tasks\",\"a\",\"done\",true]]\n```\nMissing syntax: interactive_ui_catalog.\nAlways root=, compact, exact source facts. Direct fences; no tool for known syntax. Multiple editable factors, not Calculator:\n$x=2\n$y=7\nx=NumberInput(\"X\",$x)\ny=NumberInput(\"Y\",$y)\nroot=Column([x,y,Metric(\"Product\",[\"*\",\"x\",\"y\"])])\nSwitchable differences: root=Compare(\"Options\",[\"A\",\"B\"],[[\"Days\",[2,3]],[\"Gift\",[true,true]]])\nroot=Diagram(\"Flow\",[{id:\"a\",text:\"A\",detail:\"Start\"},{id:\"b\",text:\"B\",detail:\"End\"}],[{from:\"a\",to:\"b\"}])\nPreviews REQUIRE named controls in Column. Example:\n$n=500\n$h=10\nn=Slider(\"Volume\",$n,0,5000)\nh=Slider(\"Hits\",$h,0,100)\nroot=Column([n,h,CacheCost(\"Bill\",\"n\",\"h\",3,2,\"USD\")])\nSimilarly define p,r,g,f,w as Sliders and s as Select, then root=Column([p,r,g,f,w,s,CardPreview(\"Title\",\"Body\",[\"p\",\"r\",\"g\",\"f\",\"w\",\"s\"]),Button(\"Send\",[\"p\",\"r\",\"g\",\"f\",\"w\",\"s\"])])",
+  "runs": [
+    {
+      "id": 4,
+      "variant": "examples",
+      "turns": [
+        {
+          "text": "```openui-lang\n$qty = 3\n$price = 12\n\nqtyInput = NumberInput(\"수량\", $qty)\npriceInput = NumberInput(\"단가\", $price)\ncalc = Calculator(\"합계 계산\", \"qty\", \"price\")\n\nroot = Column([qtyInput, priceInput, calc])\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1543,
+            "candidatesTokenCount": 74,
+            "totalTokenCount": 1617,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1543
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "elapsedMs": 1026
+    },
+    {
+      "id": 3,
+      "variant": "examples",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=Compare(\"상품 비교\", [\"기본형\", \"확장형\"], [\n  [\"가격\", [\"$5\", \"$8\"]],\n  [\"배송\", [\"무료 배송\", \"무료 배송\"]]\n], baselineIndex=0)\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1557,
+            "candidatesTokenCount": 64,
+            "totalTokenCount": 1621,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1557
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "elapsedMs": 870
+    },
+    {
+      "id": 9,
+      "variant": "examples",
+      "turns": [
+        {
+          "text": "```openui-lang\n$p=16\n$r=8\n$g=12\n$f=16\n$w=400\n$s=\"Medium\"\n\np=Slider(\"여백 (Padding)\",$p,0,64)\nr=Slider(\"둥근 정도 (Radius)\",$r,0,32)\ng=Slider(\"간격 (Gap)\",$g,0,32)\nf=Slider(\"글자 크기 (Font Size)\",$f,8,32)\nw=Slider(\"폭 (Width)\",$w,160,800)\ns=Select(\"그림자 (Shadow)\",[\"None\",\"Soft\",\"Medium\",\"Strong\"],$s)\n\npreview=CardPreview(\"웹 카드 미리보기\",\"여백, 둥근 정도, 간격, 글자 크기, 폭, 그림자를 실시간으로 확인하고 한 번에 전송하세요.\",[\"p\",\"r\",\"g\",\"f\",\"w\",\"s\"])\nbtn=Button(\"값 한 번에 보내기\",[\"p\",\"r\",\"g\",\"f\",\"w\",\"s\"])\n\nroot=Column([p,r,g,f,w,s,preview,btn])\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1555,
+            "candidatesTokenCount": 264,
+            "totalTokenCount": 1819,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1555
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "validMs": 1050,
+      "elapsedMs": 1090
+    },
+    {
+      "id": 10,
+      "variant": "examples",
+      "turns": [
+        {
+          "text": "```openui-lang\n$req = 1000\n$hit = 40\n\nreqInput = Slider(\"요청 건수\", $req, 100, 10000, 100)\nhitInput = Slider(\"캐시 적중률 (%)\", $hit, 0, 100, 1)\n\ncostView = CacheCost(\"비용 분석\", \"reqInput\", \"hitInput\", 5, 1, \"원\")\n\nroot = Column([reqInput, hitInput, costView])\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1562,
+            "candidatesTokenCount": 123,
+            "totalTokenCount": 1685,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1562
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "validMs": 953,
+      "elapsedMs": 998
+    },
+    {
+      "id": 12,
+      "variant": "examples",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=Diagram(\"검토 및 승인 프로세스\", [\n  {id: \"review\", text: \"검토\", detail: \"제출된 문서 및 내용의 적격성 확인\"},\n  {id: \"approve\", text: \"승인\", detail: \"검토 완료된 안건의 최종 승인 및 확정\"}\n], [\n  {from: \"review\", to: \"approve\"}\n])\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1541,
+            "candidatesTokenCount": 99,
+            "totalTokenCount": 1640,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1541
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "validMs": 4173,
+      "elapsedMs": 4230
+    }
+  ]
+}

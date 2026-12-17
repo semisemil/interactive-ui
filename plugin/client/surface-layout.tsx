@@ -1,5 +1,6 @@
+import { DisplayText } from "./display-text";
 import type { ReactNode } from "react";
-import { Text, View, type ViewStyle } from "react-native";
+import { View, type ViewStyle } from "react-native";
 import { isQuestionItem } from "../shared/choices";
 import type { Component } from "../shared/surface";
 import { titleText, values } from "./component-values";
@@ -10,8 +11,8 @@ import type { Context } from "./surface-context";
 
 const windowTypes = new Set(["Tabs", "Card", "GuidedChoice", "WeightedChoice", "InputForm", "QuickQuestions", "Calculator", "ChoiceForm", "Form", "Table"]);
 const footerTypes = new Set(["GuidedChoice", "WeightedChoice", "Button", "InputForm", "ChoiceForm", "Form", "QuickQuestions"]);
-const headerTypes = new Set(["Todo", "Plan", "Tabs", "Table", "Schedule", "Chart", "Comparison", "Plot", "DataView", "Kanban", "Calculator"]);
-const unframed = new Set(["Column", "Row", "Text", "Metric", "Badge", "Callout", "Tabs"]);
+const headerTypes = new Set(["Todo", "Plan", "Tabs", "Table", "Schedule", "Chart", "Comparison", "Plot", "DataView", "Kanban", "Calculator", "AnnotatedVisual"]);
+const unframed = new Set(["Column", "Row", "Text", "RichText", "Reveal", "Metric", "Badge", "Callout", "Tabs"]);
 
 function titledCard(component: Component) {
   return component.type === "Card" && !!titleText(component.props.title);
@@ -32,7 +33,7 @@ export function actionPath(roots: Component[], components: ReadonlyMap<string, C
     if (attached.has(id) || ancestors.includes(id)) return;
     const path = [...ancestors, id];
     if (footerTypes.has(type) && !suppressed.has(id) && (type !== "QuickQuestions" || values(component.props.prompts).length)) footer = path;
-    if (!fallback && type !== "Column" && (type !== "Card" || titledCard(component))) fallback = path;
+    if (!fallback && type !== "Column" && type !== "Reveal" && (type !== "Card" || titledCard(component))) fallback = path;
     if (type === "Tabs") {
       const index = (component.props.labels as string[]).indexOf(activeTab(component, tabs));
       const active = components.get(children?.[index] ?? "");
@@ -115,7 +116,7 @@ export function renderContainer(component: Component, context: Context, { compon
       : <HeaderRow trailing={trailingAction} style={[headerBand(colors), ledger
         ? { padding: sizeStep(colors, 8, 9, 11), margin: -sizeStep(colors, 9, 10, 11), marginBottom: 0 }
         : colors.styleId === "paseo" ? { paddingBottom: 8 } : undefined]}>
-        <Text selectable style={[sectionTitle(colors), { flexShrink: 1 }]}>{title}</Text>
+        <DisplayText selectable style={[sectionTitle(colors), { flexShrink: 1 }]}>{title}</DisplayText>
         {badge ? <View style={{ maxWidth: "100%" }}>{render(badge, { contained: true })}</View> : null}
       </HeaderRow> : null}
     {grouped.map((group, index) => {

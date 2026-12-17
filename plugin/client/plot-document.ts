@@ -1,4 +1,5 @@
 import { hasMaterial,displayValue,seriesColor,sizeStep,sizeSpace,type Colors } from "./design.ts";
+import { inlineRuns,plainText } from "../shared/markdown.ts";
 
 export type PlotKind = "line"|"stacked"|"scatter"|"heatmap";
 export type PlotData = {title:string;kind:PlotKind;labels:(string|number)[];series:{name:string;values:(number|null)[]}[];unit?:string};
@@ -21,8 +22,27 @@ export function fitsPlotFrame(labels: PlotData["labels"], names: string[]): bool
 }
 
 const escape=(value:unknown)=>String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]!));
-const short=(value:unknown)=>String(value).length>18?String(value).slice(0,16)+"…":String(value);
-export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false) {
+export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false,literal=false) {
+  const field=(value:string|number)=>{
+    const runs=literal?[{text:String(value)}]:inlineRuns(String(value));
+    const text=runs.map(run=>run.text).join("");
+    function markup(tag:"tspan"|"span",limit=Infinity){
+      let remaining=text.length>limit?limit-2:Infinity;
+      let result="";
+      for(const run of runs){
+        const part=escape(run.text.slice(0,remaining));
+        const decoration=[run.underline?"underline":"",run.strike?"line-through":""].filter(Boolean).join(" ");
+        const style=(run.bold?"font-weight:bold;":"")+(run.italic?"font-style:italic;":"")+
+          (run.code?"font-family:monospace;":"")+(decoration?"text-decoration:"+decoration+";":"");
+        result+=style?'<'+tag+' style="'+style+'">'+part+'</'+tag+'>':part;
+        remaining-=run.text.length;
+        if(remaining<=0)return result+"…";
+      }
+      return result;
+    }
+    return {text,markup};
+  };
+  const labels=data.labels.map(field),names=data.series.map(series=>field(series.name)),unit=field(data.unit??"");
   const compact=new Intl.NumberFormat(ko?"ko-KR":"en-US",{notation:"compact",maximumSignificantDigits:3});
   const format=(value:number)=>{
     if(Math.abs(value)>=1e6&&Math.abs(value)<1e18)return compact.format(value);
@@ -54,10 +74,11 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false) 
   const scaledY=(value:number)=>top+(max-value)/(max-min)*ph;
   const y=(value:number)=>scaledY(value/scale);
   const tickLabel=(value:number,factor:number)=>Number.isFinite(value*factor)?format(value*factor):`${format(value)} × ${format(factor)}`;
-  const label=(x:number,y:number,text:unknown,anchor="middle",extra="")=>`<text x="${x}" y="${y}" text-anchor="${anchor}" ${extra}>${escape(text)}</text>`;
+  const label=(x:number,y:number,markup:string,anchor="middle",extra="")=>`<text x="${x}" y="${y}" text-anchor="${anchor}" ${extra}>${markup}</text>`;
   const mark=(row:number,series:number,shape:string)=>{
-    const description=String(data.labels[row])+", "+data.series[series].name+": "+displayValue(data.series[series].values[row])+(data.unit?" "+data.unit:"");
-    return `<g class="mark" tabindex="0" role="button" data-row="${row}" data-series="${series}" aria-label="${escape(description)}">${shape}</g>`;
+    const value=displayValue(data.series[series].values[row]);
+    const description=labels[row].text+", "+names[series].text+": "+value+(unit.text?" "+unit.text:"");
+    return `<g class="mark" tabindex="0" role="button" data-row="${row}" data-series="${series}" data-value="${escape(value)}" aria-label="${escape(description)}">${shape}</g>`;
   };
   const content:string[]=[];
   if(!heat) {
@@ -68,7 +89,7 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false) 
     if(min<=0&&max>=0)content.push(`<line x1="${left}" x2="${w-right}" y1="${y(0)}" y2="${y(0)}" stroke="${escape(colors.foregroundMuted)}"/>`);
   }
   const banded=heat||data.kind==="stacked";
-  const maxChars=Math.max(...data.labels.map(value=>short(value).length));
+  const maxChars=Math.max(...labels.map(({text})=>text.length>18?17:text.length));
   const tickWidth=px(numericX?85:Math.min(180,Math.max(28,maxChars*9+10)));
   const tickCount=Math.max(2,Math.floor(pw/tickWidth)+(banded?0:1));
   const indices=[...new Set(Array.from({length:Math.min(tickCount,data.labels.length)},(_,i)=>Math.round(i*(data.labels.length-1)/Math.max(1,Math.min(tickCount,data.labels.length)-1))))];
@@ -76,19 +97,19 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false) 
   else for(const index of indices) {
     const center=x(index);
     const anchor=center+tickWidth/2>w?"end":center-tickWidth/2<0?"start":"middle";
-    content.push(label(center,h-bottom+px(23),short(data.labels[index]),anchor));
+    content.push(label(center,h-bottom+px(23),labels[index].markup("tspan",18),anchor));
   }
   if(heat) {
     const cw=pw/data.labels.length,ch=ph/data.series.length,magnitude=extent.magnitude||1;
     data.series.forEach((series,si)=>{
-      content.push(label(left-8,top+(si+0.5)*ch+4,series.name.length>12?series.name.slice(0,10)+"…":series.name,"end"));
+      content.push(label(left-8,top+(si+0.5)*ch+4,names[si].markup("tspan",12),"end"));
       series.values.forEach((value,ri)=>{
         if(value===null)return;
         const color=value<0?colors.statusDanger:seriesColor(colors,0),opacity=0.12+Math.abs(value)/magnitude*0.88;
         content.push(mark(ri,si,`<rect x="${left+ri*cw+1}" y="${top+si*ch+1}" width="${Math.max(0.5,cw-2)}" height="${Math.max(1,ch-2)}" rx="3" fill="${escape(color)}" fill-opacity="${opacity}"/>${cw>px(58)&&ch>px(28)?label(left+(ri+0.5)*cw,top+(si+0.5)*ch+4,format(value),"middle",`fill="${escape(colors.foreground)}"`):""}`));
       });
     });
-    content.push(label(left,h-5,`${format(extent.min)} – ${format(extent.max)}${data.unit?" "+short(data.unit):""}`,"start"));
+    content.push(label(left,h-5,`${format(extent.min)} – ${format(extent.max)}${unit.text?" "+unit.markup("tspan",18):""}`,"start"));
   } else if(data.kind==="stacked") {
     const pos=data.labels.map(()=>0),neg=data.labels.map(()=>0),bar=Math.max(1,Math.min(px(60),pw/data.labels.length*sizeStep(colors,0.64,0.72,0.8)));
     data.series.forEach((series,si)=>series.values.forEach((value,ri)=>{
@@ -114,9 +135,11 @@ text{fill:${escape(colors.foregroundMuted)};font:${font}px system-ui;font-varian
 .mark text{paint-order:stroke;stroke:${escape(colors.surface0)};stroke-width:3px;stroke-linejoin:round;fill:${escape(colors.foreground)}}
 .hit{pointer-events:all}
 [role=tooltip]{pointer-events:none;position:fixed;padding:${px(7)}px ${px(10)}px;border-radius:${px(7)}px;border:1px solid ${escape(colors.border)};background:${escape(colors.surface2??colors.surface0)};color:${escape(colors.foreground)};max-width:min(280px,calc(100% - 36px));max-height:calc(100% - 30px);overflow:hidden;overflow-wrap:anywhere;font-weight:600;box-shadow:0 3px 12px #0003}
-</style><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="group" aria-label="${escape(data.title)}">${content.join("")}</svg>
+</style><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="group" aria-label="${escape(plainText(data.title))}">${content.join("")}</svg>
+<template>${[...labels,...names,unit].map(field=>"<span>"+field.markup("span")+"</span>").join("")}</template>
 <div role="tooltip" hidden></div><script>
 const graph=document.querySelector('svg'),tip=document.querySelector('[role=tooltip]');
+const fields=document.querySelector('template').content.children;
 const points=Array.from(graph.querySelectorAll('circle.hit'));
 let active;
 function show(node,event){
@@ -126,7 +149,9 @@ function show(node,event){
     tip.hidden=!node;
     if(!node)return;
     node.classList.add('active');
-    tip.textContent=node.getAttribute('aria-label');
+    const row=fields[Number(node.dataset.row)],name=fields[${labels.length}+Number(node.dataset.series)],unit=fields[fields.length-1];
+    tip.replaceChildren(row.cloneNode(true),', ',name.cloneNode(true),': '+node.dataset.value);
+    if(unit.textContent)tip.append(' ',unit.cloneNode(true));
   }
   if(!node)return;
   const rect=event?null:node.getBoundingClientRect();

@@ -9,6 +9,7 @@ import {PluginPreferencesProvider} from "./preferences";
 import {InlineSegment, useTimelineAgent} from "./inline";
 import {MessageBatchCoordinator} from "./batch-submit";
 import {PaneProse} from "./pane-command";
+import {streamingPreview} from "./stream-preview";
 
 export const protocolMessage=z.object({text:z.string(),phase:z.enum(["streaming","complete"])});
 
@@ -40,6 +41,7 @@ export function ProtocolTimeline(props:PluginTimelineItemProps<z.infer<typeof pr
   const agent = useTimelineAgent(props.agentId);
   const {text,phase}=props.item.data;
   const {message,trailing}=useTimelineMessage(text,phase,agent.protocol);
+  const previewSource=useMemo(()=>streamingPreview(text,phase,agent.protocol),[text,phase,agent.protocol]);
   if(!message)return <Markdown>{text}</Markdown>;
   return <PluginPreferencesProvider><View style={{gap:16}}>
     <MessageBatchCoordinator agentId={props.agentId} colors={props.theme.colors}>
@@ -50,7 +52,8 @@ export function ProtocolTimeline(props:PluginTimelineItemProps<z.infer<typeof pr
         const prev = i > 0 ? message.items[i - 1].data : undefined;
         const adjacentBlocks = i > 0 && !item.data.before.trim() && Boolean(prev && ("source" in prev || "status" in prev) && !prev.after.trim());
         const segment = <InlineSegment key={i} {...item.data} segmentId={i} after={i===message.items.length-1 && trailing ? trailing : item.data.after}
-          {...agent} hostId={props.host.id} agentId={props.agentId} colors={props.theme.colors}/>;
+          streamingSource={i===message.items.length-1 && "status" in item.data && item.data.status==="pending" ? previewSource : undefined}
+          {...agent} hostId={props.host.id} agentId={props.agentId} timestamp={props.timestamp} colors={props.theme.colors}/>;
         return adjacentBlocks
           ? <View key={i} style={{borderTopWidth:1,borderTopColor:props.theme.colors.border,paddingTop:16,marginTop:4}}>{segment}</View>
           : segment;

@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { boundValue, changeValue, createProgram, persist, project, readDeclarations } from "../shared/engine.ts";
-import { programFields, type Backend, type SavedProgram } from "../shared/program.ts";
+import { createProgram, editorTarget, persist, project, readDeclarations, restoreEdits, withBindings } from "../shared/engine.ts";
+import { programFields, type Backend } from "../shared/program.ts";
 import { isDecision, isQuestionForm, submissionLayout } from "../shared/choices.ts";
 import { changeSchema, historyView } from "../shared/history.ts";
 import { readTarget, writeTarget } from "../shared/model-path.ts";
@@ -19,7 +19,9 @@ export type Draft = z.infer<typeof draftSchema>;
 
 const contentSchema = z.object({
   title: z.string(), presentation: z.enum(["inline", "pane"]), ...programFields,
+  support: z.array(draftSchema).optional(), release: z.array(z.string()).optional(),
 });
+export type SavedContent = z.infer<typeof contentSchema>;
 const historyStep = z.object({
   change: changeSchema,
   target: z.union([contentSchema, z.object({ draftId: z.string(), prop: z.string(), value: jsonValue.optional() })]),
@@ -48,22 +50,22 @@ export function copySurface(input: PromoteInput, surfaceId: string, protocol?: B
   const { agentId, source, dataModel, selections } = input;
   const program = createProgram(source, protocol, surfaceId, true);
   const original = project(program).components;
-  const live = project({ ...program, dataModel });
   if (!equal(Object.keys(program.dataModel).sort(), Object.keys(dataModel).sort())) throw Error("State does not match the response");
+  const { program: current, edits } = restoreEdits(program, dataModel);
+  const live = project(current);
   validateSelections(live.components, selections);
   const title = original.map(c => c.props.title || c.props.topic || c.props.label).find(value => typeof value === "string" && value.trim());
   const record: SurfaceRecord = {
     agentId, surfaceId, title: typeof title === "string" ? title.slice(0, 160) : "Interactive UI",
     presentation: "pane", revision: 1, deleted: false, updatedAt: new Date().toISOString(),
-    ...persist({ ...program, dataModel: live.dataModel }), selections, drafts: [], past: [], future: [], undone: false,
+    ...persist({ ...current, dataModel: live.dataModel }), selections, drafts: [], past: [], future: [], undone: false,
   };
   // Restore the published value on every shared binding. Only the user's view overlays drafts.
-  for (const component of original) {
-    const target = component.binding, prop = component.editable?.[0];
-    if (!target || !prop || !isQuestionForm(component)) continue;
+  const forms = live.components.filter(isQuestionForm).map(c => ({ id: c.id, prop: c.editable![0], binding: c.binding! }));
+  for (const { id, prop, binding: target } of [...forms, ...edits.filter(isQuestionForm)]) {
     const baseValue = readTarget(program.dataModel, target), value = readTarget(record.dataModel, target);
     if (equal(baseValue, value)) continue;
-    record.drafts.push({ componentId: component.id, prop, target, baseValue, value, version: 1, conflict: false });
+    record.drafts.push({ componentId: id, prop, target, baseValue, value, version: 1, conflict: false });
     writeTarget(record.dataModel, target, baseValue);
   }
   return record;
@@ -80,12 +82,13 @@ export function readSnapshot(record: SurfaceRecord, declarations?: readonly stri
   return { surfaceId, title, presentation, revision, ...readDeclarations(record, declarations) };
 }
 
+export function visibleProgram(surface: SurfaceRecord) {
+  const drafts = surface.drafts.filter(draft => !draft.conflict);
+  return drafts.length ? withBindings(surface, drafts) : surface;
+}
+
 export function visibleComponents(surface: SurfaceRecord) {
-  let program: SavedProgram = { source: surface.source, runtime: surface.runtime, dataModel: surface.dataModel };
-  for (const draft of surface.drafts) {
-    if (!draft.conflict) program = changeValue(program, draft.componentId, draft.prop, draft.value);
-  }
-  return project(program).components;
+  return project(visibleProgram(surface)).components;
 }
 
 export function view(surface: SurfaceRecord): SurfaceView {
@@ -93,7 +96,7 @@ export function view(surface: SurfaceRecord): SurfaceView {
   const components = visibleComponents(surface);
   const conflicts = surface.drafts.filter(draft => draft.conflict).map(({ componentId, prop, value }) => {
     let serverValue: Json = null;
-    try { serverValue = boundValue(surface, componentId, prop).value; }
+    try { serverValue = readTarget(surface.dataModel, editorTarget(surface, componentId, prop)); }
     catch { /* The agent may have removed the original binding. */ }
     return { componentId, prop, value, serverValue };
   });
@@ -103,8 +106,8 @@ export function view(surface: SurfaceRecord): SurfaceView {
   };
 }
 
-export function checkSize({ source, runtime, dataModel, drafts, selections }: SurfaceRecord) {
-  const bytes = Buffer.byteLength(JSON.stringify({ source, runtime, dataModel, drafts, selections }), "utf8");
+export function checkSize({ source, runtime, dataModel, inputLists, generated, drafts, selections }: SurfaceRecord) {
+  const bytes = Buffer.byteLength(JSON.stringify({ source, runtime, dataModel, inputLists, generated, drafts, selections }), "utf8");
   if (bytes > 60 * 1024) throw Error("Surface exceeds the 60 KiB persisted data limit");
 }
 

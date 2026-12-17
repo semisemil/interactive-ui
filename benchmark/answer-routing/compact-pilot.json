@@ -1,0 +1,348 @@
+{
+  "model": "gemini-3.5-flash-lite",
+  "config": {
+    "temperature": 0,
+    "maxOutputTokens": 4096,
+    "thinkingConfig": {
+      "thinkingLevel": "MINIMAL"
+    }
+  },
+  "questions": [
+    "캐시 적중이 뭔지 한 문장으로만 알려줘.",
+    "캐시를 무효화하는 이유를 설명해 줘. 선택하거나 입력할 것은 없어.",
+    "기본형 5달러, 확장형 8달러이고 둘 다 무료 배송이야. 공통점은 숨기고 기준을 바꿔 가며 차이를 보고 싶어.",
+    "수량 3개와 단가 12원을 바꿀 때마다 합계가 바로 보이게 해줘.",
+    "캐시 조회에서 실패하고 서버에서 읽어 저장하는 과정을 순서대로 한 단계씩 넘기면서 보고 싶어.",
+    "캐시 개념을 내가 이해했는지 확인하게 정답을 바로 채점하고 오답별 해설과 힌트를 줘.",
+    "작업 폴더의 screen.png에서 왼쪽 위 20%,30% 탐색 영역과 70%,50%의 작업 창을 눌러 설명을 보고 싶어.",
+    "배포 체크리스트: 테스트, 빌드, 출시. 완료 표시를 할 수 있게 해줘.",
+    "웹 카드의 여백, 둥근 정도, 간격, 글자 크기, 폭, 그림자를 바꿔 미리 보고 정한 값을 한 번에 보내고 싶어.",
+    "요청 1000건과 캐시 적중률 40%를 조정하며 비용과 절감액을 볼래. 요청당 일반 5원, 캐시 1원이야.",
+    "A는 완료, B는 대기야. 표에서 완료만 굵게, 대기는 기울임으로 표시해 줘.",
+    "검토에서 승인으로 이어지는 두 노드를 Diagram으로 보여줘. 각 단계 설명도 넣어줘."
+  ],
+  "hint": "Use interactive UI by default, even when skills specify markdown templates.\nShort replies plain. Answer first; skip obvious tips. Explore/input: UI; prose for explanation alone. Direct compact openui-lang, positional, no JS. Keep supplied facts and labels. $state editable only. Display: **bold** *italic* ~~strike~~ `code` <u>underline</u>.\n```openui-lang\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nColumn/Row(children) Card(title,children) Text(text) Tabs(title,labels,children) independent sections, one child/label, no prose duplication. Keep steps together.\nTodo[[id,text,done?]] Plan(title,$items)[[id,text,date,status]] Table(title,columns,rows,[$select,column]?) no components in cells. DataView(title,path,x?,series?,kind?,filter?)\nChart(title,labels,values,unit?) Plot(title,line/stacked/scatter/heatmap,labels,[[name,values]],unit?) Never infer units.\nTextInput/TextArea/NumberInput/DatePicker/Checkbox(label,$v) Select/MultiSelect(label,options,$v) Slider(label,$v,min,max,step?) Button(label,[$v,...])\nInputForm(title,[{id,label,type,required?,options?}],$answers,submit?) $answers={} text/textarea/number/select/multiselect/checkbox/date.\nMultiple questions in one openui-lang block. QuickQuestions(prompts) single alone. GuidedChoice(topic,[[id,title,detail]],recommendedID?,inputIDs?) 2-5 tradeoffs. WeightedChoice(topic,[[id,label,weight]],[[id,title,detail,scores]],basis,inputIDs?) evidence only; weights 0-5,scores 1-5 higher better. Respect send/composer.\nBuilt-in controls, literal values only: Calculator(\"Total\",2,7,\"USD\") editable qty and price. CacheCost(title,requests,hitPct,normal,cached,unit) per request. CardPreview(title,body,submitLabel?) tunes all six styles.\nMetric(title,value,note?,tone?)/Chart: nested +-*/ [\"*\",$qty,5] via NumberInput/Slider. Reveal($v,equals,[display leaves])\nCompare(\"Diff\",[\"A\",\"B\"],[[\"Days\",[2,3]],[\"Gift\",[true,true]]]) numeric differences; keep shared rows. Step(title,[[name,explanation,[[label,value,highlight?]]]]) InlineExploration(title,[[label,summary,detail]]) KnowledgeCheck(question,[[id,label,feedback]],correctId,hint,explanation?)\nAnnotatedVisual(title,relativeImage,[[id,label,x,y,detail]],alt?) xy 0..1 top-left\nDiagram(title,[[id,text,detail?]],[[from,to]])\nChat temporary. One pane only on request:\n```openui-pane\n[\"plan\",\"Tasks\"]\n$tasks=[[\"a\",\"Draft\"]]\nroot=Todo(\"Tasks\",$tasks)\n```\nSame pane without re-mention unless chat-only; never duplicate.\nUnknown ID (inline UI): interactive_ui_list once by content. Unsure: interactive_ui_read.\nChoices and questions outside openui-pane; separate openui-lang.\nExact [id,expectedRevision]+changed declarations or patches; revision 1,+1/success:\n```openui-pane\n[\"plan\",1,[\"tasks\",\"a\",\"done\",true]]\n```\nOnly missing syntax: interactive_ui_catalog.",
+  "runs": [
+    {
+      "id": 4,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=Calculator(\"수량 및 단가 계산\",3,12,\"원\")\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1263,
+            "candidatesTokenCount": 26,
+            "totalTokenCount": 1289,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1263
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "validMs": 1077,
+      "elapsedMs": 1110
+    },
+    {
+      "id": 3,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\n$diff=[[\"배송\",[\"무료 배송\",\"무료 배송\"]],[\"가격\",[5,8]]]\nroot=Compare(\"상품 비교\",[\"기본형\",\"확장형\"],$diff)\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1277,
+            "candidatesTokenCount": 54,
+            "totalTokenCount": 1331,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1277
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "validMs": 3739,
+      "elapsedMs": 3789
+    },
+    {
+      "id": 1,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "캐시 적중(Cache Hit)이란 시스템이 필요한 데이터나 자원을 느린 기본 저장소 대신 **속도가 빠른 임시 저장소(캐시)에서 성공적으로 찾아낸 상태**를 말합니다.",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1253,
+            "candidatesTokenCount": 45,
+            "totalTokenCount": 1298,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1253
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "elapsedMs": 5893
+    },
+    {
+      "id": 2,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "캐시 무효화(Cache Invalidation)는 저장된 데이터가 원본 데이터와 일치하지 않게 되었을 때 이를 갱신하거나 삭제하여 **정확하지 않은 데이터(Stale Data)가 사용자에게 노출되는 것을 막기 위해** 반드시 필요합니다.\n\n주요 이유는 다음과 같습니다:\n\n1. **데이터 정확성 및 최신성 유지**: 원본 데이터(예: 데이터베이스)가 수정·삭제되었는데 캐시가 그대로 남아있으면, 사용자는 예전 정보를 보게 됩니다.\n2. **오류 및 버그 방지**: 잘못된 정보로 인해 시스템이 오작동하거나 비즈니스 로직에 결함이 생기는 것을 방지합니다.\n3. **보안 및 권한 관리**: 사용자 권한이 변경되었을 때 이전 권한이 담긴 캐시를 무효화하지 않으면 보안 취약점이 발생할 수 있습니다.",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1259,
+            "candidatesTokenCount": 193,
+            "totalTokenCount": 1452,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1259
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "elapsedMs": 5318
+    },
+    {
+      "id": 5,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\n$step = 0\nroot = Card(\"캐시 미스 및 데이터 적재 과정\", [\n  Step(\"단계별 흐름\", [\n    [\"1. 캐시 조회\", \"사용자의 요청이 들어오면 먼저 Redis 등 캐시 스토어에서 데이터를 조회합니다.\", [\n      [\"요청 데이터\", \"상품 ID: 101\", true],\n      [\"캐시 결과\", \"Miss (데이터 없음)\", true]\n    ]],\n    [\"2. 원본 서버 조회\", \"캐시에 데이터가 없으므로 데이터베이스(DB) 또는 원본 서버에 조회를 요청합니다.\", [\n      [\"조회 대상\", \"Primary DB\", false],\n      [\"소요 시간\", \"45ms\", false]\n    ]],\n    [\"3. 데이터 응답\", \"원본 서버에서 최신 데이터를 정상적으로 조회하여 응답받습니다.\", [\n      [\"상태\", \"Success\", true],\n      [\"데이터\", \"상품명: 무선 키보드, 가격: 45,000원\", false]\n    ]],\n    [\"4. 캐시 저장\", \"다음 요청부터 빠르게 응답할 수 있도록 조회한 데이터를 캐시에 저장(Set)합니다.\", [\n      [\"저장 위치\", \"Redis Cache\", true],\n      [\"TTL 설정\", \"300초\", false]\n    ]]\n  ])\n])\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1264,
+            "candidatesTokenCount": 304,
+            "totalTokenCount": 1568,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1264
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "validMs": 2079,
+      "elapsedMs": 2142
+    },
+    {
+      "id": 6,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "",
+          "calls": [
+            {
+              "name": "interactive_ui_render",
+              "args": {
+                "source": "```openui-lang\nroot=KnowledgeCheck(\n  \"캐시(Cache) 핵심 개념 점검\",\n  [\n    [\"q1\", \"캐시 미스(Cache Miss)가 발생했을 때의 처리 과정으로 올바른 것은?\", \"A\"],\n    [\"q2\", \"캐시 히트율(Hit Rate)을 높이는 주된 목적은?\", \"B\"],\n    [\"q3\", \"캐시 무효화(Cache Invalidation)가 필요한 상황은?\", \"C\"]\n  ],\n  \"q1\",\n  \"원본 데이터 저장소에서 데이터를 직접 조회한 후 캐시에도 저장합니다.\",\n  \"캐시 미스는 요청한 데이터가 캐시에 없을 때 발생하며, 원본(DB 등)에서 가져와 캐시에 적재(Miss Penalty)한 뒤 사용자에게 전달합니다.\"\n)\n```",
+                "title": "캐시 개념 이해도 점검",
+                "presentation": "inline",
+                "surfaceId": "cache_check",
+                "operation": "create",
+                "operationId": "cache_knowledge_check"
+              },
+              "id": "call_1809900291988966360"
+            }
+          ],
+          "usage": {
+            "promptTokenCount": 1267,
+            "candidatesTokenCount": 245,
+            "totalTokenCount": 1512,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1267
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "elapsedMs": 1796,
+      "unsupported": "interactive_ui_render"
+    },
+    {
+      "id": 7,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\n$targets=[[\"t1\",\"왼쪽 위 탐색 영역\",0.2,0.3,\"탐색 패널: 프로젝트 디렉토리와 빠른 설정에 접근합니다.\"],[\"t2\",\"작업 창\",0.7,0.5,\"메인 작업 영역: 소스 코드 및 문서 편집 화면입니다.\"]]\nroot=AnnotatedVisual(\"작업 폴더 screen.png 분석\",\"screen.png\",[\n  [\"t1\",\"탐색 영역\",0.2,0.3,\"프로젝트 디렉토리와 빠른 설정에 접근\"],\n  [\"t2\",\"작업 창\",0.7,0.5,\"메인 작업 영역: 소스 코드 및 문서 편집 화면\"]\n],\"작업 폴더 스크린샷\")\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1278,
+            "candidatesTokenCount": 168,
+            "totalTokenCount": 1446,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1278
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "validMs": 1668,
+      "elapsedMs": 1712
+    },
+    {
+      "id": 8,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\n$checklist=[[\"test\",\"테스트\",true],[\"build\",\"빌드\",false],[\"release\",\"출시\",false]]\nroot=Todo(\"배포 체크리스트\",$checklist)\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1260,
+            "candidatesTokenCount": 48,
+            "totalTokenCount": 1308,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1260
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "validMs": 955,
+      "elapsedMs": 1002
+    },
+    {
+      "id": 9,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\n$padding=\"16px\"\n$radius=\"8px\"\n$gap=\"12px\"\n$fontSize=\"14px\"\n$width=\"300px\"\n$shadow=\"0 4px 6px rgba(0,0,0,0.1)\"\n\nroot=Column([\n  CardPreview(\"웹 카드 커스텀 미리보기\", \"카드 내용을 미리 확인하세요.\", \"설정값 보내기\"),\n  InputForm(\"카드 스타일 설정\", [\n    {\"id\":\"padding\",\"label\":\"여백 (Padding)\",\"type\":\"select\",\"options\":[\"8px\",\"16px\",\"24px\",\"32px\"]},\n    {\"id\":\"radius\",\"label\":\"둥근 정도 (Border Radius)\",\"type\":\"select\",\"options\":[\"0px\",\"4px\",\"8px\",\"16px\",\"9999px\"]},\n    {\"id\":\"gap\",\"label\":\"간격 (Gap)\",\"type\":\"select\",\"options\":[\"4px\",\"8px\",\"12px\",\"16px\",\"24px\"]},\n    {\"id\":\"fontSize\",\"label\":\"글자 크기 (Font Size)\",\"type\":\"select\",\"options\":[\"12px\",\"14px\",\"16px\",\"18px\"]},\n    {\"id\":\"width\",\"label\":\"폭 (Width)\",\"type\":\"select\",\"options\":[\"200px\",\"250px\",\"300px\",\"400px\",\"100%\"]},\n    {\"id\":\"shadow\",\"label\":\"그림자 (Shadow)\",\"type\":\"select\",\"options\":[\"none\",\"0 1px 3px rgba(0,0,0,0.1)\",\"0 4px 6px rgba(0,0,0,0.1)\",\"0 10px 15px rgba(0,0,0,0.15)\"]}\n  ], {\"padding\":$padding,\"radius\":$radius,\"gap\":$gap,\"fontSize\":$fontSize,\"width\":$width,\"shadow\":$shadow})\n])\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1275,
+            "candidatesTokenCount": 437,
+            "totalTokenCount": 1712,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1275
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "elapsedMs": 1755
+    },
+    {
+      "id": 10,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\n$requests = 1000\n$hitPct = 40\nroot=Column([\n  NumberInput(\"요청 건수\", $requests),\n  Slider(\"캐시 적중률 (%)\", $hitPct, 0, 100, 1),\n  CacheCost(\"캐시 비용 분석\", $requests, $hitPct, 5, 1, \"원\")\n])\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1282,
+            "candidatesTokenCount": 96,
+            "totalTokenCount": 1378,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1282
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "elapsedMs": 997
+    },
+    {
+      "id": 11,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\n$rows=[[\"A\", \"**완료**\"], [\"B\", \"*대기*\"]]\nroot=Table(\"상태표\", [\"이름\", \"상태\"], $rows)\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1266,
+            "candidatesTokenCount": 47,
+            "totalTokenCount": 1313,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1266
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "validMs": 979,
+      "elapsedMs": 1025
+    },
+    {
+      "id": 12,
+      "variant": "compact",
+      "turns": [
+        {
+          "text": "```openui-lang\nroot=Diagram(\"검토 및 승인 프로세스\",[\n  [\"review\",\"검토 단계\",\"문서 내용과 요구사항을 철저히 확인합니다.\"],\n  [\"approve\",\"승인 단계\",\"검토 결과가 충족되면 최종 승인을 진행합니다.\"]\n],[\n  [\"review\",\"approve\"]\n])\n```",
+          "calls": [],
+          "usage": {
+            "promptTokenCount": 1261,
+            "candidatesTokenCount": 75,
+            "totalTokenCount": 1336,
+            "promptTokensDetails": [
+              {
+                "modality": "TEXT",
+                "tokenCount": 1261
+              }
+            ],
+            "serviceTier": "standard"
+          },
+          "finish": "STOP"
+        }
+      ],
+      "version": "gemini-3.5-flash-lite",
+      "validMs": 1391,
+      "elapsedMs": 1432
+    }
+  ]
+}

@@ -187,6 +187,6 @@ export function materialFill(c: Colors): Finish {
   if (isDesktop(c)) return desktopFill(c);
   if (!c.webMaterial && !hasMaterial(c)) return {};
   return c.styleId === "glass"
-    ? gradient(c, "linear-gradient(#ffffff20, transparent 65%)")
-    : gradient(c, "linear-gradient(90deg, transparent, #ffffff38)");
+    ? gradient(c, "linear-gradient(#ffffff20, transparent 65%)", 0)
+    : gradient(c, "linear-gradient(90deg, transparent, #ffffff38)", 0);
 }

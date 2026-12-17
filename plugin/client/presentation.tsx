@@ -45,17 +45,16 @@ export function WindowCaption({colors,title,trailing,children}:{
 }) {
   const xp=colors.styleId==="winxp";
   const bar=desktopBar(colors,desktopPadding(colors));
-  const compact=xp && !!trailing;
-  return <View style={[row,bar,{flexWrap:"nowrap",gap:7},compact && {paddingVertical:0,paddingRight:0}]}>
+  return <View style={[row,bar,{flexWrap:"nowrap",gap:7},!!trailing && {paddingVertical:0,paddingRight:0}]}>
     <View accessible={false} style={{width:15,height:14,backgroundColor:"#fff",borderWidth:1,borderColor:"#102758",borderRadius:xp?2:0}}>
       <View style={{height:4,backgroundColor:xp?"#3277e7":"#000080"}}/>
       <View style={{margin:2,height:3,backgroundColor:xp?"#87bbec":"#bcbcbc"}}/>
     </View>
-    <View style={{flex:1,minWidth:0,flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:5,paddingVertical:compact?bar.paddingVertical:0}}>
+    <View style={{flex:1,minWidth:0,flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:5,paddingVertical:trailing?bar.paddingVertical:0}}>
       <Text selectable style={[desktopTitle(colors),{flexGrow:1,maxWidth:"100%"}]}>{title}</Text>
       {children}
     </View>
-    {trailing && !xp?<View style={{backgroundColor:colors.surface1}}>{trailing}</View>:trailing}
+    {trailing}
   </View>;
 }
 
@@ -178,7 +177,10 @@ export function MotionTabs({colors,labels,active,onSelect,title,doneLabels,ko}:{
   const labelStyle = [styles.label,{fontSize:sizeStep(colors,12,mobile||title?13:14,15)}];
   const mask = glide && colors.styleId==="fieldwork";
   const display = (label:string) => doneLabels?.has(label) ? "✓ " + label : label;
-  return <View accessibilityRole="tablist" accessibilityLabel={title} style={styles.list}>
+  // Android can retain stale border insets on the tab buttons and the clipped
+  // label. Rebuild only the strip on theme changes, never the panels or drafts.
+  return <View key={Platform.OS === "android" ? colors.styleId : undefined}
+    accessibilityRole="tablist" accessibilityLabel={title} style={styles.list}>
     {glide && <TabHighlight rect={glide} style={{borderRadius:styles.item.borderRadius,
       borderWidth:styles.item.borderWidth,borderBottomWidth:styles.item.borderBottomWidth,...styles.selected}}>
       {mask ? labels.map(label=>{

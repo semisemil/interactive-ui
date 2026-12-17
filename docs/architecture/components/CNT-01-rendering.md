@@ -37,7 +37,7 @@ Todo는 저장 대기 중인 항목만 잠그고 다른 행의 연속 입력은 
 웹에서는 마지막 타이핑이 반영된 뒤 읽어 미전송 문장을 보존한다.
 
 ## 테마 렌더링과 데이터 탐색
-<!-- am: {"id":"AM-6befcd3c-4cb9-4173-afa7-a7d63c97a835","paths":["plugin/client/surface-content.tsx","plugin/client/surface-layout.tsx","plugin/client/inline.tsx","plugin/client/presentation.tsx","plugin/client/form-styles.ts","plugin/client/form-controls.tsx","plugin/client/surface-context.ts","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/palette.ts","plugin/client/motion.tsx","plugin/client/data-frame.tsx","plugin/client/plot.tsx","plugin/client/diagram.tsx","plugin/server/diagram-renderer.ts","plugin/client/explore-table.tsx","plugin/client/table.tsx"]} -->
+<!-- am: {"id":"AM-6befcd3c-4cb9-4173-afa7-a7d63c97a835","paths":["plugin/client/surface-content.tsx","plugin/client/surface-layout.tsx","plugin/client/inline.tsx","plugin/client/presentation.tsx","plugin/client/form-styles.ts","plugin/client/form-controls.tsx","plugin/client/surface-context.ts","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/palette.ts","plugin/client/motion.tsx","plugin/client/data-frame.tsx","plugin/client/plot.tsx","plugin/client/diagram.tsx","plugin/server/diagram-renderer.ts","plugin/client/explore-table.tsx","plugin/client/table.tsx","plugin/client/decisions.tsx","plugin/client/finish.ts","plugin/client/materials.ts","plugin/client/desktop.ts","plugin/client/field-controls.tsx"]} -->
 
 **confirmed/current**
 
@@ -49,12 +49,24 @@ Todo는 저장 대기 중인 항목만 잠그고 다른 행의 연속 입력은 
 모바일에서는 패널을 숨길 때도 내부 스크롤 영역의 부모 뷰를 바꾸지 않는다.
 현재 패널만 메시지 높이에 반영하고 터치와 화면 읽기 대상에 포함한다.
 탭을 떠날 때는 숨은 입력란에 글자가 들어가지 않도록 그 패널 안에서만 입력 포커스를 해제한다.
-XP 탭은 선택 여부와 관계없이 위쪽 테두리 두께를 숫자로 지정한다.
-안드로이드에서 두께 값을 제거하면 배경 그라데이션을 다시 그릴 때 앱이 종료될 수 있다.
 
-`작업 패널에 복사` 버튼은 보이는 위치에 한 번만 표시하며 해당 컴포넌트의 테마를 따른다.
-XP 테마는 제목 표시줄과 입력 폼 하단에 같은 파란색 버튼을 사용한다.
-모바일은 44dp 터치 영역 안에 26dp 버튼을, 웹과 데스크톱은 32px 클릭 영역 안에 22px 버튼을 표시한다.
+안드로이드에서 탭이나 테마를 바꿀 때 기존 테두리의 한쪽 두께를 제거하면 그라데이션을 그리는 중에 앱이 종료될 수 있다.
+`finish.ts`의 `borderEdges`는 네 변의 두께를 숫자로 지정한다.
+네이티브 그라데이션을 그릴 때와 일반 입력란이나 버튼의 테두리로 돌아갈 때 같은 규칙을 적용한다.
+XP 탭의 위쪽 테두리는 선택한 탭에서 3dp이고 선택이 풀려 그라데이션이 돌아오면 1dp이다.
+안드로이드에서 테마가 바뀌면 이전 테두리가 글자를 가리지 않도록 탭 표시줄을 새로 그린다.
+선택한 탭과 입력값을 가진 패널은 교체하지 않는다.
+
+작업 패널을 사용할 수 있는 대화에서는 답변의 각 UI 블록에 `작업 패널에 복사` 버튼을 하나만 표시한다.
+`SurfaceContent`는 현재 보이는 제목이나 제출 영역에 적용한 테마를 복사 버튼에도 전달한다.
+컴포넌트에 별도 설정이 없으면 기본 테마를 따른다.
+선택지에 `Button`을 연결하면 제출 버튼, 전송 방식 선택기와 복사 버튼이 `Button`의 테마를 함께 사용한다.
+여러 블록을 한 번에 제출해서 해당 줄을 숨기면 복사 버튼은 제목의 테마를 따른다.
+
+`paneCopyStyle`은 테마별 모양과 누른 상태를 정하고 `PromoteAction`은 공통 아이콘과 입력 처리를 맡는다.
+모바일은 44dp 정사각형 터치 영역 안에 32dp 버튼을 표시한다.
+웹과 데스크톱은 32px 정사각형 클릭 영역 안에 28px 버튼을 표시한다.
+XP와 w99에서는 제목 표시줄에 맞춰 버튼 모양만 모바일 26dp, 웹과 데스크톱 22px로 줄인다.
 
 탭이나 상위 탭을 숨기면 차트와 다이어그램은 선택 상태를 유지하고 문서를 표시하는 `DataFrame`만 제거한다.
 탭을 다시 열면 새 문서에 선택한 값이나 노드를 복원한다.

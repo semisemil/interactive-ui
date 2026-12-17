@@ -1,6 +1,6 @@
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import { memo, useMemo, useEffect, useRef, useState } from "react";
-import { Text, View, type ViewStyle } from "react-native";
+import { Platform, Text, View } from "react-native";
 import { useUiPreferences, PluginPreferencesProvider } from "./preferences";
 import { MotionPressable } from "./motion";
 import { HoverTip } from "./hover-tip";
@@ -14,8 +14,8 @@ import { inlineViewSchema } from "../shared/inline";
 import { SurfaceContent, type SurfaceOverrides } from "./surface-content";
 import { useMessageBatch } from "./batch-submit";
 import type { SegmentBatchState } from "./batch-state";
-import { body, border, caption, inset, desktopPanel, isDesktop, type Colors } from "./design";
-import { gradient } from "./finish";
+import { body, caption, inset, isDesktop, type Colors } from "./design";
+import { paneCopyStyle } from "./form-styles";
 import { useFormDelivery } from "./form-delivery";
 import { RenderDiagnostic } from "./feedback";
 import { chromeColors } from "./theme";
@@ -93,31 +93,21 @@ function PromoteAction({workspaceId,agentId,colors,blocked,pending,save}:{
     if(highlighted) anchor.current?.measureInWindow((_x,y)=>setBelow(y<48));
   },[highlighted]);
 
-  // Only the XP face is smaller. The full press target also anchors the tooltip.
-  const xp = colors.styleId === "winxp";
-  const frame = xp ? undefined : isDesktop(colors)
-    ? desktopPanel(colors, highlighted ? "default" : "button")
-    : { ...border(colors), backgroundColor: highlighted ? colors.surface2 : colors.surface0 };
-  const faceSize = colors.webMaterial ? 22 : 26;
-  const captionFace: ViewStyle | undefined = xp ? {
-    width: faceSize, height: faceSize, alignItems: "center", justifyContent: "center", opacity: disabled ? 0.55 : 1,
-    borderWidth: 1, borderColor: "#FFFFFF", borderRadius: 4, backgroundColor: "#1D64DC",
-    ...gradient(colors, highlighted
-      ? "linear-gradient(135deg, #B9DFFF, #539FFF 23%, #1769EA 68%, #69B1FF)"
-      : "linear-gradient(135deg, #96C5FF, #347FF3 23%, #1357CF 68%, #398BFF)"),
-    boxShadow: "inset 1px 1px 1px #ffffff66, inset -1px -1px 1px #00339499, 0 1px 2px #002A8B99",
-  } : undefined;
-  const iconColor = xp ? "#FFFFFF" : disabled ? colors.foregroundMuted : colors.foreground;
+  const web = Platform.OS === "web";
+  const faceSize = isDesktop(colors) ? (web ? 22 : 26) : (web ? 28 : 32);
+  const { face, iconColor, pressed } = paneCopyStyle(colors, highlighted);
   return <View ref={anchor} style={{zIndex:highlighted?2:0}}>
     <MotionPressable accessibilityRole="button" accessibilityLabel={label}
       disabled={disabled} accessibilityState={{disabled}}
       onHoverIn={()=>setHover(true)} onHoverOut={()=>setHover(false)}
       onFocus={()=>setFocus(true)} onBlur={()=>setFocus(false)}
       onPress={()=>save(id=>openSurface(layout,agentId,id,paneLocation))}
-      pressedStyle={xp?{opacity:0.8,transform:[{translateY:1}]}:undefined}
-      style={{...frame,width:controlBox.minHeight,height:controlBox.minHeight,alignItems:"center",justifyContent:"center"}}>
-      <View pointerEvents="none" accessible={false} style={captionFace}>
-        <Icon icon={paneIcon} size={xp && !colors.webMaterial ? 18 : 16} color={iconColor}/>
+      pressedStyle={pressed}
+      style={{width:controlBox.minHeight,height:controlBox.minHeight,alignItems:"center",justifyContent:"center"}}>
+      {/* Replace only the painted face: Android can retain the previous theme's edge insets. */}
+      <View key={colors.styleId} pointerEvents="none" accessible={false}
+        style={{...face,width:faceSize,height:faceSize,alignItems:"center",justifyContent:"center",opacity:disabled?0.55:1}}>
+        <Icon icon={paneIcon} size={web?16:18} color={iconColor}/>
       </View>
     </MotionPressable>
     {highlighted?<View pointerEvents="none" style={[{position:"absolute",right:0,width:176,alignItems:"flex-end"},

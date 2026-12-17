@@ -5,6 +5,7 @@ import {
 } from "./theme";
 import { memo, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, Text, View } from "react-native";
+import { borderEdges } from "./finish";
 import type { Context } from "./surface-context";
 import { values, titleText } from "./component-values";
 import type { SurfaceView, Component } from "../shared/surface";
@@ -94,14 +95,17 @@ function SurfaceContent({ surface, context, onMeasure, compact = false, themeOve
         ...childPlacement, hidden: placement.hidden || childPlacement.hidden,
       });
     }
+    const group = groups.get(id);
+    const isBundled = suppressed.has(id) && type !== "Button";
+    // A bundled decision keeps the copy control in its heading, not the shared submit row.
+    const actionColors = group?.button && !isBundled ? colorsFor(group.button.type) : colors;
     const trailing = !placement.hidden && path.length === next.length && next.every((id, i) => path[i] === id)
-      ? remainingAction?.(colors) : undefined;
+      ? remainingAction?.(actionColors) : undefined;
     if (trailing) remainingAction = undefined;
     const compContext = {
       ...baseContext, trailingAction: trailing, hidden: placement.hidden, colors,
       focusField: placement.hidden ? undefined : baseContext.focusField,
     };
-    const isBundled = suppressed.has(id) && type !== "Button";
     let content: ReactNode;
     switch (component.type) {
       case "RenderError": content = <RenderDiagnostic component={titleText(component.props.component)} context={compContext} />; break;
@@ -112,14 +116,14 @@ function SurfaceContent({ surface, context, onMeasure, compact = false, themeOve
       case "Diagram": content = <Diagram component={component} context={compContext} />; break;
       case "Chart": case "Comparison": content = <BarChart component={component} context={compContext} />; break;
       case "InputForm":
-        content = <InputForm component={component} context={compContext} questions={groups.get(id)?.questions} bundled={isBundled}
+        content = <InputForm component={component} context={compContext} questions={group?.questions} bundled={isBundled}
           incomplete={submissions.incompleteFormIds.has(id)} registerSaver={submissions.registerSaver} />;
         break;
       case "TextInput": case "TextArea": case "NumberInput": case "DatePicker":
       case "Checkbox": case "Select": case "MultiSelect": case "Slider":
         content = <StandaloneInput component={component} context={compContext} />; break;
       case "Button": case "QuickQuestions": case "GuidedChoice": case "WeightedChoice":
-        content = <DecisionControl component={component} context={compContext} components={components} group={groups.get(id)}
+        content = <DecisionControl component={component} context={compContext} components={components} group={group} actionColors={actionColors}
           inputs={inputs.get(id)?.map(child => render(components.get(child)!, { contained: true }))}
           bundled={isBundled} externalBatch={externalBatch} batchAction={submissions.buttons.get(id)} />;
         break;
@@ -136,7 +140,7 @@ function SurfaceContent({ surface, context, onMeasure, compact = false, themeOve
       }
       case "ChoiceForm":
       case "Form":
-        content = <ChoiceForm component={component} context={compContext} questions={groups.get(id)?.questions} bundled={isBundled} />;
+        content = <ChoiceForm component={component} context={compContext} questions={group?.questions} bundled={isBundled} />;
         break;
       case "Calculator": content = <Calculator component={component} context={compContext} />; break;
       case "Metric": case "Badge": case "Callout": case "Progress": case "Timeline": case "Board": case "Calendar":
@@ -164,6 +168,7 @@ function SurfaceContent({ surface, context, onMeasure, compact = false, themeOve
         else onMeasure(id, fallback);
       } : undefined}
       style={[
+        Platform.OS === "android" && frame && borderEdges(frame.borderWidth),
         frame, placement.stretch ? { flex: 1 } : undefined,
         highlighted ? { borderLeftColor: colors.accent, borderLeftWidth: 3, paddingLeft: 10 } : undefined,
       ]}>

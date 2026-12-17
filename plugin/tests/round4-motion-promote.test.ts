@@ -122,7 +122,8 @@ function nodes(root:Node):Node[] {
   return root?.children ? [root,...root.children.flatMap(nodes)] : [];
 }
 function style(node:Node) {
-  return Array.isArray(node.style) ? Object.assign({},...node.style.flat(Infinity)) : node.style;
+  const value=typeof node.style==="function" ? node.style({pressed:false}) : node.style;
+  return Array.isArray(value) ? Object.assign({},...value.flat(Infinity)) : value;
 }
 const ui = fixture();
 
@@ -159,11 +160,52 @@ test("promotion has one exact button label, an SVG and independent pending and v
       assert.equal(button.accessibilityLabel,label);
       assert.equal(button.disabled,blocked||pending);
       assert.equal(button.accessibilityState.disabled,blocked||pending);
-      assert.equal(button.style.width,32);
-      assert.equal(button.style.height,32);
+      assert.equal(style(button).width,32);
+      assert.equal(style(button).height,32);
       const svg=nodes(button).find(n=>n.type==="Icon")?.icon.svg;
       assert.match(svg,/<path /);
       assert.equal(findSvgIconProblem(svg),null);
+    }
+  }
+});
+
+test("pane copy uses distinct theme finishes without changing its icon, target or validation gates",()=>{
+  let iconSvg:string|undefined;
+  for(const os of ["web","android"]){
+    const {PromoteAction}=fixture(os);
+    const web=os==="web";
+    for(const id of theme.themeIds){
+      const colors={...theme.themeColors(host,id),webMaterial:web};
+      const control=(blocked:boolean)=>{
+        const root=PromoteAction({colors,blocked,pending:false});
+        const button=nodes(root).find(n=>n.accessibilityLabel==="작업 패널에 복사")!;
+        const icon=nodes(button).find(n=>n.type==="Icon")!;
+        const paint=style(nodes(button).find(n=>n.children.includes(icon))!);
+        iconSvg??=icon.icon.svg;
+        assert.equal(icon.icon.svg,iconSvg);
+        assert.equal(style(button).width,web?32:44,id);
+        assert.equal(style(button).height,web?32:44,id);
+        assert.equal(button.disabled,blocked);
+        assert.ok(paint.width>=icon.size && paint.width<=style(button).width,id);
+        return paint;
+      };
+      const face=control(false),disabled=control(true);
+      assert.ok(disabled.opacity<(face.opacity??1),id);
+      assert.equal(disabled.width,face.width,id);
+      const gradient=face[web?"backgroundImage":"experimental_backgroundImage"];
+      if (!web) assert.ok(!face.backdropFilter && !face.backgroundImage,id);
+      switch(id){
+        case "fieldwork": assert.equal(face.backgroundColor,colors.accentSoft); break;
+        case "ledger": assert.equal(face.borderRadius,0); assert.equal(face.borderWidth,1); break;
+        case "paseo": assert.equal(face.backgroundColor,"transparent"); assert.ok(!face.borderWidth); break;
+        case "editorial": assert.ok(face.borderBottomWidth>1 && !face.borderWidth); break;
+        case "soft": assert.equal(face.backgroundColor,colors.primarySoft); assert.ok(face.borderRadius>=10); break;
+        case "studio": assert.match(face.boxShadow,/inset/); break;
+        case "aurora": assert.match(gradient,/gradient/); assert.ok(gradient.includes(colors.materialLight)); break;
+        case "glass": assert.match(gradient,/radial-gradient/); if(web)assert.match(face.backdropFilter,/blur/); break;
+        case "winxp": assert.equal(face.borderColor,"#FFFFFF"); break;
+        case "win95": assert.notEqual(face.borderTopColor,face.borderBottomColor); assert.match(face.boxShadow,/inset/); break;
+      }
     }
   }
 });
@@ -176,7 +218,7 @@ test("XP draws a small caption button without shrinking the copy target",()=>{
     for (const [pending,blocked] of [[false,false],[true,false],[false,true]]) {
       const root=PromoteAction({colors,pending,blocked});
       const button=nodes(root).find(n=>n.accessibilityLabel==="작업 패널에 복사")!;
-      const target=typeof button.style==="function"?Object.assign({},...button.style({pressed:false})):style(button);
+      const target=style(button);
       assert.equal(target.height,web?32:44);
       assert.equal(target.width,target.height);
       assert.equal(target.backgroundColor,undefined,"the outer target must not paint over the title bar");

@@ -55,10 +55,11 @@ async function mountInlineTabs(t: TestContext, text = nestedTabs, settings: { th
     Platform: { OS: "android" }, useWindowDimensions: () => ({ width: 390, height: 844 }),
   };
   const { ProtocolTimeline } = loadClient(host, native, () => {})("./client/protocol-timeline");
+  const timeline = () => h(ProtocolTimeline, {
+    agentId: "a", host: { id: "h" }, theme: { colors }, item: { data: { text, phase: "complete" } },
+  });
   await act(async () => {
-    tree = renderer.create(h(ProtocolTimeline, {
-      agentId: "a", host: { id: "h" }, theme: { colors }, item: { data: { text, phase: "complete" } },
-    }), {
+    tree = renderer.create(timeline(), {
       createNodeMock({ type }: { type: unknown }) {
         return type === "HtmlFrame" ? { postMessage: (value: unknown) => sent.push(value) } : null;
       },
@@ -70,8 +71,13 @@ async function mountInlineTabs(t: TestContext, text = nestedTabs, settings: { th
       view.props.onLayout?.({ nativeEvent: { layout: { width: 320, height: 240, x: 0, y: 0 } } });
     }
   });
-  const button = (label: string) => tree.root.findAllByType("Pressable")
-    .find(({ props }: { props: { accessibilityLabel?: string } }) => props.accessibilityLabel === label);
+  const buttons = (label: string) => tree.root.findAllByType("Pressable")
+    .filter(({ props }: { props: { accessibilityLabel?: string } }) => props.accessibilityLabel === label);
+  const button = (label: string) => buttons(label)[0];
+  async function changeTheme(theme: ThemeId) {
+    settings = { ...settings, theme };
+    await act(async () => tree.update(timeline()));
+  }
   async function press(label: string) {
     const target = button(label);
     assert.ok(target, label);
@@ -81,7 +87,7 @@ async function mountInlineTabs(t: TestContext, text = nestedTabs, settings: { th
   const hasText = (text: string) => tree.root.findAllByType("Text")
     .some(({ props: { children } }: { props: { children: unknown } }) =>
       (Array.isArray(children) ? children.join("") : children) === text);
-  return { tree, press, button, documents, hasText, sent, diagramRequests: () => diagramRequests };
+  return { tree, press, button, buttons, changeTheme, documents, hasText, sent, diagramRequests: () => diagramRequests };
 }
 
 test("Android XP keeps a numeric top inset when the previous tab regains its gradient", async t => {
@@ -98,6 +104,30 @@ test("Android XP keeps a numeric top inset when the previous tab regains its gra
   }
 });
 
+test("changing theme keeps the selected tab, live input spelling and copy target", async t => {
+  const text = [
+    "```openui-lang",
+    '$count=3',
+    'root=Tabs("Release",["Notes","Edit"],[Text("Ready"),NumberInput("Count",$count)])',
+    "```",
+  ].join("\n");
+  const { tree, press, button, changeTheme } = await mountInlineTabs(t, text, { theme: "editorial" });
+  await press("Edit");
+  const input = tree.root.findByType("TextInput");
+  const target = button("Copy to work pane");
+  await act(async () => input.props.onChangeText("3.00"));
+  for (const id of ["glass", "fieldwork", "winxp"] as const) {
+    await changeTheme(id);
+    assert.equal(button("Edit").props.accessibilityState.selected, true);
+    assert.equal(tree.root.findByType("TextInput"), input);
+    assert.equal(input.props.value, "3.00");
+    const copy = button("Copy to work pane");
+    if (id !== "winxp") assert.equal(copy, target);
+    const face = copy.findByType("Icon").parent.props.style;
+    assert.equal(face.borderRadius, { glass: 999, fieldwork: 8, winxp: 4 }[id]);
+  }
+});
+
 test("the copy button follows an XP tab caption even when the chat theme is different", async t => {
   const { press, button, hasText } = await mountInlineTabs(t, simpleTabs, { componentThemes: { byType: { Tabs: "winxp" } } });
   await press("두 번째");
@@ -108,6 +138,53 @@ test("the copy button follows an XP tab caption even when the chat theme is diff
   assert.ok(hasText("Copy to work pane"));
   await act(async () => copy.props.onBlur());
   assert.equal(hasText("Copy to work pane"), false);
+});
+
+test("the copy control changes theme with its visible slot and returns to the inherited theme", async t => {
+  const text = [
+    "```openui-lang",
+    'choice=GuidedChoice("Scope",[["app","App","Mobile"],["all","All","Desktop too"]])',
+    'root=Tabs("Release",["Notes","Scope"],[Text("Ready"),choice])',
+    "```",
+  ].join("\n");
+  const { buttons, press } = await mountInlineTabs(t, text, { theme: "ledger", componentThemes: { byType: { GuidedChoice: "glass" } } });
+  const face = () => {
+    const copies = buttons("Copy to work pane");
+    assert.equal(copies.length, 1);
+    return copies[0].findByType("Icon").parent.props.style;
+  };
+  assert.equal(face().borderRadius, 0);
+  await press("Scope");
+  assert.match(face().experimental_backgroundImage, /radial-gradient/);
+  assert.equal(face().backdropFilter, undefined);
+  await press("Notes");
+  assert.equal(face().borderRadius, 0);
+  assert.equal(face().experimental_backgroundImage, undefined);
+});
+
+const groupedChoice = [
+  "```openui-lang",
+  'choice=GuidedChoice("Scope",[["app","App","Mobile"],["all","All","Desktop too"]])',
+  'send=Button("Choose scope",["choice"])',
+  'root=Column([choice,send])',
+  "```",
+].join("\n");
+
+test("copy follows the submit row theme when a decision has an explicit Button", async t => {
+  const { button } = await mountInlineTabs(t, groupedChoice, { componentThemes: { byType: { GuidedChoice: "ledger", InputForm: "winxp" } } });
+  const copy = button("Copy to work pane");
+  assert.ok(button("Choose scope"));
+  assert.equal(copy.findByType("Icon").props.color, "#FFFFFF");
+  assert.match(copy.findByType("Icon").parent.props.style.experimental_backgroundImage, /linear-gradient/);
+});
+
+test("copy follows the visible heading when cross-block submission hides the explicit Button", async t => {
+  const text = [groupedChoice, "```openui-lang", 'root=GuidedChoice("When",[["now","Now","Today"],["later","Later","Tomorrow"]])', "```"].join("\n");
+  const { button, buttons } = await mountInlineTabs(t, text, { componentThemes: { byType: { GuidedChoice: "ledger", InputForm: "winxp" } } });
+  assert.equal(button("Choose scope"), undefined);
+  const copies = buttons("Copy to work pane");
+  assert.equal(copies.length, 2);
+  for (const copy of copies) assert.equal(copy.findByType("Icon").parent.props.style.borderRadius, 0);
 });
 
 test("inline tabs keep chart selections and table order but only run the visible document", async t => {

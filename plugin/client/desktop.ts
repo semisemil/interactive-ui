@@ -62,7 +62,7 @@ export function desktopBar(c: Colors, pad: number): Finish {
     borderTopLeftRadius:xp ? 6 : 0, borderTopRightRadius:xp ? 6 : 0,
     ...gradient(c, xp
       ? c.dark ? "linear-gradient(#3971bd, #214e98 15%, #183974 87%, #122a56)" : "linear-gradient(#639cf5, #1065e6 14%, #0451df 52%, #0763ed 89%, #063dc0)"
-      : c.dark ? "linear-gradient(90deg, #121566, #274767)" : "linear-gradient(90deg, #000080, #10508c 80%, #3975a4)"),
+      : c.dark ? "linear-gradient(90deg, #121566, #274767)" : "linear-gradient(90deg, #000080, #10508c 80%, #3975a4)", 0),
   };
 }
 
@@ -73,7 +73,7 @@ export function desktopTitle(c: Colors): TextStyle {
 
 export function desktopFill(c: Colors): Finish {
   const sheen = "linear-gradient(#ffffff80, transparent 50%, #00000012 85%, #ffffff5c)";
-  if (!c.webMaterial) return c.styleId==="winxp" ? gradient(c,sheen) : {};
+  if (!c.webMaterial) return c.styleId==="winxp" ? gradient(c,sheen,0) : {};
   const gaps = `repeating-linear-gradient(90deg, transparent 0 9px, ${c.surface0} 9px 11px)`;
   return gradient(c,c.styleId==="winxp" ? gaps+", "+sheen : gaps);
 }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { body, caption, card, componentSize, componentSizeIds, controlRadius, displayNumber, heading, input, inset, sectionTitle, sizeStep, type Colors } from "../client/design.ts";
-import { materialPanel, metricFinish, sectionFinish } from "../client/materials.ts";
+import { body, caption, card, componentSize, componentSizeIds, controlRadius, displayNumber, heading, input, inset, section, sectionTitle, sizeStep, type Colors } from "../client/design.ts";
+import { materialFill, materialPanel, metricFinish, sectionFinish } from "../client/materials.ts";
 import { desktopBar, desktopPanel } from "../client/desktop.ts";
 import { formStyle, tabStyle } from "../client/form-styles.ts";
 import { plotDocument } from "../client/plot-document.ts";
@@ -98,6 +98,51 @@ test("XP and w99 retain caption gradients, bevels and button states on native an
       }
     }
   }
+});
+
+test("native gradients replace individual border widths when the mounted component changes theme", () => {
+  const host = hostColors("#191B1A", "#20744A", "#FFFFFF");
+  const editorial = themeColors(host, "editorial");
+  const ledger = themeColors(host, "ledger");
+  const xp = themeColors(host, "winxp");
+  assert.equal(section(editorial).borderTopWidth, 3);
+  assert.equal(formStyle(ledger).choice(true, 1).borderLeftWidth, 3);
+  assert.equal(tabStyle(editorial).item.borderBottomWidth, 2);
+
+  for (const id of ["glass", "aurora"] as const) {
+    const colors = themeColors(host, id);
+    const panel = section(colors);
+    assert.match(String(panel.experimental_backgroundImage), /gradient/);
+    assert.equal(panel.borderTopWidth, 1, `Editorial to ${id}: top inset`);
+    assert.equal(formStyle(colors).choice(true, 1).borderLeftWidth, 1);
+    assert.equal(materialFill(colors).borderLeftWidth ?? 0, 0);
+    assert.equal(section({...colors, webMaterial: true}).borderTopWidth, undefined);
+  }
+  assert.equal(tabStyle(xp).item.borderBottomWidth, 1);
+  assert.equal(tabStyle(themeColors(host, "glass")).selected.borderBottomWidth, 1);
+  assert.equal(desktopBar(xp, 12).borderTopWidth ?? 0, 0);
+  assert.equal(materialFill(xp).borderTopWidth ?? 0, 0);
+});
+
+test("leaving Glass restores flat control borders without filling Editorial rules", () => {
+  const host = hostColors("#191B1A", "#20744A", "#FFFFFF");
+  const glass = formStyle(themeColors(host, "glass"));
+  const studio = formStyle(themeColors(host, "studio"));
+  for (const style of [glass, studio]) {
+    for (const frame of [style.input, style.button, style.chip(false), style.panel, style.choice(true)]) {
+      assert.equal(frame.borderTopWidth, 1);
+      assert.equal(frame.borderLeftWidth, 1);
+      assert.equal(frame.borderBottomWidth, 1);
+      assert.equal(frame.borderRightWidth, 1);
+    }
+  }
+  const editorial = formStyle(themeColors(host, "editorial"));
+  assert.equal(editorial.input.borderLeftWidth, 0);
+  assert.equal(editorial.input.borderBottomWidth, 1);
+  assert.equal(editorial.button.borderLeftWidth, 0);
+  assert.equal(editorial.button.borderBottomWidth, 2);
+  assert.equal(editorial.choice(true).borderLeftWidth, 3);
+  assert.equal(editorial.choice(false).borderLeftWidth, 0);
 });
 
 test("Aurora and Glass keep gradient layers on native controls without CSS blur or negative offsets", () => {

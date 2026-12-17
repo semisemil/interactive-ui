@@ -1,6 +1,6 @@
 import type { TextStyle, ViewStyle } from "react-native";
-import { isDesktop, desktopFace, desktopPanel, disabledFill, glassBorder, hasMaterial, materialAction, choiceFinish, materialPanel, headerBand, headerText, row, seriesColor, sizedStyle, sizeStep, type Colors } from "./design.ts";
-import { gradient } from "./finish.ts";
+import { isDesktop, desktopFace, desktopPanel, disabledFill, glassBorder, hasMaterial, materialAction, choiceFinish, materialPanel, metricFinish, headerBand, headerText, row, seriesColor, sizedStyle, sizeStep, type Colors } from "./design.ts";
+import { borderEdges, gradient } from "./finish.ts";
 import { contrastForeground } from "./palette.ts";
 
 export function formStyle(colors: Colors) {
@@ -131,12 +131,74 @@ export function formStyle(colors: Colors) {
   const track: ViewStyle = { height: (editorial ? 3 : ledger || studio ? 4 : soft ? 8 : 6)+sizeStep(colors,-1,0,1),
     borderRadius: ledger || editorial ? 0 : 4, backgroundColor: border };
   const scale = <T extends ViewStyle|TextStyle>(style:T)=>sizedStyle(colors,style);
-  return { field:scale(field),label:scale(label),input:scale(input),panel:scale(panel),options:scale(options),list:scale(list),
-    choice:(selected:boolean,index=0)=>scale(choice(selected,index)),choiceText:(selected:boolean)=>scale(choiceText(selected)),
+  const framed = <T extends ViewStyle>(style:T) => scale({ ...borderEdges(style.borderWidth), ...style });
+  return { field:scale(field),label:scale(label),input:framed(input),panel:framed(panel),options:scale(options),list:scale(list),
+    choice:(selected:boolean,index=0)=>framed(choice(selected,index)),choiceText:(selected:boolean)=>scale(choiceText(selected)),
     detailText:scale(detailText),indicator,badge:scale(badge),badgeText:scale(badgeText),
-    badgeDot:studio||aurora,chip:(selected:boolean)=>scale(chip(selected)),chipText:(selected:boolean)=>scale(chipText(selected)),
-    footer:scale(footer),button:scale(button),buttonText,disabledButton,disabledText: { color: foregroundMuted },
+    badgeDot:studio||aurora,chip:(selected:boolean)=>framed(chip(selected)),chipText:(selected:boolean)=>scale(chipText(selected)),
+    footer:scale(footer),button:framed(button),buttonText,disabledButton,disabledText: { color: foregroundMuted },
     doneButton, doneText, pressed, track, ink };
+}
+
+export function paneCopyStyle(colors: Colors, highlighted: boolean) {
+  const { surface0, surface1, surface2, foreground, border, accentSoft = surface2, accentBorder = border } = colors;
+  const ink = colors.accentInk ?? foreground;
+  const keyline = highlighted ? ink : border;
+  let iconColor = highlighted ? ink : foreground;
+  let face: ViewStyle;
+  let pressed: ViewStyle = { opacity: 0.8, transform: [{ translateY: 1 }] };
+  switch (colors.styleId ?? "fieldwork") {
+    case "fieldwork":
+      face = { backgroundColor: highlighted ? surface1 : accentSoft, borderRadius: 8,
+        borderWidth: 1, borderColor: highlighted ? ink : accentBorder, boxShadow: `inset 2px 0 0 ${accentBorder}` };
+      iconColor = ink;
+      break;
+    case "ledger":
+      face = { backgroundColor: highlighted ? accentSoft : surface0, borderWidth: 1, borderColor: keyline, borderRadius: 0 };
+      break;
+    case "paseo":
+      face = { backgroundColor: highlighted ? surface2 : "transparent", borderRadius: 7 };
+      iconColor = highlighted ? foreground : colors.foregroundMuted;
+      pressed = { opacity: 0.6 };
+      break;
+    case "editorial":
+      face = { borderBottomWidth: 2, borderBottomColor: iconColor, borderTopWidth: 2, borderTopColor: "transparent" };
+      break;
+    case "soft":
+      face = { backgroundColor: highlighted ? colors.secondarySoft : colors.primarySoft, borderRadius: 11,
+        boxShadow: `0 2px 0 ${highlighted ? colors.primarySoft : colors.secondarySoft}` };
+      iconColor = ink;
+      pressed = { transform: [{ translateY: 2 }, { scale: 0.94 }] };
+      break;
+    case "studio":
+      face = { backgroundColor: highlighted ? surface0 : surface2, borderWidth: 1, borderColor: keyline, borderRadius: 4,
+        boxShadow: "inset 0 1px 3px #00000022, inset 0 -1px 0 #ffffff26" };
+      pressed = { opacity: 0.75, transform: [{ scale: 0.95 }] };
+      break;
+    case "aurora":
+      face = { ...(highlighted ? choiceFinish(colors, true) : metricFinish(colors)), borderRadius: 10 };
+      pressed = { opacity: 0.8, transform: [{ scale: 0.93 }] };
+      break;
+    case "glass":
+      face = { ...materialPanel(colors, highlighted), borderRadius: 999 };
+      pressed = { transform: [{ scale: 0.9 }] };
+      break;
+    case "win95":
+      face = desktopPanel(colors, highlighted ? "default" : "button");
+      iconColor = foreground;
+      break;
+    case "winxp":
+      face = {
+        borderWidth: 1, borderColor: "#FFFFFF", borderRadius: 4, backgroundColor: "#1D64DC",
+        ...gradient(colors, highlighted
+          ? "linear-gradient(135deg, #B9DFFF, #539FFF 23%, #1769EA 68%, #69B1FF)"
+          : "linear-gradient(135deg, #96C5FF, #347FF3 23%, #1357CF 68%, #398BFF)"),
+        boxShadow: "inset 1px 1px 1px #ffffff66, inset -1px -1px 1px #00339499, 0 1px 2px #002A8B99",
+      };
+      iconColor = "#FFFFFF";
+      break;
+  }
+  return { face, iconColor, pressed };
 }
 
 export function tabStyle(colors: Colors) {
@@ -151,8 +213,7 @@ export function tabStyle(colors: Colors) {
     case "win95": case "winxp": {
       const xp=styleId==="winxp";
       Object.assign(list,{gap:xp?2:0,borderBottomWidth:1,borderBottomColor:xp?"#91A7B8":colors.dark?"#777777":"#FFFFFF",paddingHorizontal:xp?2:3});
-      // Android resets a removed edge width to NaN. Keep it explicit when the XP gradient returns.
-      Object.assign(item,desktopPanel(colors,"button"),{borderTopWidth:1,borderTopLeftRadius:xp?5:1,borderTopRightRadius:xp?5:1,
+      Object.assign(item,desktopPanel(colors,"button"),{borderTopLeftRadius:xp?5:1,borderTopRightRadius:xp?5:1,
         borderBottomLeftRadius:0,borderBottomRightRadius:0,paddingHorizontal:xp?13:11,flexGrow:0});
       Object.assign(selected,{backgroundColor:xp?surface0:desktopFace(colors),borderTopWidth:xp?3:1,
         borderTopColor:xp?"#F3A33E":colors.dark?"#a0a0a0":"#FFFFFF",borderBottomColor:desktopFace(colors),

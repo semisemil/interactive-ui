@@ -240,6 +240,11 @@ test("component sizes scale touch controls and marks without changing normal geo
       const colors = withComponentSize(base,size);
       const styles = formStyle(colors);
       const track = ValueTrack({colors,ratio:0.5,disabled:false});
+      if (id === "glass") {
+        const thumb = track.children[1].style;
+        assert.equal(thumb.borderWidth, 3);
+        assert.equal(thumb.borderLeftWidth, 3);
+      }
       const pill = presentation.StatusPill({colors,label:"Test"});
       const progress = presentation.ProgressTrack({colors,value:1,max:2});
       const box = presentation.controlBoxFor(colors);

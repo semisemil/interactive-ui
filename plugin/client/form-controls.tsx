@@ -8,6 +8,7 @@ import { record, values, titleText } from "./component-values";
 import { useFollowUps } from "./decisions";
 import { isDesktop,hasMaterial, cardRadius, heading, row, sizeStep, type Colors } from "./design";
 import { formStyle } from "./form-styles";
+import { borderEdges } from "./finish";
 import { Action, Title, WindowCaption, controlStackFor, HeaderRow, MotionTabs } from "./presentation";
 import { ChoiceControl, FieldControl } from "./field-controls";
 import { useInputDraft } from "./field-draft";
@@ -187,10 +188,11 @@ export function Tabs({ component, colors, children, active, onSelect, trailingAc
 }) {
   const labels = component.props.labels as string[];
   const focused = useRef<HostInstance | null>(null);
-  const frame = colors.styleId === "editorial"
-    ? { borderLeftWidth: 2, borderLeftColor: colors.border, paddingLeft: sizeStep(colors, 10, 12, 14), paddingVertical: sizeStep(colors, 4, 6, 8) }
-    : { borderWidth: 1, borderColor: colors.border, borderRadius: cardRadius(colors), backgroundColor: colors.surface0, padding: sizeStep(colors, 10, 12, 14) };
-  return <View style={[controlStackFor(colors), !isDesktop(colors) && frame, hasMaterial(colors) && {backgroundColor:"transparent",borderWidth:0,padding:0,gap:14}]}>
+  const frame = isDesktop(colors) ? undefined : hasMaterial(colors) ? { ...borderEdges(0), gap: 14 }
+    : colors.styleId === "editorial"
+      ? { ...borderEdges(0), borderLeftWidth: 2, borderLeftColor: colors.border, paddingLeft: sizeStep(colors, 10, 12, 14), paddingVertical: sizeStep(colors, 4, 6, 8) }
+      : { ...borderEdges(1), borderColor: colors.border, borderRadius: cardRadius(colors), backgroundColor: colors.surface0, padding: sizeStep(colors, 10, 12, 14) };
+  return <View style={[controlStackFor(colors), frame]}>
     {colors.windowCaption?<WindowCaption colors={colors} title={String(component.props.title)} trailing={trailingAction}/>:<HeaderRow trailing={trailingAction}>
       <Text selectable style={[heading(colors),{flex:1}]}>{String(component.props.title)}</Text>
     </HeaderRow>}

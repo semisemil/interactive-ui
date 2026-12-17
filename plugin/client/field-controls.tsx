@@ -8,6 +8,7 @@ import { numberDraft } from "../shared/controls";
 import { decimalNumber } from "../shared/decimal";
 import { glassBorder, materialFill, materialPanel, caption, row, sizeStep, type Colors } from "./design";
 import { formStyle } from "./form-styles";
+import { borderEdges } from "./finish";
 import { MotionDisclosure, MotionMark, MotionPressable } from "./motion";
 import { Action, controlBoxFor, useMobileLayout } from "./presentation";
 import { CalendarGrid, shiftMonth } from "./calendar-grid";
@@ -42,7 +43,7 @@ export function ValueTrack({ colors, ratio, disabled }: { colors: Colors; ratio:
     <View style={{position:"absolute",left:position,marginLeft:-size/2,top:(Number(track.height)-size)/2,
       width:size,height:size,borderRadius:colors.styleId==="ledger"?1:size/2,
       backgroundColor:colors.styleId==="studio"?fill:colors.surface0,
-      ...(colors.styleId==="glass"?materialPanel(colors):{}),borderWidth:3,borderColor:glassBorder(colors,fill)}}/>
+      ...(colors.styleId==="glass"?materialPanel(colors):{}),...borderEdges(3),borderColor:glassBorder(colors,fill)}}/>
   </View>;
 }
 

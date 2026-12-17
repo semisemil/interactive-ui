@@ -19,6 +19,7 @@ import { Action, Title, WindowCaption, controlBoxFor, controlStackFor, MotionTab
 type Props = {
   component: Component;
   context: Context;
+  actionColors: Colors;
   components: ReadonlyMap<string, Component>;
   group?: SubmissionGroup;
   inputs?: ReactNode[];
@@ -121,7 +122,7 @@ function QuickQuestion({ prompt, context, busy, last, onSubmit }: {
   </View>;
 }
 
-function Decision({ component, context, components, group, inputs, bundled = false, externalBatch = false, batchAction }: Props) {
+function Decision({ component, context, actionColors, components, group, inputs, bundled = false, externalBatch = false, batchAction }: Props) {
   const { colors } = context, ko = context.ko === true;
   const t = (en: string, korean: string) => ko ? korean : en;
   const weighted = component.type === "WeightedChoice", quick = component.type === "QuickQuestions", button = component.type === "Button";
@@ -152,7 +153,6 @@ function Decision({ component, context, components, group, inputs, bundled = fal
     const field = components.get(id);
     return field ? [field.id,field.type,field.props] : null;
   })),[fields,components]);
-  const actionColors = group?.button && context.colorsFor ? context.colorsFor(group.button.type) : colors;
   const {destination:delivery, picker, doneLabel, measureRow, actionStyle} = useDeliveryPicker({...context,colors:actionColors}, sending,context.trailingAction);
   const [showInputs,setShowInputs] = useState(false);
   const disabled = context.pending || sending;

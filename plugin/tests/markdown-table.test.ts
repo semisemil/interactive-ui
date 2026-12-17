@@ -32,8 +32,10 @@ for (const type of ["Table","DataView"]) test(type+" explores the text shown in 
   assert.ok(text.some((node:any)=>node.children[0]==="Fruit"&&node.props.style.fontWeight==="700"));
   assert.ok(text.some((node:any)=>file?node.children[0]===fruit:
     node.children[0]==="pear"&&node.props.style.fontStyle==="italic"));
+  assert.equal(named("Sort by Score").findByType("Text").children.join(""),"Score");
+  await press("Sort by Score");
+  assert.equal(named("Sort by Score, ascending").findByType("Text").children.join(""),"Score ↑");
   if(!file){
-    await press("Sort by Score");
     const rows=tree.root.findAllByType("Pressable").map((node:any)=>node.props.accessibilityLabel)
       .filter((label:string)=>label?.startsWith("Select row:"));
     assert.deepEqual(rows,["Select row: Plum","Select row: Red pear"]);

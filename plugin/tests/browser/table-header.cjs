@@ -55,7 +55,17 @@ exports.check = async (page, visit) => {
   assert.equal(await button(/^정렬:/).count(), 0);
   assert.ok((await text("납품 일정 확인").boundingBox()).y < (await first.boundingBox()).y);
   await page.setViewportSize({width:1370, height:980});
+  const headers = button(/^정렬:/);
+  await button("정렬: 판정, 오름차순").waitFor();
+  assert.deepEqual(await headers.allTextContents(), ["검토 항목","작업 지침","판정 ↑"]);
   await button("정렬: 판정, 오름차순").click();
   await button("정렬: 판정, 내림차순").waitFor();
+  assert.deepEqual(await headers.allTextContents(), ["검토 항목","작업 지침","판정 ↓"]);
   assert.ok((await first.boundingBox()).y < (await text("납품 일정 확인").boundingBox()).y);
+  await button("정렬: 판정, 내림차순").press("Enter");
+  await button("정렬: 판정").waitFor();
+  assert.deepEqual(await headers.allTextContents(), ["검토 항목","작업 지침","판정"]);
+  await button("정렬: 작업 지침").click();
+  await button("정렬: 작업 지침, 오름차순").waitFor();
+  assert.deepEqual(await headers.allTextContents(), ["검토 항목","작업 지침 ↑","판정"]);
 };

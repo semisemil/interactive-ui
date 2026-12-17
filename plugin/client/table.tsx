@@ -28,6 +28,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
   const [available, setAvailable] = useState(0);
   const style = dataStyle(colors.styleId, colors.size);
   const ledger = style.table === "grid", editorial = style.table === "document", soft = style.table === "cards", fieldwork = style.table === "rounded-header";
+  // Keep column widths stable when the sort arrow moves between headings.
   const sortWidth = mobile ? 17 : 22;
   const { size } = colors;
   const { preferred, floors, numericColumn } = useMemo(() => {
@@ -78,7 +79,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
   }
   const headers = reflow ? null : columns.map((label, index) => {
     const active = sort?.column === index;
-    const direction = active ? sort?.descending ? " ↓" : " ↑" : " ↕";
+    const direction = !active ? "" : sort?.descending ? " ↓" : " ↑";
     const order = !active ? "" : sort?.descending ? (ko ? ", 내림차순" : ", descending") : (ko ? ", 오름차순" : ", ascending");
     return <Pressable key={index} accessibilityRole="button"
       accessibilityLabel={(ko ? "정렬: " : "Sort by ") + visible(label) + order}

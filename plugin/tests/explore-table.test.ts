@@ -24,7 +24,7 @@ for (const type of ["Table","DataView"]) test(type+" keeps a compact disclosure 
     react,"react-native":{Text:"Text",View:"View",TextInput:"TextInput",Platform:{OS:"web"}},
     "./design":design,"../shared/decimal":{compareDecimalText},
     "./motion":{MotionPressable:"Pressable"},"./presentation":{Action:"Action",controlBoxFor:()=>({minHeight:32})},
-    "@getpaseo/plugin/client/ui":{Select:"Select"},"./table":{Table:"Table"},"./data-question":{},
+    "@getpaseo/plugin/client/ui":{Select:"Select",Icon:"Icon"},"./table":{Table:"Table"},"./data-question":{},
   };
   const { ExploreTable, useExplore } = loadNative(
     (type: string, props: object, ...children: unknown[]) => ({ type, props: props ?? {}, children: children.flat(Infinity).filter(Boolean) }),
@@ -60,9 +60,8 @@ for (const type of ["Table","DataView"]) test(type+" keeps a compact disclosure 
   const selector=view.get("Filter column");
   assert.equal(selector.type,"Select");
   assert.ok(!view.nodes.some(n=>n.type==="Text"&&n.children.includes("Filter column")));
-  const toolbar=view.root.children[0].children.find((n:Node)=>n.props.style?.flexWrap==="wrap");
-  assert.equal(toolbar.children.length,2);
-  assert.ok(descendants(toolbar.children[1]).includes(selector));
+  assert.equal(selector.props.value,"");
+  assert.equal(view.nodes.filter(n=>n.type==="TextInput").length,1);
   view.get("Search all columns").props.onChangeText("East");
   selector.props.onValueChange({value:"1"});
   render().get("Filter Fruit").props.onChangeText("Pear");
@@ -78,12 +77,15 @@ for (const type of ["Table","DataView"]) test(type+" keeps a compact disclosure 
   assert.equal(view.get("Search all columns").props.value,"East");
   assert.equal(view.get("Filter column").props.value,"1");
   assert.equal(view.get("Filter Fruit").props.value,"Pear");
-  if(type==="DataView"){
-    view.get("Clear filters").props.onPress();
-    for(const [value,first] of [["2:asc",1],["2:desc",10],["",10]] as const){
-      render().get("Sort").props.onValueChange({value});
-      assert.equal(render().explore.rows[0].values[2],first);
-      assert.equal(render().get("Sort").props.value,value);
-    }
+  view.get("Filter column").props.onValueChange({value:""});
+  view=render();
+  assert.equal(view.explore.rows.length,2);
+  assert.equal(view.get("Search all columns").props.value,"East");
+  assert.equal(view.nodes.filter(n=>n.type==="TextInput").length,1);
+  view.get("Clear filters").props.onPress();
+  for(const [value,first] of [["2:asc",1],["2:desc",10],["",10]] as const){
+    render().get("Sort").props.onValueChange({value});
+    assert.equal(render().explore.rows[0].values[2],first);
+    assert.equal(render().get("Sort").props.value,value);
   }
 });

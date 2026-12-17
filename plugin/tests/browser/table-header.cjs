@@ -43,9 +43,14 @@ exports.check = async (page, visit) => {
     assert.equal(await button(/^정렬:/).count(), 0);
   }
 
+  const offset = async () => (await first.boundingBox()).y - (await root.boundingBox()).y;
+  const closed = await offset();
   await explore.click();
-  await button("정렬: 판정").click();
-  await button("정렬: 판정, 오름차순").waitFor();
+  await root.getByRole("textbox", {name:"전체 열 검색"}).waitFor();
+  const expanded = await offset() - closed;
+  assert.ok(expanded > 0 && expanded <= 48, "Open Explore in one row, got " + expanded + "px");
+  await button("정렬").click();
+  await page.getByRole("button", {name:"판정 ↑", exact:true}).click();
   await button("접기 ▴").click();
   assert.equal(await button(/^정렬:/).count(), 0);
   assert.ok((await text("납품 일정 확인").boundingBox()).y < (await first.boundingBox()).y);

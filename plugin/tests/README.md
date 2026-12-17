@@ -42,7 +42,8 @@ Missing prerequisites fail the run rather than silently skipping coverage.
 
 Run selected web scenarios with `npm --prefix plugin run test:web -- Price Mode Promotion`.
 Other case names are `Direct Layout Inline Table TableHeader Quantity Measures Draft Month Batch LivePreview Compact PreviewSend Links Computed Filtered Explore Annotations Markdown Streaming`.
-`TableHeader` checks the w99 caption at 360 and 320 pixels, sorts cards through Explore, then switches to a wide table and sorts from its column heading.
+`TableHeader` checks the w99 caption at 360 and 320 pixels, sorts cards with the single-row Explore toolbar, then switches to a wide table and sorts from its column heading.
+`Table` checks that choosing a filter column reveals its input, on a second row only when space is tight, and preserves both searches when Explore collapses.
 `Compact` changes both factors, adjusts the cache hit rate and checks delivery of all six card settings after editing padding and shadow at 390 px.
 `Computed` checks decimal totals, equal cached and regular prices, comparison deltas and a chart with direct and calculated values. `Filtered` checks Markdown on either side of a selector match, grouped numbers and empty cells.
 Run `ComputedNative` and `FilteredNative` to repeat those scenarios with A2UI.

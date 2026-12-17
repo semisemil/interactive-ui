@@ -1,8 +1,8 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Platform, Pressable, ScrollView, Text, View } from "react-native";
 import {
-  hasMaterial, materialInset, body, border, caption, controlRadius, displayValue, divider, headerBand, headerText,
-  heading, numeric, row, stack, seriesColor, sizeSpace, sizedStyle, type Colors,
+  hasMaterial, materialInset, body, border, caption, displayValue, divider, headerBand, headerText,
+  heading, numeric, stack, seriesColor, sizeSpace, sizedStyle, type Colors,
 } from "./design";
 import { controlBox, useMobileLayout } from "./presentation";
 import { dataStyle } from "./data-styles";
@@ -13,13 +13,12 @@ import type { Dataset } from "../shared/dataset";
 
 export type Sort = { column: number; descending: boolean };
 
-export function Table({ columns, rows, colors, literal, ko, sort, onSort, showCardSort, inspect }: Dataset & {
+export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspect }: Dataset & {
   colors: Colors;
   literal: boolean;
   ko?: boolean;
   sort?: Sort;
   onSort: (column: number) => void;
-  showCardSort: boolean;
   inspect?: { selected: number; toggle: (index: number) => void; question: (index: number) => ReactNode };
 }) {
   const visible = literal ? displayValue : (value: unknown) => plainText(displayValue(value));
@@ -77,7 +76,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, showCa
       {active ? <View style={{ padding: 8, width: available ? available - frameWidth : undefined }}>{inspect.question(index)}</View> : null}
     </View>;
   }
-  const headers = reflow && !showCardSort ? null : columns.map((label, index) => {
+  const headers = reflow ? null : columns.map((label, index) => {
     const active = sort?.column === index;
     const direction = active ? sort?.descending ? " ↓" : " ↑" : " ↕";
     const order = !active ? "" : sort?.descending ? (ko ? ", 내림차순" : ", descending") : (ko ? ", 오름차순" : ", ascending");
@@ -85,8 +84,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, showCa
       accessibilityLabel={(ko ? "정렬: " : "Sort by ") + visible(label) + order}
       accessibilityState={{ selected: active }} onPress={() => onSort(index)}
       style={({ pressed }) => [
-        reflow ? { maxWidth: "100%", paddingHorizontal: 8, borderRadius: controlRadius(colors), backgroundColor: colors.surface2 } : cellStyle(index),
-        controlBox, { justifyContent: "center" },
+        cellStyle(index), controlBox, { justifyContent: "center" },
         pressed || active ? { backgroundColor: colors.accentSoft ?? colors.surface1 } : undefined,
       ]}>
       <Cell style={[
@@ -99,10 +97,6 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, showCa
     </Pressable>;
   });
   return <View style={sizedStyle(colors, stack)} onLayout={event => setAvailable(event.nativeEvent.layout.width)}>
-    {reflow && headers ? <View style={[row, { gap: 5 }]}>
-      <Text style={caption(colors)}>{ko ? "정렬" : "Sort"}</Text>
-      {headers}
-    </View> : null}
     {reflow ? (
       <View style={studio ? { ...border(colors), backgroundColor: colors.surface0 } : { gap: soft ? 6 : 0 }}>
         {rows.map((cells, index) => {

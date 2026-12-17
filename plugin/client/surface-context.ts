@@ -6,7 +6,7 @@ import type { Sort } from "./table";
 
 export type Edit = Omit<EditInput, "agentId" | "surfaceId" | "operationId" | "expectedRevision">;
 export type ViewAnchor = { componentId: string; field?: string };
-export type TableFilters = { query: string; column: number; filter: string; sort?: Sort };
+export type TableFilters = { query: string; column?: number; filter: string; sort?: Sort };
 
 export type Context = {
   inlineView?: { tabs?: Map<string, string>; tables: Map<string, TableFilters> };

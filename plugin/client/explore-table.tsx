@@ -4,7 +4,7 @@ import type { Component } from "../shared/surface";
 import type { Dataset } from "../shared/dataset";
 import { DisplayText } from "./display-text";
 import { compareDecimalText } from "../shared/decimal";
-import { Select } from "@getpaseo/plugin/client/ui";
+import { Icon, Select } from "@getpaseo/plugin/client/ui";
 import { MotionPressable } from "./motion";
 import { Action, WindowCaption, controlBoxFor } from "./presentation";
 import type { Context, TableFilters } from "./surface-context";
@@ -20,13 +20,13 @@ const match=(value:Scalar|undefined,query:string)=>displayValue(value).toLocaleL
 
 export function useExplore(data:Dataset, linkedFilter="", initial?: TableFilters) {
   const [query,setQuery]=useState(initial?.query ?? "");
-  const [column,setColumn]=useState(initial?.column ?? 0);
+  const [column,setColumn]=useState(initial?.column);
   const [filter,setFilter]=useState(initial?.filter ?? "");
   const [sort,setSort]=useState<Sort | undefined>(initial?.sort);
   const rows=useMemo(()=>{
     const result=data.rows.map((values,index)=>({index,values})).filter(item=>
       (!linkedFilter||item.values.some(value=>match(value,linkedFilter)))&&
-      (!query||item.values.some(value=>match(value,query)))&&(!filter||match(item.values[column],filter)));
+      (!query||item.values.some(value=>match(value,query)))&&(!filter||column===undefined||match(item.values[column],filter)));
     if(sort)result.sort((a,b)=>{
       const av=a.values[sort.column],bv=b.values[sort.column];
       const order=av===bv?0:av===null?-1:bv===null?1:typeof av==="number"&&typeof bv==="number"?av-bv:
@@ -64,13 +64,15 @@ export function ExploreTable({component,data,explore,context,plot}:{
   const indices=Array.from({length:end-start},(_,i)=>start+i);
   if(start)indices.unshift(0);
   const columns=indices.map(i=>explore.columns[i]);
-  const activeColumn=explore.columns[explore.column];
-  const filtered=!!explore.query||!!explore.filter||!!explore.sort;
+  const {column,sort}=explore;
+  const activeColumn=column===undefined?undefined:explore.columns[column];
+  const hasColumn=activeColumn!==undefined;
+  const filtered=!!explore.query||!!explore.filter||!!sort;
   const displayChart=!!plot&&!showRows;
   useEffect(()=>setPage(0),[explore.query,explore.filter,explore.column,explore.sort,explore.linkedFilter,data]);
   useEffect(()=>setSelected(undefined),[data,columnPage]);
   function reset() {
-    explore.setQuery(""); explore.setFilter(""); explore.setSort(undefined); explore.setColumn(0);
+    explore.setQuery(""); explore.setFilter(""); explore.setSort(undefined); explore.setColumn(undefined);
   }
   function question(index:number) {
     const item=visible[index];
@@ -86,12 +88,20 @@ export function ExploreTable({component,data,explore,context,plot}:{
   const control=controlBoxFor(colors);
   const filterInputStyle=[input(colors),control,{flex:1,minWidth:0}];
   const inline={flexDirection:"row",alignItems:"center",gap} as const;
-  const options=indices.map(index=>({value:String(index),label:explore.columns[index]}));
-  // Keep an off-page selection readable while browsing another column page.
-  if(activeColumn!==undefined&&!indices.includes(explore.column))options.unshift({value:String(explore.column),label:activeColumn});
-  const sort=explore.sort;
-  const sortColumns=sort&&!indices.includes(sort.column)?[sort.column,...indices]:indices;
+  const filterLabel=hasColumn?(ko?"필터 해제":"Remove filter"):(ko?"필터":"Filter");
   const sortLabel=ko?"정렬":"Sort";
+  const sortValue=sort?sort.column+(sort.descending?":desc":":asc"):"";
+  // Retain off-page selections when paging through a wide dataset.
+  const filterColumns=column!==undefined&&!indices.includes(column)?[column,...indices]:indices;
+  const sortColumns=sort&&!indices.includes(sort.column)?[sort.column,...indices]:indices;
+  // The trigger already shows the active direction as an icon.
+  const sortOptions=open?sortColumns.flatMap(index=>{
+    const label=explore.columns[index],asc=index+":asc",desc=index+":desc";
+    return [
+      asc===sortValue?{value:asc,label,description:ko?"오름차순":"Ascending"}:{value:asc,label:label+" ↑"},
+      desc===sortValue?{value:desc,label,description:ko?"내림차순":"Descending"}:{value:desc,label:label+" ↓"},
+    ];
+  }):[];
   const disclosure=open?(ko?"접기 ▴":"Collapse ▴"):(ko?"탐색 ▾":"Explore ▾");
   const windowTitle=colors.windowCaption && title;
   const ink=windowTitle?desktopTitle(colors).color:colors.foreground;
@@ -111,28 +121,33 @@ export function ExploreTable({component,data,explore,context,plot}:{
         {tools}
         {component.type==="Table"?context.trailingAction:null}
       </View>}
-      {open?<View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap}}>
-        <View style={[inline,{flexGrow:1,flexShrink:1,flexBasis:displayChart?260:176,minWidth:0}]}>
-          <TextInput accessibilityLabel={ko?"전체 열 검색":"Search all columns"} placeholder={ko?"전체 열 검색":"Search all columns"}
+      {open?<View style={[inline,{flexWrap:hasColumn?"wrap":"nowrap"}]}>
+        <View style={[inline,{flexGrow:1,flexShrink:1,flexBasis:hasColumn?196:0,minWidth:0}]}>
+          <TextInput accessibilityLabel={ko?"전체 열 검색":"Search all columns"} placeholder={ko?"검색":"Search"}
             placeholderTextColor={colors.foregroundMuted} value={explore.query} onChangeText={explore.setQuery} style={filterInputStyle}/>
-          {displayChart?<View style={{maxWidth:"42%",minWidth:0}}>
-            <Select icon="ArrowUpDown" title={sortLabel} value={sort?sort.column+(sort.descending?":desc":":asc"):""}
-              options={[{value:"",label:ko?"기본 순서":"Original order"},...sortColumns.flatMap(index=>[
-                {value:index+":asc",label:explore.columns[index]+" ↑"},{value:index+":desc",label:explore.columns[index]+" ↓"},
-              ])]} onValueChange={({value})=>{
+          <View style={{maxWidth:hasColumn?"45%":"60%",minWidth:0}}>
+            <Select icon={sort?sort.descending?"ArrowDown":"ArrowUp":"ArrowUpDown"} title={sortLabel} value={sortValue}
+              options={[{value:"",label:sort?(ko?"기본 순서":"Original order"):sortLabel},...sortOptions]} onValueChange={({value})=>{
                 const [index,direction]=value.split(":");
                 explore.setSort(value?{column:Number(index),descending:direction==="desc"}:undefined);
               }}/>
-          </View>:null}
-          {filtered?<Action colors={colors} label={ko?"초기화":"Clear"} accessibilityLabel={ko?"필터 초기화":"Clear filters"} onPress={reset}/>:null}
-        </View>
-        <View style={[inline,{flexGrow:1,flexShrink:1,flexBasis:210,minWidth:0}]}>
-          <View style={{maxWidth:"45%",minWidth:0}}>
-            <Select icon="Columns3" title={ko?"필터 열":"Filter column"} value={String(explore.column)} options={options}
-              onValueChange={({value})=>explore.setColumn(Number(value))}/>
           </View>
-          <TextInput accessibilityLabel={(ko?"필터: ":"Filter ")+activeColumn} placeholder={(ko?"포함: ":"Contains: ")+activeColumn}
-            placeholderTextColor={colors.foregroundMuted} value={explore.filter} onChangeText={explore.setFilter} style={filterInputStyle}/>
+        </View>
+        <View style={[inline,hasColumn?{flexGrow:1,flexShrink:1,flexBasis:210,minWidth:0}:{maxWidth:"46%"}]}>
+          <View style={{maxWidth:hasColumn?"45%":"100%",flexShrink:1,minWidth:0}}>
+            <Select icon="ListFilter" title={ko?"필터 열":"Filter column"} value={String(column??"")}
+              options={[{value:"",label:filterLabel},...filterColumns.map(index=>({value:String(index),label:explore.columns[index]}))]}
+              onValueChange={({value})=>{
+                if(!value)explore.setFilter("");
+                explore.setColumn(value?Number(value):undefined);
+              }}/>
+          </View>
+          {hasColumn?<TextInput accessibilityLabel={(ko?"필터: ":"Filter ")+activeColumn} placeholder={(ko?"포함: ":"Contains: ")+activeColumn}
+            placeholderTextColor={colors.foregroundMuted} value={explore.filter} onChangeText={explore.setFilter} style={filterInputStyle}/>:null}
+          {filtered?<MotionPressable accessibilityRole="button" accessibilityLabel={ko?"필터 초기화":"Clear filters"} onPress={reset}
+            style={[control,{minWidth:control.minHeight,justifyContent:"center",alignItems:"center"}]}>
+            <Icon name="RotateCcw" color={colors.foreground} size={16}/>
+          </MotionPressable>:null}
         </View>
       </View>:null}
     </View>
@@ -142,7 +157,7 @@ export function ExploreTable({component,data,explore,context,plot}:{
       <Action colors={colors} label={ko?"다음 열":"Next columns"} disabled={end===data.columns.length} onPress={()=>setColumnPage(currentColumnPage+1)}/>
     </View>:null}
     {!visible.length?<Text selectable style={body(colors)}>{ko?"일치하는 행이 없습니다. 검색어나 필터를 바꿔 보세요.":"No matching rows. Change the search or filter."}</Text>:
-      displayChart ? plot : <Table literal={component.type==="DataView"} columns={indices.map(i=>data.columns[i])} rows={rows} colors={colors} ko={ko} showCardSort={open}
+      displayChart ? plot : <Table literal={component.type==="DataView"} columns={indices.map(i=>data.columns[i])} rows={rows} colors={colors} ko={ko}
         sort={sort && { ...sort, column: indices.indexOf(sort.column) }} onSort={column => explore.toggleSort(indices[column])}
         inspect={context.ask?{
         selected:visible.findIndex(item=>item.index===selected),

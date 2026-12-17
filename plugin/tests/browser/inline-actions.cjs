@@ -73,14 +73,12 @@ exports.checkToolbar = async page => {
       assert.equal(await close.getAttribute("aria-expanded"), "true");
       assert.doesNotMatch(await close.innerText(), /✓/);
       const search = await root.getByRole("textbox", { name: "전체 열 검색" }).boundingBox();
-      const value = await root.getByRole("textbox", { name: "필터: 월" }).boundingBox();
       const picker = await root.getByRole("button", { name: "필터 열", exact: true }).boundingBox();
-      assert.ok(Math.abs(picker.y + picker.height / 2 - value.y - value.height / 2) < 2);
-      assert.ok(width === 360 ? search.y + search.height <= value.y : Math.abs(search.y - value.y) < 2);
+      assert.ok(Math.abs(picker.y + picker.height / 2 - search.y - search.height / 2) < 2);
       assert.ok(await root.evaluate(el => el.scrollWidth <= el.clientWidth));
       const delta = await offset() - before;
       console.log(`ExploreTable ${width}px: +${delta}px`);
-      assert.ok(delta > 0 && delta <= (width === 360 ? 108 : 56));
+      assert.ok(delta > 0 && delta <= 48);
       await root.getByRole("button", { name: "필터 열", exact: true }).click();
       // Paseo mounts the picker outside the table in a portal.
       const columnSearch = page.getByRole("dialog").getByRole("combobox");
@@ -89,6 +87,12 @@ exports.checkToolbar = async page => {
       await columnSearch.press("Enter");
       const steam = root.getByRole("textbox", { name: "필터: Steam", exact: true });
       const query = root.getByRole("textbox", { name: "전체 열 검색", exact: true });
+      const value = await steam.boundingBox();
+      const selected = await root.getByRole("button", { name: "필터 열", exact: true }).boundingBox();
+      const current = await query.boundingBox();
+      assert.ok(Math.abs(selected.y + selected.height / 2 - value.y - value.height / 2) < 2);
+      assert.ok(width === 360 ? current.y + current.height <= value.y : Math.abs(current.y - value.y) < 2);
+      assert.ok(await offset() - before <= (width === 360 ? 88 : 48));
       await steam.fill("240");
       await query.fill("월");
       await root.getByText("1 / 4행", { exact: true }).waitFor();

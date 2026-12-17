@@ -43,7 +43,8 @@ for (const type of ["Table","DataView"]) test(type+" explores the text shown in 
   assert.equal(!!named("Select row: "+fruit),!file);
   await act(async()=>{
     named("Search all columns").props.onChangeText("");
-    named("Filter "+name).props.onChangeText("*");
+    tree.root.findByProps({title:"Filter column"}).props.onValueChange({value:"0"});
   });
+  await act(async()=>{named("Filter "+name).props.onChangeText("*");});
   assert.equal(!!named("Select row: "+fruit),file);
 });

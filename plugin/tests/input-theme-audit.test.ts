@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { loadNative } from "./render-client.ts";
 import test from "node:test";
-import { runInNewContext } from "node:vm";
-import ts from "typescript";
 import * as design from "../client/design.ts";
 import { cardRadius, controlRadius, displayNumber, headerBand, headerText, heading, inset, progressStyle, section, sectionTitle, type Colors } from "../client/design.ts";
 import { barStyle } from "../client/data-styles.ts";
@@ -48,24 +46,16 @@ function signatures(colors: Colors) {
 // Node cannot load React Native. Evaluate the actual TSX with lightweight
 // native elements so tests inspect resolved styles rather than source strings.
 function nativeModule(fileName: string, mocks: Record<string,unknown> = {}) {
-  const source = readFileSync(new URL("../client/"+fileName,import.meta.url),"utf8");
-  const {outputText} = ts.transpileModule(source,{fileName,compilerOptions:{
-    module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2020, jsx:ts.JsxEmit.React,
-    jsxFactory:"element", jsxFragmentFactory:"fragment",
-  }});
   const modules: Record<string,unknown> = {
     "react-native":{View:"View",Text:"Text",Platform:{OS:"web"}},
     "./motion":{MotionDisclosure:"View",MotionFill:"View"},
     "./design":design, "./form-styles":{formStyle}, "./presentation":{useMobileLayout:()=>true},
     ...mocks,
   };
-  return runInNewContext(outputText+"\nexports",{
-    exports:{}, fragment:"Fragment", require:(id:string)=>modules[id],
-    element(type:string, props: {style?:object}|null, ...children:unknown[]) {
-      const style = Array.isArray(props?.style) ? Object.assign({},...props.style) : props?.style;
-      return {...props,type,style,children};
-    },
-  });
+  return loadNative((type: string, props: { style?: object } | null, ...children: unknown[]) => {
+    const style = Array.isArray(props?.style) ? Object.assign({}, ...props.style) : props?.style;
+    return { ...props, type, style, children };
+  }, fileName, modules);
 }
 
 test("mobile Metric measures each theme on mount, theme change and resize", () => {
@@ -274,6 +264,34 @@ test("component sizes scale touch controls and marks without changing normal geo
     }
   }
 });
+test("native radio and check marks follow the centered label in a 44pt touch tile",()=>{
+  const {ChoiceControl,ChoiceIndicator}=nativeModule("field-controls.tsx",{
+    react:{useRef:(current:boolean)=>({current}),useEffect:()=>{}},
+    "./presentation":{controlBoxFor:()=>({minHeight:44})},
+  });
+  for(const id of ["winxp","win95","aurora","glass"] as const){
+    const colors={...themeColors(hosts[0],id),narrow:true};
+    for(const multiple of [true,false]){
+      const tile=ChoiceControl({label:"매우 만족",colors,multiple,columns:2,selected:true});
+      const indicator=ChoiceIndicator(tile.children.find((n:any)=>n?.type===ChoiceIndicator));
+      assert.equal(tile.style.alignItems,"center");
+      assert.equal(tile.style.minHeight,44);
+      assert.equal(indicator.style.alignSelf,undefined);
+      assert.equal(indicator.style.height,tile.children.at(-1).style.lineHeight);
+    }
+  }
+});
+
+test("retro native dividers use the full track and a fixed pitch, even for short values",()=>{
+  assert.equal(design.trackGaps(9,"#000000").experimental_backgroundImage,undefined);
+  for(const width of [110,223,340]){
+    const mask=String(design.trackGaps(width,"#000000").experimental_backgroundImage);
+    assert.equal(mask.match(/#000000/g)?.length,Math.floor(width/11));
+    assert.ok(mask.includes("#000000 9px 11px, transparent 11px 20px"));
+    assert.ok(!mask.includes("%"));
+  }
+});
+
 test("single and multiple selection keep distinct geometry in every state", () => {
   for (const id of themeIds) for (const selected of [false,true]) {
     const styles = formStyle(themeColors(hosts[0],id));

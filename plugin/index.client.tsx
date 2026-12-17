@@ -10,7 +10,8 @@ import { PaneProse,PaneFailure } from "./client/pane-command";
 import { ProtocolTimeline,protocolMessage } from "./client/protocol-timeline";
 import { InlineTimeline } from "./client/inline";
 import { GalleryScreen } from "./client/gallery";
-import { ComponentThemeSettings, GeneralSettings, ThemeSettings } from "./client/appearance-settings";
+import { ComponentThemeSettings, ThemeSettings } from "./client/appearance-settings";
+import { GeneralSettings } from "./client/general-settings";
 import { SessionMode,SessionProtocol } from "./client/session-mode";
 import { pluginMessages } from "./client/i18n";
 

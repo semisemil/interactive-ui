@@ -1,15 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { loadNative } from "./render-client.ts";
 import test from "node:test";
-import { runInNewContext } from "node:vm";
-import ts from "typescript";
 import * as design from "../client/design.ts";
 import { compareDecimalText } from "../shared/decimal.ts";
-
-const source = readFileSync(new URL("../client/explore-table.tsx", import.meta.url), "utf8");
-const {outputText} = ts.transpileModule(source, {fileName:"explore-table.tsx", compilerOptions:{
-  module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2020, jsx:ts.JsxEmit.React, jsxFactory:"element",
-}});
 
 type Node = {type:string; props:Record<string,any>; children:(Node|string)[]};
 function descendants(node:Node):Node[] {
@@ -29,14 +22,14 @@ for (const type of ["Table","DataView"]) test(type+" keeps a compact disclosure 
   };
   const modules:Record<string,unknown>={
     react,"react-native":{Text:"Text",View:"View",TextInput:"TextInput",Platform:{OS:"web"}},
-    "./design":design,"../shared/decimal":{compareDecimalText},"./surface-content":{Action:"Action"},
-    "./motion":{MotionPressable:"Pressable"},"./presentation":{controlBoxFor:()=>({minHeight:32})},
-    "@getpaseo/plugin/client/ui":{Select:"Select"},"./visuals":{Visual:"Visual"},"./data-question":{},
+    "./design":design,"../shared/decimal":{compareDecimalText},
+    "./motion":{MotionPressable:"Pressable"},"./presentation":{Action:"Action",controlBoxFor:()=>({minHeight:32})},
+    "@getpaseo/plugin/client/ui":{Select:"Select"},"./table":{Table:"Table"},"./data-question":{},
   };
-  const {ExploreTable,useExplore}=runInNewContext(outputText+"\nexports",{
-    exports:{},require:(id:string)=>modules[id],
-    element:(type:string,props:object,...children:unknown[])=>({type,props:props??{},children:children.flat(Infinity).filter(Boolean)}),
-  });
+  const { ExploreTable, useExplore } = loadNative(
+    (type: string, props: object, ...children: unknown[]) => ({ type, props: props ?? {}, children: children.flat(Infinity).filter(Boolean) }),
+    "explore-table", modules,
+  );
   const data={columns:["Region","Fruit","Units"],rows:[["East","Pear",10],["West","Pear",2],["East","Plum",1]]};
   function render(){
     cursor=0;

@@ -1,10 +1,10 @@
 import {z} from "zod";
 import {createStore,evaluateRoot,isElementNode,isReactiveAssign,
   resolveStateField,type ElementNode,type OpenUIError} from "./vendor/lang-core/index.mjs";
-import {jsonValue} from "./surface";
-import {library,projectTree} from "./catalog";
-import type {Binding,Evaluation,Program,Runtime,State,UiNode} from "./program";
-import {mergeCompact,parseSource,readCompact} from "./compact";
+import {jsonValue} from "./surface.ts";
+import {library,projectTree} from "./catalog.ts";
+import type {Binding,Evaluation,Program,Runtime,State,UiNode} from "./program.ts";
+import {mergeCompact,parseSource,readCompact} from "./compact.ts";
 
 function asState(value:unknown): State {
   return z.record(z.string(),jsonValue).parse(value);

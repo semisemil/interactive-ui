@@ -1,24 +1,23 @@
-import { useEffect,useState,useRef } from "react";
+import { useEffect,useMemo,useState } from "react";
 import { Pressable,Text,View } from "react-native";
-import { HtmlFrame,type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
 import { useRpc } from "@getpaseo/plugin/client";
 import type { SurfaceView } from "../shared/surface";
 import { diagramHeight,diagramRpc,type DiagramNode,type DiagramEdge,type DiagramSvg,type DiagramRenderInput } from "../shared/diagram";
 import { hasMaterial,body,border,caption,heading,inset,row,stack } from "./design";
-import { Action, type Context } from "./surface-content";
+import type { Context } from "./surface-context";
 import { DataQuestion } from "./data-question";
-import { StatusPill } from "./presentation";
-import { errorText } from "./surface-controller";
+import { Action, StatusPill } from "./presentation";
+import { errorText } from "./requests";
+import { DataFrame } from "./data-frame";
 
 export function Diagram({component,context}:{component:SurfaceView["components"][number];context:Context}) {
-  const {colors,ko}=context;
+  const {colors,ko,hidden}=context;
   const nodes=component.props.nodes as DiagramNode[],edges=component.props.edges as DiagramEdge[];
   const [selected,setSelected]=useState<string>();
   const [width,setWidth]=useState(0);
-  const [rendered,setRendered]=useState<{graph:string;image:DiagramSvg}>();
+  const [rendered,setRendered]=useState<{graph:string;request:string;image:DiagramSvg}>();
   const [failure,setFailure]=useState<string>();
   const render=useRpc(diagramRpc);
-  const frame=useRef<HtmlFrameHandle>(null);
   const active=nodes.find(node=>node.id===selected);
   const index=nodes.findIndex(node=>node.id===selected);
   const compact=width<340;
@@ -31,19 +30,22 @@ export function Diagram({component,context}:{component:SurfaceView["components"]
   const palette={surface0:colors.surface0,surface1:colors.surface1,surface2:colors.primarySoft??colors.surface2,
     foreground:colors.foreground,foregroundMuted:colors.foregroundMuted,border:colors.border,accent:colors.accentInk??colors.accent,secondary:colors.accentSecondary};
   const request=JSON.stringify({nodes,edges,width:Math.max(240,Math.min(1440,Math.floor(width/20)*20)),colors:palette,styleId:colors.styleId,size:colors.size});
+  const visible=width>0&&!hidden;
   useEffect(()=>{
-    if(!width)return;
-    let current=true;
+    if(!visible)return;
     setFailure(undefined);
-    void render(JSON.parse(request) as DiagramRenderInput).then(image=>{if(current)setRendered({graph,image});},error=>{if(current)setFailure(errorText(error));});
+    if(rendered?.request===request)return;
+    let current=true;
+    void render(JSON.parse(request) as DiagramRenderInput).then(image=>{
+      if(current)setRendered({graph,request,image});
+    },error=>{if(current)setFailure(errorText(error));});
     return ()=>{current=false;};
-  },[render,request,graph,Boolean(width)]);
-  function syncSelection() {
+  },[render,request,graph,visible,rendered?.request]);
+  const selection=useMemo(()=>{
     const related=nodes.flatMap((node,i)=>edges.some(edge=>
       (edge.from===selected&&edge.to===node.id)||(edge.to===selected&&edge.from===node.id))?[i]:[]);
-    frame.current?.postMessage({selected:index,related});
-  }
-  useEffect(syncSelection,[selected,image]);
+    return {selected:index,related};
+  },[graph,selected]);
   return <View style={stack}>
     <View style={[row,{justifyContent:"space-between"}]}>
       <Text selectable style={[heading(colors),{flex:1}]}>{String(component.props.title)}</Text>
@@ -52,14 +54,12 @@ export function Diagram({component,context}:{component:SurfaceView["components"]
     <View onLayout={event=>setWidth(Math.max(0,event.nativeEvent.layout.width-2))} style={{...border(colors),backgroundColor:hasMaterial(colors)?"transparent":colors.surface0,flexShrink:0,overflow:"hidden"}}>
       {failure?<View style={{padding:16,gap:8}}><Text accessibilityRole="alert" style={{color:colors.statusDanger}}>Could not render diagram</Text><Text style={caption(colors)}>{failure}</Text>{nodes.map(node=><Pressable key={node.id} accessibilityRole="button" accessibilityState={{selected:node.id===selected}} onPress={()=>setSelected(previous=>previous===node.id?undefined:node.id)} style={{...inset(colors),borderColor:node.id===selected?colors.accent:colors.border}}><Text style={body(colors)}>{node.text}</Text></Pressable>)}</View>:null}
       {!image&&!failure?<View style={{padding:16}}><Text style={caption(colors)}>{ko?"다이어그램 준비 중…":"Rendering diagram…"}</Text></View>:null}
-      {image&&!failure?<HtmlFrame ref={frame} html={diagramDocument(image,hasMaterial(colors))} height={diagramHeight(image,width)}
-        autoHeight={false} scrollEnabled={false} csp={{resourceDomains:[],connectDomains:[]}}
-        onMessage={message=>{
-          if(message==="ready"){syncSelection();return;}
+      {image&&!failure&&!hidden?<DataFrame html={diagramDocument(image,hasMaterial(colors))} height={diagramHeight(image,width)}
+        autoHeight={false} scrollEnabled={false} selection={selection} onFailure={setFailure} onSelect={message=>{
           if(typeof message!=="number"||!Number.isInteger(message)||!nodes[message])return;
           const id=nodes[message].id;
           setSelected(previous=>previous===id?undefined:id);
-        }} onError={event=>setFailure(event.message)}/>:null}
+        }}/>:null}
     </View>
     <View style={[row,{justifyContent:"space-between"}]}>
       <Action colors={colors} label={compact?(ko?"이전":"Previous"):previous} accessibilityLabel={previous} disabled={index<=0} onPress={()=>setSelected(nodes[index-1].id)}/>

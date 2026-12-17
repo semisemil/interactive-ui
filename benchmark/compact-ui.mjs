@@ -1,21 +1,11 @@
 import assert from "node:assert/strict";
-import { registerHooks } from "node:module";
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { generate, message } from "./provider.mjs";
 import { inlineHint, sessionHint } from "../plugin/server/session.ts";
-
-const plugin = new URL("../plugin/", import.meta.url);
-const hooks = registerHooks({resolve(name,context,next){
-  try { return next(name,context); } catch (e) {
-    if(e.code!=="ERR_MODULE_NOT_FOUND"||!name.startsWith(".")||!context.parentURL?.startsWith(plugin.href))throw e;
-    return next(name+".ts",context);
-  }
-}});
-const {applyDisplay,project,patchState} = await import("../plugin/shared/engine.ts");
-const {inlineMessage} = await import("../plugin/shared/inline.ts");
-const {paneCommand} = await import("../plugin/server/declarative.ts");
-hooks.deregister();
+import { applyDisplay, project, patchState } from "../plugin/shared/engine.ts";
+import { inlineMessage } from "../plugin/shared/inline.ts";
+import { paneCommand } from "../plugin/server/declarative.ts";
 
 const tasks = [
   "In chat, make an interactive Todo list titled Launch. Tasks (ID, text): a Design, b Build, c Test, d Release. Only Design is done. Use state $tasks.",

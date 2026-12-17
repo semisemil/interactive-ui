@@ -1,0 +1,161 @@
+import { useRpc } from "@getpaseo/plugin/client";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { z } from "zod";
+import { submissionMessage } from "../shared/choices";
+import { inlineProjectRpc, promoteRpc, type PromoteInput } from "../shared/inline";
+import { writeTarget } from "../shared/model-path";
+import type { Backend } from "../shared/program";
+import type { Json, SurfaceView } from "../shared/surface";
+import type { Colors } from "./design";
+import { rememberView, useDirtyFields, useEditQueue } from "./edit-state";
+import type { Destination, useFormDelivery } from "./form-delivery";
+import { errorText, operationId } from "./requests";
+import type { Context } from "./surface-context";
+
+export type InlineProgram = {
+  source: string;
+  protocol?: Backend;
+  colors: Colors;
+  agentId?: string;
+  workspaceId?: string;
+  delivery?: ReturnType<typeof useFormDelivery>;
+};
+
+type Projection = z.infer<typeof inlineProjectRpc.output>;
+
+// Never cache edits: identical source in another message must start from its own initial projection.
+const previews = new Map<string, Projection>();
+
+export function useInlineSurface({ source, protocol = "openui", agentId, workspaceId, delivery, colors }: InlineProgram, ko: boolean) {
+  const preview = !delivery;
+  const { dirtyFields, setDirty } = useDirtyFields();
+  const enqueue = useEditQueue();
+  const project = useRpc(inlineProjectRpc);
+  const promote = useRpc(promoteRpc);
+  const selections = useRef<NonNullable<PromoteInput["selections"]>>(Object.create(null));
+  const transfer = useRef<{ key: string; operationId: string; surfaceId?: string } | undefined>(undefined);
+  const cacheKey = protocol + ":" + source;
+  const [value, setValue] = useState<Projection | undefined>(() => previews.get(cacheKey));
+  const current = useRef(value);
+  const [inputs, setInputs] = useState(new Map<string, { value: Json; valid: boolean }>());
+  const [loadError, setLoadError] = useState<string>();
+  const [failure, setFailure] = useState<string>();
+  const [message, setMessage] = useState<string>();
+  const [retry, setRetry] = useState(0);
+  const [pending, setPending] = useState(false);
+  const busy = useRef(false);
+
+  useEffect(() => {
+    if (current.current) return;
+    let active = true;
+    setLoadError(undefined);
+    void project({ source, protocol }).then(result => {
+      if (!active) return;
+      rememberView(previews, cacheKey, result);
+      current.current = result;
+      setValue(result);
+    }, error => { if (active) setLoadError(errorText(error)); });
+    return () => { active = false; };
+  }, [project, source, protocol, cacheKey, retry]);
+
+  // Only derived content (for example a linked DataView) needs a round trip.
+  // A late projection must not replace newer typing or an unrelated edit.
+  useEffect(() => {
+    if (!value || !inputs.size) return;
+    const changes = [...inputs].filter(([, entry]) => entry.valid);
+    if (!changes.length) return;
+    const dataModel = { ...value.dataModel };
+    for (const [binding, entry] of changes) writeTarget(dataModel, binding, entry.value);
+    let active = true;
+    const timer = setTimeout(() => {
+      void enqueue(async () => {
+        if (!active || current.current !== value) return false;
+        try {
+          const next = await project({ source, protocol, dataModel });
+          if (!active || current.current !== value) return false;
+          current.current = next;
+          setValue(next);
+          setInputs(previous => {
+            const remaining = new Map(previous);
+            for (const [key, entry] of changes) if (remaining.get(key) === entry) remaining.delete(key);
+            return remaining;
+          });
+          return true;
+        } catch (error) {
+          if (active) setFailure(errorText(error));
+          return false;
+        }
+      });
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [value, inputs, source, protocol]);
+
+  async function run(work: () => Promise<void>) {
+    if (busy.current) return false;
+    busy.current = true; setPending(true); setFailure(undefined);
+    try { await work(); return true; }
+    catch (error) { setFailure(errorText(error)); return false; }
+    finally { busy.current = false; setPending(false); }
+  }
+  const blocked = dirtyFields.size > 0 || [...inputs.values()].some(entry => !entry.valid);
+  function copyToPane(open: (id: string) => void) {
+    if (!agentId || !workspaceId || preview || blocked || busy.current) return;
+    const selected = { ...selections.current };
+    void enqueue(() => run(async () => {
+      // Queue behind checklist edits, but include typing that has not reached the debounce timer.
+      const dataModel = { ...current.current!.dataModel };
+      for (const [binding, entry] of inputs) writeTarget(dataModel, binding, entry.value);
+      const key = JSON.stringify([dataModel, selected]);
+      if (transfer.current?.key !== key) transfer.current = { key, operationId: operationId() };
+      const request = transfer.current;
+      if (!request.surfaceId) {
+        const result = await promote({ agentId, operationId: request.operationId, source, dataModel, ...(Object.keys(selected).length ? { selections: selected } : {}) });
+        if (!result.ok || !result.surface || result.surface.deleted) throw Error(result.error ?? (ko ? "패널을 만들 수 없습니다." : "Could not create pane."));
+        request.surfaceId = result.surface.surfaceId;
+      }
+      open(request.surfaceId);
+    }));
+  }
+  function deliver(destination: Destination, prepare: () => string) {
+    return run(async () => {
+      const text = prepare();
+      if (delivery) setFailure(await delivery.deliver(text, destination));
+      else setMessage(text);
+    });
+  }
+  const ask: Context["ask"] = (question, destination) => deliver(destination, () => question);
+  const change: Context["change"] = edit => enqueue(() => run(async () => {
+    const target = current.current!;
+    const next = await project({ source, protocol, dataModel: target.dataModel, edit });
+    if (JSON.stringify(target.dataModel) === JSON.stringify(next.dataModel)) return;
+    current.current = next; setValue(next); setMessage(undefined);
+  }));
+
+  const components = useMemo(() => !inputs.size ? value?.components : value?.components.map(component => {
+    const input = component.binding && inputs.get(component.binding);
+    const prop = component.editable?.[0];
+    if (!input || (prop !== "value" && prop !== "answers")) return component;
+    return { ...component, props: { ...component.props, [prop]: input.value } };
+  }), [value, inputs]);
+  const surface = useMemo<SurfaceView | undefined>(() => components ? {
+    agentId: agentId ?? "gallery-preview", surfaceId: "inline-response", title: "Interactive response",
+    revision: 1, presentation: "inline", deleted: false, conflicts: [], updatedAt: "", components,
+  } : undefined, [components, agentId]);
+
+  const context: Context = {
+    colors, pending, preview, dirty: setDirty, dirtyIds: dirtyFields, anchor: () => { }, ask, change,
+    select(id, choice) {
+      selections.current[id] = { ...selections.current[id], ...choice };
+    },
+    input(binding, value, valid) {
+      setInputs(previous => new Map(previous).set(binding, { value, valid }));
+      setMessage(undefined);
+      setFailure(undefined);
+    },
+    submit(id, selection, destination) {
+      if (!surface) return Promise.resolve(false);
+      return deliver(destination, () => submissionMessage(surface.components, id, selection));
+    },
+  };
+  return { surface, context, blocked, copyToPane, loadError, retry: () => setRetry(n => n + 1), failure, message };
+}

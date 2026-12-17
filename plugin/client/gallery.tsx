@@ -3,9 +3,9 @@ import { Pressable,ScrollView,Text,View } from "react-native";
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
 import { gallery } from "../shared/gallery";
 import { TransientProgram } from "./inline";
-import { Action,useUiPreferences } from "./surface-content";
+import { useUiPreferences } from "./preferences";
 import { body,border,caption,card,controlRadius,divider,heading,space,row } from "./design";
-import { StatusPill } from "./presentation";
+import { Action, StatusPill } from "./presentation";
 import { componentThemeIds,defaultComponentThemes,themeColors,type ComponentThemeSetting } from "./theme";
 import { settingsCopy } from "./i18n";
 

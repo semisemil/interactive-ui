@@ -1,4 +1,4 @@
-import { controlNames } from "../shared/controls";
+import { controlNames } from "../shared/controls.ts";
 
 export function spreadWidths(minimums:readonly number[],available:number,gap=0):number[] {
   if(!minimums.length)return [];

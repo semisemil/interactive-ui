@@ -9,10 +9,10 @@ import { decimalNumber } from "../shared/decimal";
 import { glassBorder, materialFill, materialPanel, caption, row, sizeStep, type Colors } from "./design";
 import { formStyle } from "./form-styles";
 import { MotionDisclosure, MotionMark, MotionPressable } from "./motion";
-import { controlBoxFor, useMobileLayout } from "./presentation";
+import { Action, controlBoxFor, useMobileLayout } from "./presentation";
 import { CalendarGrid, shiftMonth } from "./calendar-grid";
 import { DragArea } from "./drag-area";
-import { Action } from "./surface-content";
+
 
 type Field = Omit<FormField, "id" | "type"> & { type: FormField["type"] | "slider"; min?: number; max?: number; step?: number };
 
@@ -27,7 +27,7 @@ export function ChoiceIndicator({ selected, multiple = false, styles, lineHeight
       ? <View style={{width:9,height:5,borderLeftWidth:2,borderBottomWidth:2,borderColor:core,
           transform:[{translateY:-1},{rotate:"-45deg"}]}}/>
       : <View style={dot}/>;
-  return <View accessible={false} style={{height:lineHeight, justifyContent:"center", alignSelf:"flex-start"}}>
+  return <View accessible={false} style={{height:lineHeight, justifyContent:"center"}}>
     <View style={ring}>{selected && (initiallySelected.current ? mark : <MotionMark>{mark}</MotionMark>)}</View>
   </View>;
 }
@@ -55,7 +55,7 @@ export function ChoiceControl({ label, accessibilityLabel, selected, multiple, d
   }:null;
   return <MotionPressable accessibilityRole={multiple ? "checkbox" : "radio"} accessibilityLabel={accessibilityLabel} accessibilityState={{checked:selected,disabled}} aria-checked={selected} aria-disabled={disabled} disabled={disabled} onPress={onPress}
     style={[controlBoxFor(colors), index === undefined ? styles.chip(selected) : styles.choice(selected,index),
-      {flexDirection:"row",alignItems:"flex-start",gap:sizeStep(colors,6,8,10)}, compact && {flexGrow:1,flexBasis:112,minWidth:0},tile,disabled && !selected && styles.disabledButton]}>
+      {flexDirection:"row",alignItems:index===undefined || compact?"center":"flex-start",gap:sizeStep(colors,6,8,10)}, compact && {flexGrow:1,flexBasis:112,minWidth:0},tile,disabled && !selected && styles.disabledButton]}>
     {index !== undefined && colors.styleId==="ledger" ? <Text style={[styles.detailText,{lineHeight:textStyle.lineHeight,fontVariant:["tabular-nums"]}]}>{String(index+1).padStart(2,"0")}</Text> : null}
     <ChoiceIndicator styles={styles} selected={selected} multiple={multiple} lineHeight={Number(textStyle.lineHeight)}/>
     <Text style={[textStyle, {flexShrink:1},disabled && !selected && styles.disabledText,columns&&label.length>12?{fontSize:12}:null]}>{label}</Text>

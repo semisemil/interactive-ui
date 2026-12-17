@@ -1,10 +1,10 @@
 import {mergeStatements,isElementNode,type ElementNode,type ParseResult} from "./vendor/lang-core/index.mjs";
 import {z} from "zod";
-import {jsonValue,surfaceIdSchema,type Json} from "./surface.ts";
+import {jsonValue,surfaceIdSchema} from "./surface.ts";
 import {readTarget,targetFor,writeTarget} from "./model-path.ts";
-import type {Program,State,Runtime,UiNode,Binding} from "./program";
-import {compactStatements,mergeCompact,readCompact,parseSource} from "./compact";
-import {projectTree} from "./catalog";
+import type {Program,State,Runtime,UiNode,Binding} from "./program.ts";
+import {compactStatements,mergeCompact,readCompact,parseSource} from "./compact.ts";
+import {projectTree} from "./catalog.ts";
 
 export const catalogId="https://paseo.sh/interactive-ui/catalog.json";
 export const a2uiVersion="1.0";

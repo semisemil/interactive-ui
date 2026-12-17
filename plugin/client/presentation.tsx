@@ -1,8 +1,16 @@
 import { useState, type ReactNode } from "react";
-import { MotionFill, TabHighlight } from "./motion";
-import { tabStyle } from "./form-styles";
-import { Animated, Pressable, type LayoutRectangle, type StyleProp, type ViewStyle, Platform,Text,View,useWindowDimensions } from "react-native";
-import { isDesktop,desktopPanel,desktopBar,desktopTitle,hasMaterial, materialPanel, materialFill, caption, controlRadius, numeric, progressStyle, row, sizeSpace, sizeStep, space, toneColor, type Colors } from "./design";
+import { MotionFill, TabHighlight, MotionPressable } from "./motion";
+import { tabStyle, formStyle } from "./form-styles";
+import {
+  Animated, Pressable, type LayoutRectangle, type StyleProp, type ViewStyle, Platform, Text, View,
+  useWindowDimensions, type TextStyle,
+} from "react-native";
+import {
+  isDesktop, trackGaps, desktopPanel, desktopBar, desktopTitle, hasMaterial, materialPanel, materialFill, caption,
+  controlRadius, numeric, progressStyle, row, desktopPadding, sizeStep, space, toneColor, type Colors, heading, border,
+} from "./design";
+import type { Json } from "../shared/surface";
+import { titleText } from "./component-values";
 
 export function useMobileLayout() {
   return useWindowDimensions().width <= 480;
@@ -25,7 +33,7 @@ export function HeaderRow({children, trailing, style}: {
   const content: ViewStyle = {...row, justifyContent:"space-between"};
   if (!trailing) return <View style={[content,style]}>{children}</View>;
   return <View style={[style,{flexDirection:"row",flexWrap:"nowrap",alignItems:"flex-start",gap:8}]}>
-    <View style={{...content,flex:1,minWidth:0}}>{children}</View>
+    <View style={{...content,flex:1,minWidth:0,minHeight:controlBox.minHeight,alignContent:"center"}}>{children}</View>
     <View style={{flexShrink:0}}>{trailing}</View>
   </View>;
 }
@@ -36,15 +44,58 @@ export function WindowCaption({colors,title,trailing,children}:{
   colors:Colors; title:string; trailing?:ReactNode; children?:ReactNode;
 }) {
   const xp=colors.styleId==="winxp";
-  return <View style={[row,desktopBar(colors,sizeSpace(colors,12)),{flexWrap:"nowrap",gap:7}]}>
+  const bar=desktopBar(colors,desktopPadding(colors));
+  const compact=xp && !!trailing;
+  return <View style={[row,bar,{flexWrap:"nowrap",gap:7},compact && {paddingVertical:0,paddingRight:0}]}>
     <View accessible={false} style={{width:15,height:14,backgroundColor:"#fff",borderWidth:1,borderColor:"#102758",borderRadius:xp?2:0}}>
       <View style={{height:4,backgroundColor:xp?"#3277e7":"#000080"}}/>
       <View style={{margin:2,height:3,backgroundColor:xp?"#87bbec":"#bcbcbc"}}/>
     </View>
-    <Text selectable style={[desktopTitle(colors),{flex:1,minWidth:0}]}>{title}</Text>
-    {children}
-    {trailing?<View style={{backgroundColor:colors.surface1,borderRadius:xp?4:0}}>{trailing}</View>:null}
+    <View style={{flex:1,minWidth:0,flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:5,paddingVertical:compact?bar.paddingVertical:0}}>
+      <Text selectable style={[desktopTitle(colors),{flexGrow:1,maxWidth:"100%"}]}>{title}</Text>
+      {children}
+    </View>
+    {trailing && !xp?<View style={{backgroundColor:colors.surface1}}>{trailing}</View>:trailing}
   </View>;
+}
+
+export function Action({
+  label, colors, onPress, disabled, selected, primary, done, busy, chip, accessibilityLabel, accessibilityRole = "button", style, textStyle,
+}: {
+  label: string; colors: Colors; onPress: () => void; disabled?: boolean; selected?: boolean;
+  primary?: boolean; done?: boolean; busy?: boolean; chip?: boolean;
+  accessibilityLabel?: string; accessibilityRole?: "button" | "checkbox"; style?: ViewStyle; textStyle?: TextStyle;
+}) {
+  const styles = formStyle(colors);
+  const controlBox = controlBoxFor(colors);
+  const inactive = disabled && !selected && !done;
+  const action = primary ? styles.button : (chip || hasMaterial(colors) || isDesktop(colors)) ? styles.chip(Boolean(selected)) : border(colors);
+  const labelStyle = primary ? styles.buttonText : chip ? styles.chipText(Boolean(selected)) : {color:colors.foreground};
+  const stateText = done ? styles.doneText : inactive ? styles.disabledText : undefined;
+  return (
+    <MotionPressable disabled={disabled} accessibilityRole={accessibilityRole}
+      pressedStyle={isDesktop(colors) ? {...desktopPanel(colors,"selected"), transform:[{translateY:1}]} : undefined}
+      aria-checked={accessibilityRole === "checkbox" ? selected : undefined}
+      accessibilityLabel={accessibilityLabel ?? label} accessibilityState={{ disabled, busy, selected, checked: accessibilityRole === "checkbox" ? selected : undefined }}
+      onPress={onPress} style={[controlBox, {
+        minWidth:controlBox.minHeight, maxWidth:"100%", alignItems:"center", justifyContent:"center", paddingHorizontal:sizeStep(colors,8,10,12),
+        flexDirection:"row", gap:6, backgroundColor:selected ? colors.accentSoft ?? colors.surface2 : colors.surface0,
+      }, action, style, done ? styles.doneButton : inactive ? styles.disabledButton : null ]}>
+      {done || (selected && !primary) ? <Text accessible={false} style={[labelStyle,stateText,{fontSize:13,fontWeight:"700"}]}>✓</Text> : null}
+      <Text style={[{fontSize:sizeStep(colors,12,13,15),fontWeight:"600",lineHeight:sizeStep(colors,16,18,21),textAlign:"center",flexShrink:1},labelStyle,textStyle,stateText]}>{label}</Text>
+      {primary && colors.styleId==="editorial" && !done && !busy ? <Text accessible={false} style={[labelStyle,stateText]}>→</Text> : null}
+    </MotionPressable>
+  );
+}
+
+export function Title({ value, colors, trailing }: { value: Json | undefined; colors: Colors; trailing?:ReactNode }) {
+  const text = titleText(value);
+  if (colors.windowCaption && text) return <WindowCaption colors={colors} title={text} trailing={trailing}/>;
+  const label = text ? <Text selectable style={[heading(colors),{flexShrink:1}]}>{text}</Text> : null;
+  return trailing ? <HeaderRow trailing={trailing}>{label}</HeaderRow> : label;
+}
+export function Caption({ children, colors }: { children: ReactNode; colors: Colors }) {
+  return <Text selectable style={caption(colors)}>{children}</Text>;
 }
 
 export type PillShape = "dot" | "ring" | "active" | "check";
@@ -89,6 +140,12 @@ export function StatusPill({colors,label,tone="neutral",shape}:{colors:Colors;la
   </View>;
 }
 
+export function TrackGaps({background}:{background:string}) {
+  const [width,setWidth]=useState(0);
+  return <View pointerEvents="none" accessible={false} onLayout={e=>setWidth(e.nativeEvent.layout.width)}
+    style={{position:"absolute",inset:0,...trackGaps(width,background)}}/>;
+}
+
 export function ProgressTrack({colors,value,max,tone="info"}:{colors:Colors;value:number;max:number;tone?:unknown}) {
   const pct=max>0?Math.min(100,Math.max(0,value/max*100)):0;
   const ledger=colors.styleId==="ledger", field=colors.styleId==="fieldwork";
@@ -97,6 +154,7 @@ export function ProgressTrack({colors,value,max,tone="info"}:{colors:Colors;valu
   return <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:100,now:Math.round(pct)}}
     style={{height,borderRadius,backgroundColor:colors.border,overflow:"hidden",...(isDesktop(colors)?desktopPanel(colors,"well"):{})}}>
     <MotionFill percent={pct} style={{height,backgroundColor:fill,borderRadius,...materialFill(colors)}}/>
+    {isDesktop(colors)&&!colors.webMaterial?<TrackGaps background={colors.surface0}/>:null}
     {field||ledger?<View style={{position:"absolute",inset:0,flexDirection:"row"}}>
       {Array.from({length:field?10:20},(_,i)=><View key={i} style={{flex:1,borderLeftWidth:i?(field?3:1):0,borderLeftColor:colors.surface1}}/>)}
     </View>:null}
@@ -116,7 +174,7 @@ export function MotionTabs({colors,labels,active,onSelect,title,doneLabels,ko}:{
     ? {...box,x:box.x-inset,y:box.y-inset} : null;
   const control = controlBoxFor(colors);
   const item = [control,styles.item,{minWidth:mobile?44:60},
-    mobile && {paddingHorizontal:4,minHeight:Math.max(sizeStep(colors,28,36,38),control.minHeight)}];
+    mobile && {paddingHorizontal:colors.narrow?8:4,...(isDesktop(colors)?{flexGrow:1}:{}),minHeight:Math.max(sizeStep(colors,28,36,38),control.minHeight)}];
   const labelStyle = [styles.label,{fontSize:sizeStep(colors,12,mobile||title?13:14,15)}];
   const mask = glide && colors.styleId==="fieldwork";
   const display = (label:string) => doneLabels?.has(label) ? "✓ " + label : label;

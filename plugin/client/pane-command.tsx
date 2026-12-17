@@ -3,7 +3,7 @@ import { Markdown } from "@getpaseo/plugin/client/ui";
 import type { PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import type { z } from "zod";
 import { paneProseSchema,paneFailureSchema } from "../shared/pane-fence";
-import { errorText } from "./surface-controller";
+import { errorText } from "./requests";
 
 export function PaneProse({item}:PluginTimelineItemProps<z.infer<typeof paneProseSchema>>){
   const {before,after}=item.data;

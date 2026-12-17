@@ -1,31 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
-import { registerHooks } from "node:module";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import test, { type TestContext } from "node:test";
-import type { EditInput, RenderInput, Result, SurfaceEvent, SurfaceView, Json } from "../shared/surface";
+import type { EditInput, RenderInput, Result, SurfaceEvent, SurfaceView, Json } from "../shared/surface.ts";
 
-// Node's native TS runner requires an extension. The production plugin uses
-// extensionless local imports for bundler resolution, so resolve those only.
-const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    try {
-      return nextResolve(specifier, context);
-    } catch (error) {
-      const code = (error as { code?: string }).code;
-      if (code !== "ERR_MODULE_NOT_FOUND" || !specifier.startsWith(".") ||
-          !context.parentURL?.startsWith("file:") ||
-          !fileURLToPath(context.parentURL).startsWith(pluginRoot)) {
-        throw error;
-      }
-      return nextResolve(specifier + ".ts", context);
-    }
-  },
-});
-const { SurfaceRepository } = await import("../server/repository");
+import { SurfaceRepository } from "../server/repository.ts";
 
 const agentId = "agent-alpha";
 const surfaceId = "tasks";
@@ -211,6 +191,39 @@ test("partial updates keep identities, user edits, and unaffected data; rejected
   const read = await restored.read(agentId, surfaceId);
   assert.ok(read);
   assert.ok(JSON.stringify(read).includes("2026-12-18"));
+});
+
+test("a failed read releases the queue; racing edits publish only accepted revisions in request order", async t => {
+  const { repo, root } = await fixture(t);
+  const original = success(await repo.mutate(agentId, create(todoSource)));
+  const [file] = (await readdir(root)).filter(name => name.endsWith(".json"));
+  const book = join(root, file);
+  const saved = await readFile(book);
+  const revisions: number[] = [];
+  t.after(repo.subscribe(agentId, () => { throw Error("disconnected"); }));
+  t.after(repo.subscribe(agentId, event => revisions.push(event.surface.revision)));
+
+  await writeFile(book, "{");
+  await assert.rejects(repo.list(agentId), SyntaxError);
+  assert.equal(await readFile(book, "utf8"), "{");
+  await writeFile(book, saved);
+
+  const first = { agentId, surfaceId, componentId: "todo", prop: "items", itemId: "t1", field: "done",
+    expectedRevision: original.revision, operationId: "first", value: true };
+  const second = { ...first, operationId: "second", itemId: "t2" };
+  const [accepted, stale, replay, corrected] = await Promise.all([
+    repo.edit(first), repo.edit(second), repo.edit(first), repo.edit({ ...second, expectedRevision: 2 }),
+  ]);
+  assert.equal(success(accepted).revision, 2);
+  failure(stale);
+  assert.equal(stale.surface?.revision, 2);
+  assert.equal(success(replay).revision, 2);
+  assert.equal(success(corrected).revision, 3);
+  assert.deepEqual(revisions, [2, 3]);
+  const restored = success(await new SurfaceRepository(root).get(agentId, surfaceId));
+  assert.deepEqual(component(restored, "todo").props.items, [
+    { id: "t1", text: "Research", done: true }, { id: "t2", text: "Draft", done: true },
+  ]);
 });
 
 test("agent ownership, operation idempotency, deletion and live pane requests survive the public repository boundary", async t => {
@@ -403,8 +416,8 @@ test("chart and comparison projection preserve data; oversized persisted surface
 });
 
 test("all gallery programs parse and project through the production OpenUI engine", async () => {
-  const { gallery } = await import("../shared/gallery");
-  const { applyProgram, project, catalogHelp } = await import("../shared/engine");
+  const { gallery } = await import("../shared/gallery.ts");
+  const { applyProgram, project, catalogHelp } = await import("../shared/engine.ts");
   const rendered = new Set<string>();
   for(const example of gallery) {
     const {components} = project(applyProgram(undefined,example.source));
@@ -447,8 +460,8 @@ test("Kanban and Schedule preserve edits, reject invalid items, and restore afte
 });
 
 test("Pele renders directed graphs including cycles and returns SVG node identifiers",async()=>{
-  const {applyProgram}=await import("../shared/engine");
-  const {renderDiagram}=await import("../server/diagram-renderer");
+  const {applyProgram}=await import("../shared/engine.ts");
+  const {renderDiagram}=await import("../server/diagram-renderer.ts");
   const nodes=[{id:"a",text:"Start"},{id:"b",text:"Review"},{id:"c",text:"Done"}];
   const edges=[{from:"a",to:"b"},{from:"b",to:"a"},{from:"b",to:"c"}];
   assert.doesNotThrow(()=>applyProgram(undefined,"root = Diagram(\"Flow\","+JSON.stringify(nodes)+","+JSON.stringify(edges)+")"));
@@ -468,8 +481,8 @@ test("Pele renders directed graphs including cycles and returns SVG node identif
 });
 
 test("tab labels and rails never combine a rounded edge with a bottom-only selection line",async()=>{
-  const {tabStyle}=await import("../client/form-styles");
-  const {themeIds}=await import("../client/theme");
+  const {tabStyle}=await import("../client/form-styles.ts");
+  const {themeIds}=await import("../client/theme.ts");
   for(const styleId of themeIds){
     const {list,item,selected}=tabStyle({styleId,foreground:"#ffffff",foregroundMuted:"#aaaaaa",accent:"#36a070",
       accentForeground:"#101418",surface0:"#191b1a",surface1:"#202321",surface2:"#282c29",border:"#454a47",
@@ -486,7 +499,7 @@ test("tab labels and rails never combine a rounded edge with a bottom-only selec
 });
 
 test("signed bar charts share a zero baseline and a finite scale",async()=>{
-  const {barDomain}=await import("../client/chart-domain");
+  const {barDomain}=await import("../client/chart-domain.ts");
   const mixed=barDomain([-4,0,12]);
   assert.equal(mixed.zero,25);
   assert.equal(mixed.bar(-4).left,0);
@@ -511,7 +524,7 @@ test("scoped reads return current requested state and omit unrelated declaration
   assert.ok(full&&partial);
   assert.equal(full.revision,changed.revision);
   assert.ok(full.source.includes("$tasks ="));
-  const {applyProgram}=await import("../shared/engine");
+  const {applyProgram}=await import("../shared/engine.ts");
   assert.deepEqual(applyProgram(undefined,full.source).dataModel.$tasks,[{id:"t1",text:"Research",done:true},{id:"t2",text:"Draft",done:false}]);
   assert.ok(!Object.hasOwn(full,"agentId"));
   assert.equal(partial.revision,changed.revision);
@@ -525,7 +538,7 @@ test("scoped reads return current requested state and omit unrelated declaration
 });
 
 test("table and board distribute spare width without shrinking minimum columns",async()=>{
-  const {spreadWidths,estimateTextWidth,tableColumnWidths}=await import("../client/responsive");
+  const {spreadWidths,estimateTextWidth,tableColumnWidths}=await import("../client/responsive.ts");
   assert.deepEqual(spreadWidths([100,120,100],800),[260,280,260]);
   assert.deepEqual(spreadWidths([176,176,176],300,12),[176,176,176]);
   assert.equal(spreadWidths([176,176,176],799,12).reduce((sum,width)=>sum+width,24),799);
@@ -561,8 +574,8 @@ test("targeted state edits preserve unchanged values, reject stale revisions and
 });
 
 test("inline OpenUI fence only claims a complete top-level program and preserves prose",async()=>{
-  const {inlineMessage,inlineMessages}=await import("../shared/inline");
-  const {applyProgram,project}=await import("../shared/engine");
+  const {inlineMessage,inlineMessages}=await import("../shared/inline.ts");
+  const {applyProgram,project}=await import("../shared/engine.ts");
   const fence="```openui-lang\n"+todoSource+"\n```";
   assert.deepEqual(inlineMessages(fence.slice(0,-3)),[]);
   assert.deepEqual(inlineMessages("````markdown\n"+fence+"\n````"),[]);
@@ -576,8 +589,8 @@ test("inline OpenUI fence only claims a complete top-level program and preserves
 });
 
 test("inline OpenUI renders every complete block in order with independent programs and surrounding Markdown",async()=>{
-  const {inlineMessages}=await import("../shared/inline");
-  const {applyProgram,project}=await import("../shared/engine");
+  const {inlineMessages}=await import("../shared/inline.ts");
+  const {applyProgram,project}=await import("../shared/engine.ts");
   const fence=(source:string)=>"```openui-lang\n"+source+"\n```";
   const chart='root = Chart("Weekly",["Mon","Tue"],[3,8])';
   const metric='root = Metric("Total",11)';
@@ -594,7 +607,7 @@ test("inline OpenUI renders every complete block in order with independent progr
 });
 
 test("inline OpenUI preserves unclaimed fences and trailing incomplete source between valid blocks",async()=>{
-  const {inlineMessages}=await import("../shared/inline");
+  const {inlineMessages}=await import("../shared/inline.ts");
   const source='root = Text("Same program")';
   const fence="```openui-lang\n"+source+"\n```";
   const empty="```openui-lang\n\n```";
@@ -605,7 +618,7 @@ test("inline OpenUI preserves unclaimed fences and trailing incomplete source be
 });
 
 test("the timeline never prints a growing UI program and reveals a closed block before the turn ends", async () => {
-  const { openUiTimeline } = await import("../shared/inline");
+  const { openUiTimeline } = await import("../shared/inline.ts");
   const source='root = Tabs("개발 로드맵",["사용성","최적화"],[ux,opt])\nux = Text("스크롤 최소화")\nopt = Text("중복 정리")';
   const start="5단계를 추가했습니다.\r\n\r\n```openui-lang";
   const content="\r\n"+source+"\r\n```";
@@ -623,7 +636,7 @@ test("the timeline never prints a growing UI program and reveals a closed block 
 });
 
 test("the timeline keeps normal Markdown, other languages and quoted examples while a second UI is streaming", async () => {
-  const { openUiTimeline } = await import("../shared/inline");
+  const { openUiTimeline } = await import("../shared/inline.ts");
   const example='````markdown\n```openui-lang\nroot = Text("Example")\n```\n````';
   const code='```ts\nconst copy = 42;\n```';
   for (const ordinary of ["plain",code,example,"~~~md\n```openui-lang\n~~~","```openui-language\nnot our UI","> ```openui-lang\n> root = Text()"]){
@@ -644,7 +657,7 @@ test("the timeline keeps normal Markdown, other languages and quoted examples wh
 });
 
 test("the timeline withholds pane JSON and unrenderable UI instead of falling back to raw code", async () => {
-  const { openUiTimeline } = await import("../shared/inline");
+  const { openUiTimeline } = await import("../shared/inline.ts");
   const start='Before\n```openui-pane\n';
   const body='{"operation":"create","surfaceId":"plan","title":"Title","source":"root = Text()"}';
   for(let i=0;i<=body.length;i++){
@@ -666,7 +679,7 @@ test("the timeline withholds pane JSON and unrenderable UI instead of falling ba
 });
 
 test("a UI-only reply has a valid placeholder, independent closed blocks and no source fallback after interruption",async()=>{
-  const {openUiTimeline,inlineViewSchema}=await import("../shared/inline");
+  const {openUiTimeline,inlineViewSchema}=await import("../shared/inline.ts");
   const program='root = Text("Ready")';
   const first="```openui-lang\n"+program;
   const stream=first+"\n```\n\n"+first+"\n``";
@@ -680,7 +693,7 @@ test("a UI-only reply has a valid placeholder, independent closed blocks and no 
 });
 
 test("an unanswered choice renders, cannot be delivered, and accepts only listed answers",async t=>{
-  const {applyProgram,project}=await import("../shared/engine");
+  const {applyProgram,project}=await import("../shared/engine.ts");
   const source='root = ChoiceForm("다음 단계",["비교","설계"],$next)\n$next = ""';
   const choice=project(applyProgram(undefined,source)).components[0];
   assert.equal(choice.props.selected,"");
@@ -702,22 +715,22 @@ test("an unanswered choice renders, cannot be delivered, and accepts only listed
 });
 
 test("optional Metric note renders direct inline programs with concise signatures",async()=>{
-  const {applyProgram,project}=await import("../shared/engine");
+  const {applyProgram,project}=await import("../shared/engine.ts");
   const value=project(applyProgram(undefined,'root = Metric("Release date","2026-12-18")')).components[0];
   assert.equal(value.props.value,"2026-12-18");
   assert.equal(value.props.note,"");
 });
 
 test("compact controls stay together without absorbing surrounding report sections",async()=>{
-  const {groupSiblings}=await import("../client/responsive");
+  const {groupSiblings}=await import("../client/responsive.ts");
   const types=["Text","Checkbox","Button","Chart","Metric","Metric","Select","Slider","Button","Text"];
   const components=new Map(types.map((type,i)=>[String(i),{type}]));
   assert.deepEqual(groupSiblings([...components.keys()],components),[["0"],["1","2"],["3"],["4","5"],["6","7","8"],["9"]]);
 });
 
 test("report metric grouping preserves declaration order and numeric display precision",async()=>{
-  const {groupSiblings}=await import("../client/responsive");
-  const {displayValue}=await import("../client/design");
+  const {groupSiblings}=await import("../client/responsive.ts");
+  const {displayValue}=await import("../client/design.ts");
   const components=new Map([["a",{type:"Metric"}],["b",{type:"Metric"}],["c",{type:"Chart"}],["d",{type:"Metric"}]]);
   assert.deepEqual(groupSiblings(["a","b","c","d"],components),[["a","b"],["c"],["d"]]);
   assert.equal(displayValue(262477),"262,477");
@@ -835,7 +848,7 @@ test("stateEdits add validates Kanban column membership and Schedule ISO dates",
 
 test("declarative mutations reject stale revisions without overwriting local edits and can retry",async t=>{
   const {repo}=await fixture(t);
-  const {paneCommand}=await import("../server/declarative");
+  const {paneCommand}=await import("../server/declarative.ts");
   const command=(input:unknown,turn:string)=>paneCommand('```openui-pane\n'+JSON.stringify(input)+'\n```',turn)!;
   const first=command({operation:"create",surfaceId,title:"Plan",source:todoSource},"first");
   const initial=success(await repo.mutate(agentId,first));

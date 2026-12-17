@@ -1,8 +1,7 @@
-import { validControl } from "./controls";
-import { answerErrors, formFields, formMessage } from "./forms";
-import type { ChoiceSubmission, Json, Submission, SurfaceView } from "./surface";
+import { validControl } from "./controls.ts";
+import { formMessage } from "./forms.ts";
+import type { ChoiceSubmission, Component, Json, Submission } from "./surface.ts";
 
-type Component = SurfaceView["components"][number];
 export type ChoiceOption = { id: string; title: string; detail: string; scores?: Record<string, number> };
 export type Criterion = { id: string; title: string; weight: number };
 export const BATCH_SUBMIT_ID = "__batch__";
@@ -83,6 +82,22 @@ function collectReachable(children: Component[], byId: ReadonlyMap<string, Compo
   return result;
 }
 
+export function displayOrder(roots: Component[], byId: ReadonlyMap<string, Component>, attached: ReadonlySet<string>) {
+  const ordered: Component[] = [];
+  const visited = new Set<string>();
+  function walk(item: Component) {
+    if (visited.has(item.id) || attached.has(item.id)) return;
+    visited.add(item.id);
+    ordered.push(item);
+    for (const id of item.children ?? []) {
+      const child = byId.get(id);
+      if (child) walk(child);
+    }
+  }
+  for (const root of roots) walk(root);
+  return ordered;
+}
+
 // The renderer and the delivery boundary must agree on which controls share a submit.
 export function submissionLayout(byId: ReadonlyMap<string, Component>) {
   const groups = new Map<string, SubmissionGroup>();
@@ -138,18 +153,8 @@ export function submissionLayout(byId: ReadonlyMap<string, Component>) {
   const childIds = new Set<string>();
   for (const item of byId.values()) for (const id of item.children ?? []) childIds.add(id);
   const roots = [...byId.values()].filter(item => !childIds.has(item.id));
-  const candidates: Component[] = [];
-  const visited = new Set<string>();
-  function walk(item: Component) {
-    if (visited.has(item.id) || attached.has(item.id)) return;
-    visited.add(item.id);
-    if (isQuestionItem(item) && !bundled.has(item.id)) candidates.push(item);
-    for (const id of item.children ?? []) {
-      const child = byId.get(id);
-      if (child) walk(child);
-    }
-  }
-  for (const root of roots) walk(root);
+  const ordered = displayOrder(roots, byId, attached);
+  const candidates = ordered.filter(item => isQuestionItem(item) && !bundled.has(item.id));
 
   let batch: BatchGroup | undefined;
   if (candidates.length >= 2) {
@@ -159,7 +164,7 @@ export function submissionLayout(byId: ReadonlyMap<string, Component>) {
     for (const item of candidates) bundled.add(item.id);
     if (batchQuestions) attached.add(batchQuestions.id);
   }
-  return { groups, attached, bundled, batch };
+  return { roots, ordered, groups, attached, bundled, batch };
 }
 
 function selectedPrompts(questions: Component | undefined, promptIndices: number[]): string[] {
@@ -234,177 +239,23 @@ function formatBatchSubmission(
   return blocks.join("\n\n");
 }
 
-export function submissionTargets(components: Component[], componentId: string, selection: Submission = {}): Component[] {
+// Resolve membership once. Pane delivery checks draft conflicts before formatting the message.
+export function prepareSubmission(components: Component[], componentId: string, selection: Submission = {}) {
   const byId = new Map(components.map(item => [item.id, item]));
-  const { groups, batch } = submissionLayout(byId);
-  if (componentId === BATCH_SUBMIT_ID && batch) {
-    const ids = selection.included ?? batch.targets;
-    return ids.map(id => byId.get(id)).filter((c): c is Component => Boolean(c));
-  }
-  const group = groups.get(componentId);
-  if (group?.targets) {
-    const ids = selection.included ?? group.targets;
-    return ids.map(id => byId.get(id)).filter((c): c is Component => Boolean(c));
-  }
-  const target = byId.get(componentId);
-  return target ? [target] : [];
+  const layout = submissionLayout(byId);
+  const group = componentId === BATCH_SUBMIT_ID && layout.batch ? layout.batch : layout.groups.get(componentId);
+  const ids = group?.targets ? selection.included ?? group.targets : [componentId];
+  const targets = ids.map(id => byId.get(id)).filter((item): item is Component => Boolean(item));
+  return { targets, message: () => formatSubmission(byId, layout, componentId, selection) };
 }
 
-export function inputFormState(component: Component): "empty" | "ready" | "invalid" | "incomplete" {
-  const fields = formFields.parse(component.props.fields);
-  const answers = component.props.answers && typeof component.props.answers === "object" && !Array.isArray(component.props.answers)
-    ? component.props.answers as Record<string, Json> : {};
-  if (Object.keys(answerErrors(fields, answers, false)).length) return "invalid";
-  const hasAny = fields.some(field => {
-    const value = answers[field.id];
-    if (field.type === "checkbox") return value === true;
-    return value !== undefined && value !== null && value !== "" && !(typeof value === "string" && !value.trim()) && !(Array.isArray(value) && !value.length);
-  });
-  if (!hasAny) return "empty";
-  if (Object.keys(answerErrors(fields, answers, true)).length) return "incomplete";
-  return "ready";
-}
-
-export type BatchSummaryItem = {
-  id: string;
-  label: string;
-  value: string;
-};
-
-export type BatchReadiness = {
-  total: number;
-  answeredCount: number;
-  included: string[];
-  answers: Record<string, ChoiceSubmission>;
-  promptIndices?: number[];
-  summary: BatchSummaryItem[];
-  followUpCount: number;
-  blocked: boolean;
-  incompleteIds: string[];
-  invalid: boolean;
-  dirty: boolean;
-};
-
-function compactText(raw: string, limit: number): string {
-  const clean = raw.replace(/\s+/g, " ").trim();
-  return clean.length > limit ? clean.slice(0, limit - 1).trimEnd() + "…" : clean;
-}
-
-function summarizeInputForm(component: Component): string {
-  const fields = formFields.parse(component.props.fields);
-  const answers = component.props.answers && typeof component.props.answers === "object" && !Array.isArray(component.props.answers)
-    ? component.props.answers as Record<string, Json> : {};
-  const values: string[] = [];
-  for (const field of fields) {
-    const value = answers[field.id];
-    if (field.type === "checkbox") {
-      if (value === true) values.push(field.label);
-      continue;
-    }
-    if (value === undefined || value === null || value === "" || (typeof value === "string" && !value.trim()) || (Array.isArray(value) && !value.length)) continue;
-    values.push(Array.isArray(value) ? value.join(", ") : String(value));
-  }
-  return compactText(values.join(", "), 28);
-}
-
-export function evaluateBatch(
-  byId: ReadonlyMap<string, Component>,
-  groups: ReadonlyMap<string, SubmissionGroup>,
-  targets: string[],
-  sharedFields: string[],
-  sharedQuestions: Component | undefined,
-  selections: Record<string, Submission> | undefined,
-  dirtyIds?: ReadonlySet<string>,
-): BatchReadiness {
-  const included: string[] = [];
-  const answers: Record<string, ChoiceSubmission> = {};
-  const summary: BatchSummaryItem[] = [];
-  const incompleteIds: string[] = [];
-  let followUpCount = 0;
-  let invalid = false;
-  let dirty = false;
-
-  if (sharedFields.length) {
-    try { fieldLines(sharedFields, byId); } catch { invalid = true; }
-    if (sharedFields.some(id => dirtyIds?.has(id))) dirty = true;
-  }
-
-  for (const id of targets) {
-    const item = byId.get(id);
-    if (!item) continue;
-    const itemGroup = groups.get(id);
-    const itemFields = isDecision(item) ? (itemGroup?.fields ?? item.props.fields as string[] ?? []) : [];
-    const itemPromptIndices = itemGroup?.questions ? selections?.[itemGroup.questions.id]?.promptIndices : undefined;
-    if (itemFields.length) {
-      try { fieldLines(itemFields, byId); } catch { invalid = true; }
-      if (itemFields.some(fid => dirtyIds?.has(fid))) dirty = true;
-    }
-    if (isDecision(item)) {
-      const picked = selections?.[id];
-      const options = (Array.isArray(item.props.options) ? item.props.options : []) as ChoiceOption[];
-      const chosen = picked?.optionId ? options.find(option => option.id === picked.optionId) : undefined;
-      if (chosen) {
-        const entry: ChoiceSubmission = { optionId: chosen.id };
-        if (item.type === "WeightedChoice") {
-          const criteria = (Array.isArray(item.props.criteria) ? item.props.criteria : []) as Criterion[];
-          entry.weights = picked!.weights ?? Object.fromEntries(criteria.map(criterion => [criterion.id, criterion.weight ?? 1]));
-        }
-        if (itemPromptIndices?.length) {
-          entry.promptIndices = itemPromptIndices;
-          followUpCount += itemPromptIndices.length;
-        }
-        included.push(id);
-        answers[id] = entry;
-        summary.push({ id, label: compactText(String(item.props.topic ?? ""), 20), value: compactText(chosen.title, 28) });
-      }
-    } else if (item.type === "ChoiceForm" || item.type === "Form") {
-      if (dirtyIds?.has(id)) dirty = true;
-      const options = Array.isArray(item.props.options) ? item.props.options : [];
-      if (typeof item.props.selected === "string" && item.props.selected && options.includes(item.props.selected)) {
-        included.push(id);
-        if (itemPromptIndices?.length) {
-          answers[id] = { promptIndices: itemPromptIndices };
-          followUpCount += itemPromptIndices.length;
-        }
-        summary.push({ id, label: compactText(String(item.props.title ?? ""), 20), value: compactText(item.props.selected, 28) });
-      }
-    } else if (item.type === "InputForm") {
-      if (dirtyIds?.has(id)) dirty = true;
-      const state = inputFormState(item);
-      if (state === "invalid") invalid = true;
-      else if (state === "incomplete") incompleteIds.push(id);
-      else if (state === "ready") {
-        included.push(id);
-        if (itemPromptIndices?.length) {
-          answers[id] = { promptIndices: itemPromptIndices };
-          followUpCount += itemPromptIndices.length;
-        }
-        summary.push({ id, label: compactText(String(item.props.title ?? ""), 20), value: summarizeInputForm(item) });
-      }
-    }
-  }
-
-  const sharedPromptIndices = sharedQuestions ? selections?.[sharedQuestions.id]?.promptIndices : undefined;
-  if (sharedPromptIndices?.length) followUpCount += sharedPromptIndices.length;
-  return {
-    total: targets.length,
-    answeredCount: included.length,
-    included,
-    answers,
-    ...(sharedPromptIndices?.length ? { promptIndices: sharedPromptIndices } : {}),
-    summary,
-    followUpCount,
-    blocked: invalid || dirty || incompleteIds.length > 0,
-    incompleteIds,
-    invalid,
-    dirty,
-  };
+export function submissionMessage(components: Component[], componentId: string, selection: Submission = {}) {
+  return prepareSubmission(components, componentId, selection).message();
 }
 
 // The visible definition, not the submitter, supplies every word of a decision.
-export function submissionMessage(components: Component[], componentId: string, selection: Submission = {}): string {
-  const byId = new Map(components.map(item => [item.id, item]));
-  const { groups, attached, batch } = submissionLayout(byId);
+function formatSubmission(byId: ReadonlyMap<string, Component>, { groups, attached, batch }: ReturnType<typeof submissionLayout>,
+  componentId: string, selection: Submission): string {
   if (componentId === BATCH_SUBMIT_ID) {
     if (!batch) throw Error("No combined submission group");
     return formatBatchSubmission(byId, groups, batch.targets, batch.fields, batch.questions, selection);
@@ -424,6 +275,7 @@ export function submissionMessage(components: Component[], componentId: string, 
   const group = groups.get(componentId);
   const { promptIndex, promptIndices, optionId, weights, answers, included } = selection;
   if (answers !== undefined || included !== undefined) throw Error("Unexpected selection fields");
+  if (promptIndex === undefined && isQuestionItem(target)) return formatQuestionItem(byId, target, group, selection);
   const followUps = promptIndices !== undefined ? selectedPrompts(group?.questions, promptIndices) : [];
   if (type === "QuickQuestions") {
     const prompts = props.prompts as string[];
@@ -432,13 +284,6 @@ export function submissionMessage(components: Component[], componentId: string, 
     return prompts[promptIndex];
   }
   if (promptIndex !== undefined) throw Error("Unexpected selection fields");
-  if (isDecision(target) || isQuestionForm(target)) {
-    return formatQuestionItem(byId, target, group, {
-      ...(optionId !== undefined ? { optionId } : {}),
-      ...(weights !== undefined ? { weights } : {}),
-      ...(promptIndices !== undefined ? { promptIndices } : {}),
-    });
-  }
   if (optionId !== undefined || weights !== undefined) throw Error("Unexpected selection fields");
   if (type !== "Button") throw Error("Component has no submit action");
   return [String(props.label), ...fieldLines(group?.fields ?? props.fields as string[], byId), ...followUps].join("\n");

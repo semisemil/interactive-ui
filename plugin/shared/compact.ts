@@ -1,6 +1,6 @@
 import {autoClose,mergeStatements,split,tokenize} from "./vendor/lang-core/index.mjs";
-import {parser} from "./catalog";
-import type {Program} from "./program";
+import {parser} from "./catalog.ts";
+import type {Program} from "./program.ts";
 
 export function readCompact(program:Program,names?:readonly string[]) {
   const statements=split(tokenize(program.source));

@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { loadNative } from "./render-client.ts";
 import test from "node:test";
-import { runInNewContext } from "node:vm";
-import ts from "typescript";
 import { findSvgIconProblem } from "@getpaseo/plugin";
 import * as theme from "../client/theme.ts";
 import * as design from "../client/design.ts";
@@ -15,19 +13,9 @@ function element(type:string|Function, props:object|null, ...children:Node[]):No
   const items = children.length ? children : [(props as Node)?.children];
   return {type,...props,children:items.flat(Infinity).filter(Boolean) as Node[]};
 }
-function load(name:string, modules:Record<string,unknown>, expose="") {
-  const source = readFileSync(new URL("../client/"+name+".tsx",import.meta.url),"utf8");
-  const {outputText} = ts.transpileModule(source,{fileName:name+".tsx",compilerOptions:{
-    target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.React,
-    jsxFactory:"element",jsxFragmentFactory:"fragment",
-  }});
-  return runInNewContext(outputText+"\n"+expose+"\nexports",{
-    exports:{},element,fragment:"Fragment",require:(id:string)=>modules[id],
-  });
-}
 
 test("motion is safe without native animation and respects live preference changes and teardown", async () => {
-  const staticMotion = load("motion",{"react-native":native});
+  const staticMotion = loadNative(element, "motion",{"react-native":native});
   assert.equal(staticMotion.MotionPressable({}).type,"Pressable");
   assert.equal(staticMotion.MotionFill({percent:42}).style[1].width,"42%");
   assert.equal(staticMotion.MotionDisclosure({}).type,"View");
@@ -41,7 +29,7 @@ test("motion is safe without native animation and respects live preference chang
     if (kind==="reveal") assert.equal(options.duration,190);
     return {start:()=>played.push(kind),stop:()=>{}};
   };
-  const motion = load("motion",{
+  const motion = loadNative(element, "motion",{
     react:{
       useSyncExternalStore:(subscribe:Function,snapshot:Function)=>{
         unsubscribers.push(subscribe(()=>{}));
@@ -87,13 +75,13 @@ const host:design.Colors = {
   surface0:"#14171A",surface1:"#202427",surface2:"#303539",foreground:"#F0F2F4",foregroundMuted:"#9AA4AE",
   border:"#404648",accent:"#60A5FA",accentForeground:"#101418",statusSuccess:"#34D399",statusWarning:"#F59E0B",statusDanger:"#EF4444",
 };
-function fixture(os="web") {
+function fixture(os="web", analytics=false) {
   const values = {language:"ko",theme:"fieldwork",formDestination:"send",componentSizes:{GuidedChoice:"large"}};
   const tabs = new Map<string,string>();
   // Render the real component graph, including hidden panels, without mounting a native runtime.
   const modules:Record<string,unknown> = {
     react:{
-      memo:(component:Function)=>component,
+      memo:(component:Function)=>component, createContext:(value:unknown)=>({value}), useCallback:(fn:Function)=>fn,
       useState:(initial:unknown)=>{
         const value = typeof initial==="function" ? initial() : initial;
         return [Object.prototype.toString.call(value)==="[object Map]" ? tabs : value,()=>{}];
@@ -102,35 +90,32 @@ function fixture(os="web") {
     },
     "react-native":{...native,Platform:{OS:os}}, "./design":design, "./theme":theme,"./form-styles":styles,
     "@getpaseo/plugin/client":{
-      useWorkspaceLayout:()=>({}), useSettings:()=>({status:"ready",values}), useTranslation:()=>({locale:"en"}),
+      useWorkspaceLayout:()=>({}), useSettings:()=>({status:"ready",values}), useTranslation:()=>({locale:"en"}), useRpc:()=>()=>{},
     },
     "@getpaseo/plugin/client/ui":{Select:"Select",Icon:"Icon"},
-    "./appearance-settings":{usePluginPreferences:()=>({settings:{status:"ready",values},values,uiLang:values.language}),PluginPreferencesProvider:({children}:any)=>children},
+    "./preferences":{useUiPreferences:()=>({preferences:{status:"ready",values},ko:values.language==="ko"}),PluginPreferencesProvider:({children}:any)=>children},
     "./i18n":{settingsCopy:{en:{},ko:{}}},
-    "./surface-controller":{record:(value:object)=>value},
     "./visuals":{Visual:({component}:any)=>element("Text",null,component.props.text)},
     "./feedback":{HistoryBar:"HistoryBar"}, "./field-controls":{ChoiceIndicator:"Indicator",ChoiceControl:"Choice"},
     "./responsive":{bareControls:new Set(),groupSiblings:(items:string[])=>items.map(id=>[id])},
     "./field-draft":{useInputDraft:()=>({value:{}})},
     "../shared/forms":{formFields:{parse:()=>[]},answerErrors:()=>({})},
     "../shared/controls":{pendingControls:()=>new Set()},
-    "../shared/choices":{fieldLines:()=>[],rankChoices:()=>({leaders:[],scores:[]}),
-      submissionLayout:()=>({groups:new Map(),attached:new Set()})},
   };
-  for (const id of ["motion","presentation","delivery-picker"]) modules["./"+id]=load(id,modules);
-  const actions = {};
-  modules["./surface-content"]=actions;
-  modules["./decisions"]=load("decisions",modules);
-  modules["./form-controls"]=load("form-controls",modules);
-  const surface = load("surface-content",modules,"Object.assign(exports,{EditField,AddItem});");
-  Object.assign(actions,surface);
-  const {PromoteAction}=load("inline",modules,"exports.PromoteAction=PromoteAction;");
-  function render(components:object[],overrides?:theme.ComponentSizes) {
-    return surface.SurfaceContent({surface:{components},context:{colors:host},
-      componentThemesOverride:{byType:{GuidedChoice:"ledger"}},componentSizesOverride:overrides,
-      trailingAction:element("Copy",null)});
+  if (analytics) {
+    modules["../shared/dataset"] = {};
+    modules["./plot-document"] = { marksPerFrame: 1000 };
   }
-  return {values,tabs,render,PromoteAction,surface,modules};
+  const editors = loadNative(element, "work-editors", modules, "Object.assign(exports,{EditField,AddItem});");
+  const { SurfaceContent } = loadNative(element, "surface-content", modules);
+  const { Action } = loadNative(element, "presentation", modules);
+  const { PromoteAction } = loadNative(element, "inline", modules, "exports.PromoteAction=PromoteAction;");
+  function render(components:object[],overrides?:theme.ComponentSizes) {
+    return SurfaceContent({surface:{components},context:{colors:host},
+      componentThemesOverride:{byType:{GuidedChoice:"ledger"}},componentSizesOverride:overrides,
+      renderTrailingAction:()=>element("Copy",null)});
+  }
+  return {values,tabs,render,PromoteAction,editors,Action,modules};
 }
 
 function nodes(root:Node):Node[] {
@@ -140,6 +125,28 @@ function style(node:Node) {
   return Array.isArray(node.style) ? Object.assign({},...node.style.flat(Infinity)) : node.style;
 }
 const ui = fixture();
+
+test("the web delivery picker has one themed face and keeps the host menu interactive",()=>{
+  const picker = loadNative(element, "delivery-picker",{
+    ...ui.modules,
+    "./i18n":{settingsCopy:{ko:{formSend:"바로 전송",formComposer:"채팅 입력창에 추가"}}},
+  });
+  for (const id of ["winxp","win95","glass"] as const) {
+    const colors = {...theme.themeColors(host,id),webMaterial:true};
+    const {picker:root}=picker.useDeliveryPicker({colors,ko:true,formDestination:"composer"});
+    const all=nodes(root);
+    const trigger=all.find(n=>n.children.some(child=>child.type==="Select"))!;
+    assert.equal(style(trigger).opacity,0,id);
+    assert.equal(style(trigger).inset,0,id);
+    const face=all.find(n=>n.onPointerEnter && n.onPointerLeave)!;
+    assert.equal(style(face).borderRadius,styles.formStyle(colors).chip(false).borderRadius,id);
+    assert.ok(face.onFocus && face.onBlur);
+    const label=face.children.find(n=>n["aria-hidden"])!;
+    assert.equal(label.pointerEvents,"none");
+    assert.ok(nodes(label).some(n=>n.type==="Text" && String(n.children[0])==="채팅 입력창에 추가"));
+    assert.equal(all.filter(n=>n.type==="Select").length,1);
+  }
+});
 
 test("promotion has one exact button label, an SVG and independent pending and validation gates",()=>{
   for (const [language,label] of [["ko","작업 패널에 복사"],["en","Copy to work pane"]]) {
@@ -157,6 +164,33 @@ test("promotion has one exact button label, an SVG and independent pending and v
       const svg=nodes(button).find(n=>n.type==="Icon")?.icon.svg;
       assert.match(svg,/<path /);
       assert.equal(findSvgIconProblem(svg),null);
+    }
+  }
+});
+
+test("XP draws a small caption button without shrinking the copy target",()=>{
+  for (const os of ["web","android","ios"]) {
+    const {PromoteAction}=fixture(os);
+    const web=os==="web";
+    const colors={...theme.themeColors(host,"winxp"),webMaterial:web};
+    for (const [pending,blocked] of [[false,false],[true,false],[false,true]]) {
+      const root=PromoteAction({colors,pending,blocked});
+      const button=nodes(root).find(n=>n.accessibilityLabel==="작업 패널에 복사")!;
+      const target=typeof button.style==="function"?Object.assign({},...button.style({pressed:false})):style(button);
+      assert.equal(target.height,web?32:44);
+      assert.equal(target.width,target.height);
+      assert.equal(target.backgroundColor,undefined,"the outer target must not paint over the title bar");
+      const icon=nodes(button).find(n=>n.type==="Icon")!;
+      const face=nodes(button).find(n=>n.children.includes(icon))!;
+      const paint=style(face);
+      assert.ok(paint.height<target.height && paint.height>=icon.size+4);
+      assert.equal(paint.width,paint.height);
+      assert.match(paint[web?"backgroundImage":"experimental_backgroundImage"],/linear-gradient/);
+      assert.equal(paint.borderColor,"#FFFFFF");
+      assert.equal(icon.color,"#FFFFFF");
+      assert.equal(face.pointerEvents,"none");
+      assert.equal(button.disabled,pending||blocked);
+      assert.equal((paint.opacity??1)<1,pending||blocked);
     }
   }
 });
@@ -195,8 +229,7 @@ test("Fieldwork keeps contrasting ink on both sides of the moving highlight, inc
       View:"AnimatedView",Value,multiply:(position:Value,n:number)=>position.current*n,
     }},
   };
-  modules["./motion"]=load("motion",modules);
-  const {MotionTabs}=load("presentation",modules);
+  const {MotionTabs}=loadNative(element, "presentation",modules);
   for (const palette of [host,{...host,surface0:"#FFFFFF",surface1:"#F5F5F5",surface2:"#E6E8EB",
     foreground:"#14171A",foregroundMuted:"#475569"}]) {
     const colors=theme.themeColors(palette,"fieldwork");
@@ -232,6 +265,24 @@ const guided = {id:"choice",type:"GuidedChoice",props:{topic:"Question",options:
 const text = {id:"body",type:"Text",props:{text:"Body"}};
 const card = {id:"card",type:"Card",props:{title:"Report"},children:["body"]};
 
+test("narrow native cards keep the theme on the panel, not on the chat",()=>{
+  for(const os of ["ios","android"]){
+    const mobile=fixture(os);
+    for(const id of ["aurora","glass","winxp","win95"]){
+      mobile.values.theme=id;
+      const root=mobile.render([card,text]);
+      const layers=nodes(root).map(style).filter(Boolean);
+      const desktop=id==="winxp" || id==="win95";
+      const face=layers.find(s=>typeof s.experimental_backgroundImage==="string");
+      assert.match(face?.experimental_backgroundImage,desktop?/linear-gradient/:/radial-gradient/,id);
+      assert.equal(style(root)?.experimental_backgroundImage,undefined);
+      assert.ok(!layers.some(s=>s.backgroundImage || s.backdropFilter),id);
+      assert.ok(layers.some(s=>s.padding===(desktop?9:10)),id);
+      if(desktop) assert.equal(face.marginHorizontal,id==="winxp"?-9:-6);
+    }
+  }
+});
+
 test("one copy slot shares the last delivery row or the non-form heading, never a bottom row",()=>{
   for (const type of ["Button","InputForm","GuidedChoice","WeightedChoice","ChoiceForm","Form","QuickQuestions"]) {
     const root=ui.render([card,text,{...guided,type,props:{...guided.props,prompts:["First","Last"]}}]);
@@ -248,6 +299,23 @@ test("one copy slot shares the last delivery row or the non-form heading, never 
     const header=all.find(n=>n.children[1]?.children?.[0]?.type==="Copy")!;
     assert.equal(style(header).flexDirection,"row");
     assert.ok(nodes(header.children[0]).some(n=>n.type==="Text" && n.children[0]?.toString()===(components.length===1?"Body":"Report")));
+  }
+});
+
+test("mobile plots and file views keep the chart and controls below the copy slot at full width",()=>{
+  const mobile=fixture("android",true);
+  for(const theme of ["winxp","win95","aurora","glass"]){
+    mobile.values.theme=theme;
+    for(const type of ["Plot","DataView"]){
+      const title="월별 방문자 추이";
+      const props={title,kind:"line",labels:["1월","2월"],series:[{name:"모바일",values:[80,120]}],path:"visits.csv"};
+      const all=nodes(mobile.render([{id:"root",type,props}]));
+      assert.equal(all.filter(n=>n.type==="Copy").length,1);
+      const header=all.find(n=>n.children[1]?.children?.[0]?.type==="Copy")!;
+      assert.ok(nodes(header).some(n=>n.type==="Text" && String(n.children[0])===title));
+      assert.ok(all.some(n=>n.accessibilityRole==="button"));
+      assert.ok(!nodes(header).some(n=>n.accessibilityRole==="button" || n.onLayout),theme+" "+type);
+    }
   }
 });
 
@@ -285,13 +353,13 @@ test("320px headers reserve a top-right copy slot before wrapping titles and bad
 
 test("native work editors and form inputs keep a 44pt floor without enlarging web fields",()=>{
   for (const os of ["web","ios","android"]) {
-    const {surface,modules}=os==="web"?ui:fixture(os);
-    const {FieldControl}=load("field-controls",modules);
+    const {editors,Action,modules}=os==="web"?ui:fixture(os);
+    const {FieldControl}=loadNative(element, "field-controls",modules);
     for (const size of design.componentSizeIds) {
       const colors=theme.withComponentSize(theme.themeColors(host,"fieldwork"),size);
       const context={colors};
       const props={context,label:"Task",component:{id:"task"},value:""};
-      for (const editor of [surface.EditField(props),surface.AddItem(props)]) {
+      for (const editor of [editors.EditField(props),editors.AddItem(props)]) {
         const input=nodes(editor).find(n=>n.type==="TextInput")!;
         assert.equal(style(input).minHeight,os==="web"?{compact:34,normal:38,large:44}[size]:44);
       }
@@ -299,7 +367,7 @@ test("native work editors and form inputs keep a 44pt floor without enlarging we
       const input=nodes(control).find(n=>n.type==="TextInput")!;
       const expected=os==="web"?{compact:28,normal:32,large:38}[size]:44;
       assert.equal(style(input).minHeight,expected);
-      assert.equal(style(surface.Action({colors,label:"Add"})).minHeight,expected);
+      assert.equal(style(Action({colors,label:"Add",onPress(){}}) as unknown as Node).minHeight,expected);
     }
   }
 });
@@ -315,6 +383,26 @@ test("only the active tab owns promotion, even with a shared child, and drafts s
     for (const panel of panels) {
       assert.equal(nodes(panel).some(n=>n.type==="Copy"),!panel.accessibilityElementsHidden && selected!=="B");
     }
+  }
+});
+
+test("a native tab keeps its own view in both states and only accepts touches while visible", () => {
+  const tabs = { type: "Tabs", id: "tabs", props: { labels: ["A", "B"] }, children: ["choice", "body"] };
+  const mobile = fixture("ios");
+  for (const label of tabs.props.labels) {
+    mobile.tabs.set("tabs", label);
+    const panels = nodes(mobile.render([tabs, guided, text])).filter(node => node.accessibilityElementsHidden !== undefined);
+    assert.equal(panels.length, 2);
+    panels.forEach((panel, i) => {
+      const visible = label === tabs.props.labels[i];
+      assert.equal(panel.collapsable, false, "Fabric must not move the contents to a different parent on activation");
+      assert.notEqual(style(panel)?.display, "none");
+      assert.equal(style(panel)?.opacity ?? 1, visible ? 1 : 0);
+      assert.equal(style(panel)?.position === "absolute", !visible, "only the selected panel sizes the message");
+      assert.equal(panel.pointerEvents, visible ? "auto" : "none");
+      assert.equal(panel.accessibilityElementsHidden, !visible);
+      assert.equal(panel.importantForAccessibility, visible ? "auto" : "no-hide-descendants");
+    });
   }
 });
 

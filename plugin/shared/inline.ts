@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { defineRpc } from "@getpaseo/plugin";
-import { agentIdSchema,componentSchema,jsonValue,selectionsSchema,resultSchema } from "./surface";
-import { openUiFences } from "./pane-fence";
+import { agentIdSchema,componentSchema,jsonValue,selectionsSchema,resultSchema } from "./surface.ts";
+import { openUiFences } from "./pane-fence.ts";
 
 const inlineSource=z.string().min(1).max(61440);
 export const inlineSchema=z.object({source:inlineSource,before:z.string(),after:z.string()});
@@ -71,3 +71,4 @@ export const promoteInput=z.object({
 export type PromoteInput=z.infer<typeof promoteInput>;
 export const promoteRpc=defineRpc({name:"inline.promote",input:promoteInput,output:resultSchema});
 export const inlineProjectRpc=defineRpc({name:"inline.project",input:z.object({source:inlineSource,protocol:z.enum(["openui","a2ui"]).optional(),dataModel:inlineState.optional(),edit:inlineEdit.optional()}),output:z.object({components:z.array(componentSchema),dataModel:inlineState})});
+export type InlineProjectInput = z.infer<typeof inlineProjectRpc.input>;

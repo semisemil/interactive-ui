@@ -1,30 +1,16 @@
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
-import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import test, { type TestContext } from "node:test";
 import type { PluginSessionOpenRequest } from "@getpaseo/plugin/server";
 import type { Result, SurfaceView } from "../shared/surface.ts";
 
 // Exercise the same entry points as existing OpenUI contracts, not a translator's internals.
-const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const hooks = registerHooks({
-  resolve(specifier, context, nextResolve) {
-    try { return nextResolve(specifier, context); }
-    catch (error) {
-      if ((error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND" || !specifier.startsWith(".") ||
-          !context.parentURL?.startsWith("file:") || !fileURLToPath(context.parentURL).startsWith(pluginRoot)) throw error;
-      return nextResolve(specifier + ".ts", context);
-    }
-  },
-});
-const { sessionContribution } = await import("../server/session.ts");
-const { inlineMessages, openUiTimeline } = await import("../shared/inline.ts");
-const { paneCommand } = await import("../server/declarative.ts");
-const { SurfaceRepository } = await import("../server/repository.ts");
-hooks.deregister();
+import { sessionContribution } from "../server/session.ts";
+import { inlineMessages, openUiTimeline } from "../shared/inline.ts";
+import { paneCommand } from "../server/declarative.ts";
+import { SurfaceRepository } from "../server/repository.ts";
 
 const protocolKey = "interactive-ui.protocol";
 const modeKey = "interactive-ui.mode";

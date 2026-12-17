@@ -3,15 +3,15 @@ import { Text,View } from "react-native";
 import { useRpc } from "@getpaseo/plugin/client";
 import { datasetRpc } from "../shared/dataset";
 import { decimalNumber } from "../shared/decimal";
-import type { SurfaceView } from "../shared/surface";
-import { Action,type Context } from "./surface-content";
+import type { Component } from "../shared/surface";
+import type { Context } from "./surface-context";
+import { Action, HeaderRow } from "./presentation";
 import { body,caption,heading,row,stack,sizedStyle } from "./design";
-import { errorText } from "./surface-controller";
+import { errorText } from "./requests";
 import { ExploreTable,useExplore,type Dataset,type Scalar } from "./explore-table";
 import { Plot } from "./plot";
 import { fitsPlotFrame, type PlotData, type PlotKind } from "./plot-document";
 
-type Component = SurfaceView["components"][number];
 const kinds:PlotKind[]=["line","stacked","scatter","heatmap"];
 
 export function Analytics({component,context}:{component:Component;context:Context}) {
@@ -19,7 +19,7 @@ export function Analytics({component,context}:{component:Component;context:Conte
   if(component.type==="Plot") {
     const props=component.props;
     const data:PlotData={title:String(props.title??""),kind:props.kind as PlotKind,labels:props.labels as (string|number)[],series:props.series as PlotData["series"],unit:typeof props.unit==="string"?props.unit:undefined};
-    return <Plot data={data} context={context}/>;
+    return <Plot data={data} context={context} trailing={context.trailingAction}/>;
   }
   return <InlineTable component={component} context={context}/>;
 }
@@ -64,8 +64,12 @@ function FileData({component,context}:{component:Component;context:Context}) {
     finally {if(request.current===id)setLoading(false);}
   }
   return <View style={sizedStyle(context.colors,stack)}>
-    {!visible&&component.props.title?<Text selectable style={heading(context.colors)}>{String(component.props.title)}</Text>:null}
-    <Text selectable style={caption(context.colors)}>{path}</Text>
+    <HeaderRow trailing={context.trailingAction}>
+      <View style={{flex:1,minWidth:0,gap:4}}>
+        {!visible&&component.props.title?<Text selectable style={heading(context.colors)}>{String(component.props.title)}</Text>:null}
+        <Text selectable style={caption(context.colors)}>{path}</Text>
+      </View>
+    </HeaderRow>
     <View style={sizedStyle(context.colors,row)}><Action colors={context.colors} label={loading?ko?"불러오는 중…":"Loading…":visible&&visible.path===path?ko?"새로고침":"Refresh data":ko?"데이터 불러오기":"Load data"} disabled={loading||context.preview||!context.agentId||!path} onPress={()=>{void read();}}/></View>
     {context.preview?<Text selectable style={caption(context.colors)}>{ko?"미리보기에서는 파일을 읽지 않습니다.":"File loading is unavailable in a preview."}</Text>:!context.agentId?<Text selectable style={caption(context.colors)}>Open this view in an agent conversation to load the file.</Text>:null}
     {failure?<Text accessibilityRole="alert" style={[body(context.colors),{color:context.colors.statusDanger}]}>{ko?"파일을 불러오지 못했습니다: ":"Could not load "}{path}: {failure}</Text>:null}

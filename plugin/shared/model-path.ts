@@ -1,4 +1,4 @@
-import type {Json} from "./surface";
+import type {Json} from "./surface.ts";
 
 type Model=Record<string,Json>;
 

@@ -1,18 +1,10 @@
-import { registerHooks } from "node:module";
 import { mkdtemp,rm,mkdir,writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname,join,resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-const root=resolve(dirname(fileURLToPath(import.meta.url)),"../plugin");
-registerHooks({resolve(specifier,context,next){
-  try{return next(specifier,context);}catch(error){
-    if(error.code!=="ERR_MODULE_NOT_FOUND"||!specifier.startsWith(".")||!context.parentURL?.startsWith("file:")||!fileURLToPath(context.parentURL).startsWith(root))throw error;
-    return next(specifier+".ts",context);
-  }
-}});
-const {SurfaceRepository}=await import("../plugin/server/repository.ts");
-const {applyProgram}=await import("../plugin/shared/engine.ts");
-const {isDeepStrictEqual}=await import("node:util");
+import { dirname, join, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { SurfaceRepository } from "../plugin/server/repository.ts";
+import { applyProgram } from "../plugin/shared/engine.ts";
+
 let nextCall=0;
 const key=process.env.GEMINI_API_KEY,model=process.env.BENCHMARK_MODEL||"gemini-3.5-flash-lite";
 if(!key)throw Error("GEMINI_API_KEY is required");

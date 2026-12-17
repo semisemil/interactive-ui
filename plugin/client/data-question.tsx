@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Text, TextInput, View } from "react-native";
 import { useDeliveryPicker } from "./delivery-picker";
-import { Action, type Context } from "./surface-content";
+import type { Context } from "./surface-context";
+import { Action } from "./presentation";
 import { caption, input, row } from "./design";
 
 export function DataQuestion({title, target, context, values, labels, navigation}: {
@@ -12,12 +13,13 @@ export function DataQuestion({title, target, context, values, labels, navigation
   const [selected, setSelected] = useState(0);
   const point = values?.[selected] ?? target;
   if (!navigation && (!context.ask || !point)) return null;
+  const stacked = !!navigation && colors.narrow;
   return <View style={{gap:8}}>
-    <View style={[row,{justifyContent:"space-between"}]}>
+    <View style={stacked ? {gap:8} : [row,{justifyContent:"space-between"}]}>
       {navigation?<Text selectable style={{color:colors.foreground,fontWeight:"600",fontVariant:["tabular-nums"],maxWidth:"100%"}}>{target}</Text>:null}
-      <View style={[row,navigation?{marginLeft:"auto",justifyContent:"flex-end",maxWidth:"100%"}:null]}>
+      <View style={[row,stacked?{justifyContent:"space-between",flexWrap:"nowrap"}:navigation?{marginLeft:"auto",justifyContent:"flex-end",maxWidth:"100%"}:null]}>
         {navigation}
-        {context.ask && point ? <Action colors={colors} selected={open} label={open ? ko ? "질문 접기" : "Hide question" : ko ? "이 항목에 질문" : "Ask about this"}
+        {context.ask && point ? <Action colors={colors} selected={open} style={stacked?{flexShrink:1,paddingHorizontal:8}:undefined} label={open ? ko ? "질문 접기" : "Hide question" : ko ? "이 항목에 질문" : "Ask about this"}
           onPress={() => setOpen(!open)}/> : null}
       </View>
     </View>

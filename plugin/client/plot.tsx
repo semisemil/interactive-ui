@@ -1,18 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { HtmlFrame, type HtmlFrameHandle } from "@getpaseo/plugin/client/ui";
-import { Action, type Context } from "./surface-content";
+import type { Context } from "./surface-context";
+import { Action, HeaderRow } from "./presentation";
 import { body, border, caption, displayValue, heading, inset, numeric, row, seriesColor, stack, sizeSpace, sizedStyle, sizeStep } from "./design";
 import { DataQuestion } from "./data-question";
+import { DataFrame } from "./data-frame";
 import { marksPerFrame, plotDocument, type PlotData } from "./plot-document";
 
-export function Plot({data,context,originalValue,xLabel}:{data:PlotData;context:Context;xLabel?:string;originalValue?:(row:number,series:number)=>string|undefined}) {
-  const {colors,ko}=context;
+export function Plot({data,context,originalValue,xLabel,trailing}:{data:PlotData;context:Context;xLabel?:string;trailing?:Context["trailingAction"];originalValue?:(row:number,series:number)=>string|undefined}) {
+  const {colors,ko,hidden}=context;
   const minHeight=sizeSpace(colors,180);
   const [width,setWidth]=useState(0);
   const [selected,setSelected]=useState({row:0,series:0});
   const [failure,setFailure]=useState<string>();
-  const frame=useRef<HtmlFrameHandle>(null);
+  const [height,setHeight]=useState<number>();
   const signature=JSON.stringify(data);
   useEffect(()=>{setSelected({row:0,series:0});setFailure(undefined);},[signature]);
   const lengthsMatch=data.series.every(series=>series.values.length===data.labels.length&&series.values.every(value=>value===null||Number.isFinite(value)));
@@ -33,14 +34,13 @@ export function Plot({data,context,originalValue,xLabel}:{data:PlotData;context:
   const series=data.series[active.series];
   const value=series?.values[active.row]??originalValue?.(active.row,active.series);
   const target=String(data.labels[active.row])+", "+series?.name+" = "+displayValue(value)+(data.unit?" "+data.unit:"");
-  const selection={row:active.row-offset,series:active.series};
-  useEffect(()=>{frame.current?.postMessage(selection);},[selection.row,selection.series,html]);
+  const selection=useMemo(()=>({row:active.row-offset,series:active.series}),[active.row,offset,active.series]);
   const kinds={line:"선 그래프",stacked:"누적 막대",scatter:"산점도",heatmap:"히트맵"};
   return <View style={sizedStyle(colors,stack)}>
-    <View style={[row,{justifyContent:"space-between"}]}>
+    <HeaderRow trailing={trailing}>
       <Text selectable style={[xLabel?caption(colors):heading(colors),{flexShrink:1}]}>{xLabel?(ko?"X축: ":"X: ")+xLabel:data.title}</Text>
       <Text selectable style={caption(colors)}>{ko?kinds[data.kind]:data.kind}{data.unit?" / "+data.unit:""}</Text>
-    </View>
+    </HeaderRow>
     {!valid?<Text selectable accessibilityRole="alert" style={[body(colors),{color:colors.statusDanger}]}>{lengthsMatch?
       ko?"표시할 수치가 없습니다.":"No numeric values to plot.":ko?"계열 길이와 축 길이가 다릅니다.":"Each series must have one value per label."}</Text>:<>
       <ScrollView horizontal contentContainerStyle={{gap:sizeSpace(colors,8)}}>{data.series.map((item,index)=>
@@ -51,14 +51,13 @@ export function Plot({data,context,originalValue,xLabel}:{data:PlotData;context:
         </View>)}</ScrollView>
       {data.kind==="heatmap"?<Text selectable style={caption(colors)}>{ko?"음수는 경고색, 양수는 강조색이며 진할수록 절댓값이 큽니다.":"Negative and positive values use different colors. Darker cells have greater magnitude."}</Text>:null}
       <View onLayout={event=>setWidth(event.nativeEvent.layout.width)} style={{...border(colors),backgroundColor:colors.styleId==="glass"?"transparent":colors.surface0,overflow:"hidden",minHeight}}>
-        {html&&!failure?<HtmlFrame ref={frame} html={html} csp={{resourceDomains:[],connectDomains:[]}} autoHeight={{min:minHeight,max:1400}}
-          onMessage={message=>{
-            if(message==="ready"){frame.current?.postMessage(selection);return;}
+        {html&&!failure&&!hidden?<DataFrame html={html} autoHeight={{min:minHeight,max:1400}} height={height} onHeight={setHeight}
+          selection={selection} onFailure={setFailure} onSelect={message=>{
             if(typeof message!=="object"||!message)return;
             const point=message as {row?:unknown;series?:unknown};
             if(typeof point.row!=="number"||typeof point.series!=="number"||!Number.isInteger(point.row)||!Number.isInteger(point.series)||point.row<0||point.series<0||point.row>=end-offset||point.series>=data.series.length)return;
             setSelected({row:offset+point.row,series:point.series});
-          }} onError={event=>setFailure(event.message)}/>:null}
+          }}/>:null}
         {width&&!html?<Text selectable style={caption(colors)}>{ko?"이 구간에는 값이 없습니다.":"No values in this window."}</Text>:null}
         {failure?<Text selectable accessibilityRole="alert" style={[caption(colors),{padding:12,color:colors.statusDanger}]}>{ko?"차트를 그리지 못했습니다. 아래에서 값을 확인하세요.":"Chart unavailable. Use the values below."} {failure}</Text>:null}
       </View>
@@ -67,8 +66,8 @@ export function Plot({data,context,originalValue,xLabel}:{data:PlotData;context:
         <Text selectable style={[caption(colors),numeric]}>{offset+1}–{end} / {data.labels.length}</Text>
         <Action colors={colors} label={ko?"다음 구간":"Next range"} disabled={end===data.labels.length} onPress={()=>setSelected({...active,row:end})}/>
       </View>:null}
-      <View style={[colors.styleId==="aurora"?undefined:inset(colors),{paddingVertical:sizeSpace(colors,6)}]}>
-        <DataQuestion title={data.title} target={target} context={context} navigation={<View style={{...row,gap:6}}>
+      <View style={[colors.narrow || colors.styleId==="aurora"?undefined:inset(colors),{paddingVertical:sizeSpace(colors,6)}]}>
+        <DataQuestion title={data.title} target={target} context={context} navigation={<View style={{...row,flexWrap:"nowrap",gap:6}}>
           <Action colors={colors} label="‹" accessibilityLabel={ko?"이전 값":"Previous value"} style={{paddingVertical:0}} textStyle={{fontSize:sizeStep(colors,18,20,22)}}
             disabled={active.row===0} onPress={()=>setSelected({...active,row:active.row-1})}/>
           <Text selectable style={[caption(colors),numeric]}>{active.row+1} / {data.labels.length}</Text>

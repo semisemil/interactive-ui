@@ -1,30 +1,64 @@
 # 컨테이너
 
 ## 클라이언트와 데몬 런타임
-<!-- am: {"id":"AM-7fb2bbf1-ffc3-48f5-898d-d511cbbae996","paths":["plugin/client","plugin/server","plugin/shared","plugin/paseo-plugin.json"]} -->
+<!-- am: {"id":"AM-7fb2bbf1-ffc3-48f5-898d-d511cbbae996","paths":["plugin/index.client.tsx","plugin/index.server.ts","plugin/client","plugin/server","plugin/shared","plugin/paseo-plugin.json"]} -->
 
 **confirmed/current**
 
 | 컨테이너 | 책임과 경계 |
 | --- | --- |
-| CNT-01 · Paseo 클라이언트 | 타임라인 카드와 작업 Pane을 같은 React Native 컴포넌트로 표시한다. 갤러리, 기기별 화면 설정과 새 대화의 모드·엔진 선택기를 등록하고 RPC 및 구독으로 데몬과 통신한다. |
-| CNT-02 · 플러그인 데몬 | 세션 모드에 맞는 지침과 도구를 제공하고 UI 선언을 검증·투영한다. 기본 엔진은 MIT 라이선스와 함께 패키지에 포함된 원격 측정 없는 OpenUI 코어다. 선택형 A2UI 엔진은 같은 선언을 자체 카탈로그의 A2UI 1.0 그래프로 변환하며 네이티브 메시지도 처리한다. 두 엔진은 렌더러와 Pane 저장소를 공유한다. |
-| CNT-03 · 로컬 저장소 | 데몬이 에이전트별 작업물의 소스·상태, revision, 작업 식별자와 실행 취소·다시 실행 이력을 보관한다. Pane을 닫거나 호스트 기본 엔진을 바꿔도 저장된 작업물은 유지된다. |
+| CNT-01 Paseo 클라이언트 | 채팅 카드와 작업 패널(Pane)을 같은 React Native 컴포넌트로 표시한다. 갤러리, 설정 화면과 새 대화의 모드 선택기를 등록하고, 원격 호출(RPC)과 구독으로 데몬과 통신한다. |
+| CNT-02 플러그인 데몬 | 세션 지침과 도구를 제공하고 UI 선언을 검증해 표시할 데이터를 만든다. 에이전트 도구와 대화 이벤트는 `server/agent.ts`에서, 클라이언트 호출과 구독은 `server/rpc.ts`에서 처리한다. |
+| CNT-03 로컬 저장소 | 에이전트별로 소스, 상태, 버전(revision), 요청 식별자와 실행 취소 및 다시 실행 이력을 보관한다. Pane을 닫거나 기본 엔진을 바꿔도 작업물은 유지된다. |
 
-Paseo 0.20 이상이 필요하다. DataView 파일 읽기와 Pele 다이어그램 렌더링은 데몬이 담당한다. 파일 읽기는 에이전트 작업공간 안의 UTF-8 CSV·JSON 일반 파일로 한정한다. 크기 제한은 호스트 설정(기본 2 MiB, 범위 1–10 MiB)이며 표는 최대 100,000셀이다.
+Paseo 0.20 이상이 필요하다.
+기본 엔진은 원격 측정을 사용하지 않는 OpenUI 코어이며 MIT 라이선스와 함께 패키지에 포함된다.
+선택형 A2UI 엔진은 같은 선언을 자체 카탈로그의 A2UI 1.0 그래프로 변환하고 네이티브 메시지도 처리한다.
+두 엔진은 `shared`의 선언과 편집 규칙, 클라이언트 렌더러와 Pane 저장소를 공유한다.
+
+데몬은 DataView 파일을 읽고 Pele 다이어그램을 렌더링한다.
+파일은 에이전트 작업공간 안의 UTF-8 CSV 또는 JSON 일반 파일로 한정한다.
+호스트의 파일 크기 제한은 기본 2 MiB이며 1 MiB에서 10 MiB까지 설정할 수 있다.
+표는 최대 100,000셀이다.
 
 ## 인라인과 지속 작업물의 분리
-<!-- am: {"id":"AM-dd3800df-e595-4e4b-94e2-9cd99c7e0652","paths":["plugin/client/inline.tsx","plugin/client/surfaces.tsx","plugin/server/repository.ts","plugin/shared/engine.ts"]} -->
+<!-- am: {"id":"AM-dd3800df-e595-4e4b-94e2-9cd99c7e0652","paths":["plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/surfaces.tsx","plugin/server/inline.ts","plugin/server/agent.ts","plugin/server/repository.ts","plugin/server/surface-record.ts","plugin/server/surface-changes.ts","plugin/server/projection.ts","plugin/server/storage.ts","plugin/shared/engine.ts"]} -->
 
 **confirmed/current**
 
-채팅의 완결된 `openui-lang` 블록은 임시 RPC로 투영한다. 같은 소스라도 입력 상태는 카드마다 독립적이다. 패널 모드에서 사용자가 복사하면 현재 상태와 선택값으로 별도 Pane을 만든다. 파일 내용은 복사하지 않으며 이후 원본과 복사본의 편집은 동기화하지 않는다.
+클라이언트는 완결된 `openui-lang` 블록을 임시 RPC로 표시한다.
+같은 소스라도 카드마다 입력 상태를 따로 유지한다.
+패널 모드에서 사용자가 복사하면 현재 상태와 선택값으로 별도 Pane을 만든다.
+파일 내용은 복사하지 않으며 이후 원본과 복사본의 편집은 동기화하지 않는다.
 
-데몬은 완료된 응답의 `openui-pane` 블록을 처리한다. 생성은 ID·제목과 선언으로, 수정은 ID·예상 revision과 변경 선언 또는 항목 ID 기반 상태 편집으로 표현한다. A2UI 세션에서는 네이티브 메시지 블록도 지원한다. 명령과 도구는 같은 저장소를 사용한다. 오래된 revision은 기존 편집을 덮어쓰지 않으며, 타임라인은 명령 원문 대신 설명이나 실패를 표시한다. 폼 초안은 제출 전까지 에이전트가 읽는 일반 입력 상태와 구분한다.
+데몬은 완료된 응답의 `openui-pane` 블록을 처리한다.
+생성 명령은 ID, 제목과 선언을 받는다.
+수정 명령은 ID, 예상 버전과 변경 선언 또는 항목 ID 기반 상태 편집을 받는다.
+A2UI 세션에서는 네이티브 메시지 블록도 지원한다.
+명령과 도구는 같은 저장소를 사용하며 예상 버전이 맞지 않으면 기존 편집을 덮어쓰지 않는다.
+
+`SurfaceRepository`는 에이전트별 요청 순서를 지키고 중복 요청을 식별한다.
+`surface-changes.ts`는 편집, 이력 이동과 제출 규칙을 적용한다.
+`surface-record.ts`는 같은 저장 데이터에서 사용자에게 보이는 초안과 에이전트가 읽을 수 있는 제출된 상태를 구분한다.
+메시지 전송 중에도 편집은 계속할 수 있다.
+전송 성공 시 제출 당시와 버전이 같은 초안만 반영하므로 새 입력이 사라지지 않는다.
+
+데몬은 저장에 성공한 뒤 변경을 구독자에게 알린다.
+타임라인은 명령 원문 대신 설명이나 실패를 표시한다.
+작업물 저장과 타임라인 기록은 대기열을 분리한다.
+타임라인 기록이 지연돼도 Pane 편집을 막지 않으며, 기록을 재시도할 때 같은 행 ID를 사용한다.
 
 ## 화면 설정과 세션 지침의 소유권
-<!-- am: {"id":"AM-2e2395cd-27af-4c09-9981-e9635d52f649","paths":["plugin/client/theme.ts","plugin/client/appearance-settings.tsx","plugin/shared/session-mode.ts","plugin/server/session.ts"]} -->
+<!-- am: {"id":"AM-2e2395cd-27af-4c09-9981-e9635d52f649","paths":["plugin/client/preferences.tsx","plugin/client/general-settings.tsx","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/session-mode.tsx","plugin/shared/session-mode.ts","plugin/server/agent.ts","plugin/server/session.ts"]} -->
 
 **confirmed/current**
 
-기기별 Appearance에는 기본 테마(Fieldwork, Ledger, Paseo, Editorial, Soft, Studio), 기본·보조 강조색과 컴포넌트 종류별 테마·크기를 저장한다. 보조색은 기본 강조색에서 자동 생성하거나 직접 지정한다. 반면 적극적 UI 사용(Proactive UI)은 호스트 세션 설정이며 기본값은 켜짐이다. 세션을 열 때 켜져 있으면 Markdown 템플릿보다 인터랙티브 UI를 우선하는 지침을 추가한다. 꺼도 해당 지침만 빠지고 UI 기능이나 실행 엔진은 바뀌지 않는다.
+기기별 화면 설정에는 표시 언어, Pane을 여는 위치, 답변 전달 위치, 기본 테마, 기본 및 보조 강조색, 컴포넌트별 테마와 크기를 저장한다.
+기본 테마는 Fieldwork, Ledger, Paseo, Editorial, Soft, Studio, Aurora, Glass, XP, w99 중에서 고른다.
+보조색은 기본 강조색에서 자동 생성하거나 직접 지정한다.
+
+호스트의 기본 UI 모드와 기본 실행 엔진은 새 대화를 만들 때 적용하며 기존 대화의 선택을 바꾸지 않는다.
+사용자는 새 대화를 시작하기 전에 입력창에서 채팅 전용 모드와 패널 모드 사이를 전환할 수 있다.
+적극적 UI 사용(Proactive UI)은 기본값이 켜짐인 호스트 세션 설정이다.
+대화형 세션을 열 때 이 설정이 켜져 있으면 Markdown 템플릿보다 인터랙티브 UI를 우선하는 지침을 추가한다.
+꺼도 이 지침만 빠지며 UI 기능이나 실행 엔진은 바뀌지 않는다.

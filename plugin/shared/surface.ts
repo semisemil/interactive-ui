@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
-import { historySchema } from "./history";
+import { historySchema } from "./history.ts";
 
 export const agentIdSchema = z.string().min(1);
 export const surfaceIdSchema = z.string().min(1).max(128);
@@ -10,6 +10,7 @@ export const componentSchema = z.object({
   id: z.string(), type: z.string(), props: z.record(z.string(), jsonValue),
   children: z.array(z.string()).optional(), editable: z.array(z.string()).optional(), binding: z.string().optional(),
 });
+export type Component = z.infer<typeof componentSchema>;
 const choiceSelection = z.object({
   optionId: z.string().min(1).optional(),
   weights: z.record(z.string(), z.number().int().min(0).max(5)).optional(),

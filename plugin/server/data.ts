@@ -1,7 +1,7 @@
 import { open, realpath, stat } from "node:fs/promises";
 import { extname, isAbsolute, join, relative, sep } from "node:path";
-import { fileLimitMiB, type Dataset } from "../shared/dataset";
-import { decimalNumber } from "../shared/decimal";
+import { fileLimitMiB, type Dataset } from "../shared/dataset.ts";
+import { decimalNumber } from "../shared/decimal.ts";
 
 type Scalar = Dataset["rows"][number][number];
 const maxCells = 100_000;

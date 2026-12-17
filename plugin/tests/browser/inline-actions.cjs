@@ -25,7 +25,7 @@ exports.checkQuantity = async page => {
   const composer = page.locator("textarea[aria-label^='에이전트에게 메시지']:visible").last();
   assert.equal(await composer.inputValue(), "");
   await picker.click();
-  await page.getByText("채팅 입력창에 추가", { exact: true }).click();
+  await page.getByRole("option", { name: "채팅 입력창에 추가", exact: true }).click();
   await field.fill("9007199254740993");
   assert.equal(await field.inputValue(), "9007199254740993");
   assert.ok(await submit.isDisabled());
@@ -46,7 +46,7 @@ exports.checkQuantity = async page => {
   assert.ok(await submit.isEnabled());
   await page.getByRole("tab", { name: "의견", exact: true }).click();
   await button(page, "전송 방식").click();
-  await page.getByText("채팅 입력창에 추가", { exact: true }).click();
+  await page.getByRole("option", { name: "채팅 입력창에 추가", exact: true }).click();
   await page.getByRole("textbox", { name: "메모" }).fill("출시");
   assert.equal(await button(page, /Save draft|초안 저장/).count(), 0);
   assert.match(await button(page, "전송 방식").innerText(), /입력창/);

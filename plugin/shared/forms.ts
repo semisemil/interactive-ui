@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Json } from "./surface";
+import type { Json } from "./surface.ts";
 
 export const formField = z.object({
   id: z.string().regex(/^[A-Za-z_][A-Za-z0-9_-]*$/).max(128),
@@ -22,7 +22,7 @@ export const formFields = z.array(formField).min(1).max(30).superRefine((fields,
 export type FormField = z.infer<typeof formField>;
 export type Answers = Record<string, Json>;
 
-const isEmpty = (value: Json | undefined) =>
+export const isEmpty = (value: Json | undefined) =>
   value === undefined || value === null || value === "" || (typeof value === "string" && !value.trim()) || (Array.isArray(value) && !value.length);
 
 export function answerErrors(fields: FormField[], answers: Answers, required = true): Record<string, string> {

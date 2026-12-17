@@ -5,7 +5,7 @@ import {View} from "react-native";
 import {z} from "zod";
 import {openUiTimeline} from "../shared/inline";
 import {openUiFences} from "../shared/pane-fence";
-import {PluginPreferencesProvider} from "./appearance-settings";
+import {PluginPreferencesProvider} from "./preferences";
 import {InlineSegment, useTimelineAgent} from "./inline";
 import {MessageBatchCoordinator} from "./batch-submit";
 import {PaneProse} from "./pane-command";

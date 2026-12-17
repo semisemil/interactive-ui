@@ -1,25 +1,13 @@
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
-import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import test, { type TestContext } from "node:test";
-import type { Result, SubmitInput, SurfaceView } from "../shared/surface";
+import type { Result, SubmitInput, SurfaceView } from "../shared/surface.ts";
 
-const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-registerHooks({
-  resolve(specifier, context, nextResolve) {
-    try { return nextResolve(specifier, context); }
-    catch (error) {
-      if ((error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND" || !specifier.startsWith(".") || !context.parentURL?.startsWith("file:") || !fileURLToPath(context.parentURL).startsWith(pluginRoot)) throw error;
-      return nextResolve(specifier + ".ts", context);
-    }
-  },
-});
-const { SurfaceRepository } = await import("../server/repository");
-const engine = await import("../shared/engine");
-const { rankChoices, submissionMessage } = await import("../shared/choices");
+import { SurfaceRepository } from "../server/repository.ts";
+import * as engine from "../shared/engine.ts";
+import { rankChoices, submissionMessage } from "../shared/choices.ts";
 const agentId = "composed-ui-test";
 const surfaceId = "release";
 const topic = "Release scope";
@@ -68,9 +56,9 @@ function submission(surface: SurfaceView, operationId: string, fields: object = 
 
 test("the session and catalog examples update work in place and collect choices and questions only in chat", async t => {
   const { repo } = await fixture(t);
-  const { paneCommand } = await import("../server/declarative");
-  const { inlineHint, sessionHint } = await import("../server/session");
-  const { openUiTimeline } = await import("../shared/inline");
+  const { paneCommand } = await import("../server/declarative.ts");
+  const { inlineHint, sessionHint } = await import("../server/session.ts");
+  const { openUiTimeline } = await import("../shared/inline.ts");
   const [chat, initial, patch] = sessionHint.match(/```openui-(?:lang|pane)\n[^]*?\n```/g)!;
   const [decision] = engine.catalogHelp("decisions").match(/```openui-lang\n[^]*?\n```/g)!;
   assert.ok(inlineHint.includes(chat));
@@ -183,7 +171,7 @@ test("scoped syntax lookups return just the requested groups, not general author
 });
 
 test("syntax available on demand in panel mode remains in the tool-free chat prompt", async () => {
-  const {inlineHint,sessionHint}=await import("../server/session");
+  const {inlineHint,sessionHint}=await import("../server/session.ts");
   assert.match(sessionHint,/interactive_ui_catalog/);
   assert.doesNotMatch(inlineHint,/interactive_ui_/);
   const groups={summary:["Metric","Badge","Callout","Progress"],charts:["Comparison"],data:["Timeline"],forms:["ChoiceForm"],
@@ -337,7 +325,7 @@ test("standalone control edits validate values atomically", async t => {
 });
 
 test("an edit blocks delivery of the same state through another input, not an unrelated one", async t => {
-  const { pendingControls } = await import("../shared/controls");
+  const { pendingControls } = await import("../shared/controls.ts");
   const { repo } = await fixture(t);
   const view = success(await create(repo, controlSource));
   const pending = pendingControls(view.components, new Set(["mirror"]));
@@ -349,7 +337,7 @@ test("an edit blocks delivery of the same state through another input, not an un
 });
 
 test("numeric input preserves incomplete drafts and commits signed fractional numbers", async () => {
-  const {numberDraft,validControl} = await import("../shared/controls");
+  const {numberDraft,validControl} = await import("../shared/controls.ts");
   for (const text of ["","-",".","10.","-1e","1e-","0x10","1e999"]) {
     const value = numberDraft(text);
     assert.equal(value,text);
@@ -366,7 +354,7 @@ test("numeric input preserves incomplete drafts and commits signed fractional nu
 });
 
 test("NumberInput preserves the original draft and marks it invalid when conversion changes its value", async () => {
-  const { numberDraft, validControl } = await import("../shared/controls");
+  const { numberDraft, validControl } = await import("../shared/controls.ts");
   const drafts = ["9007199254740993", "1e-324", "0.10000000000000001", "-10000000000000001e-16"];
   const actual = drafts.map(text => {
     const value = numberDraft(text);
@@ -437,7 +425,7 @@ test("workspace CSV and JSON loading preserves quoted content and scalar values 
   const { root } = await fixture(t);
   await writeFile(join(root, "measurements.csv"), 'name,note,value\nAlpha,"first, quoted",3\nBeta,"line one\nline two",4\n', "utf8");
   await writeFile(join(root, "measurements.json"), JSON.stringify([{ name: "Alpha", count: 3, ready: true, note: null }, { name: "Beta", count: 4, ready: false, note: "한글" }]), "utf8");
-  const { readDataset } = await import("../server/data");
+  const { readDataset } = await import("../server/data.ts");
   const csv = await readDataset(root, "measurements.csv");
   assert.deepEqual(csv.columns, ["name", "note", "value"]);
   assert.deepEqual(csv.rows.map(row => row.map(String)), [["Alpha", "first, quoted", "3"], ["Beta", "line one\nline two", "4"]]);
@@ -576,7 +564,7 @@ test("a saved pane from before history support opens with its existing draft and
 });
 
 test("plot frames keep labels as text and expose a selectable mark for every non-missing value", async () => {
-  const { plotDocument } = await import("../client/plot-document");
+  const { plotDocument } = await import("../client/plot-document.ts");
   const colors = {surface0:"#111111",foreground:"#eeeeee",foregroundMuted:"#cccccc",accent:"#338855",
     statusDanger:"#ff4444",border:"#323232"} as Parameters<typeof plotDocument>[1];
   for (const kind of ["line","stacked","scatter","heatmap"] as const) {
@@ -594,7 +582,7 @@ test("plot frames keep labels as text and expose a selectable mark for every non
 });
 
 test("plot marks expose full labels, series and units even when axis text is abbreviated", async () => {
-  const { plotDocument } = await import("../client/plot-document");
+  const { plotDocument } = await import("../client/plot-document.ts");
   const colors = {surface0:"#111111",foreground:"#eeeeee",foregroundMuted:"#cccccc",accent:"#338855",
     statusDanger:"#ff4444",border:"#323232"} as Parameters<typeof plotDocument>[1];
   const html = plotDocument({
@@ -612,7 +600,7 @@ test("plot marks expose full labels, series and units even when axis text is abb
 });
 
 test("file charts fall back to the table when full mark labels would overwhelm one frame", async () => {
-  const { fitsPlotFrame } = await import("../client/plot-document");
+  const { fitsPlotFrame } = await import("../client/plot-document.ts");
   const names = Array.from({ length: 513 }, (_, i) => "n" + i);
   assert.equal(fitsPlotFrame(["A".repeat(1024 * 1024)], names), false);
   assert.equal(fitsPlotFrame(["A".repeat(32 * 1024)], names.slice(0, 100)), false);
@@ -622,7 +610,7 @@ test("file charts fall back to the table when full mark labels would overwhelm o
 });
 
 test("workspace file loading rejects unsafe targets before reading and constrains expanded data", async t => {
-  const { readDataset } = await import("../server/data");
+  const { readDataset } = await import("../server/data.ts");
   const {root} = await fixture(t);
   const workspace=join(root,"work");
   await mkdir(workspace);
@@ -642,7 +630,7 @@ test("workspace file loading rejects unsafe targets before reading and constrain
 });
 
 test("CSV preserves distinct large integers, lossy decimals and IDs without turning ordinary measurements into text", async t => {
-  const { readDataset } = await import("../server/data");
+  const { readDataset } = await import("../server/data.ts");
   const { root } = await fixture(t);
   await writeFile(join(root, "precision.csv"), [
     "id,count,measurement",
@@ -662,7 +650,7 @@ test("CSV preserves distinct large integers, lossy decimals and IDs without turn
 });
 
 test("DataView sorts retained decimals by value rather than digit count or rounded ties", async () => {
-  const { compareDecimalText } = await import("../shared/decimal");
+  const { compareDecimalText } = await import("../shared/decimal.ts");
   const values = ["0.2", "0.10000000000000001", "-1e-324", "0.1", "-0.20000000000000001", "-0.2", "0"];
   assert.deepEqual(values.sort((a,b) => compareDecimalText(a,b) ?? assert.fail("Expected decimal values")), [
     "-0.20000000000000001", "-0.2", "-1e-324", "0", "0.1", "0.10000000000000001", "0.2",
@@ -672,7 +660,7 @@ test("DataView sorts retained decimals by value rather than digit count or round
 });
 
 test("DataView keeps the numeric token when reading JSON would change a measurement", async t => {
-  const { readDataset } = await import("../server/data");
+  const { readDataset } = await import("../server/data.ts");
   const { root } = await fixture(t);
   await writeFile(join(root, "values.json"),
     '[{"count":9007199254740993,"value":1e-324},{"count":7,"value":-1.250E-7},{"count":"007","value":0.10000000000000001}]');
@@ -682,7 +670,7 @@ test("DataView keeps the numeric token when reading JSON would change a measurem
 });
 
 test("CSV quotes, UTF-8, safe number handling and JSON sparse columns are deterministic",async t=>{
-  const {readDataset}=await import("../server/data");
+  const {readDataset}=await import("../server/data.ts");
   const {root}=await fixture(t);
   await writeFile(join(root,"file.csv"),'\uFEFFcode,value,note,empty\r\n001,-1.25,"he said ""한글""",\r\n009,2e3,"a\r\nb",9007199254740993\r\n');
   assert.deepEqual(await readDataset(root,"./file.csv"),{

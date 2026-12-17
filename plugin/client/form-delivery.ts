@@ -1,7 +1,7 @@
 import { usePaseo, type PluginClientContext } from "@getpaseo/plugin/client";
 import { createContext, useContext, useMemo } from "react";
 import { Platform } from "react-native";
-import { usePluginPreferences } from "./appearance-settings";
+import { usePluginPreferences } from "./preferences";
 import { appendFormMessage } from "./form-message";
 
 export type Destination = "send" | "composer";

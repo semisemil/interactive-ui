@@ -1,52 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import React, { act, createElement as h } from "react";
-import ts from "typescript";
 import { deriveAccentPalette, themeColors } from "../client/theme.ts";
-
-const require = createRequire(import.meta.url);
-const renderer = require("react-test-renderer");
-const plugin = fileURLToPath(new URL("../", import.meta.url));
-const colors = {surface0:"#ffffff",surface1:"#fafafa",surface2:"#eeeeee",foreground:"#111111",
-  foregroundMuted:"#555555",border:"#aaaaaa",accent:"#0066aa",accentForeground:"#ffffff",
-  statusSuccess:"#118811",statusWarning:"#885500",statusDanger:"#aa2222"};
-
-// Node's native strip-types loader cannot execute the plugin's TSX. Keep this
-// CommonJS graph local (including circular imports); never patch the process loader.
-function loadClient(host: Record<string, any>, native: object, frame: (cb:()=>void)=>void, commits: string[]) {
-  const cache = new Map<string, Record<string, any>>();
-  function load(id: string, from = plugin): any {
-    if (id === "react-native") return native;
-    if (id === "@getpaseo/plugin/client") return host;
-    if (id === "@getpaseo/plugin/client/ui") return new Proxy({}, {get:(_,key)=>String(key)});
-    if (!id.startsWith(".")) return require(id);
-    const base = resolve(from,id);
-    const file = [base,base+".ts",base+".tsx"].find(existsSync);
-    assert.ok(file, id);
-    if (cache.has(file)) return cache.get(file);
-    const exports = {};
-    cache.set(file,exports);
-    let source = readFileSync(file,"utf8");
-    if (file.endsWith("surface-content.tsx")) {
-      // Inside the real memo boundary: a parent render is not a card commit.
-      const ast = ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true);
-      const component = ast.statements.find(n=>ts.isFunctionDeclaration(n) && n.name?.text==="SurfaceContent");
-      assert.ok(component && ts.isFunctionDeclaration(component) && component.body);
-      const pos = component.body.getStart()+1;
-      source = source.slice(0,pos)+'require("react").useLayoutEffect(()=>recordCommit(surface.surfaceId));'+source.slice(pos);
-    }
-    const {outputText} = ts.transpileModule(source,{fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,
-      target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX}});
-    new Function("require","exports","requestAnimationFrame","recordCommit",outputText)(
-      (child:string)=>load(child,dirname(file)),exports,frame,(id:string)=>{ commits.push(id); });
-    return exports;
-  }
-  return load;
-}
+import { colors, loadClient, renderer } from "./render-client.ts";
 
 test("mounted timeline, pane and composer avoid unrelated commits", async t => {
   const env = globalThis as typeof globalThis & {IS_REACT_ACT_ENVIRONMENT?:boolean};
@@ -204,7 +160,7 @@ test("mounted timeline, pane and composer avoid unrelated commits", async t => {
   }
 
   await t.test("Desktop preference wrappers preserve live values and target the latest save",async()=>{
-    const {PluginPreferencesProvider,usePluginPreferences} = load("./client/appearance-settings");
+    const {PluginPreferencesProvider,usePluginPreferences} = load("./client/preferences");
     const observations: ReturnType<typeof usePluginPreferences>[] = [];
     function Consumer() {
       const preferences = usePluginPreferences();

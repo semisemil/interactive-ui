@@ -1,34 +1,19 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { loadNative } from "./render-client.ts";
 import { mkdtemp as mkdtempAsync, rm as rmAsync } from "node:fs/promises";
-import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
-import { runInNewContext } from "node:vm";
 import test, { type TestContext } from "node:test";
-import ts from "typescript";
 import * as design from "../client/design.ts";
 import * as styles from "../client/form-styles.ts";
 import * as theme from "../client/theme.ts";
-import type { Result, SubmitInput, SurfaceView } from "../shared/surface";
+import type { Result, SubmitInput, SurfaceView } from "../shared/surface.ts";
 
-const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const hooks = registerHooks({
-  resolve(specifier, context, nextResolve) {
-    try { return nextResolve(specifier, context); }
-    catch (error) {
-      if ((error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND" || !specifier.startsWith(".") ||
-          !context.parentURL?.startsWith("file:") || !fileURLToPath(context.parentURL).startsWith(pluginRoot)) throw error;
-      return nextResolve(specifier + ".ts", context);
-    }
-  },
-});
-const { SurfaceRepository } = await import("../server/repository");
-const engine = await import("../shared/engine");
-const { BATCH_SUBMIT_ID, evaluateBatch, submissionLayout, submissionMessage } = await import("../shared/choices");
-const { buildHint } = await import("../server/session");
-hooks.deregister();
+import { SurfaceRepository } from "../server/repository.ts";
+import * as engine from "../shared/engine.ts";
+import { BATCH_SUBMIT_ID, submissionLayout, submissionMessage } from "../shared/choices.ts";
+import { evaluateBatch } from "../client/batch-state.ts";
+import { buildHint } from "../server/session.ts";
 
 const agentId = "multi-question-test";
 const surfaceId = "interview";
@@ -79,7 +64,7 @@ test("multiple questions in Column, Card or Tabs form an implicit batch with dis
   for (const id of ["q1", "q2", "q3", "q4"]) assert.ok(layout.bundled.has(id));
 
   // Partial answers: only q2 and q1 answered (supplied out of order), q3 and q4 untouched.
-  const partialReadiness = evaluateBatch(byId, layout.groups, layout.batch.targets, layout.batch.fields, layout.batch.questions, {
+  const partialReadiness = evaluateBatch(byId, layout.groups, layout.batch, {
     q1: { optionId: "jwt" },
     q2: { optionId: "pg", weights: { speed: 5, scale: 4 } },
     qq: { promptIndices: [1] },
@@ -106,7 +91,7 @@ test("multiple questions in Column, Card or Tabs form an implicit batch with dis
   const startedProgram = engine.changeValue(engine.applyProgram(undefined, source), "q4", "answers", { note: "보안 중요" });
   const startedComponents = engine.project(startedProgram).components;
   const startedById = new Map(startedComponents.map(c => [c.id, c]));
-  const incompleteReadiness = evaluateBatch(startedById, layout.groups, layout.batch.targets, [], layout.batch.questions, {
+  const incompleteReadiness = evaluateBatch(startedById, layout.groups, layout.batch, {
     q1: { optionId: "jwt" },
   });
   assert.equal(incompleteReadiness.blocked, true);
@@ -117,7 +102,7 @@ test("multiple questions in Column, Card or Tabs form an implicit batch with dis
   fullProgram = engine.changeValue(fullProgram, "q4", "answers", { owner: "민수", note: "보안 중요" });
   const fullComponents = engine.project(fullProgram).components;
   const fullById = new Map(fullComponents.map(c => [c.id, c]));
-  const fullReadiness = evaluateBatch(fullById, layout.groups, layout.batch.targets, [], layout.batch.questions, {
+  const fullReadiness = evaluateBatch(fullById, layout.groups, layout.batch, {
     q1: { optionId: "session" },
     q2: { optionId: "sqlite" },
     qq: { promptIndices: [0, 1] },
@@ -281,19 +266,6 @@ test("UI hides individual footers for multi-question surfaces and coordinates cr
     const items = children.length ? children : [(props as Node)?.children];
     return { type, ...props, children: items.flat(Infinity).filter(Boolean) as Node[] };
   }
-  function load(name: string, modules: Record<string, unknown>, expose = "") {
-    const source = readFileSync(new URL("../client/" + name + ".tsx", import.meta.url), "utf8");
-    const { outputText } = ts.transpileModule(source, {
-      fileName: name + ".tsx",
-      compilerOptions: {
-        target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.React,
-        jsxFactory: "element", jsxFragmentFactory: "fragment",
-      },
-    });
-    return runInNewContext(outputText + "\n" + expose + "\nexports", {
-      exports: {}, element, fragment: "Fragment", require: (id: string) => modules[id],
-    });
-  }
   function nodes(root: Node): Node[] {
     return root?.children ? [root, ...root.children.flatMap(nodes)] : [];
   }
@@ -315,10 +287,6 @@ test("UI hides individual footers for multi-question surfaces and coordinates cr
   const resetHookCursor = () => { cursor = 0; };
   let activeContextValue: unknown = null;
   const delivered: [string, string][] = [];
-
-  const choicesModule = await import("../shared/choices.ts");
-  const formsModule = await import("../shared/forms.ts");
-  const controlsModule = await import("../shared/controls.ts");
 
   const modules: Record<string, unknown> = {
     react: {
@@ -354,9 +322,8 @@ test("UI hides individual footers for multi-question surfaces and coordinates cr
       useTranslation: () => ({ locale: "ko" }),
     },
     "@getpaseo/plugin/client/ui": { Select: "Select", Icon: "Icon" },
-    "./appearance-settings": { usePluginPreferences: () => ({ settings: { status: "ready", values }, values, uiLang: "ko" }) },
+    "./preferences": { useUiPreferences: () => ({ preferences: { status: "ready", values }, ko: true }) },
     "./i18n": { settingsCopy: { en: { formSend: "Send", formComposer: "Add" }, ko: { formSend: "바로 전송", formComposer: "입력창에 추가" } } },
-    "./surface-controller": { record: (value: object) => value, errorText: (e: unknown) => String(e) },
     "./form-delivery": {
       useFormDelivery: () => ({
         ready: true,
@@ -369,17 +336,9 @@ test("UI hides individual footers for multi-question surfaces and coordinates cr
     "./field-controls": { ChoiceIndicator: "Indicator", ChoiceControl: "Choice", ValueTrack: "ValueTrack", FieldControl: "Field" },
     "./responsive": { bareControls: new Set(), groupSiblings: (items: string[]) => items.map(id => [id]) },
     "./field-draft": { useInputDraft: ({ remote }: any) => ({ value: remote, change: () => {}, dirty: false, conflict: false, error: "" }) },
-    "../shared/forms": formsModule,
-    "../shared/controls": controlsModule,
-    "../shared/choices": choicesModule,
   };
-  for (const id of ["motion", "presentation", "delivery-picker"]) modules["./" + id] = load(id, modules);
-  const surfaceExports: Record<string, unknown> = {};
-  modules["./surface-content"] = surfaceExports;
-  modules["./batch-submit"] = load("batch-submit", modules);
-  modules["./decisions"] = load("decisions", modules);
-  modules["./form-controls"] = load("form-controls", modules);
-  Object.assign(surfaceExports, load("surface-content", modules));
+  const batch = loadNative(element, "batch-submit", modules);
+  const surfaceExports = loadNative(element, "surface-content", { ...modules, "./batch-submit": batch });
 
   // 1. Single surface with two GuidedChoice components renders ONE shared BatchActionFooter and suppresses individual buttons.
   const twoChoiceComponents = project([
@@ -394,7 +353,7 @@ test("UI hides individual footers for multi-question surfaces and coordinates cr
     effects.length = 0;
     return (surfaceExports.SurfaceContent as Function)({
       surface: { agentId, surfaceId, title: "Q", revision: 1, presentation: "inline", deleted: false, conflicts: [], updatedAt: "", components: twoChoiceComponents, selections },
-      trailingAction: element("Copy", null),
+      renderTrailingAction: () => element("Copy", null),
       disableBatch,
       context: {
         colors: host, pending: false, dirty: () => {}, anchor: () => {}, change: async () => true,
@@ -460,23 +419,39 @@ test("UI hides individual footers for multi-question surfaces and coordinates cr
   // 2. Cross-block MessageBatchCoordinator combines answers from separate blocks in one AI reply.
   const block1 = project('root = GuidedChoice("1. 프레임워크",[["next","Next.js","SSR"],["vite","Vite","SPA"]])');
   const block2 = project('root = GuidedChoice("2. DB",[["pg","PostgreSQL","관계형"],["sqlite","SQLite","로컬"]])');
-  const { MessageBatchCoordinator } = modules["./batch-submit"] as { MessageBatchCoordinator: Function };
+  const { MessageBatchCoordinator } = batch;
 
   const reports = new Map<number, any>();
   const collectBlock = (components: SurfaceView["components"], selections: Record<string, unknown>, id: number) => {
     resetHookCursor();
     states.length = 0;
     effects.length = 0;
-    (surfaceExports.SurfaceContent as Function)({
+    const tree = (surfaceExports.SurfaceContent as Function)({
       surface: { agentId, surfaceId: "seg-" + id, title: "S", revision: 1, presentation: "inline", deleted: false, conflicts: [], updatedAt: "", components, selections },
       externalBatch: true,
-      trailingAction: element("Copy", null),
+      renderTrailingAction: () => element("Copy", null),
       onBatchReport: (state: unknown) => { reports.set(id, state); },
       context: { colors: host, pending: false, dirty: () => {}, anchor: () => {}, change: async () => true, submit: async () => true },
     });
     for (const run of effects) run();
+    return tree;
   };
 
+  // With an external submit bar the copy icon belongs to the title alone.
+  // A row wrapping the entire form would reserve an empty column beside all fields.
+  const feedback = project('$answers={}\nroot=InputForm("UI 사용 후기",[{id:"name",label:"닉네임",type:"text"}],$answers,"제출")');
+  for (const theme of ["winxp","win95","aurora","glass"]) {
+    values.theme=theme;
+    for (const [components,title,body] of [[feedback,"UI 사용 후기","Field"],[block1,"1. 프레임워크","Indicator"]] as const) {
+      const tree=collectBlock(components,{},0);
+      const all=nodes(tree);
+      assert.equal(all.filter(n=>n.type==="Copy").length,1);
+      const titleRow=all.find(n=>texts(n).includes(title) && nodes(n).some(c=>c.type==="Copy")
+        && !nodes(n).some(c=>c.type===body));
+      assert.ok(titleRow && all.some(n=>n.type===body),theme+" / "+title);
+    }
+  }
+  values.theme="fieldwork";
   collectBlock(block1, { root: { optionId: "next" } }, 0);
   collectBlock(block2, { root: { optionId: "pg" } }, 1);
   assert.equal(reports.get(0)?.unitCount, 1);

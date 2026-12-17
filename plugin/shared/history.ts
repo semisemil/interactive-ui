@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Json, SurfaceView } from "./surface";
+import type { Json, Component } from "./surface.ts";
 
 export const historyLimit = 20;
 export const changeSchema = z.object({
@@ -14,7 +14,6 @@ export const historySchema = z.object({
   highlight: z.array(z.string()),
 });
 export type ChangeSet = z.infer<typeof changeSchema>;
-type Component = SurfaceView["components"][number];
 
 function brief(value: Json | undefined) {
   if (value === undefined || value === "" || value === null) return "—";

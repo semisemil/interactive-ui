@@ -1,25 +1,11 @@
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
-import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import test, { type TestContext } from "node:test";
 import type { Result, SurfaceView } from "../shared/surface.ts";
 
-const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const hooks = registerHooks({
-  resolve(specifier, context, nextResolve) {
-    try { return nextResolve(specifier, context); }
-    catch (error) {
-      if ((error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND" || !specifier.startsWith(".") ||
-          !context.parentURL?.startsWith("file:") || !fileURLToPath(context.parentURL).startsWith(pluginRoot)) throw error;
-      return nextResolve(specifier + ".ts", context);
-    }
-  },
-});
-const { SurfaceRepository } = await import("../server/repository.ts");
-hooks.deregister();
+import { SurfaceRepository } from "../server/repository.ts";
 
 const agentId = "runtime-compat";
 const surfaceId = "saved-native";

@@ -1,6 +1,7 @@
 import type { TextStyle, ViewStyle } from "react-native";
 import { isDesktop, desktopFace, desktopPanel, disabledFill, glassBorder, hasMaterial, materialAction, choiceFinish, materialPanel, headerBand, headerText, row, seriesColor, sizedStyle, sizeStep, type Colors } from "./design.ts";
-import { contrastForeground } from "./theme.ts";
+import { gradient } from "./finish.ts";
+import { contrastForeground } from "./palette.ts";
 
 export function formStyle(colors: Colors) {
   const { styleId, surface0, surface1, surface2, foreground, foregroundMuted, border, accent } = colors;
@@ -10,6 +11,7 @@ export function formStyle(colors: Colors) {
   const tint = colors.accentSoft ?? surface2, rim = colors.accentBorder ?? ink;
   const glass = styleId==="glass", aurora = styleId==="aurora";
   const desktop = isDesktop(colors), xp = styleId==="winxp";
+  const narrow = colors.narrow;
   const radius = desktop ? xp ? 4 : 0 : glass ? 14 : aurora ? 11 : editorial ? 0 : ledger ? 2 : soft || fieldwork ? 10 : 8;
   const field: ViewStyle = ledger ? { borderWidth: 1, borderColor: border }
     : glass ? { gap: 7, paddingHorizontal: 3 } : aurora ? { gap: 8 }
@@ -40,11 +42,11 @@ export function formStyle(colors: Colors) {
     switch (styleId) {
       case "win95": case "winxp":
         return {...base, ...(selected?desktopPanel(colors,"selected"):{borderColor:"transparent",backgroundColor:surface0}),
-          paddingVertical:xp?12:10,paddingHorizontal:xp?14:12};
+          paddingVertical:narrow?9:xp?12:10,paddingHorizontal:narrow?9:xp?14:12};
       case "glass":
-        return {...base,...materialPanel(colors,selected),paddingHorizontal:16,paddingVertical:14};
+        return {...base,...materialPanel(colors,selected),paddingHorizontal:narrow?12:16,paddingVertical:narrow?11:14};
       case "aurora":
-        return {...base,...choiceFinish(colors,selected),paddingHorizontal:15,paddingVertical:13,borderRadius:14};
+        return {...base,...choiceFinish(colors,selected),paddingHorizontal:narrow?12:15,paddingVertical:narrow?11:13,borderRadius:14};
       case "ledger":
         return { ...base, borderWidth: 0, borderRadius: 0, borderTopWidth: index ? 1 : 0, borderColor: border,
           paddingVertical: 11, backgroundColor: selected ? surface2 : surface0,
@@ -120,7 +122,7 @@ export function formStyle(colors: Colors) {
     ...(desktop ? {...desktopPanel(colors,"default"),minWidth:xp?83:77,paddingHorizontal:xp?17:14,paddingVertical:xp?7:6} : materialAction(colors)) };
   const buttonText: TextStyle = { color: editorial ? ink : primaryText, fontWeight: studio || paseo ? "600" : "700",
     letterSpacing: editorial ? 0.6 : ledger ? 0.4 : 0, ...(ledger ? { textTransform: "uppercase" } : {}) };
-  const resting = !desktop && colors.webMaterial ? {backgroundImage:"none",boxShadow:"none"} : {};
+  const resting:ViewStyle = hasMaterial(colors) ? {...gradient(colors,"none"),boxShadow:colors.webMaterial?"none":[]} : {};
   const disabledButton: ViewStyle = desktop ? desktopPanel(colors,"button") : { ...resting, backgroundColor: disabledFill(colors), borderColor: glassBorder(colors,border) };
   const doneButton: ViewStyle = desktop ? desktopPanel(colors,"selected") : { ...resting, backgroundColor: soft ? colors.secondarySoft ?? tint : studio || ledger ? surface1 : tint,
     borderColor: rim };
@@ -149,11 +151,12 @@ export function tabStyle(colors: Colors) {
     case "win95": case "winxp": {
       const xp=styleId==="winxp";
       Object.assign(list,{gap:xp?2:0,borderBottomWidth:1,borderBottomColor:xp?"#91A7B8":colors.dark?"#777777":"#FFFFFF",paddingHorizontal:xp?2:3});
-      Object.assign(item,desktopPanel(colors,"button"),{borderTopLeftRadius:xp?5:1,borderTopRightRadius:xp?5:1,
+      // Android resets a removed edge width to NaN. Keep it explicit when the XP gradient returns.
+      Object.assign(item,desktopPanel(colors,"button"),{borderTopWidth:1,borderTopLeftRadius:xp?5:1,borderTopRightRadius:xp?5:1,
         borderBottomLeftRadius:0,borderBottomRightRadius:0,paddingHorizontal:xp?13:11,flexGrow:0});
       Object.assign(selected,{backgroundColor:xp?surface0:desktopFace(colors),borderTopWidth:xp?3:1,
         borderTopColor:xp?"#F3A33E":colors.dark?"#a0a0a0":"#FFFFFF",borderBottomColor:desktopFace(colors),
-        ...(colors.webMaterial?{backgroundImage:"none",boxShadow:"none"}:{})});
+        ...gradient(colors,"none"),boxShadow:colors.webMaterial?"none":[]});
       label.fontWeight=xp?"600":"500";
       break;
     }
@@ -162,7 +165,7 @@ export function tabStyle(colors: Colors) {
       Object.assign(item,{paddingHorizontal:14,borderRadius:9,borderWidth:1,borderColor:"transparent"});
       selected.backgroundColor=surface0;
       selected.borderColor=colors.border;
-      if(colors.webMaterial) selected.boxShadow="0 1px 4px #10123212";
+      selected.boxShadow="0 1px 4px #10123212";
       selectedText=ink;
       label.fontWeight="700";
       break;

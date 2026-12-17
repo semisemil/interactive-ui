@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {jsonValue,surfaceIdSchema,type Json,type SurfaceView} from "./surface";
+import {jsonValue,surfaceIdSchema,type Json,type SurfaceView} from "./surface.ts";
 
 export type State=Record<string,Json>;
 export type Backend="openui"|"a2ui";

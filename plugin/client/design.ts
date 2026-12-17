@@ -1,13 +1,12 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { TextStyle, ViewStyle } from "react-native";
-import type { ThemeId } from "../shared/themes.ts";
+import type { ComponentSize, ThemeId } from "../shared/themes.ts";
 import { isDesktop, desktopPanel } from "./desktop.ts";
-export { isDesktop, desktopBar, desktopTitle, desktopPanel, desktopFace } from "./desktop.ts";
+export { isDesktop, trackGaps, desktopBar, desktopTitle, desktopPanel, desktopFace } from "./desktop.ts";
 import { materialPanel, sectionFinish } from "./materials.ts";
 export { disabledFill, glassBorder, hasMaterial, materialAction, choiceFinish, metricFinish, materialPanel, materialSection, materialInset, materialFill } from "./materials.ts";
 export type StyleId = ThemeId;
-export const componentSizeIds = ["compact", "normal", "large"] as const;
-export type ComponentSize = typeof componentSizeIds[number];
+export { componentSizeIds, type ComponentSize } from "../shared/themes.ts";
 export type AccentPalette = {
   accentSoft: string;
   accentBorder: string;
@@ -15,7 +14,7 @@ export type AccentPalette = {
   series: readonly [string, string, string, string, string];
 };
 // Host colors enter unchanged; themeColors adds the palette for rendered surfaces.
-export type Colors = PluginTheme["colors"] & { styleId?: StyleId; windowCaption?: boolean; dark?: boolean; webMaterial?: boolean; materialLight?: string; actionLights?: readonly [string,string]; size?: ComponentSize; secondarySoft?: string; primarySoft?: string; highlight?: string; accentInk?: string } & Partial<AccentPalette>;
+export type Colors = PluginTheme["colors"] & { styleId?: StyleId; windowCaption?: boolean; narrow?: boolean; dark?: boolean; webMaterial?: boolean; materialLight?: string; actionLights?: readonly [string,string]; size?: ComponentSize; secondarySoft?: string; primarySoft?: string; highlight?: string; accentInk?: string } & Partial<AccentPalette>;
 export function componentSize(colors: Pick<Colors,"size">): ComponentSize {
   return colors.size ?? "normal";
 }
@@ -58,11 +57,12 @@ export const cardRadius = (colors:Colors):number =>
 export const stack:ViewStyle = {gap:space.md};
 export const row:ViewStyle = {flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:space.sm};
 export const border = (colors:Colors):ViewStyle => ({borderWidth:1,borderColor:colors.border,borderRadius:controlRadius(colors)});
+export const desktopPadding = (colors:Colors) => sizeSpace(colors,colors.narrow?9:12);
 export function section(colors:Colors, type?:string):ViewStyle {
   const pad=(value:number)=>sizeSpace(colors,value);
   switch(colors.styleId) {
-    case "win95": case "winxp": return {...desktopPanel(colors,colors.windowCaption?"window":"group"),padding:pad(12),gap:pad(10)};
-    case "glass": case "aurora": return {...sectionFinish(colors,type),borderRadius:cardRadius(colors),padding:pad(14),gap:pad(14)};
+    case "win95": case "winxp": return {...desktopPanel(colors,colors.windowCaption?"window":"group"),padding:desktopPadding(colors),gap:pad(10)};
+    case "glass": case "aurora": return {...sectionFinish(colors,type),borderRadius:cardRadius(colors),padding:pad(colors.narrow?10:14),gap:pad(colors.narrow?10:14)};
     case "studio": return {...border(colors),borderRadius:cardRadius(colors),backgroundColor:colors.surface1,padding:pad(12),gap:pad(12)};
     case "editorial": return {borderTopWidth:3,borderTopColor:colors.foreground,paddingVertical:pad(12)};
     case "ledger": return {borderWidth:1,borderColor:colors.border,padding:pad(10),gap:pad(10)};

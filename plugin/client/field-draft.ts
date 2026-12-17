@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import type { Json, SurfaceView } from "../shared/surface";
-import type { Context } from "./surface-content";
+import type { Json, Component } from "../shared/surface";
+import type { Context } from "./surface-context";
 
-export function useInputDraft<T extends Json>({ component, context, prop, remote, invalid, paused = false }: { component: SurfaceView["components"][number]; context: Context; prop: string; remote: T; invalid: (value: T) => boolean; paused?: boolean }) {
+export function useInputDraft<T extends Json>({ component, context, prop, remote, invalid, paused = false }: { component: Component; context: Context; prop: string; remote: T; invalid: (value: T) => boolean; paused?: boolean }) {
   const {binding} = component;
   const inline = context.input;
   const remoteText = JSON.stringify(remote);

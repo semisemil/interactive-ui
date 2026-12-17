@@ -1,26 +1,13 @@
 import assert from "node:assert/strict";
 import { appendFile, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test, { type TestContext } from "node:test";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 
-const pluginRoot = new URL("../", import.meta.url).href;
-const hooks = registerHooks({
-  resolve(specifier, context, nextResolve) {
-    try { return nextResolve(specifier, context); }
-    catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ERR_MODULE_NOT_FOUND" ||
-          !specifier.startsWith(".") || !context.parentURL?.startsWith(pluginRoot)) throw error;
-      return nextResolve(specifier + ".ts", context);
-    }
-  },
-});
-const { readDataset } = await import("../server/data");
-const { datasetPreferences, datasetRpc } = await import("../shared/dataset");
-const { default: contribute } = await import("../index.server");
-hooks.deregister();
+import { readDataset } from "../server/data.ts";
+import { datasetPreferences, datasetRpc } from "../shared/dataset.ts";
+import contribute from "../index.server.ts";
 
 async function workspace(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), "interactive-ui-limits-"));

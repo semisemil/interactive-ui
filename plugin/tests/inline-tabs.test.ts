@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+import test, { type TestContext } from "node:test";
+import { act, createElement as h } from "react";
+import type { ComponentThemes, ThemeId } from "../client/theme.ts";
+import { createProgram, project } from "../shared/engine.ts";
+import { renderDiagram } from "../server/diagram-renderer.ts";
+import { colors, loadClient, renderer } from "./render-client.ts";
+
+const nestedTabs = [
+  "Visitors", "```openui-lang",
+  'chart=Plot("Traffic","line",["May","June"],[["Mobile",[80,110]]])',
+  'rows=Table("Details",["Month","Total"],[["May",80],["June",110]])',
+  'flow=Diagram("Flow",[{id:"a",text:"Start"},{id:"b",text:"End"}],[{from:"a",to:"b"}])',
+  'details=Tabs("Data",["Table","Diagram"],[rows,flow])',
+  'root=Tabs("Visitors",["Chart","Details"],[chart,details])',
+  "```", "End",
+].join("\n");
+
+const simpleTabs = [
+  "```openui-lang",
+  'root=Tabs("탭 테스트",["첫 번째","두 번째"],[Text("첫 번째 내용입니다."),Text("두 번째 내용입니다.")])',
+  "```",
+].join("\n");
+
+async function mountInlineTabs(t: TestContext, text = nestedTabs, settings: { theme?: ThemeId; componentThemes?: Partial<ComponentThemes> } = {}) {
+  const env = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+  const prior = env.IS_REACT_ACT_ENVIRONMENT;
+  env.IS_REACT_ACT_ENVIRONMENT = true;
+  let tree: ReturnType<typeof renderer.create>;
+  t.after(async () => {
+    try { if (tree) await act(async () => tree.unmount()); }
+    finally {
+      if (prior === undefined) delete env.IS_REACT_ACT_ENVIRONMENT;
+      else env.IS_REACT_ACT_ENVIRONMENT = prior;
+    }
+  });
+
+  let diagramRequests = 0;
+  const sent: unknown[] = [];
+  const rpc: Record<string, Function> = {
+    "inline.project": async ({ source }: { source: string }) => project(createProgram(source)),
+    "diagram.render": async (input: Parameters<typeof renderDiagram>[0]) => {
+      diagramRequests++;
+      return renderDiagram(input);
+    },
+  };
+  const host = {
+    defineTranslations: () => ({}), useTranslation: () => ({ locale: "en" }),
+    useSettings: () => ({ status: "ready", values: { language: "en", theme: "fieldwork", formDestination: "composer", ...settings } }),
+    useAgent: () => ({ protocol: "openui", workspaceId: "w" }), useWorkspaceLayout: () => ({}),
+    usePaseo: () => ({}), useRpc: ({ name }: { name: string }) => rpc[name],
+  };
+  const native = {
+    View: "View", Text: "Text", TextInput: "TextInput", ScrollView: "ScrollView", Pressable: "Pressable",
+    Platform: { OS: "android" }, useWindowDimensions: () => ({ width: 390, height: 844 }),
+  };
+  const { ProtocolTimeline } = loadClient(host, native, () => {})("./client/protocol-timeline");
+  await act(async () => {
+    tree = renderer.create(h(ProtocolTimeline, {
+      agentId: "a", host: { id: "h" }, theme: { colors }, item: { data: { text, phase: "complete" } },
+    }), {
+      createNodeMock({ type }: { type: unknown }) {
+        return type === "HtmlFrame" ? { postMessage: (value: unknown) => sent.push(value) } : null;
+      },
+    });
+  });
+  // Native layouts can keep their last positive width while a parent is hidden.
+  await act(async () => {
+    for (const view of tree.root.findAllByType("View")) {
+      view.props.onLayout?.({ nativeEvent: { layout: { width: 320, height: 240, x: 0, y: 0 } } });
+    }
+  });
+  const button = (label: string) => tree.root.findAllByType("Pressable")
+    .find(({ props }: { props: { accessibilityLabel?: string } }) => props.accessibilityLabel === label);
+  async function press(label: string) {
+    const target = button(label);
+    assert.ok(target, label);
+    await act(async () => target.props.onPress());
+  }
+  const documents = () => tree.root.findAllByType("HtmlFrame").filter(({ props }: { props: { active?: boolean } }) => props.active !== false);
+  const hasText = (text: string) => tree.root.findAllByType("Text")
+    .some(({ props: { children } }: { props: { children: unknown } }) =>
+      (Array.isArray(children) ? children.join("") : children) === text);
+  return { tree, press, button, documents, hasText, sent, diagramRequests: () => diagramRequests };
+}
+
+test("Android XP keeps a numeric top inset when the previous tab regains its gradient", async t => {
+  const { press, button } = await mountInlineTabs(t, simpleTabs, { theme: "winxp" });
+  const style = (label: string) => Object.assign({}, ...[button(label).props.style].flat(Infinity));
+  for (const [from, to] of [["첫 번째", "두 번째"], ["두 번째", "첫 번째"]]) {
+    assert.equal(style(from).borderTopWidth, 3);
+    await press(to);
+    assert.equal(button(to).props.accessibilityState.selected, true);
+    assert.equal(button(from).props.accessibilityState.selected, false);
+    const inactive = style(from);
+    assert.match(inactive.experimental_backgroundImage, /linear-gradient/);
+    assert.equal(inactive.borderTopWidth, 1, "removing the edge width gives Android a NaN gradient inset");
+  }
+});
+
+test("the copy button follows an XP tab caption even when the chat theme is different", async t => {
+  const { press, button, hasText } = await mountInlineTabs(t, simpleTabs, { componentThemes: { byType: { Tabs: "winxp" } } });
+  await press("두 번째");
+  const copy = button("Copy to work pane");
+  assert.ok(copy);
+  assert.equal(copy.findByType("Icon").props.color, "#FFFFFF");
+  await act(async () => copy.props.onFocus());
+  assert.ok(hasText("Copy to work pane"));
+  await act(async () => copy.props.onBlur());
+  assert.equal(hasText("Copy to work pane"), false);
+});
+
+test("inline tabs keep chart selections and table order but only run the visible document", async t => {
+  const { tree, press, button, documents, hasText, diagramRequests } = await mountInlineTabs(t);
+  assert.equal(documents().length, 1);
+  await press("Next value");
+  await press("Details");
+  assert.equal(documents().length, 0, "a hidden chart still owns a WebView");
+  assert.equal(diagramRequests(), 0, "a hidden, measured diagram must not request an image");
+  await press("Sort by Total");
+  await press("Explore ▾");
+  const search = () => tree.root.findByProps({ accessibilityLabel: "Search all columns" });
+  await act(async () => search().props.onChangeText("110"));
+  let focused = true;
+  const field = { blur() { focused = false; } };
+  // React Native bubbles the field's focus event through both levels of tabs.
+  for (let node = search().parent; node; node = node.parent) {
+    if (node.type === "View") node.props.onFocus?.({ target: field });
+  }
+  await press("Table");
+  assert.equal(focused, true, "tapping the selected tab should not end editing");
+  await press("Diagram");
+  assert.equal(focused, false, "a hidden field must stop receiving keystrokes");
+  assert.equal(documents().length, 1);
+  assert.equal(diagramRequests(), 1);
+  await press("Start walkthrough");
+  const diagram = documents()[0].props;
+  await press("Chart");
+  assert.equal(documents().length, 1);
+  assert.match(documents()[0].props.html, /Traffic/, "the outer tab must also hide the nested diagram");
+  assert.ok(hasText("June, Mobile = 110"));
+  await act(async () => diagram.onMessage(0));
+  await press("Details");
+  assert.equal(button("Diagram").props.accessibilityState.selected, true);
+  assert.ok(button("Next step"));
+  assert.equal(diagramRequests(), 1, "showing the same diagram reuses the existing image");
+  await act(async () => diagram.onError({ type: "load", message: "Previous diagram load interrupted" }));
+  assert.equal(documents().length, 1);
+  await act(async () => documents()[0].props.onMessage(1));
+  assert.ok(hasText("2 / 2"));
+  await press("Table");
+  assert.equal(documents().length, 0);
+  assert.ok(button("Sort by Total, ascending"));
+  assert.equal(search().props.value, "110");
+  assert.ok(button("Select row: June"));
+  assert.equal(button("Select row: May"), undefined);
+});
+
+test("late Android frame events cannot change a reopened chart or mask a current failure", async t => {
+  const { press, documents, hasText, sent } = await mountInlineTabs(t);
+  const first = documents()[0].props;
+  await act(async () => {
+    first.onMessage({ row: 1, series: 0 });
+    first.onContentHeight?.({ height: 287 });
+  });
+  assert.ok(hasText("June, Mobile = 110"));
+  await press("Details");
+  await act(async () => first.onMessage({ row: 0, series: 0 }));
+  await press("Chart");
+  assert.ok(hasText("June, Mobile = 110"), "a hidden frame changed the selection");
+  // A native load can also finish after the same tab has been opened again.
+  await act(async () => {
+    first.onMessage("ready");
+    first.onContentHeight?.({ height: 910 });
+    first.onError({ type: "load", message: "Previous chart load interrupted" });
+  });
+  assert.equal(documents().length, 1, "a late error replaced the new chart");
+  const current = documents()[0].props;
+  assert.equal(current.height, 287);
+  await act(async () => current.onMessage("ready"));
+  assert.deepEqual(sent.at(-1), { row: 1, series: 0 });
+  await act(async () => current.onMessage({ row: 0, series: 0 }));
+  assert.ok(hasText("May, Mobile = 80"));
+  await act(async () => current.onError({ type: "load", message: "Current load failed" }));
+  assert.equal(documents().length, 0);
+  assert.ok(hasText("Chart unavailable. Use the values below. Current load failed"));
+});

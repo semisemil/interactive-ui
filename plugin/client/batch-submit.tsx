@@ -1,23 +1,15 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, Text, View } from "react-native";
-import type { BatchSummaryItem } from "../shared/choices";
+import type { BatchAction, BatchStatus, BatchSummaryItem, SegmentBatchState } from "./batch-state";
 import { isDesktop, hasMaterial, caption, card, controlRadius, row, sizeStep, type Colors } from "./design";
+import { useDeliveryStatus } from "./delivery-status";
 import { useDeliveryPicker } from "./delivery-picker";
 import { useFormDelivery, type Destination } from "./form-delivery";
-import { Action, useUiPreferences, type Context } from "./surface-content";
+import type { Context } from "./surface-context";
+import { Action } from "./presentation";
+import { useUiPreferences } from "./preferences";
 import { chromeColors, resolveComponentSize, resolveComponentTheme, withComponentSize } from "./theme";
-import { errorText } from "./surface-controller";
-
-export type SegmentBatchState = {
-  unitCount: number;
-  answeredCount: number;
-  summary: BatchSummaryItem[];
-  followUpCount: number;
-  blocked: boolean;
-  notice?: string;
-  signature: string;
-  build: () => string[];
-};
+import { errorText } from "./requests";
 
 export type MessageBatchBridge = {
   active: boolean;
@@ -34,8 +26,8 @@ export function BatchActionFooter({
   context,
   total,
   answeredCount,
-  summary = [],
-  followUpCount = 0,
+  summary,
+  followUpCount,
   blocked,
   signature,
   customLabel,
@@ -44,59 +36,25 @@ export function BatchActionFooter({
   inputs,
   framed = false,
   onSubmit,
-}: {
+}: BatchAction & {
   context: Pick<Context, "colors" | "colorsFor" | "formDestination" | "ko" | "pending" | "preview" | "trailingAction">;
-  total: number;
-  answeredCount: number;
-  summary?: BatchSummaryItem[];
-  followUpCount?: number;
-  blocked: boolean;
-  signature: string;
   customLabel?: string;
-  notice?: string;
   followUps?: ReactNode;
   inputs?: ReactNode[];
   framed?: boolean;
-  onSubmit: (destination: Destination) => Promise<boolean>;
 }) {
   const ko = context.ko === true;
   const t = (en: string, korean: string) => ko ? korean : en;
   const actionColors = context.colorsFor ? context.colorsFor("Button") : context.colors;
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState("");
-  const [error, setError] = useState("");
-  const locked = useRef(false);
-  const completed = useRef("");
+  const { sending, sent, error, deliver } = useDeliveryStatus(ko, "batch");
   const { destination: delivery, picker, doneLabel, measureRow, actionStyle } = useDeliveryPicker({ ...context, colors: actionColors }, sending, context.trailingAction);
   const disabled = context.pending || sending;
   const requestKey = JSON.stringify([signature, delivery, context.preview]);
   const done = sent === requestKey && requestKey !== "";
 
-  async function submit() {
-    if (!delivery || disabled || blocked || answeredCount === 0 || locked.current || completed.current === requestKey) return;
-    locked.current = true;
-    setSending(true);
-    setError("");
-    try {
-      const ok = await onSubmit(delivery);
-      if (ok) {
-        completed.current = requestKey;
-        setSent(requestKey);
-      } else {
-        setError(t(
-          "Delivery did not complete. Your selections are kept. Check the conversation before retrying if delivery is uncertain.",
-          "전달이 완료되지 않았습니다. 선택은 유지됩니다. 전달 여부가 불확실하면 대화를 확인한 뒤 다시 시도하세요.",
-        ));
-      }
-    } catch {
-      setError(t(
-        "Delivery could not be confirmed. Check the conversation before retrying.",
-        "전달 여부를 확인할 수 없습니다. 다시 시도하기 전에 대화를 확인하세요.",
-      ));
-    } finally {
-      locked.current = false;
-      setSending(false);
-    }
+  function submit() {
+    if (!delivery || disabled || blocked || answeredCount === 0) return;
+    return deliver(requestKey, () => onSubmit(delivery));
   }
 
   const allAnswered = total > 0 && answeredCount === total;
@@ -175,16 +133,7 @@ export function BatchActionFooter({
   return <View style={{ ...card(actionColors), gap: sizeStep(actionColors, 8, 10, 12) }}>{content}</View>;
 }
 
-type MessageSummary = {
-  active: boolean;
-  total: number;
-  answeredCount: number;
-  summary: BatchSummaryItem[];
-  followUpCount: number;
-  blocked: boolean;
-  notice?: string;
-  signature: string;
-};
+type MessageSummary = BatchStatus & { active: boolean; total: number };
 
 const emptySummary: MessageSummary = { active: false, total: 0, answeredCount: 0, summary: [], followUpCount: 0, blocked: false, signature: "" };
 

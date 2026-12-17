@@ -1,29 +1,15 @@
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
-import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
 import test, { type TestContext } from "node:test";
-import type { PromoteInput } from "../shared/inline";
-import type { Result, SurfaceView } from "../shared/surface";
+import type { PromoteInput } from "../shared/inline.ts";
+import type { Result, SurfaceView } from "../shared/surface.ts";
 
-const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const hooks = registerHooks({
-  resolve(specifier, context, nextResolve) {
-    try { return nextResolve(specifier, context); }
-    catch (error) {
-      if ((error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND" || !specifier.startsWith(".") ||
-          !context.parentURL?.startsWith("file:") || !fileURLToPath(context.parentURL).startsWith(pluginRoot)) throw error;
-      return nextResolve(specifier + ".ts", context);
-    }
-  },
-});
-const { SurfaceRepository } = await import("../server/repository");
-const { applyProgram, project } = await import("../shared/engine");
-const { paneCommand } = await import("../server/declarative");
-const { resultSchema } = await import("../shared/surface");
-hooks.deregister();
+import { SurfaceRepository } from "../server/repository.ts";
+import { applyProgram, project } from "../shared/engine.ts";
+import { paneCommand } from "../server/declarative.ts";
+import { resultSchema } from "../shared/surface.ts";
 
 const agentId = "owner";
 const fence = (body: string) => '```openui-pane\n'+body+'\n```';

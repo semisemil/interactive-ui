@@ -1,6 +1,6 @@
 import { defineRpc, defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
-import { agentIdSchema } from "./surface";
+import { agentIdSchema } from "./surface.ts";
 
 export const defaultFileMiB = 2;
 export const maximumFileMiB = 10;

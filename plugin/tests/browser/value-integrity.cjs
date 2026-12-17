@@ -106,12 +106,12 @@ exports.checkMeasurements = async (page, open) => {
   // Put exports.csv in measurements.csv in the isolated test workspace.
   await open(exports.measurements);
   await button(page, "데이터 불러오기").click();
-  await button(page, "표").click();
+  await button(page, "표 보기").click();
   await text(page, "9007199254740993").waitFor();
   await button(page, /정렬: sales/).click();
   const rows = button(page, /^행 선택: /).getByText(/^[A-E]$/, { exact: true });
   assert.deepEqual(await rows.allTextContents(), ["E", "D", "C", "A", "B"]);
-  await button(page, "차트").click();
+  await button(page, "차트 보기").click();
   await text(page, /정밀도/).first().waitFor();
   const frame = page.locator("iframe:visible").last().contentFrame();
   await button(frame, /E, sales: 0\.1/).waitFor();

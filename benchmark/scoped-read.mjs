@@ -1,18 +1,9 @@
 // Run after installing plugin dependencies. Counts synthetic read responses, not session bills.
-import { registerHooks } from "node:module";
 import { mkdtemp,rm,writeFile,mkdir } from "node:fs/promises";
 import { dirname,join,resolve,sep } from "node:path";
-import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
+import { SurfaceRepository } from "../plugin/server/repository.ts";
 
-const root=resolve(dirname(fileURLToPath(import.meta.url)),"../plugin");
-registerHooks({resolve(specifier,context,next){
-  try{return next(specifier,context);}catch(error){
-    if(error.code!=="ERR_MODULE_NOT_FOUND"||!specifier.startsWith(".")||!context.parentURL?.startsWith("file:")||!fileURLToPath(context.parentURL).startsWith(root))throw error;
-    return next(specifier+".ts",context);
-  }
-}});
-const {SurfaceRepository}=await import("../plugin/server/repository.ts");
 const key=process.env.GEMINI_API_KEY;
 const model=process.env.BENCHMARK_MODEL||"gemini-3.5-flash-lite";
 if(!key)throw Error("Set GEMINI_API_KEY for provider token counting");

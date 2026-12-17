@@ -1,0 +1,32 @@
+import { useCallback, useRef, useState } from "react";
+
+export function useDirtyFields() {
+  const [dirtyFields, setDirtyFields] = useState<ReadonlySet<string>>(new Set());
+  const setDirty = useCallback((id: string, value: boolean) => {
+    setDirtyFields(previous => {
+      if (previous.has(id) === value) return previous;
+      const next = new Set(previous);
+      if (value) next.add(id); else next.delete(id);
+      return next;
+    });
+  }, []);
+  return { dirtyFields, setDirty };
+}
+
+// Several debounced inputs can finish in the same frame. Start each edit
+// against the last acknowledged projection rather than dropping the second.
+export function useEditQueue() {
+  const tail = useRef(Promise.resolve());
+  return useCallback((write: () => Promise<boolean>) => {
+    const result = tail.current.then(write);
+    tail.current = result.then(() => { }, () => { });
+    return result;
+  }, []);
+}
+
+// Cache the latest acknowledged pane views and the initial (not edited) inline views separately.
+export function rememberView<T>(cache: Map<string, T>, key: string, value: T) {
+  cache.delete(key);
+  cache.set(key, value);
+  if (cache.size > 48) cache.delete(cache.keys().next().value!);
+}

@@ -1,6 +1,6 @@
-import { isIsoDate } from "./date";
-import { decimalNumber } from "./decimal";
-import type { Json, SurfaceView } from "./surface";
+import { isIsoDate } from "./date.ts";
+import { decimalNumber } from "./decimal.ts";
+import type { Json, SurfaceView } from "./surface.ts";
 
 export const controlNames = ["TextInput", "TextArea", "NumberInput", "DatePicker", "Checkbox", "Select", "MultiSelect", "Slider"] as const;
 

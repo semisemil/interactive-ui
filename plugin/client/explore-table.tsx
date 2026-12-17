@@ -1,15 +1,15 @@
 import { useEffect,useMemo,useState,type ReactNode } from "react";
 import { Platform,Text,TextInput,View } from "react-native";
-import type { SurfaceView } from "../shared/surface";
+import type { Component } from "../shared/surface";
 import type { Dataset } from "../shared/dataset";
 import { compareDecimalText } from "../shared/decimal";
 import { Select } from "@getpaseo/plugin/client/ui";
 import { MotionPressable } from "./motion";
-import { WindowCaption, controlBoxFor } from "./presentation";
-import { Action,type Context } from "./surface-content";
+import { Action, WindowCaption, controlBoxFor } from "./presentation";
+import type { Context } from "./surface-context";
 import { body,caption,heading,input,numeric,row,stack,displayValue,sizedStyle,sizeSpace } from "./design";
 import { DataQuestion } from "./data-question";
-import { Visual } from "./visuals";
+import { Table, type Sort } from "./table";
 
 export type { Dataset } from "../shared/dataset";
 export type Scalar = Dataset["rows"][number][number];
@@ -21,7 +21,7 @@ export function useExplore(data:Dataset,linkedFilter="") {
   const [query,setQuery]=useState("");
   const [column,setColumn]=useState(0);
   const [filter,setFilter]=useState("");
-  const [sort,setSort]=useState<{column:number;descending:boolean}>();
+  const [sort,setSort]=useState<Sort>();
   const rows=useMemo(()=>{
     const result=data.rows.map((values,index)=>({index,values})).filter(item=>
       (!linkedFilter||item.values.some(value=>match(value,linkedFilter)))&&
@@ -41,7 +41,7 @@ export function useExplore(data:Dataset,linkedFilter="") {
 }
 
 export function ExploreTable({component,data,explore,context,plot}:{
-  component:SurfaceView["components"][number];data:Dataset;explore:ReturnType<typeof useExplore>;context:Context;plot?:ReactNode;
+  component:Component;data:Dataset;explore:ReturnType<typeof useExplore>;context:Context;plot?:ReactNode;
 }) {
   const {colors,ko}=context;
   const [open,setOpen]=useState(false);
@@ -78,11 +78,7 @@ export function ExploreTable({component,data,explore,context,plot}:{
     return <DataQuestion key={item.index} title={String(component.props.title??"Data")} context={context}
       target={label} values={values} labels={columns}/>;
   }
-  const table={...component,type:"Table",props:{columns,rows:visible.map(item=>indices.map(i=>item.values[i]))}};
-  const sorting={
-    sort:explore.sort && {...explore.sort,column:indices.indexOf(explore.sort.column)},
-    toggleSort:(column:number)=>explore.toggleSort(indices[column]),
-  };
+  const rows = visible.map(item => indices.map(i => item.values[i]));
   const count=ko?explore.rows.length+" / "+data.rows.length+"행":explore.rows.length+" of "+data.rows.length+" rows";
   const title=String(component.props.title??"").trim();
   const gap=sizeSpace(colors,4);
@@ -141,7 +137,9 @@ export function ExploreTable({component,data,explore,context,plot}:{
       <Action colors={colors} label={ko?"다음 열":"Next columns"} disabled={end===data.columns.length} onPress={()=>setColumnPage(currentColumnPage+1)}/>
     </View>:null}
     {!visible.length?<Text selectable style={body(colors)}>{ko?"일치하는 행이 없습니다. 검색어나 필터를 바꿔 보세요.":"No matching rows. Change the search or filter."}</Text>:
-      displayChart?plot:<Visual component={table} colors={colors} ko={ko} sorting={sorting} inspect={context.ask?{
+      displayChart ? plot : <Table columns={columns} rows={rows} colors={colors} ko={ko}
+        sort={sort && { ...sort, column: indices.indexOf(sort.column) }} onSort={column => explore.toggleSort(indices[column])}
+        inspect={context.ask?{
         selected:visible.findIndex(item=>item.index===selected),
         toggle:index=>setSelected(visible[index].index===selected?undefined:visible[index].index),
         question,

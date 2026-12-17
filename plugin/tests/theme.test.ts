@@ -63,7 +63,7 @@ test("theme headings and numbers leave font choice to the host", () => {
   }
 });
 
-test("Windows themes retain their distinct frames and button states without web effects", () => {
+test("XP and w99 retain caption gradients, bevels and button states on native and web", () => {
   for (const copy of [settingsCopy.en,settingsCopy.ko]) {
     assert.equal(copy.themes.winxp.label,"XP");
     assert.equal(copy.themes.win95.label,"w99");
@@ -78,10 +78,13 @@ test("Windows themes retain their distinct frames and button states without web 
       const web = {...native,webMaterial:true};
       assert.equal(native.dark,surface!=="#FFFFFF");
       assert.equal(desktopBar(native,12).backgroundImage,undefined);
+      assert.equal(desktopBar(native,12).experimental_backgroundImage,desktopBar(web,12).backgroundImage);
+      assert.equal(formStyle(native).button.experimental_backgroundImage,Reflect.get(formStyle(web).button,"backgroundImage"));
+      assert.deepEqual(tabStyle(native).selected.experimental_backgroundImage,[]);
       assert.ok(desktopBar(web,12).backgroundImage?.includes("linear-gradient"));
       for (const c of [native,web]) {
         const {input,button,doneButton} = formStyle(c);
-        assert.equal("boxShadow" in button,c===web);
+        assert.match(String(button.boxShadow),/inset/);
         if (id==="win95") {
           assert.equal(button.borderRadius,0);
           assert.notEqual(button.borderTopColor,button.borderBottomColor);
@@ -97,7 +100,7 @@ test("Windows themes retain their distinct frames and button states without web 
   }
 });
 
-test("Aurora and Glass keep their materials on web and use opaque native controls", () => {
+test("Aurora and Glass keep gradient layers on native controls without CSS blur or negative offsets", () => {
   for (const surface of ["#FFFFFF","#191B1A"]) {
     const host = {...hostColors(surface,"#20744A","#FFFFFF"),foreground:surface==="#FFFFFF"?"#151519":"#F0F2F4"};
     const saved = appearance.schema.parse({theme:"aurora",componentThemes:{byType:{GuidedChoice:"glass"}}});
@@ -110,6 +113,16 @@ test("Aurora and Glass keep their materials on web and use opaque native control
       assert.equal(materialPanel(native).backdropFilter,undefined);
       assert.ok(hexToRgb(String(formStyle(native).choice(false).backgroundColor)));
       const web = {...native,webMaterial:true};
+      for (const paint of [sectionFinish, metricFinish, (c:Colors)=>formStyle(c).choice(true), (c:Colors)=>formStyle(c).button]) {
+        const nativePanel = paint(native);
+        assert.match(String(nativePanel.experimental_backgroundImage),/gradient/);
+        assert.doesNotMatch(String(nativePanel.experimental_backgroundImage),/ -[0-9]/);
+        assert.deepEqual(String(nativePanel.experimental_backgroundImage).match(/\w+-gradient/g),
+          String(Reflect.get(paint(web),"backgroundImage")).match(/\w+-gradient/g));
+        assert.equal("backdropFilter" in nativePanel,false);
+      }
+      assert.deepEqual(formStyle(native).disabledButton.experimental_backgroundImage,[]);
+      assert.deepEqual(formStyle(native).doneButton.experimental_backgroundImage,[]);
       assert.match(sectionFinish(web).backgroundImage!,/gradient/);
       const panel = materialPanel(web);
       assert.notEqual(panel.borderColor,materialPanel(web,true).borderColor);

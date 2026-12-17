@@ -1,13 +1,13 @@
 import {z} from "zod";
-import {jsonValue,type Json,type StateEdit} from "./surface";
-import {bindingKey,type Backend,type Program,type SavedProgram,type Runtime,type State} from "./program";
-import {parser,schemas} from "./catalog";
-import {openui} from "./openui";
-import {a2ui,restoreA2ui,isA2ui} from "./a2ui";
-import {isolateLeaves} from "./display-recovery";
+import {jsonValue,type Json,type StateEdit} from "./surface.ts";
+import {bindingKey,type Backend,type Program,type SavedProgram,type Runtime,type State,type Evaluation} from "./program.ts";
+import {parser,schemas} from "./catalog.ts";
+import {openui} from "./openui.ts";
+import {a2ui,restoreA2ui,isA2ui} from "./a2ui.ts";
+import {isolateLeaves} from "./display-recovery.ts";
 
-export {catalogHelp} from "./catalog";
-export {programFields,type State,type Program,type SavedProgram,type Backend} from "./program";
+export {catalogHelp} from "./catalog.ts";
+export {programFields,type State,type Program,type SavedProgram,type Backend} from "./program.ts";
 
 function engine(program:SavedProgram):Runtime{
   return program.runtime||isA2ui(program.source)?a2ui:openui;
@@ -70,32 +70,36 @@ export function applyDisplay(raw:string,a2uiId?:string):Program {
   }
 }
 
-export function boundValue(program:SavedProgram,componentId:string,prop:string) {
-  const evaluated=evaluate(program);
-  const binding=evaluated.bindings.get(bindingKey(componentId,prop));
-  const component=evaluated.components.find(item=>item.id===componentId);
-  try {
-    if(!binding || !component?.editable?.includes(prop)) throw new Error("Property is not writable");
-    return {value:jsonValue.parse(binding.field.value),target:binding.target};
-  }finally{evaluated.store.dispose();}
+function writableBinding(evaluation: Evaluation, componentId: string, prop: string) {
+  const binding = evaluation.bindings.get(bindingKey(componentId, prop));
+  const component = evaluation.components.find(item => item.id === componentId);
+  if (!binding || !component?.editable?.includes(prop)) throw Error("Property is not writable");
+  return binding;
 }
 
-export function changeValue(saved:SavedProgram,componentId:string,prop:string,value:Json):Program {
-  const program=restore(saved);
-  const evaluated=evaluate(program);
-  const binding=evaluated.bindings.get(bindingKey(componentId,prop));
-  const component=evaluated.components.find(item=>item.id===componentId);
+export function boundValue(program: SavedProgram, componentId: string, prop: string) {
+  const evaluation = evaluate(program);
   try {
-    if(!binding || !component?.editable?.includes(prop)) throw new Error("Property is not writable");
-    binding.field.setValue(value);
-    const dataModel=asState(evaluated.store.getSnapshot());
-    const next={source:program.source,runtime:program.runtime,dataModel};
-    return {...next,dataModel:project(next).dataModel};
-  }finally{evaluated.store.dispose();}
+    const binding = writableBinding(evaluation, componentId, prop);
+    return { value: jsonValue.parse(binding.field.value), target: binding.target };
+  } finally {
+    evaluation.store.dispose();
+  }
 }
 
+export function changeValue(saved: SavedProgram, componentId: string, prop: string, value: Json): Program {
+  const program = restore(saved);
+  const evaluation = evaluate(program);
+  try {
+    writableBinding(evaluation, componentId, prop).field.setValue(value);
+    const next = { ...program, dataModel: asState(evaluation.store.getSnapshot()) };
+    return { ...next, dataModel: project(next).dataModel };
+  } finally {
+    evaluation.store.dispose();
+  }
+}
 
-function stateName(name:string):string {
+export function normalizeStateName(name:string):string {
   return name.startsWith("$")?name:"$"+name;
 }
 
@@ -103,7 +107,7 @@ export function patchState(saved:SavedProgram,edits:readonly StateEdit[]):Progra
   const program=restore(saved);
   const dataModel=structuredClone(program.dataModel);
   for(const edit of edits){
-    const target=stateName(edit.state);
+    const target=normalizeStateName(edit.state);
     const list=dataModel[target];
     if(!Object.hasOwn(dataModel,target)||!Array.isArray(list))throw Error("Unknown item state "+target);
     const op=edit.op??(edit.item!==undefined&&edit.itemId===undefined&&edit.field===undefined?"add":"set");
@@ -128,7 +132,7 @@ export function patchState(saved:SavedProgram,edits:readonly StateEdit[]):Progra
       if(!found)throw Error("Unknown item "+itemId);
     }
   }
-  const keys=new Set(edits.map(e=>stateName(e.state)));
+  const keys=new Set(edits.map(e=>normalizeStateName(e.state)));
   const next={...program,dataModel:engine(program).update(program,dataModel,keys)};
   return {...next,dataModel:project(next).dataModel};
 }

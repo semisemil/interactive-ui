@@ -1,10 +1,12 @@
 import { memo, useMemo, useRef, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
-import type { Submission, SurfaceView } from "../shared/surface";
-import { evaluateBatch, fieldLines, rankChoices, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices";
+import type { Submission, Component } from "../shared/surface";
+import { fieldLines, rankChoices, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices";
 import type { Destination } from "./form-delivery";
+import { useDeliveryStatus } from "./delivery-status";
 import { useDeliveryPicker } from "./delivery-picker";
-import { Action, type Context } from "./surface-content";
+import type { BatchAction } from "./batch-state";
+import type { Context } from "./surface-context";
 import { BatchActionFooter } from "./batch-submit";
 import { body, caption, heading, numeric, row, sizeStep, type Colors } from "./design";
 import { ChoiceControl, ChoiceIndicator, ValueTrack } from "./field-controls";
@@ -12,19 +14,17 @@ import { DragArea } from "./drag-area";
 import { sliderValue } from "./drag-math";
 import { MotionDisclosure, MotionFill, MotionPressable } from "./motion";
 import { formStyle } from "./form-styles";
-import { WindowCaption, controlBoxFor, controlStackFor, MotionTabs } from "./presentation";
+import { Action, Title, WindowCaption, controlBoxFor, controlStackFor, MotionTabs } from "./presentation";
 
-type Component = SurfaceView["components"][number];
 type Props = {
   component: Component;
   context: Context;
   components: ReadonlyMap<string, Component>;
-  groups?: ReadonlyMap<string, SubmissionGroup>;
   group?: SubmissionGroup;
   inputs?: ReactNode[];
   bundled?: boolean;
   externalBatch?: boolean;
-  flushDrafts?: (ids: string[]) => Promise<boolean>;
+  batchAction?: BatchAction;
 };
 const noFields:string[]=[];
 const noOptions:ChoiceOption[]=[];
@@ -49,7 +49,7 @@ export function useFollowUps(questions: Component | undefined, context: Context,
     </View>
     <View style={[row, {alignItems:"flex-start"}]}>{prompts.map((prompt,index) => {
       const checked = indices.includes(index);
-      return <View key={index} style={{ maxWidth:"100%" }}>
+      return <View key={index} style={{ maxWidth:"100%", ...(colors.narrow ? {width:"100%"} : {}) }}>
         <ChoiceControl label={prompt} accessibilityLabel={prompt} colors={colors} multiple selected={checked} disabled={disabled} onPress={() => {
           const next=checked ? indices.filter(i => i !== index) : [...indices,index].sort((a,b) => a-b);
           setState({ key, indices: next });
@@ -121,7 +121,7 @@ function QuickQuestion({ prompt, context, busy, last, onSubmit }: {
   </View>;
 }
 
-function Decision({ component, context, components, groups, group, inputs, bundled = false, externalBatch = false, flushDrafts }: Props) {
+function Decision({ component, context, components, group, inputs, bundled = false, externalBatch = false, batchAction }: Props) {
   const { colors } = context, ko = context.ko === true;
   const t = (en: string, korean: string) => ko ? korean : en;
   const weighted = component.type === "WeightedChoice", quick = component.type === "QuickQuestions", button = component.type === "Button";
@@ -134,9 +134,7 @@ function Decision({ component, context, components, groups, group, inputs, bundl
   const [weights, setWeights] = useState<Record<string, number>>(initial?.weights??defaults);
   const [selected, setSelected] = useState(initial?.optionId??"");
   const [tab, setTab] = useState("options"), [expanded, setExpanded] = useState(false);
-  const [sending, setSending] = useState(false), [sent, setSent] = useState("");
-  const [error, setError] = useState("");
-  const locked = useRef(false), completed = useRef("");
+  const { sending, sent, error, clearError, deliver } = useDeliveryStatus(ko, "single");
   const latest = useRef({ context, components }); latest.current = { context, components };
   const fields = group?.fields ?? (component.props.fields ?? noFields) as string[];
   const included = fields.map(id => components.get(id));
@@ -158,7 +156,7 @@ function Decision({ component, context, components, groups, group, inputs, bundl
   const {destination:delivery, picker, doneLabel, measureRow, actionStyle} = useDeliveryPicker({...context,colors:actionColors}, sending,context.trailingAction);
   const [showInputs,setShowInputs] = useState(false);
   const disabled = context.pending || sending;
-  const followUps = useFollowUps(group?.questions, context, disabled, () => setError(""));
+  const followUps = useFollowUps(group?.questions, context, disabled, clearError);
   const blocked = disabled || !delivery || invalidFields || dirtyFields;
   const styles = formStyle(colors), controlBox = controlBoxFor(colors);
   const ranking = useMemo(()=>weighted ? rankChoices(options, criteria, weights) : { scores: [], leaders: text(component.props.recommendedId) ? [text(component.props.recommendedId)] : [] },[weighted,options,criteria,weights,component.props.recommendedId]);
@@ -171,21 +169,12 @@ function Decision({ component, context, components, groups, group, inputs, bundl
 
   async function submit(selection?: Submission, destination = delivery) {
     const key = request(selection, destination);
-    if (!destination || blocked || locked.current || completed.current === key) return false;
+    if (!destination || blocked) return false;
     // Recheck the displayed values before delivery.
     const current = latest.current;
     try { fieldLines(fields, current.components); } catch { return false; }
     if (fields.some(id => current.context.dirtyIds?.has(id))) return false;
-    locked.current = true; setSending(true); setError("");
-    try {
-      const ok = await current.context.submit(group?.button?.id ?? component.id, selection, destination);
-      if (ok) { completed.current = key; setSent(key); }
-      else setError(t("Delivery did not complete. Your selection is kept. Check the conversation before retrying if delivery is uncertain.", "전달이 완료되지 않았습니다. 선택은 유지됩니다. 전달 여부가 불확실하면 대화를 확인한 뒤 다시 시도하세요."));
-      return ok;
-    } catch {
-      setError(t("Delivery could not be confirmed. Check the conversation before retrying.", "전달 여부를 확인할 수 없습니다. 다시 시도하기 전에 대화를 확인하세요."));
-      return false;
-    } finally { locked.current = false; setSending(false); }
+    return deliver(key, () => current.context.submit(group?.button?.id ?? component.id, selection, destination));
   }
 
   const notices = <>
@@ -210,7 +199,7 @@ function Decision({ component, context, components, groups, group, inputs, bundl
     if(disabled)return;
     setSelected(id);
     latest.current.context.select?.(component.id,{optionId:id});
-    setError("");
+    clearError();
   },[disabled,component.id]);
 
   if (quick) return prompts.length ? <View style={{gap:6}}>
@@ -225,47 +214,9 @@ function Decision({ component, context, components, groups, group, inputs, bundl
       if (!followUps.picker && !inputs?.length && !fields.length) return null;
       return <View style={controlStackFor(colors)}>{followUps.picker}{inputs}{notices}</View>;
     }
-    const readiness = evaluateBatch(components, groups ?? new Map(), batchTargets, fields, group?.questions, context.selections, context.dirtyIds);
-    const batchNotice = readiness.incompleteIds.length
-      ? t("Complete required fields in started forms before sending.", "작성 중인 입력폼의 필수 항목을 모두 채워주세요.")
-      : readiness.invalid
-        ? t("An included input is invalid or unavailable.", "함께 전달할 입력이 올바르지 않거나 없습니다.")
-        : readiness.dirty
-          ? t("Check the input or wait for changes to finish.", "입력을 확인하거나 변경이 끝날 때까지 기다리세요.")
-          : undefined;
-    const targetPropsSignature = batchTargets.map(id => {
-      const target = components.get(id);
-      const itemFields = target && (target.type === "GuidedChoice" || target.type === "WeightedChoice")
-        ? (groups?.get(id)?.fields ?? target.props.fields as string[] ?? []) : [];
-      return target ? [target.id, target.props.selected, target.props.answers, itemFields.map(fid => components.get(fid)?.props.value)] : null;
-    });
-    const batchSignature = JSON.stringify([readiness.included, readiness.answers, readiness.promptIndices, targetPropsSignature, includedSignature]);
     return <View style={controlStackFor(colors)}>
-      <BatchActionFooter
-        context={context}
-        total={readiness.total}
-        answeredCount={readiness.answeredCount}
-        summary={readiness.summary}
-        followUpCount={readiness.followUpCount}
-        blocked={readiness.blocked}
-        signature={batchSignature}
-        customLabel={text(component.props.label)}
-        notice={batchNotice}
-        followUps={followUps.picker}
-        inputs={inputs}
-        onSubmit={async destination => {
-          if (flushDrafts) {
-            const saved = await flushDrafts(readiness.included);
-            if (!saved) return false;
-          }
-          const payload: Submission = {
-            included: readiness.included,
-            ...(Object.keys(readiness.answers).length ? { answers: readiness.answers } : {}),
-            ...(readiness.promptIndices?.length ? { promptIndices: readiness.promptIndices } : {}),
-          };
-          return latest.current.context.submit(component.id, payload, destination);
-        }}
-      />
+      {batchAction && <BatchActionFooter {...batchAction} context={context} customLabel={text(component.props.label)}
+        followUps={followUps.picker} inputs={inputs}/>}
     </View>;
   }
 
@@ -291,18 +242,15 @@ function Decision({ component, context, components, groups, group, inputs, bundl
     if(disabled)return;
     setWeights(next);
     context.select?.(component.id,{weights:next});
-    setError("");
+    clearError();
   }
   const tabLabels = [t("Options","선택지"),t("Compare criteria","기준별 비교")];
   const comparing = weighted && tab === "comparison";
   return <View style={controlStackFor(colors)}>
-    {colors.windowCaption?<WindowCaption colors={colors} title={text(component.props.topic)}/>:null}
-    {!colors.windowCaption||weighted?<View style={[row, { justifyContent: "space-between" }]}>
-      {!colors.windowCaption?<Text selectable style={[heading(colors), { flexShrink: 1 }]}>{text(component.props.topic)}</Text>:null}
-      {weighted ? <Text selectable accessibilityLiveRegion="polite" style={[caption(colors), { flexShrink: 1 }]}>{leaders.length
+    <Title colors={colors} value={component.props.topic} trailing={bundled ? context.trailingAction : undefined}/>
+    {weighted ? <Text selectable accessibilityLiveRegion="polite" style={[caption(colors), { flexShrink: 1 }]}>{leaders.length
         ? (leaders.length > 1 ? t("Joint first: ", "공동 1위: ") : t("Recommended: ", "추천: ")) + options.filter(option => leaders.includes(option.id)).map(option => option.title).join(", ")
         : t("Set an importance above zero to compare scores. You can still choose manually.", "점수를 비교하려면 중요도를 1 이상으로 설정하세요. 직접 선택할 수 있습니다.")}</Text> : null}
-    </View>:null}
     {component.props.fallback ? <Text selectable style={{ ...caption(colors), color: colors.statusWarning }}>{t("Scores or their basis are incomplete. Compare the descriptions without a ranking.", "점수나 평가 근거가 부족합니다. 순위 없이 설명을 비교하세요.")}</Text> : null}
     {weighted ? <MotionTabs title={text(component.props.topic)} colors={colors} labels={tabLabels}
       active={tabLabels[comparing?1:0]} onSelect={label=>setTab(label===tabLabels[0]?"options":"comparison")}/> : null}

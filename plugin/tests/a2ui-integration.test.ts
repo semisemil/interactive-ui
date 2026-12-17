@@ -1,33 +1,19 @@
 import assert from "node:assert/strict";
 import { mkdtemp, rm, readdir, readFile, writeFile } from "node:fs/promises";
-import { registerHooks } from "node:module";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import type { PluginSessionOpenRequest } from "@getpaseo/plugin/server";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 
 // Exercise the same entry points as existing OpenUI contracts, not a translator's internals.
-const pluginRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const hooks = registerHooks({
-  resolve(specifier, context, nextResolve) {
-    try { return nextResolve(specifier, context); }
-    catch (error) {
-      if ((error as { code?: string }).code !== "ERR_MODULE_NOT_FOUND" || !specifier.startsWith(".") ||
-          !context.parentURL?.startsWith("file:") || !fileURLToPath(context.parentURL).startsWith(pluginRoot)) throw error;
-      return nextResolve(specifier + ".ts", context);
-    }
-  },
-});
-const {default:contribute}=await import("../index.server.ts");
-const {buildHint}=await import("../server/session.ts");
-const {openUiTimeline,inlineMessage}=await import("../shared/inline.ts");
-const {SurfaceRepository}=await import("../server/repository.ts");
-const {applyDisplay,project,changeValue,applyProgram,readDeclarations}=await import("../shared/engine.ts");
-const {gallery}=await import("../shared/gallery.ts");
-const {catalogId}=await import("../shared/a2ui.ts");
-hooks.deregister();
+import contribute from "../index.server.ts";
+import { buildHint } from "../server/session.ts";
+import { openUiTimeline, inlineMessage } from "../shared/inline.ts";
+import { SurfaceRepository } from "../server/repository.ts";
+import { applyDisplay, project, changeValue, applyProgram, readDeclarations } from "../shared/engine.ts";
+import { gallery } from "../shared/gallery.ts";
+import { catalogId } from "../shared/a2ui.ts";
 
 const request={purpose:"interactive",agentId:"session",background:false,labels:{},metadata:{},tools:[]} as unknown as PluginSessionOpenRequest;
 const key="interactive-ui.protocol";

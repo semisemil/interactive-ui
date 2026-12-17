@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Text, View } from "react-native";
 import type { SurfaceView } from "../shared/surface";
 import { useDeliveryPicker } from "./delivery-picker";
-import { Action, type Context } from "./surface-content";
+import type { Context } from "./surface-context";
+import { Action } from "./presentation";
 import { body, caption, divider, heading, inset, numeric, row } from "./design";
 
 export function HistoryBar({ surface, context, expanded, toggle }: {

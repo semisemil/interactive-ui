@@ -5,14 +5,17 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { timelineSchema, watchRpc } from "../shared/surface";
 import type { z } from "zod";
-import { Action, SurfaceContent, useUiPreferences, type Context, type ViewAnchor } from "./surface-content";
-import { errorText, useDirtyFields, useSurface } from "./surface-controller";
+import { SurfaceContent } from "./surface-content";
+import type { Context, ViewAnchor } from "./surface-context";
+import { errorText } from "./requests";
+import { useDirtyFields } from "./edit-state";
+import { useSurface } from "./surface-controller";
 import { canAutoOpen, openSurface, qualifiedSurfacePanelId, surfacePanelId } from "./auto-open";
 import { body, card, caption, heading, row, sectionTitle } from "./design";
-import { StatusPill } from "./presentation";
+import { Action, StatusPill } from "./presentation";
 import { chromeColors, type PaneLocation } from "./theme";
 
-import { PluginPreferencesProvider } from "./appearance-settings";
+import { useUiPreferences, PluginPreferencesProvider } from "./preferences";
 
 export { surfacePanelId };
 const handoffs = new Map<string, ViewAnchor>();

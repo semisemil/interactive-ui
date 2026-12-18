@@ -13,33 +13,12 @@ Choose **Copy to work pane** to keep a checklist or comparison beside the conver
 
 ## Features
 
-**Choices and input**
-
-- Tabs for independent sections, with selectable text and inputs that survive tab switches
-- Choice cards with trade-offs, optional weighted comparisons and follow-up questions
-- Side-by-side comparisons with a selectable baseline and an option to show only differences
-- Standalone text, number, date, choice, checkbox and slider controls, plus optional grouped forms
-
-**Data and calculations**
-
-- Searchable, sortable tables, line charts, stacked bars, scatter plots, heatmaps and step-by-step diagrams
-- On-demand CSV or JSON loading from the current workspace, with shared chart and table filters
-- Linked controls that update metrics and charts, filter a table or reveal details without another agent call
-- Live card previews, calculators with editable quantities and unit prices, and estimates of cache costs and savings
-
-**Explanations and formatting**
-
-- Step-by-step explanations, expandable notes and quizzes with hints and feedback
-- Image annotations: the agent adds numbered markers to a workspace image. Select a marker to read the agent's explanation.
-- Bold, italics, underline, strikethrough and inline code in table cells, tab labels and other display text
-
-**Planning and appearance**
-
-- Checklists, plans, Kanban boards, schedules, progress indicators, timelines and calendars
-- Optional work panes with targeted updates, stale-edit checks, undo, redo and recent changes
-- Ten themes with light and dark modes, live previews and per-component overrides in Settings
-- Narrow-pane responsive layouts, including automatic table reflow in Fieldwork
-- Built-in Component gallery with interactive previews and narrow-pane toggling
+- **Compare options.** Adjust the weight of each criterion or show only the differences between options.
+- **Answer several questions at once.** Send your selections, written answers and follow-up questions in a single message.
+- **Explore data.** Find values in tables and charts and ask about a specific data point.
+- **Calculate and preview.** Adjust inputs, see the results immediately and send your chosen settings to the agent.
+- **Explore explanations.** Step through a solution, explore an annotated image or check your understanding with a quiz.
+- **Manage work.** Keep a plan or checklist beside the conversation. Edit it yourself or ask the agent to update individual items.
 
 ## Try it in chat
 
@@ -55,12 +34,26 @@ Standalone follow-up questions send only the question you select.
 
 Use the selector to the right of an action to send directly or append to your existing draft for review.
 Set the default in **Form responses**.
+Switching tabs preserves your inputs.
 Changing weights, editing a field or switching tabs does not start an agent turn.
 
 In Paseo's Command Center, open **Interactive UI: Component gallery** and try **Choose a scope** or **Independent inputs**.
 In **Tune a web card**, you can adjust padding, corner radius, spacing, font size, width and shadow.
+Select **Narrow pane** to preview the layout at a smaller width.
 The gallery does not send messages or read your files.
 In a chat reply, you can send the settings you choose to the agent or add them to your message draft.
+
+<details>
+<summary>Supported inputs and display formats</summary>
+
+- **Inputs:** Text, number and date fields, single and multiple selections, and checkboxes can appear on their own or together in a form. Sliders let you adjust a value directly.
+- **Comparisons:** Choice cards show trade-offs. Comparison tables let you switch the baseline or hide matching rows.
+- **Visualizations:** Line charts, stacked bars, scatter plots, heatmaps and step-by-step diagrams.
+- **Calculations:** Inputs can update metrics and charts. The cache cost calculator estimates spending and savings as request volume and hit rate change.
+- **Explanations:** Expand supporting notes or get hints and feedback on a quiz. On a workspace image, select a numbered marker to read the agent's explanation for that area.
+- **Text:** Table cells, tab labels and other display text support bold, italics, underline, strikethrough and inline code. You can select and copy text from a reply.
+
+</details>
 
 See the [usage and data guide](plugin/OVERVIEW.md) for file limits and examples.
 
@@ -107,7 +100,9 @@ The example uses a fixed price of $24 per seat. A calculator can also make both 
 
 ### Persistent work pane beside chat
 
-A work pane keeps a plan in view as the chat grows. You can edit it yourself or ask the agent to update individual tasks.
+A work pane keeps a plan in view as the chat grows.
+Track tasks and progress, organize work on a Kanban board or review schedules on a timeline or calendar.
+Work panes check for conflicting edits and let you review the change history, undo and redo.
 
 In **Chat UI + panels** mode, choose **Copy to work pane** to copy a reply without another model call.
 The copy keeps your inputs, checkmarks, selected options, weights and follow-up questions.
@@ -122,6 +117,7 @@ The second message marks sign-in and checkout as done. The December 22 launch da
 ### Appearance themes
 
 In **Interactive UI → Theme**, choose Fieldwork, Ledger, Paseo, Editorial, Soft, Studio, Aurora, Glass, XP or w99.
+All ten themes support light and dark modes.
 Turn off **Match Paseo color** to pick a custom accent and preview it before returning to chat. The secondary accent is derived from the primary color unless you choose it separately.
 
 In **Components**, use the seven groups to find one of 23 component types and set its theme and size (Compact, Default or Large).

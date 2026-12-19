@@ -123,11 +123,12 @@ test("combined catalog requests keep every requested signature without duplicate
 
 test("the model receives executable standalone examples without a catalog request in either mode",()=>{
   for(const hint of [buildHint(true),buildHint(false)]) {
-    const examples=hint.match(/^root=(?:Calculator|CardPreview|CacheCost)\(.*\)/gm)??[];
+    const examples=hint.match(/^(?:Calculator|CardPreview|CacheCost)\(.*\)/gm)??[];
     assert.equal(examples.length,3);
     for(const source of examples){
       const open=project(applyProgram(undefined,source));
       assert.deepEqual(project(applyProgram(undefined,source,"pane")),open);
+      assert.deepEqual(project(applyProgram(undefined,"root="+source)),open);
       const controls=open.components.filter(c=>c.editable?.includes("value"));
       assert.equal(controls.length,source.includes("CardPreview")?6:2);
     }

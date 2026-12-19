@@ -5,13 +5,15 @@ import {chromium} from "../../plugin/node_modules/playwright/index.mjs";
 import {withHost} from "../../plugin/tests/e2e/host.mjs";
 
 const files=process.argv.slice(2);
+const syntax=files[0]==="--syntax"?(await import("./syntax.mjs")).replay:undefined;
+const sources=syntax?Object.keys(syntax):files.length?files:["example-results.json"];
 const cases=[];
 const replies={};
-for(const name of files.length?files:["example-results.json"]){
-  const {runs}=JSON.parse(readFileSync(new URL(name,import.meta.url)));
+for(const name of sources){
+  const runs=syntax?undefined:JSON.parse(readFileSync(new URL(name,import.meta.url))).runs;
   const prefix=String.fromCharCode(65+cases.length);
   replies[prefix+"Replay"]="Replay ready";
-  const answer=id=>runs.find(r=>r.id===id&&["examples","compact"].includes(r.variant)).turns.at(-1).text;
+  const answer=id=>syntax?syntax[name][id].at(-1):runs.find(r=>r.id===id&&["examples","compact"].includes(r.variant)).turns.at(-1).text;
   const legacy=name==="example-results.json";
   for(const [id,key] of legacy?[[10,"Bill"],[9,"Card"]]:[[3,"Diff"],[4,"Total"],[10,"Bill"],[9,"Card"]]){
     replies[prefix+key]=answer(id);

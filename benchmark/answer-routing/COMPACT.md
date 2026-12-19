@@ -151,6 +151,8 @@ Codex는 스레드별 마지막 `tokenUsage.total`을 합산했다.
 저장소 루트에서 실행한다.
 아래 명령은 모델을 호출하지 않는다.
 브라우저 재생에는 [Paseo와 Chromium](../../plugin/tests/README.md)이 필요하다.
+이 보고서의 `--verify`는 [지침 변경 전](SYNTAX.md) 커밋 `8bff364`에서 실행한다.
+현재 코드에서 저장 답변의 동작만 재생할 때는 `--verify`를 빼면 된다.
 
 ~~~sh
 python benchmark/answer-routing/session_cost.py

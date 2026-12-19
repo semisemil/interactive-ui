@@ -1,10 +1,15 @@
 # Answer routing and prompt cost
 
+[Compact syntax: token boundaries, matched UI examples and saved-answer replay](SYNTAX.md)
+
 [Compact controls: Gemini and Codex measurements, replay, and tradeoffs](COMPACT.md)
 
 [Earlier Gemini experiment: failures and Chromium replay](VALIDATION.md)
 
 ## Tool schema comparison
+
+The tool and routing tables below preserve the results at `8bff364`.
+Rerunning the scripts measures the current checkout; see [the matched syntax comparison](SYNTAX.md) for subsequent changes.
 
 `python benchmark/answer-routing/session_cost.py` also projects the registered tools with the
 Paseo 0.21.5 serializer settings (Zod input, draft-7). It holds the prompt and descriptions fixed.

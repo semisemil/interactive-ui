@@ -68,10 +68,10 @@ exports.checkDraft = async (page, open) => {
 };
 
 exports.november = create([
-  '$events = [{id:"e",text:"회의",date:"2026-11-03"}]',
-  'cal = Calendar("행사","2026-11",[{date:"2026-11-03",title:"가을"}])',
+  '$events=[["e","회의","2026-11-03"]]',
+  'cal=Calendar("행사","2026-11",[["2026-11-03","가을"]])',
   'sched = Schedule("일정","2026-11",$events)',
-  'root = Tabs("점검",["행사 보기","일정 보기"],[cal,sched])',
+  'Tabs("점검",["행사 보기","일정 보기"],[cal,sched])',
 ].join("\n"));
 exports.december = {
   operation: "update", surfaceId, expectedRevision: 1,

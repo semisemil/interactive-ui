@@ -5,7 +5,7 @@ import {jsonValue,type Component,type Json} from "./surface.ts";
 import {bindingKey,type Binding,type UiNode} from "./program.ts";
 import { isIsoDate } from "./date.ts";
 import { decimalResult } from "./decimal.ts";
-import { formFields, answerErrors } from "./forms.ts";
+import { formFieldRows, formFields, answerErrors } from "./forms.ts";
 import { controlNames, validControl } from "./controls.ts";
 import { livePreview, previewSyntax } from "./live-preview.ts";
 import { linkedDisplay, linkSyntax } from "./links.ts";
@@ -20,6 +20,17 @@ const todoItem = z.object({ id: itemId, text, done: z.boolean() }).strict();
 const planItem = z.object({ id: itemId, text, date: z.string(), status: z.string() }).strict();
 const kanbanItem = z.object({id:itemId,text,status:z.string()}).strict();
 const scheduleItem = z.object({id:itemId,text,date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)}).strict();
+export const itemColumns = new Map([
+  ["Todo",Object.keys(todoItem.shape)],["Plan",Object.keys(planItem.shape)],
+  ["Kanban",Object.keys(kanbanItem.shape)],["Schedule",Object.keys(scheduleItem.shape)],
+]);
+// Fixed display rows use the same order and constraints as the named form.
+function displayRow(shape:Record<string,z.ZodType>) {
+  const keys=Object.keys(shape);
+  const [first,...rest]=Object.values(shape);
+  return z.union([z.strictObject(shape),z.tuple([first,...rest])]).overwrite(row=>
+    Array.isArray(row)?Object.fromEntries(keys.map((key,i)=>[key,row[i]])):row);
+}
 function uniqueItems(items: {id:string}[]) {
   return new Set(items.map(item => item.id)).size === items.length;
 }
@@ -51,20 +62,20 @@ export const schemas = {
   Callout: z.object({title,text,tone}).strict(),
   Progress: z.object({title,value:z.number().min(0),max:z.number().positive()}).strict(),
   Table: z.object({title,columns:z.array(z.string()).min(1).max(20),rows:z.array(z.array(cell)).max(200),filter:z.tuple([itemId,text]).optional()}).strict(),
-  Timeline: z.object({title,items:z.array(z.object({time:z.string(),title,text}).strict())}).strict(),
-  Board: z.object({title,columns:z.array(z.object({title,items:z.array(z.string())}).strict()).min(1).max(12)}).strict(),
-  Calendar: z.object({title,month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),events:z.array(z.object({date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),title}).strict())}).strict(),
-  Kanban: z.object({title,columns:z.array(z.string().min(1)).min(1).max(12),items:reactive(z.array(kanbanItem).max(200))}).strict(),
-  Schedule: z.object({title,month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),items:reactive(z.array(scheduleItem).max(200))}).strict(),
+  Timeline: z.object({title,items:z.array(displayRow({time:z.string(),title,text}))}).strict(),
+  Board: z.object({title,columns:z.array(displayRow({title,items:z.array(z.string())})).min(1).max(12)}).strict(),
+  Calendar: z.object({title,month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),events:z.array(displayRow({date:scheduleItem.shape.date,title}))}).strict(),
+  Kanban: z.object({title,columns:z.array(z.string().min(1)).min(1).max(12),items:reactive(z.array(z.union([kanbanItem,z.tuple([itemId,text,kanbanItem.shape.status])])).max(200))}).strict(),
+  Schedule: z.object({title,month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),items:reactive(z.array(z.union([scheduleItem,z.tuple([itemId,text,scheduleItem.shape.date])])).max(200))}).strict(),
   Diagram: z.object({title,nodes:z.array(diagramNode).min(1).max(32),edges:z.array(diagramEdge).max(80)}).strict(),
   Chart: z.object({ title, labels: z.array(z.string()), values: z.array(z.union([z.number(),formula])),unit:z.string().default("") }).strict(),
   Plot: z.object({ title, kind, labels:z.array(z.union([z.string(),z.number()])).min(1),
     series:z.array(z.union([z.object({name:nonempty,values:numbers}).strict(),z.tuple([nonempty,numbers])])).min(1),unit:z.string().default("") }).strict(),
   DataView: z.object({ title,path:nonempty,x:z.string().optional(),series:z.array(nonempty).optional(),kind:kind.default("line"),filter:z.string().default("") }).strict(),
-  Comparison: z.object({ title, rows: z.array(z.object({ name: z.string(), value: z.number() }).strict()) }).strict(),
+  Comparison: z.object({ title, rows: z.array(displayRow({name:z.string(),value:z.number()})) }).strict(),
   ChoiceForm: choice(),
   Form: choice(),
-  InputForm: z.object({title, fields: formFields, answers: reactive(z.record(z.string(), jsonValue)), submitLabel: z.string().min(1).max(100).default("Submit answers")}).strict(),
+  InputForm: z.object({title, fields: formFieldRows, answers: reactive(z.record(z.string(), jsonValue)), submitLabel: z.string().min(1).max(100).default("Submit answers")}).strict(),
   TextInput: z.object({label,value:reactive(z.string())}).strict(),
   TextArea: z.object({label,value:reactive(z.string())}).strict(),
   DatePicker: z.object({label,value:reactive(z.string())}).strict(),
@@ -111,11 +122,19 @@ const column = defineComponent({
 export const library = createLibrary({components:[...components,card,row,tabs,column],root:"Column"});
 export const parser = createParser(library.toJSONSchema());
 const authoringLibrary = library.extend({components:{remove:["RenderError"]}});
-const fullInstructions = () => generateSystemPrompt({
-  library:authoringLibrary.toSpec(),
-  promptOptions:{bindings:true,toolCalls:false,editMode:true,inlineMode:false,builtinFunctions:false,
-    additionalRules:[markdownSyntax,"Root may be one component or a Column.", previewSyntax,linkSyntax,"Bind editable properties to mutable $variables. Keep explicit ids and update only changed declarations."]},
-});
+const fullInstructions = () => {
+  const spec=authoringLibrary.toSpec();
+  for(const [name,component] of Object.entries(spec.components))
+    if(component.description===name)delete component.description;
+  return generateSystemPrompt({
+    library:spec,
+    promptOptions:{bindings:true,toolCalls:false,editMode:true,inlineMode:false,builtinFunctions:false,
+      preamble:"Use openui-lang fences. Interactive UI accepts one bare component call instead of the SDK's root = Column(...) below.",
+      additionalRules:[markdownSyntax,previewSyntax,linkSyntax,
+        'Row shorthand: Comparison, Timeline, Board, Calendar, Todo, Plan, Kanban and Schedule accept arrays in field order. InputForm: [id,label,type="text",required=false,options?,hint?].',
+        "Bind editable properties to mutable $variables. Keep explicit ids and update only changed declarations."]},
+  });
+};
 
 const signatures = [
   ["explore",markdownSyntax,experienceSyntax+" Compare: scalar values, baseline index defaults to 0. InlineExploration: expand. KnowledgeCheck: hint/check/retry.\n"+annotatedSyntax+". Existing workspace PNG/JPEG/GIF only; no hidden paths, URLs, SVG or substitutes. User loads locally and selects a point; no image bytes sent."],
@@ -123,22 +142,22 @@ const signatures = [
   ["links",linkSyntax+" Table arg4 [$select,column]. Each $ref must identify one editor; quote a component ID to disambiguate."],
   ["layout",markdownSyntax,"Column(children[]), Row(children[]), Card(title, children[]), Text(text)"],
   ["work",'Todo(title,$items) [[id,text,done?]] default false; Plan(title,$items) [[id,text,date,status]]. Pane add/remove: {"operation":"update","surfaceId":"plan","expectedRevision":1,"stateEdits":[{"state":"tasks","op":"add","item":{"id":"b","text":"Publish","done":false}},{"state":"tasks","op":"remove","itemId":"a"}]}'],
-  ["charts",'Chart(title,labels:string[],values:number[],unit?), Comparison(title,rows:[{name,value:number}]); Plot(title,kind,labels,[[name,values:number[]]],unit?). kind: "line", "stacked", "scatter" (numeric x labels) or "heatmap". Use equal lengths, distinct series names.'],
+  ["charts",'Chart(title,labels:string[],values:number[],unit?), Comparison(title,[[name,value:number]]); Plot(title,kind,labels,[[name,values:number[]]],unit?). kind: "line", "stacked", "scatter" (numeric x labels) or "heatmap". Use equal lengths, distinct series names.'],
   ["forms",'ChoiceForm(title,options:string[],$selected) alias Form; $selected="" or exact option. Calculator(title,$quantity,unitPrice:number) fixes price.',previewSyntax],
-  ["input",'InputForm(title,fields:[{id,label,type,required?,hint?,options?:string[]}],$answers,submitLabel?); types: text,textarea,number,select,multiselect,checkbox,date. $answers = {fieldId:value}; empty {} allowed until submit.'],
-  ["controls",'TextInput/TextArea/DatePicker(label,$string) date YYYY-MM-DD or "". Checkbox(label,$boolean) NumberInput(label,$number) Slider(label,$number,min,max,step?) default step 1. Select/MultiSelect(label,options,$value) option or "" / unique options or []. Shared state links controls. Button(label,fields?) [$input,...] or quoted sibling decision/form/QuickQuestions/input IDs. Example: note=TextArea("Note",$v) then root=Column([note,Button("Apply",["note"])])'],
+  ["input",'InputForm(title,[[id,label,type="text",required=false,options?,hint?]],$a,submit?) $a={} or {id:value}. textarea/number/select/multiselect/checkbox/date. ["s","Size","select",["S","M"]]'],
+  ["controls",'TextInput/TextArea/DatePicker(label,$string) date YYYY-MM-DD or "". Checkbox(label,$boolean) NumberInput(label,$number) Slider(label,$number,min,max,step?) default step 1. Select/MultiSelect(label,options,$value) option or "" / unique options or []. Shared state links controls. Button(label,fields?) [$input,...] or quoted sibling decision/form/QuickQuestions/input IDs. Example: $v="" then Column([TextArea("Note",$v),Button("Apply",[$v])])'],
   ["decisions",`QuickQuestions(prompts): unique visible questions, no count limit. Single alone; multi-select and submit with sibling decision(s)/form/Button in Column/Card/Row.
 GuidedChoice(topic,[[id,title,detail]],recommendedId?,fields?): 2-5 trade-offs, unique IDs and titles. No hidden prompts or preselection. fields: input $refs or quoted input IDs.
 WeightedChoice(topic,[[id,title,weight]],[[id,title,detail,[scores]]],basis,fields?): 2-4 weights 0-5. Scores 1-5 in criterion order, higher better. No evidence or incomplete scores: no ranking.
 Multiple GuidedChoice/WeightedChoice/InputForm/ChoiceForm in one view share one combined submit (or bind to one Button).
 \`\`\`openui-lang
-root=Column([GuidedChoice("Plan",[["a","Basic","Cheaper"],["b","Pro","Faster"]]),QuickQuestions(["Cost?","Limits?"])])
+Column([GuidedChoice("Plan",[["a","Basic","Cheaper"],["b","Pro","Faster"]]),QuickQuestions(["Cost?","Limits?"])])
 \`\`\``],
   ["tabs",'Tabs(title,labels:string[],children[]); one child per label (use Card for a group). Tabs can be root or inside Column. Switching tabs preserves inputs.'],
   ["summary",'Metric(title,value,note?,tone?), Badge(text,tone), Callout(title,text,tone), Progress(title,value,max); tone: neutral|info|good|warn|bad'],
-  ["data",'Table(title,columns:string[],rows:scalar[][]) Timeline(title,[{time,title,text}]) DataView(title,path,x?,series?,kind?,filter?): user loads workspace-relative UTF-8 .csv or .json (scalar object rows). x column, series=[numeric column names], Plot kind (default line). Share filter $state with TextInput/Select.'],
-  ["organize",'Board(title,columns:[{title,items:string[]}]), Calendar(title,month:"YYYY-MM",events:[{date:"YYYY-MM-DD",title}])'],
-  ["planning",'Kanban(title,columns:string[],$items), Schedule(title,month:"YYYY-MM",$items); Kanban items: [{id,text,status}] (status must match a column); Schedule items: [{id,text,date:"YYYY-MM-DD"}]'],
+  ["data",'Table(title,columns:string[],rows:scalar[][]) Timeline(title,[[time,title,text]]) DataView(title,path,x?,series?,kind?,filter?): user loads workspace-relative UTF-8 .csv or .json (scalar object rows). x column, series=[numeric column names], Plot kind (default line). Share filter $state with TextInput/Select.'],
+  ["organize",'Board(title,[[title,items:string[]]]), Calendar(title,month:"YYYY-MM",[[date:"YYYY-MM-DD",title]])'],
+  ["planning",'Kanban(title,columns:string[],$items) [[id,text,status]] status must match a column. Schedule(title,month:"YYYY-MM",$items) [[id,text,date:"YYYY-MM-DD"]]'],
   ["diagram",'Diagram(title,[[id,text,detail?]],[[from,to]]) also accepts [{id,text,detail?}] and [{from,to}]; nodes in walkthrough order, detail explains a step.'],
 ];
 
@@ -152,7 +171,7 @@ export function catalogHelp(group?: string, fallback?: string): string {
   const sections=new Set((selected.length?selected:signatures).flatMap(([, ...parts])=>parts));
   if(selected.length)return [...sections].join("\n");
   return [
-    "OpenUI: root=Component(...), $state=JSON. Patch changed declarations only; keep IDs. No JS/tools. SDK: group=full.",
+    "OpenUI: Component(...) or root=Component(...), $state=JSON. Patch changed declarations only; keep IDs. No JS/tools. SDK: group=full.",
     ...sections,
   ].join("\n");
 }
@@ -194,15 +213,17 @@ export function projectTree(root:UiNode,bindings:Map<string,Binding>,chartInputs
     if(mutable && !binding) throw new Error(type+"."+mutable+" must bind a mutable variable");
     const checked=schema.parse(props);
     const plain=z.record(z.string(),jsonValue).parse(checked);
-    // Expand positional rows once at the boundary. Item edits and reads use stable, named fields.
-    if(type==="Todo"||type==="Plan"){
+    // Edits and saved state use named fields regardless of the author's notation.
+    const columns=itemColumns.get(type);
+    if(columns){
       const items=plain.items as Json[];
       if(items.some(Array.isArray)){
-        plain.items=items.map(row=>!Array.isArray(row)?row:type==="Todo"
-          ? {id:row[0],text:row[1],done:row[2]??false}
-          : {id:row[0],text:row[1],date:row[2],status:row[3]});
+        plain.items=items.map(row=>Array.isArray(row)
+          ? Object.fromEntries(columns.map((key,i)=>[key,key==="done"?row[i]??false:row[i]]))
+          : row);
         binding!.field.setValue(plain.items);
       }
+      if(!uniqueItems(plain.items as {id:string}[]))throw Error("Duplicate item ID in "+type);
     }
     if(type==="Plot")plain.series=(plain.series as Json[]).map(row=>Array.isArray(row)?{name:row[0],values:row[1]}:row);
     if(type==="GuidedChoice"||type==="WeightedChoice"){
@@ -218,12 +239,10 @@ export function projectTree(root:UiNode,bindings:Map<string,Binding>,chartInputs
     }
     if(mutable==="value" && !validControl(type,plain))throw Error("Invalid "+type+" value or options for "+plain.label);
     if(type==="InputForm") {
-      const errors=Object.values(answerErrors(formFields.parse(plain.fields),plain.answers as Record<string,Json>,false));
+      const fields=formFields.parse(plain.fields);
+      plain.fields=fields;
+      const errors=Object.values(answerErrors(fields,plain.answers as Record<string,Json>,false));
       if(errors.length) throw Error(errors.join("; "));
-    }
-    if(type==="Todo" || type==="Plan" || type==="Kanban" || type==="Schedule"){
-      const rows=plain.items as {id:string}[];
-      if(!uniqueItems(rows)) throw new Error("Duplicate item ID in "+type);
     }
     if(type==="Kanban"){
       const columns=plain.columns as string[];

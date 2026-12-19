@@ -10,7 +10,18 @@ export const formField = z.object({
   hint: z.string().max(1000).default(""),
   options: z.array(z.string().min(1)).max(100).default([]),
 }).strict();
-export const formFields = z.array(formField).min(1).max(30).superRefine((fields, ctx) => {
+const field = formField.shape;
+const fieldRow = z.tuple([field.id, field.label, field.type.optional(), field.required.optional(), field.options.optional(), field.hint.optional()]);
+const textRow = z.tuple([field.id, field.label, field.required.unwrap()]);
+const choiceRow = z.tuple([field.id, field.label, z.enum(["select","multiselect"]), field.options.unwrap()]);
+export const formFieldRows = z.array(z.union([formField, fieldRow, textRow, choiceRow])).min(1).max(30);
+export const formFields = formFieldRows.transform(rows => rows.map(row => {
+  if (!Array.isArray(row)) return row;
+  const [id, label, type = "text", required, options, hint] = row;
+  if (typeof type === "boolean") return formField.parse({id, label, type:"text", required:type});
+  if (Array.isArray(required)) return formField.parse({id, label, type, options:required});
+  return formField.parse({id, label, type, required, options, hint});
+})).superRefine((fields, ctx) => {
   if (new Set(fields.map(field => field.id)).size !== fields.length)
     ctx.addIssue({ code: "custom", message: "Form field IDs must be unique" });
   for (const field of fields) {

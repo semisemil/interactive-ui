@@ -19,4 +19,4 @@ export const experiences = {
   RichText: z.object({markdown:z.string().max(12000)}).strict(),
 };
 
-export const experienceSyntax = 'Compare("Diff",["A","B"],[["Fee (USD)",[2,3]],["Gift",[true,true]]]) built-in baseline and differences-only toggles; include shared rows, units in labels. Step(title,[[name,explanation,[[label,value,highlight?]]]]) prev/next. InlineExploration(title,[[label,summary,detail]]) KnowledgeCheck(question,[[id,answer,feedback]],correctId,hint,explanation?)';
+export const experienceSyntax = 'Compare("Diff",["A","B"],[["Fee USD",[2,3]],["Gift",[true,true]]]) baseline/differences-only toggles; keep shared rows, label units. Step(title,[[name,explanation,[[label,value,highlight?]]]]) prev/next. InlineExploration(title,[[label,summary,detail]]) KnowledgeCheck(question,[[id,answer,feedback]],correctId,hint,explanation?)';

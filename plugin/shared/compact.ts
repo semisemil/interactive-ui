@@ -1,11 +1,14 @@
-import {autoClose,isElementNode,mergeStatements,split,tokenize,type ElementNode} from "./vendor/lang-core/index.mjs";
-import {editableProps,parser} from "./catalog.ts";
+import {autoClose,isElementNode,mergeStatements,parseExpression,split,tokenize,walkAST,type ElementNode} from "./vendor/lang-core/index.mjs";
+import {editableProps,itemColumns,parser} from "./catalog.ts";
 import {controlSource,mergeControlState} from "./control-presets.ts";
 import type {PresetOwnership,Program,State,UiNode} from "./program.ts";
 import {pathsOverlap,readTarget,targetFor} from "./model-path.ts";
+import {explicitRoot} from "./root.ts";
 
 export function readCompact(program:Program,names?:readonly string[]) {
-  const current=controlSource(program.source,{read:program.dataModel});
+  const normalized=explicitRoot(program.source);
+  const shorthand=normalized!==program.source;
+  const current=controlSource(normalized,{read:program.dataModel});
   const statements=split(tokenize(current));
   const ids=new Set(statements.map(statement=>statement.id));
   const requested=new Set((names??statements.map(statement=>statement.id)).map(name=>!ids.has(name)&&!name.startsWith("$")&&ids.has("$"+name)?"$"+name:name));
@@ -13,16 +16,38 @@ export function readCompact(program:Program,names?:readonly string[]) {
   const missing=[...requested].filter(name=>!found.has(name));
   if(missing.length)throw Error("Unknown declarations: "+missing.join(", "));
 
-  const source=statements.filter(statement=>requested.has(statement.id)).flatMap(statement=>{
+  // Only compact positional or initially empty work lists. Other arrays (including tables),
+  // detached state and lists written as objects keep their original contract.
+  const lists=new Map<string,string[]>();
+  if(shorthand)for(const {id,tokens} of statements){
+    if(id.startsWith("$"))continue;
+    walkAST(parseExpression(tokens),node=>{
+      if(node.k!=="Comp")return;
+      const columns=itemColumns.get(node.name);
+      const target=stateRef(node.args.at(-1));
+      if(columns&&target&&requested.has(target))lists.set(target,columns);
+    });
+  }
+  const source=statements.filter(statement=>requested.has(statement.id)).map(statement=>{
     if(statement.id.startsWith("$")&&Object.hasOwn(program.dataModel,statement.id)){
-      return [statement.id+" = "+JSON.stringify(program.dataModel[statement.id])];
+      let value=program.dataModel[statement.id];
+      const columns=lists.get(statement.id);
+      const initial=columns&&parseExpression(statement.tokens);
+      if(columns&&initial?.k==="Arr"&&initial.els.every(row=>row.k==="Arr")&&Array.isArray(value)){
+        value=value.map(item=>{
+          if(!item||typeof item!=="object"||Array.isArray(item)||Object.keys(item).length!==columns.length||
+             !columns.every(key=>Object.hasOwn(item,key)))return item;
+          const row=columns.map(key=>item[key]);
+          if(columns.at(-1)==="done"&&row.at(-1)===false)row.pop();
+          return row;
+        });
+      }
+      return statement.id+(shorthand?"=":" = ")+JSON.stringify(value);
     }
-    return [current.slice(statement.start,statement.end).trim()];
+    const declaration=current.slice(statement.start,statement.end).trim();
+    return shorthand&&statement.id==="root"?declaration.slice("root=".length):declaration;
   }).join("\n");
   return {source};
-}
-function statementIds(source:string): string[] {
-  return split(tokenize(source)).map(statement=>statement.id);
 }
 
 function stateRef(value:unknown) {
@@ -150,7 +175,7 @@ export function resolveControlRefs(root:ElementNode|UiNode,live:State,inputLists
 }
 
 export function parseSource(source:string,generated?:PresetOwnership){
-  source=controlSource(source,generated&&{generated});
+  source=controlSource(explicitRoot(source),generated&&{generated});
   const parsed=parser.parse(source);
   const {incomplete,unresolved,orphaned,errors}=parsed.meta;
   const problems=errors.map(error=>error.message);
@@ -175,17 +200,27 @@ export function compactStatements(patch:string){
   return statements;
 }
 
-export function mergeCompact(previous:Program|undefined,patch:string):Program{
+export function mergeCompact(previous:Program|undefined,raw:string):Program{
+  const patch=explicitRoot(raw);
+  const prior=explicitRoot(previous?.source??"");
   const statements=compactStatements(patch);
-  const source=mergeStatements(previous?.source??"",patch);
+  let source=mergeStatements(prior,patch);
   if(!source) throw new Error("Empty OpenUI program");
-  const nextIds=new Set(statementIds(source));
-  const oldIds=new Set(statementIds(previous?.source??""));
+  const next=split(tokenize(source));
+  const nextIds=new Set(next.map(s=>s.id));
+  const oldIds=new Set(split(tokenize(prior)).map(s=>s.id));
+  const changed=new Set(statements.map(s=>s.id));
   const dataModel=structuredClone(previous?.dataModel??{});
-  if(previous)mergeControlState(previous.source,source,new Set(statements.map(s=>s.id)),dataModel);
+  if(previous)mergeControlState(prior,source,changed,dataModel);
   for(const {id} of statements){
     if(!nextIds.has(id) && !oldIds.has(id)) throw new Error("Unreachable new statement: "+id);
     if(id.startsWith("$")) delete dataModel[id];
+  }
+  // Keep the author's spelling across sibling edits. Old panes still read back
+  // exactly as before, without adding a format flag to saved state or history.
+  if(patch!==raw||(previous&&prior!==previous.source&&!changed.has("root"))){
+    const start=next.find(s=>s.id==="root")?.start;
+    if(start!==undefined)source=source.slice(0,start)+source.slice(start+"root=".length);
   }
   const inputLists=previous?.inputLists?.filter(path=>Object.hasOwn(dataModel,path.split("/",1)[0]));
   return {source,dataModel,inputLists};

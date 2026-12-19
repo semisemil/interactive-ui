@@ -3,6 +3,7 @@ import {jsonValue,type Component,type Json,type StateEdit} from "./surface.ts";
 import {findTarget,rebaseInputLists,writeTarget} from "./model-path.ts";
 import {bindingKey,type Backend,type Program,type SavedProgram,type Runtime,type State,type Evaluation} from "./program.ts";
 import {parser,schemas} from "./catalog.ts";
+import {explicitRoot} from "./root.ts";
 import {openui} from "./openui.ts";
 import {a2ui,nativeEditors,restoreA2ui,isA2ui} from "./a2ui.ts";
 import {isolateLeaves} from "./display-recovery.ts";
@@ -144,7 +145,7 @@ export function applyDisplay(raw:string,a2uiId?:string):Program {
   catch (original) {
     const source=cleanSource(raw);
     try {
-      const parsed=parser.parse(source);
+      const parsed=parser.parse(explicitRoot(source));
       if(!parsed.queryStatements.length && !parsed.mutationStatements.length) {
         const isolated=isolateLeaves(source,name=>name!=="RenderError"&&Object.hasOwn(schemas,name),candidate=>applyProgram(undefined,candidate,a2uiId));
         if(isolated)return applyProgram(undefined,isolated,a2uiId);

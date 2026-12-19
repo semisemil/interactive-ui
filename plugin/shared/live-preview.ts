@@ -2,9 +2,9 @@ import type { Component, Json } from "./surface.ts";
 import { decimalResult, type Calculation } from "./decimal.ts";
 
 export const previewSyntax = `Standalone, NO extra inputs:
-root=Calculator("Total",2,7,"USD") editable qty, price
-root=CacheCost("Cost",500,10,3,2,"USD") requests, hit%, regular/cached per request
-root=CardPreview("Title","Body","Send") tunes padding/radius/gap/font/width/shadow; submit optional`;
+Calculator("Total",2,7,"USD") editable qty, price
+CacheCost("Cost",500,10,3,2,"USD") requests, hit%, regular/cached per request
+CardPreview("Title","Body","Send") padding/radius/gap/font/width/shadow; optional submit`;
 
 export const shadowOptions=["None","Soft","Medium","Strong"];
 

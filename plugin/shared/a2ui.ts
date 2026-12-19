@@ -4,6 +4,7 @@ import {jsonValue,surfaceIdSchema} from "./surface.ts";
 import {findTarget,pathsOverlap,readTarget,rebaseInputLists,targetFor,writeTarget} from "./model-path.ts";
 import type {Program,State,Runtime,UiNode,Binding,PresetOwnership,SavedProgram} from "./program.ts";
 import {compactStatements,encodeControlRefs,mapControlRefs,mergeCompact,readCompact,parseSource,resolveControlRefs} from "./compact.ts";
+import {explicitRoot} from "./root.ts";
 import {controlSource} from "./control-presets.ts";
 import {editableProps,projectTree} from "./catalog.ts";
 import {formFields} from "./forms.ts";
@@ -139,13 +140,17 @@ export function nativeEditors({source,dataModel}:SavedProgram,inlineState?:State
         continue;
       }
       // Labels and hints cannot change which answer supplies the child IDs.
-      const fields=formFields.safeParse(config?findTarget(dataModel,config):item.fields);
+      const rows=config?findTarget(dataModel,config):item.fields;
+      const fields=formFields.safeParse(rows);
       if(!fields.success){allow(scalars,binding,null);continue;}
       for(const [index,field] of fields.data.entries()){
         const prefix=config&&config+"/"+index;
-        const ids=strings(field.id,prefix&&prefix+"/id");
-        const types=strings(field.type,prefix&&prefix+"/type");
-        const options=strings(field.options,prefix&&prefix+"/options");
+        const row=Array.isArray(rows)&&rows[index];
+        const tuple=Array.isArray(row);
+        const optionKey=tuple?(Array.isArray(row[3])?"/3":"/4"):"/options";
+        const ids=strings(field.id,prefix&&prefix+(tuple?"/0":"/id"));
+        const types=strings(field.type,prefix&&prefix+(tuple?"/2":"/type"));
+        const options=strings(field.options,prefix&&prefix+optionKey);
         for(const name of ids??[""]){
           const target=name?binding+"/"+name:binding;
           if(!types||types.has("multiselect"))allow(lists,target,options);
@@ -477,7 +482,7 @@ export const a2ui:Runtime={
       if(previous?.runtime&&next.source===previous.runtime)return {...previous,dataModel:next.dataModel,inputLists:next.inputLists};
       return collectRetired(next);
     }
-    if(previous&&isA2ui(previous.source))return patchNative(previous,patch);
+    if(previous&&isA2ui(previous.source))return patchNative(previous,explicitRoot(patch));
     const id=previous?documentOf(previous).surfaceId:surfaceId;
     if(!id)throw Error("Missing A2UI surface ID");
     const {source,dataModel,inputLists}=mergeCompact(previous,patch);

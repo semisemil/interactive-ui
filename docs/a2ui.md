@@ -7,35 +7,80 @@
 
 ## Compact authoring
 
-Both runtimes accept `openui-lang` and `openui-pane`. The A2UI compiler uses the parsed tree, not the evaluated values, to keep references live. For example:
+Both runtimes accept `openui-lang` for chat and `openui-pane` for a work pane.
+Write one declaration per line.
+One top-level component call without a name defines `root`; `root=Component(...)` still works.
+Use `Column([...])` to group several components.
+Keep names for parts you want to patch independently.
 
 ```openui-pane
 ["plan","Launch"]
-$tasks=[["load","Load test",false]]
+$tasks=[["load","Load test"]]
 $dates=[["beta","Beta","2026-12-17","pending"]]
-root=Column([Todo("Tasks",$tasks),Plan("Milestones",$dates)])
+Column([Todo("Tasks",$tasks),Plan("Milestones",$dates)])
 ```
 
 ```openui-pane
 ["plan",1,["tasks","load","done",true],["dates","beta","date","2026-12-18"]]
 ```
 
-The model uses IDs and field names, not JSON array offsets. The compiler flattens children into component IDs and turns direct state references into `@path` bindings. Pane records and history keep compact source, live state, surface ID and the compiler revision. The runtime rebuilds the A2UI 1.0 graph on demand. Older compiled snapshots remain readable. Item edits become data updates for the affected lists. Model reads return compact declarations with current values. Use literal properties and direct state references, not computed expressions.
+The second block edits two items by ID and field name, not by array position.
+An update containing only named declarations leaves the root in place.
+A new top-level call replaces it.
+You can still request the declaration named `root` when reading a pane.
+
+### Short rows
+
+Use an array to avoid repeating field names on each row.
+Objects with named fields are still valid.
+
+| Component | One row, in order |
+| --- | --- |
+| `InputForm` | `[id,label,type="text",required=false,options=[],hint=""]` |
+| `Comparison` | `[name,value]` |
+| `Timeline` | `[time,title,text]` |
+| `Board` | `[title,items]` where `items` is an array of strings |
+| `Calendar` | `[date,title]` |
+| `Todo` | `[id,text,done=false]` |
+| `Plan` | `[id,text,date,status]` |
+| `Kanban` | `[id,text,status]` with a matching column name |
+| `Schedule` | `[id,text,date]` |
+
+Omit trailing defaults.
+For a required text input, put `true` directly after the label.
+For an optional `select` or `multiselect`, put the options directly after the type.
+
+```openui-lang
+$a={}
+InputForm("Order",[["name","Name",true],["size","Size","select",["S","M"]]],$a)
+```
+
+When the root has no explicit assignment, pane reads return current `Todo`, `Plan`, `Kanban` and `Schedule` values as short rows if the list started empty or used short rows.
+Explicit `root=` panes keep the previous read format, including named item fields.
+See [token counts and replay conditions](../benchmark/answer-routing/SYNTAX.md).
+
+The A2UI compiler uses the parsed tree, not the evaluated values, to keep references live.
+It flattens children into component IDs and turns direct state references into `@path` bindings.
+Pane records and history keep compact source, live state, surface ID and the compiler revision.
+The runtime rebuilds the A2UI 1.0 graph on demand.
+Older compiled snapshots remain readable.
+Item edits become data updates for the affected lists.
+Use literal properties and direct state references, not computed expressions.
 
 ### Editable examples
 
 Each call below works on its own in an `openui-lang` fence.
 
 ```openui-lang
-root=Calculator("Total",3,12,"USD")
+Calculator("Total",3,12,"USD")
 ```
 
 ```openui-lang
-root=CacheCost("Cost",1000,40,5,1,"KRW")
+CacheCost("Cost",1000,40,5,1,"KRW")
 ```
 
 ```openui-lang
-root=CardPreview("Preview","Sample copy","Send styles")
+CardPreview("Preview","Sample copy","Send styles")
 ```
 
 - Literal quantities and prices create two number inputs. The existing `Calculator("Total",$qty,12)` keeps the price fixed.
@@ -61,7 +106,7 @@ Typed answers and file data keep their original text.
 ```openui-lang
 $qty=3
 $price=12
-root=Column([NumberInput("Quantity",$qty),NumberInput("Unit price",$price),Metric("Total",["*",$qty,$price],"USD"),Button("Send",[$qty,$price])])
+Column([NumberInput("Quantity",$qty),NumberInput("Unit price",$price),Metric("Total",["*",$qty,$price],"USD"),Button("Send",[$qty,$price])])
 ```
 
 `Diagram("Flow",[["a","Review","Check the proposal"],["b","Approve","Record the decision"]],[["a","b"]])` accepts positional node and edge rows as well as the existing object format.

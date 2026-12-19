@@ -23,7 +23,7 @@ function pane(command) {
 }
 const answers = {
   Streaming:"Stream ready",
-  StartStream:['```openui-lang\n$name="Draft"\nroot=Card("Release",[TextInput("Name",$name),Text("Review the release")])\n','```\nReady.'],
+  StartStream:['```openui-lang\n$name="Draft"\nCard("Release",[TextInput("Name",$name),Text("Review the release")])\n','```\nReady.'],
   Links:chat(explore.links), Explore:chat(explore.explore), Annotations:chat(explore.image),
   Computed:chat(explore.computed), Filtered:chat(explore.filtered),
   ComputedNative:chat(explore.computed), FilteredNative:chat(explore.filtered), PromotionNative:promotion.native,
@@ -34,7 +34,7 @@ const answers = {
   PreviewSend:livePreview.message,
   [livePreview.expected]:"설정 수신 확인",
   Direct:fixture("direct-interactions"), Layout:fixture("mobile-layout"),
-  Inline:inline.message, Table:inline.message, Promotion:promotion.message,
+  Inline:inline.message, InlineNative:inline.message, Table:inline.message, Promotion:promotion.message,
   TableHeader:chat(header.source),
   Quantity:pane(values.quantity), Measures:pane(values.measurements), Draft:pane(values.draft),
   Month:pane(values.november), December:pane(values.december),
@@ -49,7 +49,7 @@ const answers = {
 const button = (page, name) => page.getByRole("button", {name, exact:typeof name === "string"});
 const composer = page => page.locator("textarea[aria-label^='에이전트에게 메시지']:visible").last();
 const cases = {
-  Direct:direct, Layout:mobile, Inline:inline.checkQuantity, Table:inline.checkTable, Promotion:promotion.check,
+  Direct:direct, Layout:mobile, Inline:inline.checkQuantity, InlineNative:inline.checkQuantity, Table:inline.checkTable, Promotion:promotion.check,
   TableHeader:header.check,
   Quantity:values.checkQuantity, Measures:values.checkMeasurements, Draft:values.checkDraft, Month:values.checkMonth,
   async Price(page) {

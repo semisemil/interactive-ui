@@ -10,7 +10,11 @@ const fence = "```openui-lang\n";
 
 test("stream preview requires a terminated balanced root and an open inline fence", () => {
   assert.equal(streamingPreview(fence+source+"\n","streaming","openui"),source);
+  const compact=source.replace("root=","");
+  assert.equal(streamingPreview(fence+compact+"\n","streaming","openui"),compact);
+  assert.deepEqual(projectInline({source:compact}),projectInline({source}));
   for (const text of [fence+source, fence+'root=Text("unfinished\n', fence+'root=Column([Text("x")\n',
+    fence+compact, fence+'Column([Text("x")\n', fence+'// Text("x")\n', fence+'part=Card("Box",[\nText("x")])\n',
     fence+'root=Text("x")]\n', fence+'text=Text("root=Text()")\n',
     "```openui-pane\n"+source+"\n", "```a2ui\n"+source+"\n", "````markdown\n"+fence+source+"\n",
     fence+source+"\n```", fence+'// root=Text("x")\n']) {

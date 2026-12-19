@@ -9,9 +9,9 @@ exports.message = [
   'numbers = Column([quantity,confirm])',
   'sales = Table("월별 매출",["월","Steam","모바일","합계"],[["07월",180,90,270],["08월",240,130,370],["09월",320,180,500],["10월",390,230,620]])',
   '$answers = {}',
-  'form = InputForm("의견",[{id:"note",label:"메모",type:"text",required:true}],$answers,"의견 확인")',
+  'form=InputForm("의견",[["note","메모",true]],$answers,"의견 확인")',
   'alias = NumberInput("연결 수량",$quantity)',
-  'root = Tabs("달빛상점",["숫자 점검","판매표","의견","연결"],[numbers,sales,form,alias])',
+  'Tabs("달빛상점",["숫자 점검","판매표","의견","연결"],[numbers,sales,form,alias])',
   "```",
 ].join("\n");
 

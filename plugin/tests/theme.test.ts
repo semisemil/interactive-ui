@@ -83,6 +83,8 @@ test("XP and w99 retain caption gradients, bevels and button states on native an
       assert.equal(formStyle(native).button.experimental_backgroundImage,Reflect.get(formStyle(web).button,"backgroundImage"));
       assert.deepEqual(tabStyle(native).selected.experimental_backgroundImage,[]);
       assert.ok(desktopBar(web,12).backgroundImage?.includes("linear-gradient"));
+      assert.doesNotMatch(materialFill(web).backgroundImage ?? "", /repeating-linear-gradient/);
+      assert.match(materialFill(web,"track").backgroundImage ?? "", /repeating-linear-gradient/);
       for (const c of [native,web]) {
         const {input,button,doneButton} = formStyle(c);
         assert.match(String(button.boxShadow),/inset/);

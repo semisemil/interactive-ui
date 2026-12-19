@@ -93,9 +93,9 @@ export function desktopTitle(c: Colors): TextStyle {
     ...(c.styleId==="winxp" ? {textShadowColor:xpPalette(c).shadow,textShadowOffset:{width:1,height:1},textShadowRadius:1} : {})};
 }
 
-export function desktopFill(c: Colors): Finish {
+export function desktopFill(c: Colors, kind: "bar" | "track"): Finish {
   const sheen = "linear-gradient(#ffffff80, transparent 50%, #00000012 85%, #ffffff5c)";
-  if (!c.webMaterial) return c.styleId==="winxp" ? gradient(c,sheen,0) : {};
+  if (kind === "bar" || !c.webMaterial) return c.styleId==="winxp" ? gradient(c,sheen,0) : {};
   const gaps = `repeating-linear-gradient(90deg, transparent 0 9px, ${c.surface0} 9px 11px)`;
   return gradient(c,c.styleId==="winxp" ? gaps+", "+sheen : gaps);
 }

@@ -6,11 +6,11 @@ import type { Context } from "./surface-context";
 import { values, record, titleText, numberValue } from "./component-values";
 import type { Component } from "../shared/surface";
 import {
-  hasMaterial, isDesktop, materialFill, body, displayValue, divider, heading, numeric, row, seriesColor, sizeStep,
+  hasMaterial, materialFill, body, displayValue, divider, heading, numeric, row, seriesColor, sizeStep,
   type Colors,
 } from "./design";
 import { MotionFill } from "./motion";
-import { TrackGaps, Title, Caption, controlStackFor, HeaderRow } from "./presentation";
+import { Title, Caption, controlStackFor, HeaderRow } from "./presentation";
 import { barStyle } from "./data-styles";
 import { barDomain } from "./chart-domain";
 import { estimateTextWidth } from "./responsive";
@@ -64,7 +64,6 @@ function Chart({ component, colors, marks, trailing }: { trailing?: ReactNode; c
           top: fill.top, height: fill.height + extra, borderRadius: fill.borderRadius,
           position: "absolute", backgroundColor: markColor, ...materialFill(colors),
         }} />
-        {isDesktop(colors) && !colors.webMaterial ? <TrackGaps background={colors.accentSoft ?? colors.surface2} /> : null}
         {ledger && bar.width > 0 ? <MotionFill left={point} style={{ position: "absolute", top: 2, height: 12 + extra, width: 2, marginLeft: num < 0 ? 0 : -2, backgroundColor: markColor }} /> : null}
         {editorial && bar.width > 0 ? <MotionFill left={point} style={{ position: "absolute", top: 1 + extra / 2, height: 8, width: 8, borderRadius: 4, marginLeft: -4, backgroundColor: markColor }} /> : null}
         {domain.min < 0 && domain.max > 0 ? <View style={{ position: "absolute", left: (domain.zero + "%") as `${number}%`, top: 0, bottom: 0, width: 1, backgroundColor: colors.foregroundMuted }} /> : null}
@@ -109,7 +108,6 @@ function Comparison({ component, colors, marks, trailing }: { component: Compone
             : <MotionFill left={point} style={{ position: "absolute", height: 7, top: 0, width: 2, marginLeft: num < 0 ? 0 : -2, backgroundColor: markColor }} />) : null}
         </View> : <View style={{ height: barHeight, backgroundColor: colors.accentSoft ?? colors.surface2, borderRadius: barRadius, overflow: "hidden" }}>
           <MotionFill left={bar.left} percent={bar.width} style={{ position: "absolute", height: barHeight, backgroundColor: markColor, borderRadius: barRadius, ...materialFill(colors) }} />
-          {isDesktop(colors) && !colors.webMaterial ? <TrackGaps background={colors.accentSoft ?? colors.surface2} /> : null}
         </View>}
       </BarValue>;
     })}

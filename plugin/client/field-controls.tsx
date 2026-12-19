@@ -41,7 +41,7 @@ export function ValueTrack({ colors, ratio, disabled }: { colors: Colors; ratio:
   const fill = disabled ? (colors.styleId==="ledger" ? colors.border : colors.foregroundMuted) : ink;
   const size = sizeStep(colors,14,colors.styleId==="soft" ? 20 : 16,22);
   return <View pointerEvents="none" style={track}>
-    <View style={[track,{width:position,backgroundColor:fill,...materialFill(colors)}]}/>
+    <View style={[track,{width:position,backgroundColor:fill,...materialFill(colors,"track")}]}/>
     <View style={{position:"absolute",left:position,marginLeft:-size/2,top:(Number(track.height)-size)/2,
       width:size,height:size,borderRadius:colors.styleId==="ledger"?1:size/2,
       backgroundColor:colors.styleId==="studio"?fill:colors.surface0,

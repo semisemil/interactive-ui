@@ -142,7 +142,7 @@ export function StatusPill({colors,label,tone="neutral",shape}:{colors:Colors;la
   </View>;
 }
 
-export function TrackGaps({background}:{background:string}) {
+function TrackGaps({background}:{background:string}) {
   const [width,setWidth]=useState(0);
   return <View pointerEvents="none" accessible={false} onLayout={e=>setWidth(e.nativeEvent.layout.width)}
     style={{position:"absolute",inset:0,...trackGaps(width,background)}}/>;
@@ -155,7 +155,7 @@ export function ProgressTrack({colors,value,max,tone="info"}:{colors:Colors;valu
   const height = base + sizeStep(colors,-1,0,2);
   return <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:100,now:Math.round(pct)}}
     style={{height,borderRadius,backgroundColor:colors.border,overflow:"hidden",...(isDesktop(colors)?desktopPanel(colors,"well"):{})}}>
-    <MotionFill percent={pct} style={{height,backgroundColor:fill,borderRadius,...materialFill(colors)}}/>
+    <MotionFill percent={pct} style={{height,backgroundColor:fill,borderRadius,...materialFill(colors,"track")}}/>
     {isDesktop(colors)&&!colors.webMaterial?<TrackGaps background={colors.surface0}/>:null}
     {field||ledger?<View style={{position:"absolute",inset:0,flexDirection:"row"}}>
       {Array.from({length:field?10:20},(_,i)=><View key={i} style={{flex:1,borderLeftWidth:i?(field?3:1):0,borderLeftColor:colors.surface1}}/>)}

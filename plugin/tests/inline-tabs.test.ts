@@ -182,6 +182,27 @@ test("the copy button follows an XP tab caption even when the chat theme is diff
   assert.equal(hasText("Copy to work pane"), false);
 });
 
+test("native XP and w99 show block separators on progress, not data bars", async t => {
+  const text = [
+    "```openui-lang",
+    'Column([Chart("Balance",["Loss"],[-35]),Comparison("Time",[["Before",100]]),Progress("Steps",6,15)])',
+    "```",
+  ].join("\n");
+  const { tree, changeTheme } = await mountInlineTabs(t, text, { theme:"winxp" });
+  const segmented = (node: any) => node.findAllByType("View").some(({props}: any) => {
+    const style = Object.assign({}, ...[props.style].flat(Infinity));
+    return /transparent \d+px \d+px/.test(style.experimental_backgroundImage);
+  });
+  for (const theme of ["winxp","win95"] as const) {
+    await changeTheme(theme);
+    assert.ok(segmented(tree.root.findByProps({accessibilityRole:"progressbar"})), theme);
+    for (const label of ["Loss: -35","Before: 100"]) {
+      const bar = tree.root.findByProps({accessibilityRole:"image",accessibilityLabel:label});
+      assert.equal(segmented(bar), false, theme + " " + label);
+    }
+  }
+});
+
 test("the copy control changes theme with its visible slot and returns to the inherited theme", async t => {
   const text = [
     "```openui-lang",

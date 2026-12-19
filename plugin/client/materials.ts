@@ -183,8 +183,8 @@ export function materialInset(c: Colors): ViewStyle {
   return {backgroundColor:c.dark?"#ffffff0c":"#ffffff94",borderColor:c.dark?"#ffffff14":"#14245212"};
 }
 
-export function materialFill(c: Colors): Finish {
-  if (isDesktop(c)) return desktopFill(c);
+export function materialFill(c: Colors, kind: "bar" | "track" = "bar"): Finish {
+  if (isDesktop(c)) return desktopFill(c, kind);
   if (!c.webMaterial && !hasMaterial(c)) return {};
   return c.styleId === "glass"
     ? gradient(c, "linear-gradient(#ffffff20, transparent 65%)", 0)

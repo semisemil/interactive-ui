@@ -19,7 +19,8 @@ export function buildHint(inline:boolean, proactive=defaultProactiveUi, disabled
     'Column([Slider("N",$n=2,1,5),Text($n*2)])';
   const lines=[
     "Paseo's chat viewer renders openui-lang code fences as live interactive controls. "+policy,
-    "Each block has one root expression with positional arguments (t is title; trailing arguments are optional), $v=JSON state, and arithmetic, comparison, or ternary (? :) expressions instead of JavaScript. Labels and values use the user's language and known figures without repeating them in prose, and the UI can stand alone when sufficient.",
+    "For analytical views, use compact aggregates computed locally instead of bringing raw datasets into context. "+
+      "Use one root with positional arguments (t = title, optional tails), $v=JSON state and math, comparisons or ternaries (? :), not JavaScript. Labels and values use the user's language and known figures. Avoid repeating UI in prose; UI alone is fine.",
     example && '```openui-lang\n'+example+'\n```',
     grammar,
     "You can batch questions in one reply to share one send/composer control.",

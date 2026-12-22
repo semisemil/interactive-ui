@@ -59,7 +59,7 @@ for (const pane of [undefined,"sample"]) {
     const map=new Map(components.map(c=>[c.id,c]));
     assert.equal(linkedDisplay(components[2],map)?.props.value,0);
     assert.equal(linkedDisplay(components[2],map,new Map([[components[1].id,4]]))?.props.value,3);
-    for (const invalid of ['["if",1,2]','["if",1,2,["eval",2,3]]','["if",1,2,"missing"]','["+",1,2,3]'])
+    for (const invalid of ['["if",1,2]','["if",1,2,["eval",2,3]]','["if",1,2,{"$":"missing"}]','["+",1,2,3]'])
       assert.throws(()=>applyProgram(undefined,'Metric("Bad",'+invalid+')',pane));
   });
   test(mode + ": thresholds update a live total at the exact decimal boundary", () => {

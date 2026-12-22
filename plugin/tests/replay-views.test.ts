@@ -308,7 +308,7 @@ Column([input,Metric("Count",$n),Metric("Result",["if",["not",["!=",$n,3]],"Equa
     const [count,initial,delta]=read(0.3);
     assert.deepEqual([count.value,initial.value,delta.text],[3,"Equal","1"]);
     assert.equal(read(0.4)[1].value,"Other");
-    for(const x of ['["ceil",1,2]','["min",1]','["and",1]','["abs",0,0]','["+",["if",0,"bad",1],1]'])
+    for(const x of ['["ceil",1,2]','["min",1]','["and",1]','["abs",0,0]','["*",["if",0,"bad",1],1]'])
       assert.throws(()=>applyProgram(undefined,'Text('+x+')',pane));
   }
 });

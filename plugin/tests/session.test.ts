@@ -76,7 +76,7 @@ test("all capabilities fit in the tool-free prompt, with compact aliases for sta
     }
     assert.match(hint,/Input\(t,\$v,type\/options\)/);
     assert.match(hint,/Plot\(.*\bbar\b/);
-    for(const syntax of ["$v=JSON","ternary (? :)","len at set swap argmin argmax","[init,min,max,step]",
+    for(const syntax of ["$v=JSON","ternaries (? :)","len at set swap argmin argmax","[init,min,max,step]",
       "action(","pick/","move/start/end(","@next.x","polygon(","curve(","group(","each/pairs(","[[@c,@r]]",
       "@step line events units","@node","$focus","$gate","Button([prompts])"])
       assert.ok(hint.includes(syntax),syntax);
@@ -212,6 +212,7 @@ for(const mode of ["inline","panels"])test(mode+" applies the selected presentat
     assert.match(hint,/^Paseo's chat viewer renders openui-lang code fences as live interactive controls\. /);
     assert.doesNotMatch(hint,/file investigation|shell\/scripts|workspace\/coding|Answer first\.|Default interactive:|no repeats\/tools\/JS|no tools|matching language\/data exactly|UI labels\/values:|UI alone when sufficient\.|·/i);
     assert.match(hint,/Labels and values use the user's language and known figures/);
+    assert.match(hint,/For analytical views, use compact aggregates computed locally/);
     assert.equal(hint.includes("An openui-pane fence is preferred over interactive_ui_render."),!inline);
     const chat=["```openui-lang"];
     assert.deepEqual(hint.match(/^```openui-\w+/gm),inline?chat:[...chat,"```openui-pane"]);
@@ -233,7 +234,7 @@ test("default sessions preserve persistent tools and existing contributions",()=
 
 test("both chat modes prefer formulas over scripts for simple arithmetic",()=>{
   for(const hint of [inlineHint,sessionHint]) {
-    assert.match(hint,/ternary \(\? :\) expressions instead of JavaScript/);
+    assert.match(hint,/math, comparisons or ternaries \(\? :\), not JavaScript/);
     assert.match(hint,/\$n\*2/);
     assert.doesNotMatch(hint,/openui-preview|<script/);
     assert.match(hint,/Play\(.*patch/);

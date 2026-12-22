@@ -107,8 +107,8 @@ for (const pane of [undefined,"test"]) {
 test("routing separates explanations from control, comparison and learning tasks in both modes",()=>{
   for(const inline of [true,false]){
     const hint=buildHint(inline);
-    assert.match(hint,/plain explanations.*explore\/input\/compare.*openui-lang/i);
-    assert.match(hint,/language\/data exactly.*no repeats/);
+    assert.match(hint,/explore live thresholds.*compare 2 to 5 trade-offs.*openui-lang.*straightforward factual answers as plain text/i);
+    assert.match(hint,/user's language and known figures.*Avoid repeating UI in prose/);
     assert.ok(catalogHelp("layout").includes("**bold** *italic* ~~strike~~ `code` <u>underline</u>"));
     assert.doesNotMatch(hint,/openui-preview|iui\(\{/);
     assert.doesNotMatch(hint,/CardPreview|CacheCost/);

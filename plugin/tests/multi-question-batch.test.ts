@@ -489,7 +489,7 @@ test("UI hides individual footers for multi-question surfaces and coordinates cr
 
 test("system prompt and decision catalog guide agents to group multiple questions", () => {
   for (const hint of [buildHint(false), buildHint(true)]) {
-    assert.match(hint, /openui-lang fences/);
+    assert.match(hint, /openui-lang (?:code )?fences/);
     assert.match(hint, /batch questions.*send\/composer/i);
     assert.match(hint, /Button\(\[prompts\]\)/);
   }

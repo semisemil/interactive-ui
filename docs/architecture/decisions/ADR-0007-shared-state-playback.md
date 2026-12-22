@@ -33,4 +33,4 @@ IUI가 계산량과 저장량을 제한하고, 단계 이동과 재생을 제공
 문서와 스크립트를 매번 생성하면 고유한 동작을 표현하기 쉽지만 모델이 표시와 실행까지 맡게 된다.
 선언만으로 해결하기 어려운 화면과 동작에는 [제한된 맞춤 미리보기](ADR-0004-preview-execution-boundary.md)를 남긴다.
 
-근거: 2026-12-19 범용 상호작용으로 다시 구현하라는 사용자 요청, [상태 재생 규약](../../a2ui.md#state-playback), [컴포넌트 샘플](../../a2ui.md#component-samples), 사례별 검증.
+근거: 2026-12-19 범용 상호작용으로 다시 구현하라는 사용자 요청, [상태 재생 규약](../../ui-authoring.md#state-playback), [컴포넌트 샘플](../../ui-authoring.md#component-samples), 사례별 검증.

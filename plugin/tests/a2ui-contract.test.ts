@@ -1,10 +1,11 @@
+import { savedSurface as successful } from "./surface-result.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test, { type TestContext } from "node:test";
 import type { PluginSessionOpenRequest } from "@getpaseo/plugin/server";
-import type { Result, SurfaceView } from "../shared/surface.ts";
+import type { SurfaceView } from "../shared/surface.ts";
 
 // Exercise the same entry points as existing OpenUI contracts, not a translator's internals.
 import { sessionContribution } from "../server/session.ts";
@@ -37,11 +38,6 @@ const source = JSON.stringify(messages);
 const fence = (language: string, body: string) => "```" + language + "\n" + body + "\n```";
 const pane = (revision: string | number, payload: unknown) => fence("a2ui-pane", JSON.stringify([surfaceId, revision]) + "\n" + JSON.stringify(payload));
 
-function successful(result: Result) {
-  assert.equal(result.ok, true, result.error);
-  assert.ok(result.surface);
-  return result.surface;
-}
 function props(surface: SurfaceView, id: string) {
   const component = surface.components.find(item => item.id === id);
   assert.ok(component, "missing " + id);
@@ -89,14 +85,8 @@ test("mixed complete chat fences retain ordering, independent source and surroun
   const openui = 'root=Text("OpenUI still works")';
   const text = ["Before", fence("a2ui", source), "Between", fence("openui-lang", openui), "After"].join("\n\n");
   const items = inlineMessages(text);
-  assert.equal(items.length, 2);
-  assert.equal(items[0].source, source);
-  assert.equal(items[0].before, "Before");
-  assert.equal(items[1].source, openui);
-  assert.equal(items[1].before, "Between");
-  assert.equal(items[1].after, "After");
-  const timeline = openUiTimeline(text, "complete");
-  assert.equal(timeline?.items.length, 2);
+  assert.deepEqual(items,[{source:openui,before:"Before\n\n"+fence("a2ui",source)+"\n\nBetween",after:"After"}]);
+  assert.equal(openUiTimeline(text,"complete")?.items.length,1);
 });
 
 test("A2UI code examples remain literal and streaming never forwards a partial JSON program", () => {
@@ -104,18 +94,15 @@ test("A2UI code examples remain literal and streaming never forwards a partial J
   assert.deepEqual(inlineMessages("````markdown title=example\n" + complete + "\n````"), []);
   const partial = "Before\n```a2ui\n" + source.slice(0, -1);
   assert.deepEqual(inlineMessages(partial), []);
-  const streaming = openUiTimeline(partial, "streaming")!;
-  const finished = openUiTimeline(partial, "complete")!;
-  assert.ok(streaming);
-  assert.ok(finished);
-  assert.ok(streaming.items.some(item => (item.data as Record<string, unknown>).status === "pending"));
-  assert.ok(finished.items.some(item => (item.data as Record<string, unknown>).status === "incomplete"));
-  for (const timeline of [streaming, finished])
-    assert.ok(timeline.items.every(item => !("source" in item.data)), "partial JSON must not become a renderable source");
+  for(const phase of ["streaming","complete"] as const){
+    assert.equal(openUiTimeline(partial,phase,"a2ui"),undefined);
+    assert.equal(openUiTimeline(complete,phase,"a2ui"),undefined);
+  }
 });
 
 test("A2UI pane parsing preserves complete-command and stable operation identity contracts", () => {
-  const create = pane("Profile", messages);
+  assert.equal(paneCommand(pane("Profile",messages),"new","a2ui"),undefined);
+  const create = fence("openui-pane",'["profile","Profile"]\nText("Profile")');
   const parsed = paneCommand(create, "turn-1")!;
   assert.ok(parsed);
   assert.equal(parsed.operation, "create");
@@ -129,9 +116,15 @@ test("A2UI pane parsing preserves complete-command and stable operation identity
   assert.equal(paneCommand("````markdown\n" + create + "\n````", "turn"), undefined);
 });
 
+// Seed historical wire records at the storage boundary, not from new fences.
+const savedNative=(operationId:string,expectedRevision?:number,patch?:unknown)=>({
+  operation:expectedRevision?"update" as const:"create" as const,surfaceId,operationId,expectedRevision,
+  ...(expectedRevision?{}:{title:"Profile"}),source:patch?JSON.stringify(patch):source,
+});
+
 test("A2UI input binding, revision checks and unrelated state survive pane updates and restart", async t => {
   const { dir, repo } = await fixture(t);
-  const created = successful(await repo.mutate(agentId, paneCommand(pane("Profile", messages), "create")!));
+  const created = successful(await repo.mutate(agentId, savedNative("create")));
   assert.equal(created.revision, 1);
   assert.equal(props(created, "name").value, "Initial");
   assert.equal(props(created, "mirror").text, "Initial");
@@ -141,8 +134,8 @@ test("A2UI input binding, revision checks and unrelated state survive pane updat
   assert.equal(props(edited, "mirror").text, "사용자\n\"quoted\"");
   const update = [envelope({ updateDataModel: { surfaceId, path: "/status", value: "Ready" } })];
   const reopened = new SurfaceRepository(dir);
-  assert.equal((await reopened.mutate(agentId, paneCommand(pane(1, update), "stale")!)).ok, false);
-  const next = successful(await reopened.mutate(agentId, paneCommand(pane(2, update), "status")!));
+  assert.equal((await reopened.mutate(agentId, savedNative("stale",1,update))).ok, false);
+  const next = successful(await reopened.mutate(agentId, savedNative("status",2,update)));
   assert.equal(next.revision, 3);
   // A targeted A2UI data update is not a replacement of the whole data model.
   assert.equal(props(next, "name").value, "사용자\n\"quoted\"");
@@ -156,9 +149,9 @@ test("A2UI input binding, revision checks and unrelated state survive pane updat
 
 test("A2UI updateComponents replaces named definitions without deleting unmentioned components or data", async t => {
   const { repo } = await fixture(t);
-  successful(await repo.mutate(agentId, paneCommand(pane("Profile", messages), "create")!));
+  successful(await repo.mutate(agentId, savedNative("create")));
   const update = [envelope({ updateComponents: { surfaceId, components: [{ id: "status", component: "Text", text: "New definition" }] } })];
-  const result = successful(await repo.mutate(agentId, paneCommand(pane(1, update), "replace-status")!));
+  const result = successful(await repo.mutate(agentId, savedNative("replace-status",1,update)));
   assert.equal(props(result, "status").text, "New definition");
   assert.equal(props(result, "name").value, "Initial");
   assert.equal(props(result, "mirror").text, "Initial");

@@ -1,13 +1,16 @@
 import { useMemo,useState } from "react";
-import { Pressable,ScrollView,Text,View } from "react-native";
+import { Pressable,Text,View } from "react-native";
+import { ScrollView } from "@getpaseo/plugin/client/ui";
 import type { PluginScreenProps } from "@getpaseo/plugin/client";
-import { gallery } from "../shared/gallery";
+import { gallery as samples } from "../shared/gallery";
 import { TransientProgram } from "./inline";
 import { useUiPreferences } from "./preferences";
 import { body,border,caption,card,controlRadius,divider,heading,space,row } from "./design";
 import { Action, StatusPill } from "./presentation";
 import { componentThemeIds,defaultComponentThemes,themeColors,type ComponentThemeSetting } from "./theme";
 import { settingsCopy } from "./i18n";
+
+const gallery = samples.filter(sample => sample.id !== "card-preview" && sample.id !== "cache-cost");
 
 export function GalleryScreen({theme,layout}:PluginScreenProps) {
   const {preferences,ko}=useUiPreferences();
@@ -73,7 +76,7 @@ export function GalleryScreen({theme,layout}:PluginScreenProps) {
                 </Pressable>;
               })}
             </View>
-            {showSource?<ScrollView horizontal><Text selectable style={{...body(colors),...border(colors),backgroundColor:colors.surface0,padding:space.md}}>{sample.source}</Text></ScrollView>:null}
+            {showSource?<ScrollView horizontal><Text selectable style={{...body(colors),...border(colors),backgroundColor:colors.surface0,padding:space.md}}>{["```openui-lang",sample.source,"```"].join("\n")}</Text></ScrollView>:null}
           </View>
           <View style={{...border(colors),padding:12,backgroundColor:colors.surface0,width:"100%",maxWidth:narrow?360:undefined,alignSelf:"center",gap:12}}>
             <View style={[row,{justifyContent:"space-between"}]}><Text style={caption(colors)}>LIVE PREVIEW</Text><StatusPill colors={colors} label={narrow?"Narrow":"Responsive"}/></View>

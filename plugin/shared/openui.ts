@@ -2,7 +2,7 @@ import {z} from "zod";
 import {createStore,evaluateRoot,isElementNode,isReactiveAssign,
   resolveStateField,type ElementNode,type OpenUIError} from "./vendor/lang-core/index.mjs";
 import {jsonValue} from "./surface.ts";
-import {library,projectTree} from "./catalog.ts";
+import {readerLibrary,projectTree} from "./catalog.ts";
 import type {Binding,Evaluation,Program,Runtime,State,UiNode} from "./program.ts";
 import {mergeCompact,parseSource,readCompact,resolveControlRefs} from "./compact.ts";
 
@@ -11,7 +11,7 @@ function asState(value:unknown): State {
 }
 function evaluate(program:Program):Evaluation{
   const parsed=parseSource(program.source);
-  const chartInputs=parsed.root?resolveControlRefs(parsed.root,program.dataModel,program.inputLists,parsed.stateDeclarations):undefined;
+  const cellInputs=parsed.root?resolveControlRefs(parsed.root,program.dataModel,program.inputLists,parsed.stateDeclarations):undefined;
   const problems:string[]=[];
   const store=createStore();
   const bindings=new Map<string,Binding>();
@@ -22,7 +22,7 @@ function evaluate(program:Program):Evaluation{
   };
   try {
     const runtimeErrors:OpenUIError[]=[];
-    const evaluated=evaluateRoot(parsed,{ctx,library,store,errors:runtimeErrors});
+    const evaluated=evaluateRoot(parsed,{ctx,library:readerLibrary,store,errors:runtimeErrors});
     if(!evaluated)throw Error("No evaluated root");
     function node(element:ElementNode):UiNode{
       if(!isElementNode(element))throw Error("Invalid reachable component");
@@ -41,7 +41,7 @@ function evaluate(program:Program):Evaluation{
       }
       return {id,typeName:element.typeName,props,bindings:fields};
     }
-    const projection=projectTree(node(evaluated),bindings,chartInputs);
+    const projection=projectTree(node(evaluated),bindings,program.dataModel,(key,value)=>store.set(key,value),cellInputs);
     problems.push(...runtimeErrors.map(error=>error.message));
     if(problems.length) throw new Error(problems.join("; "));
     return {components:projection,dataModel:asState(store.getSnapshot()),bindings,store};

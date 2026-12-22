@@ -1,6 +1,21 @@
 const assert = require("node:assert/strict");
 
-exports.compact = 'root=Tabs("조정",["주문","비용","카드"],[Calculator("합계",3,12,"원"),CacheCost("캐시 비용",1000,40,5,1,"원"),CardPreview("샘플 화면","모바일 화면에서도 설정을 직접 조정하세요.","카드 설정 전달")])';
+const sample=(title,body)=>`Sample("<article style='display:flex;flex-direction:column;box-sizing:border-box;max-width:100%'><strong>${title}</strong><div>${body}</div></article>",{padding:$padding,borderRadius:$radius,gap:$gap,fontSize:$font,width:$width,boxShadow:["if",["==",$shadow,"None"],"none",["if",["==",$shadow,"Soft"],"0 2px 6px #0002",["if",["==",$shadow,"Medium"],"0 4px 12px #0004","0 6px 18px #0006"]]]})`;
+exports.compact = `$q=3
+$p=12
+$n=1000
+$h=40
+$padding=16
+$radius=12
+$gap=8
+$font=14
+$width=320
+$shadow="Soft"
+order=Card("주문 금액",[NumberInput("수량",$q),NumberInput("단가",$p),Metric("합계",["*",$q,$p],"원")])
+saving=["*",["/",["*",$n,$h],100],4]
+cost=Card("비용 계산",[Slider("요청 수",$n,0,2000),Slider("캐시 적중률 (%)",$h,0,100),Metric("캐시 비용",["-",["*",$n,5],saving],"원"),Metric("예상 절감액",saving,"원")])
+card=Card("설정",[${sample("샘플 화면","모바일 화면에서도 설정을 직접 조정하세요.")},Slider("안쪽 여백 (px)",$padding,0,64),Slider("모서리 반경 (px)",$radius,0,64),Slider("간격 (px)",$gap,0,64),Slider("글자 크기 (px)",$font,8,48),Slider("폭 (px)",$width,160,1200),Select("그림자",["None","Soft","Medium","Strong"],$shadow),Button("카드 설정 전달",[$padding,$radius,$gap,$font,$width,$shadow])])
+root=Tabs("조정",["주문","비용","카드"],[order,cost,card])`;
 exports.compactExpected = "카드 설정 전달\n안쪽 여백 (px): 17\n모서리 반경 (px): 12\n간격 (px): 8\n글자 크기 (px): 14\n폭 (px): 320\n그림자: Strong";
 exports.checkCompact = async page => {
   const role = (kind, name) => page.getByRole(kind, {name, exact:true});
@@ -11,17 +26,17 @@ exports.checkCompact = async page => {
   await role("textbox","단가").fill("13");
   await text("52").waitFor();
   await role("tab","비용").click();
-  await text("3400 원").waitFor();
-  await text("예상 절감액 1600 원").waitFor();
+  await text("3,400").waitFor();
+  await text("1,600").waitFor();
   await role("button","캐시 적중률 (%) 1 증가").click();
-  await text("3360 원").waitFor();
+  await text("3,360").waitFor();
   await role("tab","주문").click();
   await text("52").waitFor();
   await role("tab","카드").click();
   await page.setViewportSize({width:390,height:960});
   await role("button","안쪽 여백 (px) 1 증가").click();
   await role("radio","그림자: Strong").click();
-  for (const item of [text("모바일 화면에서도 설정을 직접 조정하세요."),role("slider","글자 크기 (px)"),
+  for (const item of [page.locator("iframe").filter({visible:true}).first(),role("slider","글자 크기 (px)"),
       role("radio","그림자: Strong"),role("button","카드 설정 전달")]) {
     await item.scrollIntoViewIfNeeded();
     const rect = await item.boundingBox();
@@ -41,11 +56,12 @@ exports.message = [
   'font=Slider("글자 크기",$font,12,24,2)',
   'width=Slider("카드 너비",$width,240,600,40)',
   'shadow=Select("그림자",["None","Soft","Medium","Strong"],$shadow)',
-  'preview=CardPreview("실시간 카드","카드 본문입니다.",["padding","radius","gap","font","width","shadow"])',
+  "preview="+sample("실시간 카드","카드 본문입니다."),
   'requests=Slider("요청 수",$requests,0,2000,500)',
   'hit=Slider("캐시 적중률",$hit,0,100,25)',
   // Prices are per request, not per million tokens or percentages.
-  'cost=CacheCost("캐시 비용","requests","hit",0.02,0.005,"USD")',
+  'saving=["*",["/",["*",$requests,$hit],100],0.015]',
+  'cost=Card("비용 계산",[Metric("캐시 비용",["-",["*",$requests,0.02],saving],"USD"),Metric("예상 절감액",saving,"USD")])',
   'send=Button("현재 설정 검토",["padding","radius","gap","font","width","shadow","requests","hit"])',
   'root=Column([padding,radius,gap,font,width,shadow,preview,requests,hit,cost,send])',
   "```",
@@ -57,7 +73,7 @@ exports.send = async page => {
   await button("안쪽 여백 4 증가").click();
   await page.getByRole("radio",{name:"그림자: Soft",exact:true}).click();
   await button("캐시 적중률 25 증가").click();
-  await page.getByText("12.5 USD",{exact:true}).waitFor();
+  await page.getByText("12.5",{exact:true}).waitFor();
   await button("현재 설정 검토").click();
   await page.getByText("설정 수신 확인",{exact:true}).waitFor();
 };
@@ -65,8 +81,9 @@ exports.send = async page => {
 exports.check = async page => {
   const button = name => page.getByRole("button", {name, exact:true});
   const composer = page.locator("textarea[aria-label^='에이전트에게 메시지']:visible").last();
-  const title = page.getByText("실시간 카드", {exact:true});
-  const body = page.getByText("카드 본문입니다.", {exact:true});
+  const frame=page.locator("iframe").filter({visible:true}).first().contentFrame();
+  const title = frame.getByText("실시간 카드", {exact:true});
+  const body = frame.getByText("카드 본문입니다.", {exact:true});
   await body.waitFor();
   assert.equal(await composer.inputValue(), "");
 
@@ -95,11 +112,8 @@ exports.check = async page => {
     return actual;
   }
   async function cost(total, saving) {
-    // Require the displayed unit. The fixture has no other USD amounts.
-    for (const amount of [total, saving]) {
-      const number = String(amount).replace(".", "\\.") + (Number.isInteger(amount) ? "(?:\\.0{1,2})?" : "0?");
-      await page.getByText(new RegExp(`(?:^|[^\\d.])(?:USD\\s*${number}(?![\\d.])|${number}\\s*USD)(?:$|[^A-Z])`)).filter({visible:true}).first().waitFor();
-    }
+    for(const value of [total,saving])await page.getByText(String(value),{exact:true}).filter({visible:true}).first().waitFor();
+    await page.getByText("USD",{exact:true}).filter({visible:true}).first().waitFor();
   }
 
   await title.waitFor();

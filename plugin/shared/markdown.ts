@@ -1,3 +1,5 @@
+export const textLimit = 12000;
+
 export const markdownSyntax = "Text/cells: **bold** *italic* ~~strike~~ `code` <u>underline</u>.";
 
 type Run = {text:string;bold?:boolean;italic?:boolean;underline?:boolean;strike?:boolean;code?:boolean};

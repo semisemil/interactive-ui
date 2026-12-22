@@ -53,7 +53,7 @@ export function ExploreTable({component,data,explore,context,plot}:{
   const pageSize=10;
   const pages=Math.max(1,Math.ceil(explore.rows.length/pageSize));
   const currentPage=Math.min(page,pages-1);
-  const visible=explore.rows.slice(currentPage*pageSize,(currentPage+1)*pageSize);
+  const visible=useMemo(()=>explore.rows.slice(currentPage*pageSize,(currentPage+1)*pageSize),[explore.rows,currentPage]);
   // Page the rendered controls, never the underlying search or sort. Keep
   // the row identifier in view when navigating to later columns.
   const pageWidth=100;
@@ -61,9 +61,17 @@ export function ExploreTable({component,data,explore,context,plot}:{
   const currentColumnPage=Math.min(columnPage,columnPages-1);
   const start=currentColumnPage*pageWidth;
   const end=Math.min(start+pageWidth,data.columns.length);
-  const indices=Array.from({length:end-start},(_,i)=>start+i);
-  if(start)indices.unshift(0);
-  const columns=indices.map(i=>explore.columns[i]);
+  const indices=useMemo(()=>{
+    const page=Array.from({length:end-start},(_,i)=>start+i);
+    if(start)page.unshift(0);
+    return page;
+  },[start,end]);
+  // Exploration uses plain text; the table must keep the original styled
+  // cells. On a single column page rows can retain their original identities.
+  const columns=useMemo(()=>indices.map(i=>explore.columns[i]),[indices,explore.columns]);
+  const headers=useMemo(()=>indices.map(i=>data.columns[i]),[indices,data.columns]);
+  const rows=useMemo(()=>visible.map(item=>indices.length===data.columns.length && !start
+    ? data.rows[item.index] : indices.map(i=>data.rows[item.index][i])),[visible,indices,data,start]);
   const {column,sort}=explore;
   const activeColumn=column===undefined?undefined:explore.columns[column];
   const hasColumn=activeColumn!==undefined;
@@ -81,7 +89,10 @@ export function ExploreTable({component,data,explore,context,plot}:{
     return <DataQuestion key={item.index} literal title={String(component.props.title??"Data")} context={context}
       target={label} values={values} labels={columns}/>;
   }
-  const rows = visible.map(item => indices.map(i => data.rows[item.index][i]));
+  const toggle=useMemo(()=>(index:number)=>{
+    const id=visible[index].index;
+    setSelected(previous=>previous===id?undefined:id);
+  },[visible]);
   const count=ko?explore.rows.length+" / "+data.rows.length+"행":explore.rows.length+" of "+data.rows.length+" rows";
   const title=String(component.props.title??"").trim();
   const gap=sizeSpace(colors,4);
@@ -157,11 +168,11 @@ export function ExploreTable({component,data,explore,context,plot}:{
       <Action colors={colors} label={ko?"다음 열":"Next columns"} disabled={end===data.columns.length} onPress={()=>setColumnPage(currentColumnPage+1)}/>
     </View>:null}
     {!visible.length?<Text selectable style={body(colors)}>{ko?"일치하는 행이 없습니다. 검색어나 필터를 바꿔 보세요.":"No matching rows. Change the search or filter."}</Text>:
-      displayChart ? plot : <Table literal={component.type==="DataView"} columns={indices.map(i=>data.columns[i])} rows={rows} colors={colors} ko={ko}
+      displayChart ? plot : <Table literal={component.type==="DataView"} columns={headers} rows={rows} colors={colors} ko={ko}
         sort={sort && { ...sort, column: indices.indexOf(sort.column) }} onSort={column => explore.toggleSort(indices[column])}
         inspect={context.ask?{
         selected:visible.findIndex(item=>item.index===selected),
-        toggle:index=>setSelected(visible[index].index===selected?undefined:visible[index].index),
+        toggle,
         question,
       }:undefined}/>}
     {!displayChart&&pages>1?<View style={[row,{justifyContent:"space-between"}]}>

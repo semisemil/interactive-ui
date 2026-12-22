@@ -1,27 +1,26 @@
-import { changeValue, createProgram, project, restoreEdits } from "../shared/engine.ts";
-import type { InlineProjectInput } from "../shared/inline.ts";
+import {itemEdit} from "../shared/records.ts";
+import { changeEvents, changeValue, createProgram, project, restoreEdits, type Program } from "../shared/engine.ts";
+import { inlineProjectRpc, type InlineProjectInput } from "../shared/inline.ts";
 
-export function projectInline({ source, dataModel, edit, protocol }: InlineProjectInput) {
-  if (Buffer.byteLength(JSON.stringify({ source, dataModel, edit }), "utf8") > 61440) throw Error("Inline work exceeds size limit");
-  let program = createProgram(source, protocol);
-  if (dataModel) program = restoreEdits(program, dataModel).program;
-  if (!edit) return project(program);
+function checkSize({source,dataModel,edit}:InlineProjectInput) {
+  if (Buffer.byteLength(JSON.stringify({source,dataModel,edit}), "utf8") > 61440) throw Error("Inline work exceeds size limit");
+}
 
-  const { componentId, prop, itemId, field } = edit;
-  const component = project(program).components.find(c => c.id === componentId);
-  if (!component?.editable?.includes(prop)) throw Error("Property is not writable");
-  let value = edit.value;
-  if (itemId !== undefined || field !== undefined) {
-    const list = component.props[prop];
-    if (!Array.isArray(list) || !itemId || !field || !["text", "done", "date", "status"].includes(field)) throw Error("Invalid item edit");
-    let found = false;
-    value = list.map(row => {
-      if (!row || typeof row !== "object" || Array.isArray(row) || row.id !== itemId) return row;
-      if (!Object.hasOwn(row, field)) throw Error("Unknown field");
-      found = true;
-      return { ...row, [field]: edit.value };
-    });
-    if (!found) throw Error("Unknown item");
+export function projectInline(input: InlineProjectInput) {
+  checkSize(input);
+  const {source,dataModel,edit,protocol}=inlineProjectRpc.input.parse(input);
+  const original = createProgram(source, protocol);
+  const {program,view} = dataModel ? restoreEdits(original,dataModel) : {program:original,view:project(original)};
+  if (!edit) return view;
+
+  function result(next:Program) {
+    const projected=project(next);
+    checkSize({source,dataModel:projected.dataModel});
+    return projected;
   }
-  return project(changeValue(program, componentId, prop, value));
+  if ("events" in edit) return result(changeEvents(program,edit.componentId,edit.events));
+  const { componentId, prop } = edit;
+  const component = view.components.find(c => c.id === componentId);
+  if (!component?.editable?.includes(prop)) throw Error("Property is not writable");
+  return result(changeValue(program, componentId, prop, itemEdit(component,edit).value));
 }

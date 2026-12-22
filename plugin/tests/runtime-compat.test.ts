@@ -1,12 +1,18 @@
+import { savedSurface as success } from "./surface-result.ts";
+import { linkedDisplay as resolveMetric } from "../shared/links.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test, { type TestContext } from "node:test";
-import type { Result, SurfaceView } from "../shared/surface.ts";
+import type { SurfaceView } from "../shared/surface.ts";
 
 import { SurfaceRepository } from "../server/repository.ts";
 
+function total(view:SurfaceView) {
+  const byId=new Map(view.components.map(c=>[c.id,c]));
+  return resolveMetric(byId.get("total~total")!,byId)!.props;
+}
 const agentId = "runtime-compat";
 const surfaceId = "saved-native";
 const catalogId = "https://paseo.sh/interactive-ui/catalog.json";
@@ -29,11 +35,6 @@ const rawData = (id: string, path: string, value: unknown) => JSON.stringify([
   { version: "1.0", updateDataModel: { surfaceId: id, path, value } },
 ]);
 
-function success(result: Result): SurfaceView {
-  assert.equal(result.ok, true, result.error);
-  assert.ok(result.surface);
-  return result.surface;
-}
 function props(surface: SurfaceView, id: string) {
   const component = surface.components.find(item => item.id === id);
   assert.ok(component, "missing stable component " + id);
@@ -56,7 +57,7 @@ test("saved native A2UI accepts compact patches, keeps user state and still acce
   const initial = success(await repo.mutate(agentId, { operation: "create", surfaceId, title: "Saved", operationId: "native-create", source: nativeSource }));
   assert.equal(initial.revision, 1);
   const zero = success(await repo.edit({ agentId, surfaceId, operationId: "zero-seats", expectedRevision: 1, componentId: "qty", prop: "value", value: 0 }));
-  assert.equal(props(zero, "total").total, 0);
+  assert.equal(total(zero).value, 0);
   const userTasks = [{ ...initialTasks[0], done: true }, initialTasks[1]];
   const edited = success(await repo.edit({ agentId, surfaceId, operationId: "finish-review", expectedRevision: 2, componentId: "tasks", prop: "items", value: userTasks }));
   assert.equal(edited.revision, 3);
@@ -70,8 +71,8 @@ test("saved native A2UI accepts compact patches, keeps user state and still acce
   assert.equal(props(compact, "tasks").title, "Renamed");
   assert.deepEqual(props(compact, "tasks").items, userTasks);
   assert.equal(props(compact, "qty").value, 0);
-  assert.equal(props(compact, "total").total, 0);
-  assert.equal(props(compact, "total").unitPrice, 12);
+  assert.equal(total(compact).value, 0);
+  assert.equal(total(compact).note, "Unit price: 12");
   assert.equal(props(compact, "note").text, "Keep [this], unchanged");
   assert.deepEqual(compact.conflicts, []);
 
@@ -80,8 +81,8 @@ test("saved native A2UI accepts compact patches, keeps user state and still acce
   const afterRaw = success(await new SurfaceRepository(dir).mutate(agentId, update(4, "raw-note", rawData(surfaceId, "/note", "Raw update after compact")), "openui"));
   assert.equal(afterRaw.revision, 5);
   assert.equal(props(afterRaw, "qty").value, 0);
-  assert.equal(props(afterRaw, "total").total, 0);
-  assert.equal(props(afterRaw, "total").unitPrice, 12);
+  assert.equal(total(afterRaw).value, 0);
+  assert.equal(total(afterRaw).note, "Unit price: 12");
   assert.equal(props(afterRaw, "note").text, "Raw update after compact");
   assert.deepEqual(props(afterRaw, "tasks").items, userTasks);
 
@@ -95,7 +96,7 @@ test("saved native A2UI accepts compact patches, keeps user state and still acce
   assert.deepEqual(redoRaw.components, afterRaw.components);
   assert.equal(redoRaw.revision, 9);
   const followup = success(await reopened.mutate(agentId, update(9, "after-history", 'note=Text("History is editable")')));
-  assert.equal(props(followup, "total").total, 0);
+  assert.equal(total(followup).value, 0);
   assert.deepEqual(props(followup, "tasks").items, userTasks);
 });
 

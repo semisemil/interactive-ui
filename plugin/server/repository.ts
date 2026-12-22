@@ -1,17 +1,18 @@
 import { join } from "node:path";
 import { z } from "zod";
 import {
-  agentIdSchema, editInput, historyInput, presetIdSchema, renderInput, submitInput, surfaceIdSchema,
-  type EditInput, type HistoryInput, type PresetId, type RenderInput, type Result, type SubmitInput,
+  agentIdSchema, editInput, historyInput, renderInput, submitInput, surfaceIdSchema,
+  type EditInput, type HistoryInput, type RenderInput, type Result, type SubmitInput,
   type SurfaceEvent, type SurfaceSummary, type SurfaceView,
 } from "../shared/surface.ts";
 import { promoteInput, type PromoteInput } from "../shared/inline.ts";
+import { checkEnabled, type UsageComponent } from "../shared/component-usage.ts";
 import type { Backend } from "../shared/program.ts";
 import { normalizeStateName } from "../shared/engine.ts";
 import { fingerprint, sha256 } from "./identity.ts";
 import { AgentQueue, readJson, writeJson } from "./storage.ts";
 import {
-  checkSize, copySurface, createSurface, readSnapshot, recordSchema, summary, view, type SurfaceRecord,
+  archived, checkSize, copySurface, createSurface, readSnapshot, recordSchema, summary, view, type SurfaceRecord,
 } from "./surface-record.ts";
 import { acknowledgeDelivery, applyAgentChange, editSurface, moveHistory, prepareDelivery } from "./surface-changes.ts";
 
@@ -43,6 +44,7 @@ function getRecord(book: Book, surfaceId: string) {
 function activeRecord(book: Book, surfaceId: string) {
   const record = getRecord(book, surfaceId);
   if (record.deleted) throw Error("Surface has been deleted");
+  if (archived(record)) throw Error("This document format is no longer supported.");
   return record;
 }
 
@@ -125,9 +127,12 @@ export class SurfaceRepository {
     });
   }
 
-  private async commit(book: Book, record: SurfaceRecord, operationId: string, signature: string, open = false): Promise<Result> {
+  private async commit(book: Book, record: SurfaceRecord, operationId: string, signature: string, disabled: readonly UsageComponent[] = [], open = false): Promise<Result> {
     checkSize(record);
     const surface = view(record);
+    // Inspect the complete merged declaration and actual live projection
+    // inside the queue, before recording, saving or publishing this operation.
+    checkEnabled(surface.components,disabled,record.source);
     book.operations.push({ operationId, surfaceId: record.surfaceId, fingerprint: signature, status: "applied" });
     await this.save(book);
     this.publish(book.agentId, { type: "changed", surface });
@@ -135,7 +140,7 @@ export class SurfaceRepository {
     return { ok: true, surface };
   }
 
-  async promote(input: PromoteInput, protocol?: Backend): Promise<Result> {
+  async promote(input: PromoteInput, protocol?: Backend, disabled?: readonly UsageComponent[]): Promise<Result> {
     return this.queue.run(input.agentId, async () => {
       try {
         const parsed = promoteInput.parse(input);
@@ -148,12 +153,12 @@ export class SurfaceRepository {
         const record = copySurface(parsed, surfaceId, protocol);
         if (book.surfaces.some(s => s.surfaceId === surfaceId)) throw Error("Surface ID already exists");
         book.surfaces.push(record);
-        return await this.commit(book, record, operationId, signature);
+        return await this.commit(book, record, operationId, signature, disabled);
       } catch (error) { return fail(error); }
     });
   }
 
-  async mutate(agentId: string, input: RenderInput, protocol?: Backend): Promise<Result> {
+  async mutate(agentId: string, input: RenderInput, protocol?: Backend, disabled?: readonly UsageComponent[]): Promise<Result> {
     return this.queue.run(agentId, async () => {
       try {
         input = renderInput.parse(input);
@@ -166,26 +171,26 @@ export class SurfaceRepository {
           if (book.surfaces.some(s => s.surfaceId === input.surfaceId)) throw Error("Surface ID already exists");
           const record = createSurface(agentId, input, protocol);
           book.surfaces.push(record);
-          return await this.commit(book, record, input.operationId, signature, record.presentation === "pane");
+          return await this.commit(book, record, input.operationId, signature, disabled, record.presentation === "pane");
         }
         const record = activeRecord(book, input.surfaceId);
         if (record.revision !== input.expectedRevision)
           return { ...fail("Revision conflict; reapply intent to current state"), snapshot: readSnapshot(record) };
         applyAgentChange(record, input);
-        return await this.commit(book, record, input.operationId, signature);
+        return await this.commit(book, record, input.operationId, signature, disabled);
       } catch (error) { return fail(error); }
     });
   }
 
-  edit(input: EditInput) {
-    return this.change("edit", input);
+  edit(input: EditInput, disabled?: readonly UsageComponent[]) {
+    return this.change("edit", input, disabled);
   }
 
-  history(input: HistoryInput) {
-    return this.change("history", input);
+  history(input: HistoryInput, disabled?: readonly UsageComponent[]) {
+    return this.change("history", input, disabled);
   }
 
-  private change(action: "edit" | "history", input: EditInput | HistoryInput): Promise<Result> {
+  private change(action: "edit" | "history", input: EditInput | HistoryInput, disabled?: readonly UsageComponent[]): Promise<Result> {
     return this.queue.run(input.agentId, async () => {
       let current: SurfaceView | undefined;
       try {
@@ -198,21 +203,9 @@ export class SurfaceRepository {
         current = view(record);
         checkRevision(record, request.expectedRevision);
         if ("direction" in request) moveHistory(record, request.direction);
-        else editSurface(record, current.components, request);
-        return await this.commit(book, record, request.operationId, signature);
+        else if (!editSurface(record, current.components, request)) return { ok: true, surface: current };
+        return await this.commit(book, record, request.operationId, signature, disabled);
       } catch (error) { return fail(error, current); }
-    });
-  }
-
-  async createPreset(agentId: string, presetId: PresetId, title: string, operationId: string): Promise<Result> {
-    if (!presetIdSchema.safeParse(presetId).success) return fail("Unknown preset");
-    const args = [JSON.stringify(title)];
-    if (presetId === "Kanban") args.push('["To do","In progress","Done"]');
-    if (presetId === "Schedule") args.push(JSON.stringify(new Date().toISOString().slice(0, 7)));
-    args.push("$items");
-    return this.mutate(agentId, {
-      operation: "create", operationId, surfaceId: "preset-" + sha256(operationId).slice(0, 24),
-      title, presentation: "pane", source: '$items = []\nroot = ' + presetId + "(" + args.join(",") + ")",
     });
   }
 

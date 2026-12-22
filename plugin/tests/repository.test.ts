@@ -1,3 +1,4 @@
+import { savedSurface as success } from "./surface-result.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -5,6 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import test, { type TestContext } from "node:test";
 import type { EditInput, RenderInput, Result, SurfaceEvent, SurfaceView, Json } from "../shared/surface.ts";
 
+import { linkedDisplay } from "../shared/links.ts";
 import { SurfaceRepository } from "../server/repository.ts";
 
 const agentId = "agent-alpha";
@@ -89,11 +91,6 @@ async function fixture(t: TestContext) {
   return { root, repo: new SurfaceRepository(root) };
 }
 
-function success(result: Result): SurfaceView {
-  assert.equal(result.ok, true, result.error);
-  assert.ok(result.surface, "successful operation must return a Surface");
-  return result.surface;
-}
 
 function failure(result: Result): void {
   assert.equal(result.ok, false, "invalid operation unexpectedly succeeded");
@@ -280,10 +277,11 @@ test("agent ownership, operation idempotency, deletion and live pane requests su
   failure(await reopened.mutate(agentId, update('$tasks=[]', deleted.revision, "dead-update")));
   assert.equal(success(await reopened.get("agent-beta", surfaceId)).deleted, false);
 
-  const preset = success(await reopened.createPreset(agentId, "Todo", "New work", "preset-1"));
+  const preset = success(await reopened.mutate(agentId,create('$items=[]\nTable("New work",{edit:["done"]},$items)',
+    {surfaceId:"new-work",title:"New work",operationId:"new-work"})));
   assert.equal(preset.title, "New work");
   assert.notEqual(preset.surfaceId, surfaceId);
-  assert.equal(preset.components.some(item => item.type === "Todo"), true);
+  assert.equal(preset.components.some(item => item.type === "Table"), true);
 });
 
 test("draft edits survive unrelated changes, expose overlaps, and cannot be submitted until resolved", async t => {
@@ -296,7 +294,7 @@ test("draft edits survive unrelated changes, expose overlaps, and cannot be subm
 
   const independent = success(await repo.mutate(agentId, update('$quantity=3', draft.revision, "qty")));
   assert.equal(component(independent, "choice").props.selected, "Pro");
-  assert.equal(component(independent, "calc").props.total, 36);
+  assert.equal(linkedDisplay(component(independent, "calc~total"),new Map(independent.components.map(c=>[c.id,c])))?.props.value, 36);
 
   const overlapping = success(await repo.mutate(agentId, update('$selected="Team"', independent.revision, "agent-plan")));
   assert.deepEqual(overlapping.conflicts, [{
@@ -389,15 +387,12 @@ test("chart and comparison projection preserve data; oversized persisted surface
   const created = success(await repo.mutate(agentId, create(source)));
   assert.deepEqual(component(created, "chart").props.labels, ["Jan", "Feb"]);
   assert.deepEqual(component(created, "chart").props.values, [12, 24]);
-  assert.deepEqual(component(created, "comparison").props.rows, [
-    { name: "Local", value: 9 },
-    { name: "Remote", value: 17 },
-  ]);
-  assert.equal(component(created, "calc").props.total, 36);
+  assert.deepEqual(component(created, "comparison").props, {title:"Costs",labels:["Local","Remote"],values:[9,17],unit:""});
+  assert.equal(linkedDisplay(component(created, "calc~total"),new Map(created.components.map(c=>[c.id,c])))?.props.value, 36);
   const adjusted = success(await repo.edit(edit(created.revision, "adjust-quantity", {
     componentId: "calc", prop: "quantity", value: 5,
   })));
-  assert.equal(component(adjusted, "calc").props.total, 60);
+  assert.equal(linkedDisplay(component(adjusted, "calc~total"),new Map(adjusted.components.map(c=>[c.id,c])))?.props.value, 60);
   assert.deepEqual(component(adjusted, "chart").props, component(created, "chart").props);
 
   failure(await repo.mutate(agentId, update('chart = Chart("Revenue", ["Jan"], [12,24])', adjusted.revision, "bad-chart")));
@@ -425,7 +420,7 @@ test("all gallery programs parse and project through the production OpenUI engin
     assert.equal(new Set(components.map(c=>c.id)).size,components.length, example.id);
     components.forEach(component=>rendered.add(component.type));
   }
-  for(const type of ["Metric","Badge","Callout","Progress","Table","Timeline","Board","Calendar","Kanban","Schedule","Diagram","Todo","Plan","Chart","Comparison","ChoiceForm","Calculator","Card","Text"]) assert.ok(rendered.has(type),type);
+  for(const type of ["Metric","Play","Scene","Reveal","Table","Checkbox","Select","Row","Kanban","Diagram","GuidedChoice","Button","Chart","NumberInput","InputForm","Card","Text"]) assert.ok(rendered.has(type),type);
   assert.match(catalogHelp("data"),/Table\(/);
   assert.doesNotMatch(catalogHelp("data"),/Calendar\(/);
   assert.throws(()=>applyProgram(undefined,'root = Table("Invalid",["A","B"],[[1]])'),/column count/);
@@ -452,8 +447,8 @@ test("Kanban and Schedule preserve edits, reject invalid items, and restore afte
   assert.deepEqual(component(patched,"board").props,component(added,"board").props);
   assert.deepEqual(component(patched,"schedule").props.items,component(rescheduled,"schedule").props.items);
   assert.deepEqual(success(await new SurfaceRepository(root).get(agentId,surfaceId)),patched);
-  for(const preset of ["Kanban","Schedule"] as const){
-    const created=success(await repo.createPreset(agentId,preset,preset,"preset-"+preset));
+  for(const [preset,call] of [["Kanban",'Kanban("Cards",["To do","Done"],$items)'],["Table",'Table("Dates",{edit:["date"],month:"2026-12"},$items)']]){
+    const created=success(await repo.mutate(agentId,create('$items=[]\n'+call,{surfaceId:"new-"+preset,operationId:"new-"+preset})));
     assert.equal(created.components[0].type,preset);
     assert.deepEqual(created.components[0].props.items,[]);
   }
@@ -850,7 +845,8 @@ test("declarative mutations reject stale revisions without overwriting local edi
   const {repo}=await fixture(t);
   const {paneCommand}=await import("../server/declarative.ts");
   const command=(input:unknown,turn:string)=>paneCommand('```openui-pane\n'+JSON.stringify(input)+'\n```',turn)!;
-  const first=command({operation:"create",surfaceId,title:"Plan",source:todoSource},"first");
+  const first=command({operation:"create",surfaceId,title:"Plan",
+    source:'$tasks=[["t1","Research"],["t2","Draft"]]\ntodo=Table("Tasks",{edit:["done"]},$tasks)\nroot=Column([todo])'},"first");
   const initial=success(await repo.mutate(agentId,first));
   assert.equal((await repo.mutate(agentId,first)).surface?.revision,initial.revision);
   const local=success(await repo.edit(edit(initial.revision,"local-edit",{itemId:"t1",field:"done",value:true})));

@@ -69,13 +69,13 @@ exports.checkDraft = async (page, open) => {
 
 exports.november = create([
   '$events=[["e","회의","2026-11-03"]]',
-  'cal=Calendar("행사","2026-11",[["2026-11-03","가을"]])',
-  'sched = Schedule("일정","2026-11",$events)',
+  '$season=[["nov","가을","2026-11-03"]]\ncal=Table("행사",{edit:["date"],month:"2026-11"},$season)',
+  'sched = Table("일정",{edit:["date"],month:"2026-11"},$events)',
   'Tabs("점검",["행사 보기","일정 보기"],[cal,sched])',
 ].join("\n"));
 exports.december = {
   operation: "update", surfaceId, expectedRevision: 1,
-  source: 'cal = Calendar("행사","2026-12",[{date:"2026-12-03",title:"겨울"}])\nsched = Schedule("일정","2026-12",$events)',
+  source: '$season=[["dec","겨울","2026-12-03"]]\ncal = Table("행사",{edit:["date"],month:"2026-12"},$season)\nsched = Table("일정",{edit:["date"],month:"2026-12"},$events)',
   stateEdits: [{state:"events",itemId:"e",field:"date",value:"2026-12-03"}],
 };
 exports.checkMonth = async (page, open, update) => {

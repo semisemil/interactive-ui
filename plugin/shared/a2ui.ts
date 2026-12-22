@@ -1,12 +1,15 @@
+import {historical,readerId,readerState} from "./legacy.ts";
 import {mergeStatements,isElementNode,type ElementNode,type ParseResult} from "./vendor/lang-core/index.mjs";
 import {z} from "zod";
 import {jsonValue,surfaceIdSchema} from "./surface.ts";
 import {findTarget,pathsOverlap,readTarget,rebaseInputLists,targetFor,writeTarget} from "./model-path.ts";
 import type {Program,State,Runtime,UiNode,Binding,PresetOwnership,SavedProgram} from "./program.ts";
-import {compactStatements,encodeControlRefs,mapControlRefs,mergeCompact,readCompact,parseSource,resolveControlRefs} from "./compact.ts";
+import {compactStatements,encodeControlRefs,mapControlRefs,mergeCompact,readCompact,parseSource,resolveControlRefs,sceneReadPaths} from "./compact.ts";
+import {isQuestionForm} from "./choices.ts";
 import {explicitRoot} from "./root.ts";
+import {normalizeSyntax} from "./syntax-normalize.ts";
 import {controlSource} from "./control-presets.ts";
-import {editableProps,projectTree} from "./catalog.ts";
+import {checkSceneRead,editableProp,projectTree} from "./catalog.ts";
 import {formFields} from "./forms.ts";
 
 export const catalogId="https://paseo.sh/interactive-ui/catalog.json";
@@ -62,10 +65,20 @@ function declaredTarget(value:unknown) {
 
 function declaredEditor(item:Definition) {
   const type=item.component;
-  const prop=type==="TextField"||type==="CheckBox"?"value":editableProps[type as keyof typeof editableProps];
+  const prop=type==="TextField"||type==="CheckBox"?"value":editableProp(type,item);
   if(typeof prop!=="string")return;
   const binding=declaredTarget(item[prop]);
-  if(binding)return {id:item.id,type,prop,binding};
+  if(binding)return {id:item.id,type,prop:prop==="rows"?"items":prop,binding};
+}
+
+// A native document can bind a ruled scene below a list item, including
+// while that scene is detached. Removing/replacing an ancestor is a write.
+export function nativeRuleBindings(program:Program){
+  if(!isA2ui(program.source))return [];
+  return documentOf(program).components.flatMap(item=>{
+    const target=item.component==="Scene" && item.rules!==undefined && declaredTarget(item.values);
+    return target?[target]:[];
+  });
 }
 
 export function nativeEditors({source,dataModel}:SavedProgram,inlineState?:State) {
@@ -134,7 +147,7 @@ export function nativeEditors({source,dataModel}:SavedProgram,inlineState?:State
       const config=declaredTarget(type==="InputForm"?item.fields:item.options);
       if(!config)pending.delete(editor);
       if(type!=="InputForm"){
-        if(["Checkbox","CheckBox","NumberInput","Slider","Calculator"].includes(type)||
+        if(["Checkbox","CheckBox","NumberInput","Slider","Calculator","Play","Scene","Grid"].includes(type)||
            type==="TextField"&&item.variant==="number")continue;
         allow(type==="MultiSelect"?lists:scalars,binding,item.options?strings(item.options,config,lists):null);
         continue;
@@ -186,17 +199,36 @@ function rootState(value:State){
   return state;
 }
 
-export function applyA2ui(previous:Program|undefined,raw:string):Program{
+// JSON.parse validates syntax but keeps only the last occurrence of a key.
+// Match complete strings so braces, escaped quotes and colons in labels are data.
+function parseMessages(raw:string) {
+  const parsed=JSON.parse(raw);
+  const objects:Set<string>[]=[];
+  for (const [token] of raw.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}]/g)) {
+    if (token==="{") objects.push(new Set());
+    else if (token==="}") objects.pop();
+    else if (token.endsWith(":")) {
+      const key=JSON.parse(token.slice(0,-1));
+      const keys=objects.at(-1)!;
+      if (keys.has(key) || key==="__proto__") throw Error("Duplicate or invalid A2UI object key: "+key);
+      keys.add(key);
+    }
+  }
+  return messages.parse(parsed);
+}
+
+export function applyA2ui(previous:Program|undefined,raw:string,compiled=false):Program{
   const prior=previous&&documentOf(previous);
   const definitions=new Map(prior?.components.map(c=>[c.id,c]));
   let surfaceId=prior?.surfaceId;
   let dataModel:State=structuredClone(previous?.dataModel??{});
   let inputLists=previous?.inputLists;
   let generated=previous?.generated;
-  const batch=messages.parse(JSON.parse(raw));
+  const batch=parseMessages(raw);
   function merge(items:Definition[],legacy:boolean){
     const ids=new Set<string>();
     for(const item of items){
+      if(!compiled && item.component==="RenderError")throw Error("Reserved A2UI component: RenderError");
       if(ids.has(item.id))throw Error("Duplicate A2UI component: "+item.id);
       ids.add(item.id);
       definitions.set(item.id,legacy?upgradeBinding(item):item);
@@ -263,7 +295,8 @@ function flatten(parsed:ParseResult,generated:PresetOwnership,owners?:ReadonlyMa
           if(!isElementNode(child))throw Error("Invalid child");
           return visit(child,node.statementId??owner??id);
         });
-      }else if(value&&typeof value==="object"&&"k" in value){
+      }else if(value&&typeof value==="object"&&"k" in value &&
+        (!(node.typeName==="Play"||node.typeName==="Scene"||node.typeName==="Sample") || value.k==="StateRef")){
         if(value.k!=="StateRef"||!("n" in value)||typeof value.n!=="string")throw Error("Use literals or direct state bindings in compact UI");
         definition[key]={"@path":"/"+value.n.slice(1)};
       }else definition[key]=value;
@@ -281,8 +314,15 @@ function compileA2ui(source:string,surfaceId:string,live:State){
   const definitions=flatten(parsed,generated);
   const dataModel=Object.fromEntries(Object.entries(parsed.stateDeclarations).map(([name,initial])=>
     [name.slice(1),Object.hasOwn(live,name)?live[name]:initial]));
+  // Recompiling a sibling must not discard bindings created at projection
+  // time. Only keep state belonging to surviving historical declarations.
+  const owners=new Set(definitions.filter(c=>Object.hasOwn(historical,c.component)).map(c=>readerId(c.id)));
+  if(owners.size)for(const [key,value] of Object.entries(live)){
+    const match=readerState.exec(key);
+    if(match && owners.has(match[1]))dataModel[key.slice(1)]=value;
+  }
   const createSurface={surfaceId,catalogId,components:definitions,dataModel};
-  const compiled=applyA2ui(undefined,JSON.stringify([{version:a2uiVersion,createSurface}]));
+  const compiled=applyA2ui(undefined,JSON.stringify([{version:a2uiVersion,createSurface}]),true);
   return {runtime:compiled.source,dataModel:compiled.dataModel,generated:Object.keys(generated).length?generated:undefined};
 }
 
@@ -300,6 +340,36 @@ function renameA2ui(program:Program,surfaceId:string){
 
 function a2uiTree(program:Program){
   const definitions=new Map(documentOf(program).components.map(c=>[c.id,c]));
+  // The mounted tree is not the set of writers. Detached definitions and
+  // hidden forms can be reattached without redeclaring their bindings.
+  const ruled=[...definitions.values()].filter(item=>item.component==="Scene" && item.rules!==undefined);
+  const formPaths:string[]=[];
+  const sceneReads=new Map<string,Record<string,string>>();
+  if (ruled.length) {
+    const editors=[...definitions.values()].map(declaredEditor);
+    for(const editor of editors)if(editor && isQuestionForm(editor))formPaths.push(editor.binding);
+    for (const scene of ruled) {
+      if (!Array.isArray(scene.rules) || (scene.mode!=="live" && scene.mode!=="apply"))
+        throw Error("Scene rules require a literal rule list and explicit live or apply mode");
+      const binding=declaredTarget(scene.values);
+      if (!binding || editors.some(other=>other && other.id!==scene.id && pathsOverlap(binding,other.binding)))
+        throw Error("A Scene with rules needs an exclusive binding: "+scene.id);
+      if(formPaths.length)for(const [,target] of sceneReadPaths(scene))checkSceneRead(target,formPaths);
+      const children=declaredTarget(scene.children);
+      const ids=children?findTarget(program.dataModel,children):scene.children;
+      if(Array.isArray(ids))for(const id of ids){
+        if(typeof id!=="string")continue;
+        const reads:Record<string,string>={};
+        for(const [key,target] of sceneReadPaths(definitions.get(id))){
+          checkSceneRead(target,formPaths);
+          // Top-level @path bindings already survive projection. Keep local
+          // operands inside marks and formulas as well, without making them writers.
+          if(key.includes("/"))reads[key]=target;
+        }
+        sceneReads.set(id,reads);
+      }
+    }
+  }
   const model=structuredClone(program.dataModel);
   const seen=new Set<string>();
   function node(id:string,depth:number):UiNode{
@@ -330,6 +400,10 @@ function a2uiTree(program:Program){
       props.title??="";
       delete props.child;
     }
+    if((component==="Play"||component==="Scene") && props.children!==undefined){
+      const children=z.array(z.string()).parse(props.children);
+      return {id,typeName,props:{...props,children:children.map(child=>node(child,depth+1))},bindings};
+    }
     if(["Column","Row","Card","Tabs","Reveal"].includes(component)){
       const children=z.array(z.string()).parse(props.children);
       const allowed=component==="Tabs"?["children","title","labels"]:component==="Card"?["children","title"]:
@@ -337,11 +411,11 @@ function a2uiTree(program:Program){
       if(Object.keys(props).some(k=>!allowed.includes(k)))throw Error("Unsupported "+component+" property");
       return {id,typeName,props:{...props,children:children.map(child=>node(child,depth+1))},bindings};
     }
-    return {id,typeName,props,bindings};
+    return {id,typeName,props,bindings,readTargets:sceneReads.get(id)};
   }
   const root=node("root",0);
-  const chartInputs=resolveControlRefs(root,model,program.inputLists);
-  return {root,model,chartInputs};
+  const cellInputs=resolveControlRefs(root,model,program.inputLists);
+  return {root,model,cellInputs,formPaths};
 }
 
 
@@ -393,8 +467,11 @@ function collectRetired(program:Program,rebuild?:(nodes:Set<string>,keys:Set<str
     const children=props.children??props.child;
     if(Array.isArray(children))children.forEach(keepNode);
     else keepNode(children);
-    // Literal editor IDs are references only in the same slots as at projection.
-    mapControlRefs({id:item.id,typeName:item.component,props},keepNode);
+    // Keep nested references only in input slots, not lookalikes in arbitrary data.
+    mapControlRefs({id:item.id,typeName:item.component,props},value=>{
+      if(value&&typeof value==="object")keepBinding(value);
+      return keepNode(value);
+    });
   }
   if(!nodes.size&&!keys.size)return program;
   const next=rebuild?rebuild(nodes,keys):withoutParts(program,nodes,keys);
@@ -482,16 +559,16 @@ export const a2ui:Runtime={
       if(previous?.runtime&&next.source===previous.runtime)return {...previous,dataModel:next.dataModel,inputLists:next.inputLists};
       return collectRetired(next);
     }
-    if(previous&&isA2ui(previous.source))return patchNative(previous,explicitRoot(patch));
+    if(previous&&isA2ui(previous.source))return patchNative(previous,explicitRoot(normalizeSyntax(patch)));
     const id=previous?documentOf(previous).surfaceId:surfaceId;
     if(!id)throw Error("Missing A2UI surface ID");
     const {source,dataModel,inputLists}=mergeCompact(previous,patch);
     return {source,...compileA2ui(source,id,dataModel),inputLists};
   },
   evaluate(program){
-    const {root,model,chartInputs}=a2uiTree(program);
+    const {root,model,cellInputs,formPaths}=a2uiTree(program);
     const bindings=new Map<string,Binding>();
-    const components=projectTree(root,bindings,chartInputs);
+    const components=projectTree(root,bindings,model,(key,value)=>{model[key]=value;},cellInputs,formPaths);
     return {components,dataModel:model,bindings,store:{getSnapshot:()=>model,dispose:()=>{}}};
   },
   read(program,names){

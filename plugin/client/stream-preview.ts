@@ -1,5 +1,5 @@
 import { openUiFences } from "../shared/pane-fence.ts";
-import { findRoot } from "../shared/root.ts";
+import { findRoot, joinCallLines } from "../shared/root.ts";
 
 // A preview is visual only. The server still validates the entire candidate;
 // this gate avoids RPCs for every token and never invents missing syntax.
@@ -12,6 +12,6 @@ export function streamingPreview(text: string, phase: "streaming" | "complete", 
   // Only newline-terminated input is eligible. An unfinished final line stays opaque.
   body.pop();
   const source = body.join("\n").trim();
-  if (!source || source.length > 61440) return;
-  if (findRoot(source) !== undefined) return source;
+  if (!source || source.length > 61440 || source.startsWith("<")) return;
+  if (findRoot(joinCallLines(source)) !== undefined) return source;
 }

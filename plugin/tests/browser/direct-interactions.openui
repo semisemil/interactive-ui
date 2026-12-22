@@ -1,6 +1,7 @@
-calendar = Calendar("윤일 행사","2028-02",[{date:"2028-02-28",title:"원고 마감"},{date:"2028-02-29",title:"시안 공개"},{date:"2028-02-29",title:"활자 검토"}])
+$leap = [["due","원고 마감","2028-02-28"],["show","시안 공개","2028-02-29"],["review","활자 검토","2028-02-29"]]
+calendar = Table("윤일 행사",{edit:["date"],month:"2028-02"},$leap)
 $events = [{id:"proof",date:"2028-03-06",text:"교정지 검토"},{id:"print",date:"2028-03-07",text:"초판 인쇄"}]
-schedule = Schedule("제작 일정","2028-03",$events)
+schedule = Table("제작 일정",{edit:["date"],month:"2028-03"},$events)
 table = Table("제본 수량",["서점","주문 부수"],[["가온서점",10],["다솜서점",2],["나래서점",28],["라온서점",2]])
 plot = Plot("재단 시간","line",["초기","본선","최종"],[{name:"재단기",values:[8,37,21]}],"ms")
 $checked = true

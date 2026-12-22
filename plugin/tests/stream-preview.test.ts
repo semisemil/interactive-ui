@@ -8,6 +8,45 @@ import { colors, loadClient, renderer } from "./render-client.ts";
 const source = '$name="Draft"\nroot=Card("Release",[TextInput("Name",$name),Text("Review")])';
 const fence = "```openui-lang\n";
 
+for(const alias of ["MyView","@MyView"]){
+  test("a declared uppercase alias previews as root="+alias,()=>{
+    const declaration='MyView=Metric("N",1)',root="root="+alias;
+    for(const body of [declaration+"\n"+root,root+"\n"+declaration]){
+      assert.equal(streamingPreview(fence+body+"\n","streaming","openui"),body);
+      for(const protocol of ["openui","a2ui"] as const){
+        const [metric]=projectInline({source:body,protocol}).components;
+        assert.equal(metric.type,"Metric");
+        assert.equal(metric.props.title,"N");
+        assert.equal(metric.props.value,1);
+      }
+    }
+  });
+}
+
+test("preview waits for a complete call or root right-hand side",()=>{
+  for(const body of ["Metric","root=","root= // note","root=\n# note","root=Metric","root=Metric(","root=Metric(\"N\",1+",
+    'MyView=Metric("N",1)\nroot=Metric','// MyView=Metric("N",1)\nroot=@MyView',
+    'root=Metric("N",1)+'])
+    assert.equal(streamingPreview(fence+body+"\n","streaming","openui"),undefined,body);
+  for(const body of ['root=Metric("N",1+2)','root=\nMetric("N",1+2)']){
+    assert.equal(streamingPreview(fence+body+"\n","streaming","openui"),body);
+    for(const protocol of ["openui","a2ui"] as const)assert.doesNotThrow(()=>projectInline({source:body,protocol}));
+  }
+});
+
+test("a comment-separated call head previews the original complete source",()=>{
+  const chained='n=2; Metric // note\n("N",n)';
+  assert.equal(streamingPreview(fence+chained+"\n","streaming","openui"),chained);
+  for(const gap of [" // note\n"," # note\n\n","\n"]){
+    const body="Metric"+gap+'("N",1+2)';
+    assert.equal(streamingPreview(fence+body+"\n","streaming","openui"),body);
+    assert.equal(streamingPreview(fence+body,"streaming","openui"),undefined);
+    assert.equal(streamingPreview(fence+body+"\n","streaming","a2ui"),undefined);
+    for(const protocol of ["openui","a2ui"] as const)
+      assert.deepEqual(projectInline({source:body,protocol}),projectInline({source:'Metric("N",1+2)',protocol}));
+  }
+});
+
 test("stream preview requires a terminated balanced root and an open inline fence", () => {
   assert.equal(streamingPreview(fence+source+"\n","streaming","openui"),source);
   const compact=source.replace("root=","");

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { createProgram, editorTarget, persist, project, readDeclarations, restoreEdits, withBindings } from "../shared/engine.ts";
 import { programFields, type Backend } from "../shared/program.ts";
-import { isDecision, isQuestionForm, submissionLayout } from "../shared/choices.ts";
+import { isFollowUp, isDecision, isQuestionForm, submissionLayout } from "../shared/choices.ts";
 import { changeSchema, historyView } from "../shared/history.ts";
 import { readTarget, writeTarget } from "../shared/model-path.ts";
 import type { PromoteInput } from "../shared/inline.ts";
@@ -50,9 +50,7 @@ export function copySurface(input: PromoteInput, surfaceId: string, protocol?: B
   const { agentId, source, dataModel, selections } = input;
   const program = createProgram(source, protocol, surfaceId, true);
   const original = project(program).components;
-  if (!equal(Object.keys(program.dataModel).sort(), Object.keys(dataModel).sort())) throw Error("State does not match the response");
-  const { program: current, edits } = restoreEdits(program, dataModel);
-  const live = project(current);
+  const { program: current, edits, view:live } = restoreEdits(program, dataModel);
   validateSelections(live.components, selections);
   const title = original.map(c => c.props.title || c.props.topic || c.props.label).find(value => typeof value === "string" && value.trim());
   const record: SurfaceRecord = {
@@ -76,6 +74,12 @@ export function summary(surface: SurfaceRecord): SurfaceSummary {
   return { agentId, surfaceId, title, revision, deleted, updatedAt, presentation };
 }
 
+// Legacy documents and their history can contain private field values.
+// Keep the stored record intact, outside the component and submission paths.
+export function archived(surface: SurfaceRecord) {
+  return surface.source.trimStart().startsWith("<");
+}
+
 // Agent reads must never use the draft overlay.
 export function readSnapshot(record: SurfaceRecord, declarations?: readonly string[]) {
   const { surfaceId, title, presentation, revision } = record;
@@ -93,6 +97,9 @@ export function visibleComponents(surface: SurfaceRecord) {
 
 export function view(surface: SurfaceRecord): SurfaceView {
   if (surface.deleted) return { ...summary(surface), components: [], conflicts: [] };
+  if (archived(surface)) return {
+    ...summary(surface), components: [{ id: "root", type: "Unsupported", props: {} }], conflicts: [],
+  };
   const components = visibleComponents(surface);
   const conflicts = surface.drafts.filter(draft => draft.conflict).map(({ componentId, prop, value }) => {
     let serverValue: Json = null;
@@ -118,7 +125,7 @@ function validateSelections(components: Component[], selections: PromoteInput["s
   for (const [id, { optionId, weights, promptIndex, promptIndices, answers, included }] of Object.entries(selections)) {
     const component = byId.get(id);
     if (promptIndex !== undefined || answers !== undefined || included !== undefined) throw Error("Cannot transfer an action");
-    if (component?.type === "QuickQuestions" && attached.has(id)) {
+    if (component && isFollowUp(component) && attached.has(id)) {
       const prompts = component.props.prompts as string[];
       if (optionId || weights || !promptIndices || new Set(promptIndices).size !== promptIndices.length || promptIndices.some(i => i >= prompts.length))
         throw Error("Invalid follow-up selection");

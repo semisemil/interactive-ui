@@ -1,9 +1,9 @@
 import { plainText } from "../shared/markdown";
 import { DisplayText } from "./display-text";
 import { Icon } from "@getpaseo/plugin/client/ui";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { TextInput, View } from "react-native";
-import type { Json } from "../shared/surface";
+import type { Component, Json } from "../shared/surface";
 import type { FormField } from "../shared/forms";
 import { isIsoDate } from "../shared/date";
 import { numberDraft } from "../shared/controls";
@@ -15,9 +15,10 @@ import { MotionDisclosure, MotionMark, MotionPressable } from "./motion";
 import { Action, controlBoxFor, useMobileLayout } from "./presentation";
 import { CalendarGrid, shiftMonth } from "./calendar-grid";
 import { DragArea } from "./drag-area";
+import { estimateTextWidth } from "./responsive";
 
 
-type Field = Omit<FormField, "id" | "type"> & { type: FormField["type"] | "slider"; min?: number; max?: number; step?: number };
+type Field = Omit<FormField, "id" | "type"> & { type: FormField["type"] | "slider"; min?: number; max?: number; step?: number; lineLimit?:number };
 
 export function ChoiceIndicator({ selected, multiple = false, styles, lineHeight }: {
   selected: boolean; multiple?: boolean; styles: ReturnType<typeof formStyle>; lineHeight: number;
@@ -100,6 +101,24 @@ function DateControl({ value, label, required, disabled, colors, onChange, onFoc
   </View>;
 }
 
+function sliderSpace(label:string,min:number,max:number,step:number) {
+  const digits=Math.max(String(min).length,String(max).length);
+  const decimals=Math.max(...[min,step].map(n=>String(n).split(".")[1]?.length??0));
+  const value=decimals?Math.max(String(Math.trunc(min)).length,String(Math.trunc(max)).length)+1+decimals:digits;
+  return {label:estimateTextWidth(plainText(label)),digits,value:Math.max(digits,value)};
+}
+
+const SliderColumnContext=createContext<ReturnType<typeof sliderSpace>|null>(null);
+
+export function SliderColumns({sliders,children}:{sliders:Component[];children:ReactNode}) {
+  const sizes=sliders.map(({props})=>sliderSpace(String(props.label),Number(props.min),Number(props.max),Number(props.step??1)));
+  const label=Math.max(...sizes.map(size=>size.label));
+  const digits=Math.max(...sizes.map(size=>size.digits));
+  const value=Math.max(...sizes.map(size=>size.value));
+  const columns=useMemo(()=>({label,digits,value}),[label,digits,value]);
+  return <SliderColumnContext.Provider value={columns}>{children}</SliderColumnContext.Provider>;
+}
+
 function SliderControl({ field, value, disabled, colors, onChange, onEditing, onDrag, ko }: { field: Field; value: Json | undefined; disabled: boolean; colors: Colors; onChange: (value: Json) => void; onDrag?: (value?: number) => void; onEditing?: (editing: boolean) => void; ko?: boolean }) {
   const min = field.min ?? 0, step = field.step ?? 1;
   const grid = sliderGrid(min, field.max ?? 100, step);
@@ -108,25 +127,50 @@ function SliderControl({ field, value, disabled, colors, onChange, onEditing, on
   const [preview, setPreview] = useState(current), [dragging, setDragging] = useState(false);
   const shown = dragging ? preview : current;
   const ratio = grid.ratio(shown);
+  const [width, setWidth] = useState(0);
+  const target = controlBoxFor(colors).minHeight;
+  const columns = useContext(SliderColumnContext) ?? sliderSpace(field.label,min,max,step);
+  const labelWidth = Math.max(sizeStep(colors, 96, 108, 128), Math.min(width / 3, columns.label + 8));
+  const digitWidth = sizeStep(colors, 8, 9, 10);
+  const bound = Math.max(sizeStep(colors, 24, 28, 32), columns.digits * digitWidth);
+  const valueWidth = Math.max(36, columns.value * digitWidth + 8);
+  // Reserve the thumb margins and a usable drag distance before placing everything in one row.
+  const inline = width >= labelWidth + 2 * (bound + target) + valueWidth + 172;
   function adjust(direction: number) {
     if (!disabled) onChange(grid.adjust(current, direction));
   }
-  return <View style={{gap:2}}>
-    <View style={[row,{justifyContent:"space-between"}]}>
-      <DisplayText selectable style={[formStyle(colors).label,{maxWidth:"100%"}]}>{field.label}</DisplayText>
-      <View style={{...row,flexWrap:"nowrap",maxWidth:"100%"}}>
-        <Action label="−" accessibilityLabel={ko?field.label+" "+step+" 감소":"Decrease "+field.label+" by "+step} colors={colors} disabled={disabled||shown<=min} onPress={() => adjust(-1)}/>
-        <DisplayText selectable style={{color:colors.foreground,fontVariant:["tabular-nums"],fontWeight:"600",textAlign:"center",minWidth:48,flexShrink:1}}>{shown}</DisplayText>
-        <Action label="+" accessibilityLabel={ko?field.label+" "+step+" 증가":"Increase "+field.label+" by "+step} colors={colors} disabled={disabled||shown>=max} onPress={() => adjust(1)}/>
-      </View>
-    </View>
+  const rail = <View key="rail" style={[row,{flexWrap:"nowrap",gap:4},inline ? {flex:1} : {width:"100%"}]}>
+    <DisplayText selectable style={[caption(colors),{width:Math.min(bound,width/4),fontVariant:["tabular-nums"],textAlign:"right"}]}>{min}</DisplayText>
     <DragArea accessibilityRole="adjustable" accessibilityLabel={plainText(field.label)} accessibilityValue={{min,max,now:shown}} accessibilityActions={[{name:"increment",label:ko?"증가":"Increase"},{name:"decrement",label:ko?"감소":"Decrease"}]} disabled={disabled}
       onAccessibilityAction={event => { if(event.nativeEvent.actionName==="increment")adjust(1); else if(event.nativeEvent.actionName==="decrement")adjust(-1); }}
+      onKeyDown={event => {
+        if (dragging) return;
+        switch (event.key) {
+          case "ArrowLeft": case "ArrowDown": adjust(-1); break;
+          case "ArrowRight": case "ArrowUp": adjust(1); break;
+          case "PageDown": adjust(-10); break;
+          case "PageUp": adjust(10); break;
+          case "Home": onChange(min); break;
+          case "End": onChange(max); break;
+          default: return;
+        }
+        event.preventDefault();
+      }}
       onStart={() => { setPreview(current); setDragging(true); onEditing?.(true); }} onPreview={({x}) => { const next = snap(x); setPreview(next); onDrag?.(next); }}
-      onCommit={({x}) => { setDragging(false); onDrag?.(); onChange(snap(x)); onEditing?.(false); }} onCancel={() => { setDragging(false); onDrag?.(); onEditing?.(false); }} style={{height:controlBoxFor(colors).minHeight,justifyContent:"center",marginHorizontal:10}}>
+      onCommit={({x}) => { setDragging(false); onDrag?.(); onChange(snap(x)); onEditing?.(false); }} onCancel={() => { setDragging(false); onDrag?.(); onEditing?.(false); }} style={{flex:1,height:target,justifyContent:"center",marginHorizontal:10}}>
       <ValueTrack colors={colors} ratio={ratio} disabled={disabled}/>
     </DragArea>
-    <View style={[row,{justifyContent:"space-between"}]}><DisplayText selectable style={caption(colors)}>{min}</DisplayText><DisplayText selectable style={caption(colors)}>{max}</DisplayText></View>
+    <DisplayText selectable style={[caption(colors),{width:Math.min(bound,width/4),fontVariant:["tabular-nums"]}]}>{max}</DisplayText>
+  </View>;
+  return <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={[row,{columnGap:8,rowGap:0,flexWrap:inline?"nowrap":"wrap"}]}>
+    <DisplayText selectable style={[formStyle(colors).label,inline ? {width:labelWidth} : {flex:1,minWidth:"30%"}]}>{field.label}</DisplayText>
+    {inline && rail}
+    <View style={[row,{flexWrap:"nowrap",gap:4,maxWidth:"100%"}]}>
+      <Action label="−" accessibilityLabel={ko?field.label+" "+step+" 감소":"Decrease "+field.label+" by "+step} colors={colors} disabled={disabled||shown<=min} onPress={() => adjust(-1)}/>
+      <DisplayText selectable style={{color:colors.foreground,fontVariant:["tabular-nums"],fontWeight:"600",textAlign:"center",width:valueWidth,flexShrink:1}}>{shown}</DisplayText>
+      <Action label="+" accessibilityLabel={ko?field.label+" "+step+" 증가":"Increase "+field.label+" by "+step} colors={colors} disabled={disabled||shown>=max} onPress={() => adjust(1)}/>
+    </View>
+    {!inline && rail}
   </View>;
 }
 
@@ -160,7 +204,9 @@ export function FieldControl({ field, value, disabled, colors, onChange, error, 
           if (field.type!=="number") { onChange(text); return; }
           setNumberText(text);
           onChange(numberDraft(text));
-        }} style={[controlBoxFor(colors),styles.input,disabled && styles.disabledButton,focused && {borderColor:styles.ink},error ? {borderColor:colors.statusDanger} : null,field.type==="textarea"?{minHeight:sizeStep(colors,84,100,124),textAlignVertical:"top"}:{textAlignVertical:"center"}]}/>}
+        }} style={[controlBoxFor(colors),styles.input,disabled && styles.disabledButton,focused && {borderColor:styles.ink},error ? {borderColor:colors.statusDanger} : null,field.type==="textarea"?{minHeight:field.lineLimit?
+          Math.min(6,Math.max(2,inputText.split(/\r\n?|\n/).length))*sizeStep(colors,18,20,24)+18:
+          sizeStep(colors,84,100,124),textAlignVertical:"top"}:{textAlignVertical:"center"}]}/>}
     {error ? <DisplayText selectable accessibilityRole="alert" style={{color:colors.statusDanger}}>{error}</DisplayText> : null}
   </View>;
 }

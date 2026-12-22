@@ -126,6 +126,17 @@ export function MotionFill(props: FillProps) {
     <View style={[style,percent!==undefined && {width:`${percent}%`},left!==undefined && {left:`${left}%`}]}/>;
 }
 
+type BarProps = {left:number; height:number; bottom:number; style:ViewStyle; children:ReactNode};
+function MovingBar({left,height,bottom,style,children}:BarProps) {
+  const x=useTarget(left,"fill"), size=useTarget(height,"fill"), y=useTarget(bottom,"fill");
+  return <Animated.View style={[style,{height:size,bottom:y,transform:[{translateX:x}]}]}>{children}</Animated.View>;
+}
+export function MotionBar(props:BarProps) {
+  const {style,left,height,bottom,children}=props;
+  return Animated?.View != null ? <MovingBar {...props}/> :
+    <View style={[style,{left,height,bottom}]}>{children}</View>;
+}
+
 export function TabHighlight({rect,style,children}:{
   rect:LayoutRectangle; style:ViewStyle; children?:ReactNode;
 }) {

@@ -1,5 +1,6 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { memo, useMemo, useState, type ReactNode } from "react";
+import { Platform, Pressable, Text, View } from "react-native";
+import { ScrollView } from "@getpaseo/plugin/client/ui";
 import {
   hasMaterial, materialInset, body, border, caption, displayValue, divider, headerBand, headerText,
   heading, numeric, stack, seriesColor, sizeSpace, sizedStyle, type Colors,
@@ -12,6 +13,27 @@ import { DisplayText } from "./display-text";
 import type { Dataset } from "../shared/dataset";
 
 export type Sort = { column: number; descending: boolean };
+
+type RowProps = {
+  content: ReactNode; index: number; label: string; colors: Colors; active: boolean;
+  toggle?: (index:number)=>void; question?: ReactNode; width?: number;
+};
+
+function tableRow({content,index,label,colors,active,toggle,question,width}:RowProps) {
+  if (!toggle) return <View>{content}</View>;
+  return <View>
+    <Pressable accessibilityRole="button" aria-expanded={active} accessibilityState={{ expanded: active, selected: active }}
+      accessibilityLabel={label} onPress={() => toggle(index)}
+      style={({ pressed }) => [
+        Platform.OS === "web" ? undefined : { minHeight: 44, justifyContent: "center" },
+        { backgroundColor: active || pressed ? colors.accentSoft ?? colors.surface2 : undefined },
+      ]}>
+      {content}
+    </Pressable>
+    {active ? <View style={{ padding: 8, width }}>{question}</View> : null}
+  </View>;
+}
+const TableRow=memo(tableRow);
 
 export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspect }: Dataset & {
   colors: Colors;
@@ -43,7 +65,8 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
     return { preferred, floors, numericColumn };
   }, [columns, rows, sortWidth, mobile, size, literal]);
   const frameWidth = ledger || studio ? 2 : 0;
-  const widths = tableColumnWidths(preferred, numericColumn, available - frameWidth, floors);
+  const widths = useMemo(()=>tableColumnWidths(preferred, numericColumn, available - frameWidth, floors),
+    [preferred, numericColumn, available, frameWidth, floors]);
   const reflow = style.reflow && available > 0 && floors.reduce((a, b) => a + b, 0) > available - frameWidth;
   const headerStyle = {
     flexDirection: "row" as const,
@@ -61,22 +84,44 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
     ...(ledger && index > 0 ? { borderLeftWidth: 1, borderLeftColor: colors.border } : {})
   });
 
-  function tableRow(index: number, content: ReactNode) {
-    if (!inspect) return <View key={index}>{content}</View>;
-    const active = inspect.selected === index;
-    return <View key={index}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: active, selected: active }}
-        accessibilityLabel={(ko ? "행 선택: " : "Select row: ") + visible(rows[index][0])}
-        onPress={() => inspect.toggle(index)}
-        style={({ pressed }) => [
-          Platform.OS === "web" ? undefined : { minHeight: 44, justifyContent: "center" },
-          { backgroundColor: active || pressed ? colors.accentSoft ?? colors.surface2 : undefined },
-        ]}>
-        {content}
-      </Pressable>
-      {active ? <View style={{ padding: 8, width: available ? available - frameWidth : undefined }}>{inspect.question(index)}</View> : null}
-    </View>;
-  }
+  // Selecting a row or opening the tools changes chrome, not the cell tree.
+  const contents=useMemo(()=>reflow
+    ? rows.map((cells, index) => {
+      const card = studio ? { ...(index ? divider(colors) : {}), padding: pad(10) }
+        : soft ? { ...(hasMaterial(colors) ? materialInset(colors) : { backgroundColor: colors.surface0 }), borderRadius: 10, padding: pad(10) }
+        : index ? { ...divider(colors), paddingVertical: pad(10) } : { paddingBottom: pad(10) };
+      return <View style={{ ...card, gap: pad(5) }}>
+        <Cell selectable style={[heading(colors), fieldwork ? { backgroundColor: colors.surface2, borderRadius: 6, padding: 6 } : undefined]}>
+          {displayValue(cells[0])}
+        </Cell>
+        {columns.slice(1).map((label, i) => (
+          <View key={i} style={{ flexDirection: "row", gap: 12, alignItems: "baseline", justifyContent: "space-between" }}>
+            <Cell selectable style={[caption(colors), { width: "28%" }]}>{displayValue(label)}</Cell>
+            <Cell selectable style={[body(colors), numeric, { textAlign: numericColumn[i + 1] ? "right" : "left", flex: 1, minWidth: 0 }]}>
+              {displayValue(cells[i + 1])}
+            </Cell>
+          </View>
+        ))}
+      </View>;
+    })
+    : rows.map((cells, index) => <View style={{
+        flexDirection: "row",
+        ...(soft ? { backgroundColor: colors.surface1, borderRadius: 10, ...(hasMaterial(colors) ? materialInset(colors) : {}) }
+          : index ? divider(colors) : {}),
+      }}>
+        {cells.map((cell, column) => <Cell selectable key={column}
+          style={[body(colors), numeric, cellStyle(column), editorial && column === 0 ? { fontWeight: "700" } : undefined]}>
+          {displayValue(cell)}
+        </Cell>)}
+      </View>),
+    [rows, columns, reflow, widths, numericColumn, colors, mobile, literal]);
+  const page=contents.map((content,index)=>{
+    const active=inspect?.selected===index;
+    return <TableRow key={index} content={content} index={index} colors={colors} active={active}
+      label={(ko ? "행 선택: " : "Select row: ") + visible(rows[index][0])}
+      toggle={inspect?.toggle} question={active ? inspect.question(index) : undefined}
+      width={available ? available-frameWidth : undefined}/>;
+  });
   const headers = reflow ? null : columns.map((label, index) => {
     const active = sort?.column === index;
     const direction = !active ? "" : sort?.descending ? " ↓" : " ↑";
@@ -100,40 +145,14 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
   return <View style={sizedStyle(colors, stack)} onLayout={event => setAvailable(event.nativeEvent.layout.width)}>
     {reflow ? (
       <View style={studio ? { ...border(colors), backgroundColor: colors.surface0 } : { gap: soft ? 6 : 0 }}>
-        {rows.map((cells, index) => {
-          const card = studio ? { ...(index ? divider(colors) : {}), padding: pad(10) }
-            : soft ? { ...(hasMaterial(colors) ? materialInset(colors) : { backgroundColor: colors.surface0 }), borderRadius: 10, padding: pad(10) }
-            : index ? { ...divider(colors), paddingVertical: pad(10) } : { paddingBottom: pad(10) };
-          return tableRow(index, <View style={{ ...card, gap: pad(5) }}>
-            <Cell selectable style={[heading(colors), fieldwork ? { backgroundColor: colors.surface2, borderRadius: 6, padding: 6 } : undefined]}>
-              {displayValue(cells[0])}
-            </Cell>
-            {columns.slice(1).map((label, i) => (
-              <View key={i} style={{ flexDirection: "row", gap: 12, alignItems: "baseline", justifyContent: "space-between" }}>
-                <Cell selectable style={[caption(colors), { width: "28%" }]}>{displayValue(label)}</Cell>
-                <Cell selectable style={[body(colors), numeric, { textAlign: numericColumn[i + 1] ? "right" : "left", flex: 1, minWidth: 0 }]}>
-                  {displayValue(cells[i + 1])}
-                </Cell>
-              </View>
-            ))}
-          </View>);
-        })}
+        {page}
       </View>
     ) : (
       <ScrollView horizontal showsHorizontalScrollIndicator={widths.reduce((total, width) => total + width, frameWidth) > available + 1}>
         <View style={studio ? { ...border(colors), backgroundColor: colors.surface0, overflow: "hidden" }
           : ledger ? { borderWidth: 1, borderColor: colors.border, borderRadius: 2, overflow: "hidden" } : { gap: soft ? 6 : 0 }}>
           <View style={headerStyle}>{headers}</View>
-          {rows.map((cells, index) => tableRow(index, <View style={{
-            flexDirection: "row",
-            ...(soft ? { backgroundColor: colors.surface1, borderRadius: 10, ...(hasMaterial(colors) ? materialInset(colors) : {}) }
-              : index ? divider(colors) : {}),
-          }}>
-            {cells.map((cell, column) => <Cell selectable key={column}
-              style={[body(colors), numeric, cellStyle(column), editorial && column === 0 ? { fontWeight: "700" } : undefined]}>
-              {displayValue(cell)}
-            </Cell>)}
-          </View>))}
+          {page}
         </View>
       </ScrollView>
     )}

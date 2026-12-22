@@ -226,7 +226,7 @@ test("Aurora and Glass keep gradient layers on native controls without CSS blur 
         assert.match(String(Reflect.get(controls.choice(true),"backgroundImage")), /radial-gradient/);
         const metric = metricFinish(web,web.statusSuccess);
         assert.ok(metric.backgroundImage?.includes(web.statusSuccess));
-        assert.equal(sectionFinish(web,"Progress").backgroundImage, undefined);
+        assert.match(String(sectionFinish(web,"Schedule").backgroundImage),/radial-gradient/);
         const finishes = ["Card","Plot","Table"].map(type=>sectionFinish(web,type).backgroundImage);
         assert.equal(new Set([...finishes,metric.backgroundImage]).size,4);
       }
@@ -248,7 +248,7 @@ test("Studio uses neutral framed cards, inset controls and distinct data marks",
   assert.equal(inset(colors).backgroundColor,colors.surface0);
   assert.equal(controlRadius(colors),6);
   assert.equal(dataStyle(colors.styleId).table,"framed");
-  assert.equal(dataStyle(colors.styleId).timeline,"square");
+  assert.equal(dataStyle(colors.styleId).reflow,true);
 });
 
 test("appearance settings default cleanly and migrate legacy preset values", () => {
@@ -356,14 +356,12 @@ test("component family overrides resolve per family and fall back to base theme"
   assert.equal(resolveComponentTheme("InputForm","fieldwork",separate),"ledger");
   assert.equal(resolveComponentTheme("Todo","fieldwork",separate),"soft");
   assert.equal(componentFamily("Metric"), "summary");
-  assert.equal(componentFamily("Callout"), "summary");
+  assert.equal(componentFamily("Card"), "summary");
   assert.equal(componentFamily("Chart"), "charts");
-  assert.equal(componentFamily("Comparison"), "charts");
   assert.equal(componentFamily("Table"), "data");
-  assert.equal(componentFamily("Calendar"), "data");
+  assert.equal(componentFamily("Diagram"), "data");
   assert.equal(componentFamily("Todo"), "work");
   assert.equal(componentFamily("Plan"), "work");
-  assert.equal(componentFamily("Calculator"), "work");
 
   const overrides = { summary: "inherit" as const, charts: "ledger" as const, data: "editorial" as const, work: "soft" as const };
   assert.equal(resolveComponentTheme("Metric", "paseo", overrides), "paseo");
@@ -383,17 +381,14 @@ test("component choices round-trip separately from their navigation groups", () 
   assert.equal(resolve("Tabs"),"fieldwork");
   assert.equal(resolve("Card"),"soft");
   assert.equal(resolve("Table"),"editorial");
-  assert.equal(resolve("Timeline"),"ledger");
+  for(const key of ["Timeline","Board","Calendar","ChoiceForm"])assert.equal(Object.hasOwn(settings.componentThemes.byType!,key),false);
   assert.equal(resolve("Chart"),"ledger");
-  assert.equal(resolve("Comparison"),"paseo");
-  assert.equal(resolve("ChoiceForm"),"soft");
-  assert.equal(resolve("Form"),"soft");
+  assert.equal(resolve("ChoiceForm"),"paseo");
+  assert.equal(resolve("Form"),"paseo");
   assert.equal(resolve("InputForm"),"paseo");
-  assert.equal(resolve("Calendar"),"ledger");
   assert.equal(resolve("Schedule"),"paseo");
-  assert.equal(resolve("Calculator"),"editorial");
+  assert.equal(Object.hasOwn(settings.componentThemes.byType!,"Calculator"),false);
   assert.equal(resolve("Todo"),"paseo");
-  assert.equal(resolveComponentTheme("Board","soft",settings.componentThemes),"paseo");
   assert.equal(resolveComponentTheme("Kanban","soft",settings.componentThemes),"soft");
   assert.equal(componentThemeSetting("Card",defaultComponentThemes),"inherit");
   assert.equal(appearance.schema.safeParse({componentThemes:{byType:{Table:"unknown"}}}).success,false);
@@ -409,7 +404,6 @@ test("a single component can follow the base theme without dropping older group 
   assert.equal(resolve("Diagram"),"soft");
   assert.equal(resolve("Table"),"fieldwork");
   assert.equal(resolveComponentTheme("Table","soft",componentThemes),"soft");
-  assert.equal(resolve("Timeline"),"ledger");
   assert.equal(resolve("Tabs"),"paseo");
   assert.equal(resolve("InputForm"),"editorial");
   assert.equal(resolve("Plot"),"fieldwork");
@@ -419,13 +413,12 @@ test("a single component can follow the base theme without dropping older group 
 
 test("style navigation groups match the visible components, without layout primitives or aliases", () => {
   assert.deepEqual(componentGroups.layout,["Card","Tabs"]);
-  assert.deepEqual(componentGroups.information,["Metric","Badge","Callout","Progress"]);
-  assert.deepEqual(componentGroups.visualization,["Chart","Comparison","Diagram"]);
-  assert.deepEqual(componentGroups.exploration,["Table","Timeline"]);
-  assert.deepEqual(componentGroups.tasks,["Todo","Plan","Board","Kanban"]);
-  assert.deepEqual(componentGroups.dates,["Calendar","Schedule"]);
-  assert.deepEqual(componentGroups.input,["GuidedChoice","WeightedChoice","QuickQuestions","ChoiceForm","InputForm","Calculator"]);
-  assert.equal(styledComponents.length,23);
+  assert.deepEqual(componentGroups.information,["Metric"]);
+  assert.deepEqual(componentGroups.visualization,["Chart","Diagram"]);
+  assert.deepEqual(componentGroups.exploration,["Table"]);
+  assert.deepEqual(componentGroups.tasks,["Kanban"]);
+  assert.deepEqual(componentGroups.input,["GuidedChoice","InputForm"]);
+  assert.equal(styledComponents.length,9);
   assert.equal(new Set(styledComponents).size,styledComponents.length);
 });
 
@@ -512,17 +505,17 @@ test("Diagram and Plot scale their marks and view boxes, preserving default geom
 });
 
 test("decisions resolve independently and standalone controls track InputForm including explicit inheritance", () => {
-  const byType = {GuidedChoice:"ledger",WeightedChoice:"soft",QuickQuestions:"paseo",ChoiceForm:"editorial",InputForm:"studio"} as const;
+  const byType = {GuidedChoice:"ledger",InputForm:"studio"} as const;
   const {componentThemes} = appearance.schema.parse({theme:"studio",componentThemes:{forms:"soft",byType}});
   for (const [type,style] of Object.entries(byType)) {
     assert.equal(componentThemeSetting(type,componentThemes),style);
   }
-  assert.equal(componentThemeSetting("Form",componentThemes),"editorial");
+  assert.equal(componentThemeSetting("Form",componentThemes),"soft");
   for (const type of standalone) {
     assert.equal(componentThemeSetting(type,componentThemes),"studio",type);
     assert.equal(componentThemeSetting(type,{forms:"ledger",byType:{InputForm:"inherit"}}),"inherit",type);
   }
-  for (const type of [...standalone,"Form",...componentGroups.input.filter(id=>id!=="Calculator")]) {
+  for (const type of [...standalone,"Form",...componentGroups.input]) {
     assert.equal(componentThemeSetting(type,{work:"soft"}),"soft",type);
     assert.equal(componentThemeSetting(type,{work:"soft",forms:"ledger"}),"ledger",type);
   }
@@ -553,7 +546,7 @@ test("reset clears even hidden family overrides and all component and alias styl
   assert.deepEqual(reset,{...defaultComponentThemes,byType:{}});
   assert.equal(hasComponentOverrides(reset),false);
   assert.equal(hasComponentOverrides({...defaultComponentThemes,byType:{Table:"studio"}}),true);
-  assert.equal(hasComponentOverrides({...defaultComponentThemes,summary:"soft",byType:{Card:"inherit",Metric:"inherit",Badge:"inherit",Progress:"inherit",Callout:"inherit"}}),true);
+  assert.equal(hasComponentOverrides({...defaultComponentThemes,summary:"soft",byType:{Card:"inherit",Metric:"inherit"}}),true);
   for(const type of ["Plot","DataView","Text","Column","Row"]) assert.equal(resolveComponentTheme(type,"fieldwork",reset),"fieldwork",type);
   for (const type of standalone) assert.equal(resolveComponentTheme(type,"fieldwork",reset),"fieldwork",type);
 });
@@ -580,14 +573,14 @@ test("each component has a localized, self-contained preview with only that type
     const options = first.props.options as {id:string;title:string;detail:string}[];
     assert.equal(options.length,3);
     assert.ok(options.some(option=>option.id===first.props.recommendedId));
-    const weighted = buildPreview(copy,"preview",initial,"WeightedChoice").components[1].props;
+    const weighted = buildPreview(copy,"preview",initial,"GuidedChoice").components.find(item=>item.props.criteria)!.props;
     assert.ok(weighted.basis);
     const criteria = weighted.criteria as {id:string}[];
     assert.equal(criteria.length,2);
     for (const option of weighted.options as {scores:Record<string,number>}[]) {
       for (const {id} of criteria) assert.ok(option.scores[id]>=1 && option.scores[id]<=5);
     }
-    const questions = buildPreview(copy,"preview",initial,"QuickQuestions").components[1];
+    const questions = full.components.find(item=>item.type==="Button")!;
     assert.equal(new Set(questions.props.prompts as string[]).size,3);
     assert.ok(full.components.some(item=>item.type==="Tabs"));
     assert.ok(full.components.some(item=>item.type==="Table"));

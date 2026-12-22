@@ -1,8 +1,9 @@
-import { applyProgram, changeValue, editorTarget, patchState, persist, project, withBindings } from "../shared/engine.ts";
-import { findTarget, readTarget } from "../shared/model-path.ts";
+import {itemEdit} from "../shared/records.ts";
+import { applyProgram, changeEvents, changeValue, editorTarget, patchState, persist, project, withBindings } from "../shared/engine.ts";
+import { findTarget, pathsOverlap, readTarget } from "../shared/model-path.ts";
 import { isQuestionForm, prepareSubmission } from "../shared/choices.ts";
 import { describeChange, historyLimit, type ChangeSet } from "../shared/history.ts";
-import type { Component, EditInput, HistoryInput, Json, RenderInput, SubmitInput } from "../shared/surface.ts";
+import type { Component, EditInput, HistoryInput, RenderInput, SubmitInput } from "../shared/surface.ts";
 import { clearChangedSelections, visibleComponents, visibleProgram, type Draft, type HistoryTarget, type SavedContent, type SurfaceRecord } from "./surface-record.ts";
 import { equal } from "./identity.ts";
 
@@ -117,27 +118,6 @@ export function applyAgentChange(record: SurfaceRecord, input: RenderInput) {
   touch(record);
 }
 
-const itemFields: Record<string, string[]> = {
-  Todo: ["text", "done"], Plan: ["text", "date", "status"], Kanban: ["text", "status"], Schedule: ["text", "date"],
-};
-
-function itemValue(input: EditInput, component: Component): Json {
-  const { itemId, field, prop, value } = input;
-  if (itemId === undefined && field === undefined) return value;
-  const items = component.props[prop];
-  if (prop !== "items" || itemId === undefined || field === undefined || !Array.isArray(items))
-    throw Error("Item edit requires items, itemId, and field");
-  if (!itemFields[component.type]?.includes(field)) throw Error("Item field is not writable: " + field);
-  let found = false;
-  const result = items.map(item => {
-    if (!item || typeof item !== "object" || Array.isArray(item) || item.id !== itemId) return item;
-    found = true;
-    return { ...item, [field]: value };
-  });
-  if (!found) throw Error("Item not found: " + itemId);
-  return result;
-}
-
 // Always validate through the user's actual layout. Its other drafts must not
 // become either the saved base of this draft or part of a committed edit.
 function validateDraft(record: SurfaceRecord, draft: Pick<Draft, "componentId" | "prop" | "value">) {
@@ -149,8 +129,8 @@ function validateDraft(record: SurfaceRecord, draft: Pick<Draft, "componentId" |
 export function editSurface(record: SurfaceRecord, components: Component[], input: EditInput) {
   const target = components.find(item => item.id === input.componentId);
   const form = target?.binding ? components.find(c => c.binding === target.binding && isQuestionForm(c)) : undefined;
-  const draft = findDraft(record, input.componentId, input.prop) ?? (form && record.drafts.find(d => d.target === form.binding));
-  if (input.resolve) {
+  if ("resolve" in input && input.resolve) {
+    const draft = findDraft(record, input.componentId, input.prop);
     if (!draft?.conflict) throw Error("No draft conflict to resolve");
     forgetDraftSteps(record, draft.componentId);
     if (input.resolve === "server") removeDraft(record, draft);
@@ -158,15 +138,28 @@ export function editSurface(record: SurfaceRecord, components: Component[], inpu
       Object.assign(draft, validateDraft(record, draft), { conflict: false, version: record.revision + 1 });
     }
   } else {
+    const draft = findDraft(record, input.componentId, input.prop) ?? (form && record.drafts.find(d => d.target === form.binding));
     if (draft?.conflict) throw Error("Resolve the draft conflict before editing");
     if (!target) throw Error("Component not found: " + input.componentId);
     if (!target.binding || !target.editable?.includes(input.prop)) throw Error("Property is not writable");
     const componentId = draft?.componentId ?? form?.id ?? target.id;
     const prop = draft?.prop ?? form?.editable?.[0] ?? input.prop;
-    const value = itemValue(input, target);
+    // Project Scene events against published data. Record operations must
+    // likewise never copy a draft-overlaid list back to the saved binding.
+    // Keep unrelated drafts available to layouts which depend on them.
+    const base = target.type === "Scene" ? record : input.prop==="items" && record.drafts.length
+      ? withBindings(record,record.drafts.filter(d=>!d.conflict && !pathsOverlap(d.target,target.binding!)))
+      : visibleProgram(record);
+    const edit = "events" in input ? undefined : itemEdit(target,input,
+      input.prop==="items" ? readTarget(record.dataModel,target.binding) : undefined);
+    const path = edit?.target ?? target.binding;
+    if (!form && record.drafts.some(d => pathsOverlap(path,d.target)))
+      throw Error("Edit overlaps a private form draft");
+    const changed = "events" in input ? changeEvents(base, input.componentId, input.events)
+      : changeValue(base, input.componentId, input.prop, edit!.value);
+    const value = readTarget(changed.dataModel, target.binding);
+    if ("events" in input && equal(value, target.props.values)) return false;
     const previous = form ? draftTarget(record, componentId, prop) : content(record);
-    const visible = visibleProgram(record);
-    const changed = changeValue(visible, input.componentId, input.prop, value);
     if (form) {
       const version = record.revision + 1;
       if (draft) Object.assign(draft, { value, version });
@@ -174,8 +167,8 @@ export function editSurface(record: SurfaceRecord, components: Component[], inpu
         componentId, prop, target: target.binding, baseValue: readTarget(record.dataModel, target.binding),
         value, version, conflict: false,
       });
-    } else if (visible !== record) {
-      const edit = { target: target.binding, prop, value: readTarget(changed.dataModel, target.binding) };
+    } else if (base !== record) {
+      const edit = { target: target.binding, prop, value };
       Object.assign(record, persist(withBindings(record, [edit])));
     } else {
       Object.assign(record, persist(changed));
@@ -184,6 +177,7 @@ export function editSurface(record: SurfaceRecord, components: Component[], inpu
     remember(record, previous, components, "user");
   }
   touch(record);
+  return true;
 }
 
 // Restoring content must not replay delivery, restore unrelated answers or repeat file reads.

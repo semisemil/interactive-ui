@@ -8,8 +8,9 @@ import test from "node:test";
 import {pathToFileURL} from "node:url";
 import {SurfaceRepository} from "../server/repository.ts";
 
-// v0.4.1, before the rendering and storage refactor. Never compare against a moving tag.
-const release = "9279440942c06c8e27c6463b536624762a952c72";
+// Compare saved data with immutable releases, not a moving tag.
+const beforeRefactor = "9279440942c06c8e27c6463b536624762a952c72";
+const withPresets = "d4a4aa57b719e8a4a530ae457d6880f28da2a9d5";
 const agentId = "upgrade", surfaceId = "work";
 const source = [
   '$tasks=[["a","Review"],["b","Ship"]]',
@@ -57,7 +58,7 @@ async function resume(Repository, dir) {
   return {visible, published, replay, stale, undo, redo, messages, submitted, duplicate, after};
 }
 
-test("v0.4.1 saved panes keep edits, private drafts, history and delivery across upgrade", async t => {
+async function checkout(t,release) {
   const root = await mkdtemp(join(tmpdir(), "interactive-ui-upgrade-"));
   t.after(() => rm(root, {recursive:true, force:true, maxRetries:5}));
   const archive = join(root, "release.tar");
@@ -79,6 +80,11 @@ test("v0.4.1 saved panes keep edits, private drafts, history and delivery across
     },
   });
   const {SurfaceRepository:Previous} = await import(prefix+"server/repository.ts").finally(() => hooks.deregister());
+  return {root,Previous};
+}
+
+test("v0.4.1 saved panes keep edits, private drafts, history and delivery across upgrade", async t => {
+  const {root,Previous}=await checkout(t,beforeRefactor);
   t.mock.timers.enable({apis:["Date"], now:Date.UTC(2026,11,17)});
   for (const protocol of ["openui", "a2ui"]) {
     await t.test(protocol, async () => {
@@ -91,6 +97,42 @@ test("v0.4.1 saved panes keep edits, private drafts, history and delivery across
       await cp(reference, target, {recursive:true});
       const expected = await resume(Previous, reference);
       assert.deepEqual(await resume(SurfaceRepository, target), expected);
+    });
+  }
+});
+
+test("v0.5.0 saved card and cache presets keep their controls and actions",async t=>{
+  const {root,Previous}=await checkout(t,withPresets);
+  const source=[
+    'card=CardPreview("Sample","Body","Use padding")',
+    'cost=CacheCost("Bill",500,10,3,2,"USD")',
+    'root=Tabs("Examples",["Style","Cost"],[card,cost])',
+  ].join("\n");
+  for(const protocol of ["openui","a2ui"]) {
+    await t.test(protocol,async()=>{
+      const dir=join(root,protocol), previous=new Previous(dir);
+      const original=saved(await previous.mutate(agentId,{operation:"create",operationId:"both",
+        surfaceId,presentation:"pane",title:"Examples",source},protocol));
+      const padding=original.components.find(c=>c.type==="Slider"&&c.props.label.includes("Padding"));
+      const send=original.components.find(c=>c.type==="Button"&&c.props.label==="Use padding");
+      assert.ok(padding&&send);
+      const edited=saved(await previous.edit({agentId,surfaceId,operationId:"tune",expectedRevision:1,
+        componentId:padding.id,prop:"value",value:20}));
+      const published=await previous.read(agentId,surfaceId);
+      const upgraded=new SurfaceRepository(dir);
+      const current=saved(await upgraded.get(agentId,surfaceId));
+      const controls=view=>view.components.filter(c=>["Slider","Select","Button"].includes(c.type));
+      assert.deepEqual(controls(current),controls(edited));
+      assert.equal(current.revision,edited.revision);
+      assert.ok(current.components.some(c=>c.type==="Sample"));
+      assert.ok(current.components.some(c=>c.type==="Metric"&&c.props.title==="Bill"));
+      assert.deepEqual(await upgraded.read(agentId,surfaceId),published);
+      const messages=[];
+      saved(await upgraded.submit({agentId,surfaceId,expectedRevision:2,componentId:send.id,
+        operationId:"submit"},async text=>{messages.push(text);}));
+      assert.equal(messages.length,1);
+      assert.match(messages[0],/^Use padding\nPadding \(px\): 20\n/);
+      assert.ok(edited.components.some(c=>c.type==="CacheCost"));
     });
   }
 });

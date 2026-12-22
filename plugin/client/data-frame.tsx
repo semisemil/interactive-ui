@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { HtmlFrame, type HtmlFrameHandle, type HtmlFrameProps } from "@getpaseo/plugin/client/ui";
 
 type DataFrameProps = Pick<HtmlFrameProps, "html" | "height" | "autoHeight" | "scrollEnabled"> & {
@@ -12,10 +12,14 @@ type DataFrameProps = Pick<HtmlFrameProps, "html" | "height" | "autoHeight" | "s
 // ref, not the frame created when the user returns to the same tab.
 export function DataFrame({ selection, onSelect, onFailure, onHeight, ...document }: DataFrameProps) {
   const frame = useRef<HtmlFrameHandle>(null);
+  // On a cold WebKit mount, srcdoc can signal ready before Paseo starts
+  // listening. A layout update flushes HtmlFrame's effects before first paint.
+  const [attached, setAttached] = useState(false);
+  useLayoutEffect(() => setAttached(true), []);
   function syncSelection() {
     frame.current?.postMessage(selection);
   }
-  useEffect(syncSelection, [selection, document.html]);
+  useEffect(() => { if (attached) syncSelection(); }, [attached, selection, document.html]);
 
   return <HtmlFrame {...document} ref={frame} csp={{ resourceDomains: [], connectDomains: [] }}
     onMessage={message => {

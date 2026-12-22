@@ -1,4 +1,13 @@
 import type { Json } from "../shared/surface";
+import { displayValue } from "../shared/markdown.ts";
+
+export function metricText(props: Record<string, Json>) {
+  if(typeof props.max==="number" && typeof props.value==="number")return {amount:displayValue(props.value)+" / "+displayValue(props.max),detail:displayValue(props.note),suffix:false};
+  const amount = displayValue(props.value), detail = props.note ? displayValue(props.note) : "";
+  // Metric's third argument is free text. Treat a short token beside a number as a suffix.
+  const suffix = (typeof props.value === "number" || /^[+-]?[\d,]+(?:\.\d+)?$/.test(amount)) && /^\S{1,6}$/u.test(detail);
+  return {amount, detail, suffix};
+}
 
 export function record(value: Json | undefined): Record<string, Json> {
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};

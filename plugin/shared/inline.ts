@@ -2,6 +2,7 @@ import { z } from "zod";
 import { defineRpc } from "@getpaseo/plugin";
 import { agentIdSchema,componentSchema,jsonValue,selectionsSchema,resultSchema } from "./surface.ts";
 import { openUiFences } from "./pane-fence.ts";
+import { sceneEventEdit, wireData } from "./scene-wire.ts";
 
 const inlineSource=z.string().min(1).max(61440);
 export const inlineSchema=z.object({source:inlineSource,before:z.string(),after:z.string()});
@@ -11,10 +12,10 @@ export const inlineViewSchema=z.union([inlineSchema,z.object({
 
 // Paseo supplies the entire accumulated message on each update. Do not project
 // or forward a partial program, even as the previous block's trailing prose.
-function readMessage(text:string,mode:"streaming"|"complete"|"source",protocol?:"openui"|"a2ui") {
-  if(!text.includes("```openui-")&&!text.includes("```a2ui"))return;
+function readMessage(text:string,mode:"streaming"|"complete"|"source") {
+  if(!text.includes("```openui-"))return;
   const lines=text.split(/\r?\n/);
-  const blocks=openUiFences(lines).filter(({start})=>protocol!=="openui"||!lines[start].includes("```a2ui"));
+  const blocks=openUiFences(lines);
   if(!blocks.length)return;
   const items:z.infer<typeof inlineViewSchema>[]=[];
   let cursor=0,prose="";
@@ -27,7 +28,7 @@ function readMessage(text:string,mode:"streaming"|"complete"|"source",protocol?:
       continue;
     }
     const source=end===undefined?undefined:lines.slice(start+1,end).join("\n").trim();
-    if(source!==undefined&&inlineSource.safeParse(source).success&&(lines[start].includes("```a2ui")===source.startsWith("["))){
+    if(source!==undefined&&inlineSource.safeParse(source).success&&!source.startsWith("<")&&!source.startsWith("[")){
       items.push({source,before,after:""});
     }else{
       if(mode==="source")continue;
@@ -43,8 +44,8 @@ function readMessage(text:string,mode:"streaming"|"complete"|"source",protocol?:
   return {items,before:prose,after};
 }
 
-export function openUiTimeline(text:string,phase:"streaming"|"complete",protocol?:"openui"|"a2ui") {
-  const message=readMessage(text,phase,protocol);
+export function openUiTimeline(text:string,phase:"streaming"|"complete",_protocol?:"openui"|"a2ui") {
+  const message=readMessage(text,phase);
   if(!message)return;
   const {items,before,after}=message;
   if(items.length)return {items:items.map(data=>({type:"plugin" as const,kind:"inline-openui",version:1,data}))};
@@ -62,13 +63,16 @@ export function inlineMessage(text:string) {
   return items.length===1?items[0]:undefined;
 }
 
-const inlineEdit=z.object({componentId:z.string(),prop:z.string(),itemId:z.string().optional(),field:z.string().optional(),value:jsonValue});
-const inlineState=z.record(z.string(),jsonValue);
+export const inlineEdit=z.union([
+  z.strictObject({componentId:z.string(),prop:z.string(),itemId:z.string().optional(),field:z.string().optional(),value:jsonValue}),
+  sceneEventEdit,
+]);
+const inlineState=wireData.pipe(z.record(z.string(),jsonValue));
 export const promoteInput=z.object({
   agentId:agentIdSchema,operationId:z.string().min(1).max(128),source:inlineSource,
   dataModel:inlineState,selections:selectionsSchema.optional(),
 }).strict();
 export type PromoteInput=z.infer<typeof promoteInput>;
 export const promoteRpc=defineRpc({name:"inline.promote",input:promoteInput,output:resultSchema});
-export const inlineProjectRpc=defineRpc({name:"inline.project",input:z.object({source:inlineSource,protocol:z.enum(["openui","a2ui"]).optional(),dataModel:inlineState.optional(),edit:inlineEdit.optional()}),output:z.object({components:z.array(componentSchema),dataModel:inlineState})});
+export const inlineProjectRpc=defineRpc({name:"inline.project",input:z.strictObject({source:inlineSource,protocol:z.enum(["openui","a2ui"]).optional(),dataModel:inlineState.optional(),edit:inlineEdit.optional()}),output:z.object({components:z.array(componentSchema),dataModel:inlineState})});
 export type InlineProjectInput = z.infer<typeof inlineProjectRpc.input>;

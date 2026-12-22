@@ -1,6 +1,6 @@
 import { $ as unwrap, A as buildMessage, B as isReservedCall, C as evaluate, D as walkAST, E as isASTNode, F as BUILTIN_STEPS, G as buildSignature, H as defineAction, I as RESERVED_CALLS, J as getZodDef, K as copySchemaTags, L as action, M as ACTION_DEFS, N as ACTION_STEPS, O as BuiltinActionType, P as BUILTINS, Q as tagSchemaId, R as getCallDefs, S as parseExpression, T as stripReactiveAssign, U as defineFunction, V as steps, W as assertV4Schema, X as schemaSignature, Y as jsonSchemaNames, Z as tagPromptName, _ as parsedStatements, a as createStore, b as split, c as McpToolError, d as evaluateRoot, et as isReactiveSchema, f as enrichErrors, g as parse, h as createStreamingParser, i as validate, j as parseMessage, k as isElementNode, l as extractToolResult, m as createParser, n as parseRules, o as createQueryManager, p as compileSchema, q as getUnionOptions, r as parseStructuredRules, s as ToolNotFoundError, t as builtInValidators, tt as markReactive, u as evaluateElementProps, v as stripFences, w as isReactiveAssign, x as tokenize, y as autoClose, z as isBuiltin } from "./validation-DR80_YwZ.mjs";
-import { object } from "zod/v4";
-import * as z$1 from "zod/v4/core";
+// Paseo clients expose the Zod 4 root module, not its subpaths.
+import { object, core as z$1 } from "zod";
 //#region src/extend.ts
 const fail = (message) => {
 	throw new Error(`[extend] ${message}`);

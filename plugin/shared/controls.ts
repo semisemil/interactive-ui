@@ -3,7 +3,7 @@ import { decimalNumber, sliderGrid } from "./decimal.ts";
 import { uniqueLabels } from "./markdown.ts";
 import type { Json, SurfaceView } from "./surface.ts";
 
-export const controlNames = ["TextInput", "TextArea", "NumberInput", "DatePicker", "Checkbox", "Select", "MultiSelect", "Slider"] as const;
+export const controlNames = ["TextInput", "TextArea", "NumberInput", "DatePicker", "Checkbox", "Select", "MultiSelect", "Slider", "Grid"] as const;
 
 export function numberDraft(text: string): string | number {
   // A trailing decimal point is still being edited, even if Number accepts it.
@@ -27,6 +27,21 @@ export function validControl(type: string, props: Record<string, Json>): boolean
   const { value, options, min, max, step = 1 } = props;
   switch (type) {
     case "TextInput": case "TextArea": return typeof value === "string";
+    case "Grid": {
+      const {rows,cols,transforms}=props;
+      if(typeof rows!=="number"||typeof cols!=="number"||!Array.isArray(value))return false;
+      function cell(v:Json):v is [number,number] {
+        return Array.isArray(v)&&v.length===2&&v.every((n,i)=>
+          typeof n==="number"&&Number.isInteger(n)&&n>=1&&n<=Number(i?cols:rows));
+      }
+      if(transforms&&typeof transforms==="object"&&!Array.isArray(transforms)){
+        const {window,marks}=transforms;
+        return props.counts===undefined && cell(value) && cell(window) && Array.isArray(marks) &&
+          value[0]+window[0]-1<=rows && value[1]+window[1]-1<=cols &&
+          marks.every(cell)&&new Set(marks.map(String)).size===marks.length;
+      }
+      return value.every(cell)&&new Set(value.map(String)).size===value.length;
+    }
     case "NumberInput": return typeof value === "number" && Number.isFinite(value);
     case "DatePicker": return typeof value === "string" && (!value || isIsoDate(value));
     case "Checkbox": return typeof value === "boolean";

@@ -10,7 +10,8 @@ import {
 import type { SettingsCopy } from "./i18n";
 import { body, caption, cardRadius, componentSizeIds, numeric, type Colors } from "./design";
 import { SurfaceContent, type SurfaceOverrides } from "./surface-content";
-import { buildPreview, editPreview, type PreviewEdit, type PreviewState } from "./appearance-preview";
+import { buildPreview, editPreview, type PreviewState } from "./appearance-preview";
+import type { Edit } from "./surface-context";
 import { usePluginPreferences } from "./preferences";
 import { SettingsErrors, SettingsColumns, PreviewViewport, RadioMark, StyleCard, nativeTarget } from "./settings-controls";
 import { useAccentEditor } from "./accent-editor";
@@ -23,7 +24,8 @@ function AppearancePreview({ copy, colors, type, ...overrides }: SurfaceOverride
   const [state, setState] = useState<PreviewState>({ revision: 1, changes: {} });
   const preview = useMemo(() => buildPreview(copy, surfaceId, state, type), [copy, surfaceId, state, type]);
 
-  async function change(edit: PreviewEdit) {
+  async function change(edit: Edit) {
+    if ("events" in edit) return false;
     setState(previous => editPreview(previous, preview, edit));
     return true;
   }
@@ -137,7 +139,7 @@ export function ComponentThemeSettings({ theme, layout }: PluginSurfaceProps) {
             options={groups.map(group => ({ label: copy.groups[group], value: group }))}
             onValueChange={value => { if (Object.hasOwn(componentGroups, value)) setSelected(componentGroups[value as ComponentGroup][0]); }} />
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 4, paddingBottom: 8 }}>
-            {items(activeGroup === "input" ? width < 460 ? "48%" : "31%" : width < 460 && componentGroups[activeGroup].length === 4 ? "48%" : 104)}
+            {items(activeGroup === "input" ? width < 460 ? "48%" : "31%" : 104)}
           </View>
         </> : groups.map((group, index) => {
           const open = group === activeGroup;

@@ -79,6 +79,78 @@
       "order": 80,
       "verified_at": null,
       "source_revision": null
+    },
+    {
+      "id": "ADR-0003",
+      "path": "decisions/ADR-0003-self-contained-interaction.md",
+      "kind": "decision",
+      "order": 90,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "ADR-0004",
+      "path": "decisions/ADR-0004-preview-execution-boundary.md",
+      "kind": "decision",
+      "order": 100,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "ADR-0005",
+      "path": "decisions/ADR-0005-visualization-research-priority.md",
+      "kind": "decision",
+      "order": 110,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "ADR-0006",
+      "path": "decisions/ADR-0006-declarative-array-playback.md",
+      "kind": "decision",
+      "order": 120,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "ADR-0007",
+      "path": "decisions/ADR-0007-shared-state-playback.md",
+      "kind": "decision",
+      "order": 130,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "ADR-0008",
+      "path": "decisions/ADR-0008-remove-custom-preview.md",
+      "kind": "decision",
+      "order": 140,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "ADR-0009",
+      "path": "decisions/ADR-0009-composable-answer-design.md",
+      "kind": "decision",
+      "order": 150,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "ADR-0010",
+      "path": "decisions/ADR-0010-model-interaction-intent.md",
+      "kind": "decision",
+      "order": 160,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "ADR-0011",
+      "path": "decisions/ADR-0011-interaction-quality-before-generation.md",
+      "kind": "decision",
+      "order": 170,
+      "verified_at": null,
+      "source_revision": null
     }
   ]
 }

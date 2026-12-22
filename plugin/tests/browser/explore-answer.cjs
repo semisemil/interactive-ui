@@ -41,31 +41,44 @@ info=Reveal("c",true,[Text("수량과 단가를 곱합니다.")])
 table=Table("지역",["그룹","도시"],[["A","서울"],["B","인천"]],["s","그룹"])
 root=Column([n,p,total,bars,c,info,s,table])`;
 exports.explore = `a=Text("일반 **중요** *강조* <u>밑줄</u>")
-b=Step("캐시",[["조회","키를 확인합니다.",[["요청",0,true]]],["실패","서버에 요청합니다.",[["요청",1,true]]]])
-c=Compare("비교",["기본","확장"],[["가격",[5,8]],["공통 지원",["무료","무료"]]])
-d=InlineExploration("더 보기",[["근거","측정 방법","세 번 측정했습니다."]])
-e=KnowledgeCheck("캐시를 재사용하는 경우는?",[["a","적중","기존 값을 사용합니다."],["b","실패","다시 가져와야 합니다."]],"a","이미 저장된 값입니다.")
-root=Column([a,b,c,d,e])`;
-exports.image = 'root=AnnotatedVisual("화면 설명","screen.png",[["nav","탐색",0.2,0.3,"작업 목록을 엽니다."],["work","작업 창",0.7,0.5,"선택한 작업을 확인합니다."]],"예시 화면")';
+b=Play("캐시",{detail:"키를 확인합니다.",n:0},[{detail:"서버에 요청합니다.",n:1}],[Text("@detail"),Metric("요청","@n")])
+$base="기본"
+$diff=false
+c=Card("비교",[Select("기준",["기본","확장"],$base),Checkbox("차이만 표시",$diff),Metric("기본 가격 차이",["-",5,["if",["==",$base,"확장"],8,5]]),Reveal($diff,false,[Text("공통 지원"),Text("무료")])])
+$show=false
+d=Card("더 보기",[Checkbox("근거",$show),Text("측정 방법"),Reveal($show,true,[Text("세 번 측정했습니다.")])])
+$quiz={answer:0,checked:0,hint:0}
+quiz=Scene("캐시를 재사용하는 경우는?",$quiz,{answer:[0,2],checked:[0,1],hint:[0,1]},[Text(["if","@hint","이미 저장된 값입니다.",""]),Text(["if",["and","@checked",["==","@answer",2]],"정답",""]),Text(["if","@checked",["if",["==","@answer",1],"다시 가져와야 합니다.",["if",["==","@answer",2],"기존 값을 사용합니다.",""]],""])],"live",[
+  {on:"action",target:"answer0",label:"실패",when:["not","@checked"],reason:"다시 풀기를 누르세요.",set:{answer:1}},
+  {on:"action",target:"answer1",label:"적중",when:["not","@checked"],reason:"다시 풀기를 누르세요.",set:{answer:2}},
+  {on:"action",target:"check",label:"정답 확인",when:"@answer",reason:"먼저 답을 선택하세요.",set:{checked:1}},
+  {on:"action",target:"hint",label:"힌트",set:{hint:["not","@hint"]}},
+  {on:"action",target:"retry",label:"다시 풀기",set:{answer:0,checked:0,hint:0}}])
+root=Column([a,b,c,d,quiz])`;
 const role = (page,role,name)=>page.getByRole(role,{name,exact:true});
 const text = (page,value)=>page.getByText(value,{exact:true}).first();
 exports.computed = `$n=3
 qty=NumberInput("주문 수",$n)
 chart=Chart("주문",["현재","두 배"],[$n,["*",$n,2]],"건")
-cache=CacheCost("동일 단가",134289,66.123456,0.012345,0.012345,"USD")
-root=Column([Calculator("합계",3,0.1,"USD"),Compare("단가",["A","B"],[["USD",[0.1,0.4]]]),qty,chart,cache])`;
+base=["*",134289,0.012345]
+saving=["*",["/",["*",134289,66.123456],100],["-",0.012345,0.012345]]
+cache=Card("동일 단가",[Metric("예상 비용",["-",base,saving],"USD"),Metric("캐시 미사용",base,"USD"),Metric("예상 절감액",saving,"USD")])
+$base="A"
+root=Column([Metric("합계",["*",$n,0.1],"USD"),Select("기준",["A","B"],$base),Metric("단가 차이",["if",["==",$base,"A"],["-",0.4,0.1],["-",0.1,0.4]],"USD"),qty,chart,cache])`;
 exports.Computed = async page=>{
   await text(page,"0.3").waitFor();
-  await text(page,"Δ +0.3").waitFor();
-  await role(page,"button","기준: B").click();
-  await text(page,"Δ -0.3").waitFor();
+  await page.getByText("0.3",{exact:true}).nth(1).waitFor();
+  await role(page,"radio","기준: B").click();
+  await text(page,"-0.3").waitFor();
   await page.locator('[aria-label="현재: 3 건"]').first().waitFor();
   await role(page,"textbox","주문 수").fill("7");
   await page.locator('[aria-label="현재: 7 건"]').first().waitFor();
   await page.locator('[aria-label="두 배: 14 건"]').first().waitFor();
-  await text(page,"1657.797705 USD").waitFor();
-  await text(page,"캐시 미사용 1657.797705 USD").waitFor();
-  await text(page,"예상 절감액 0 USD").waitFor();
+  await text(page,"1,657.797705").waitFor();
+  assert.equal(await page.getByText("1,657.797705",{exact:true}).count(),2);
+  await text(page,"캐시 미사용").waitFor();
+  await text(page,"예상 절감액").waitFor();
+  await text(page,"0").waitFor();
 };
 exports.filtered = `$region="동부"
 pick=Select("지역",["동부","*서부*"],$region)
@@ -114,27 +127,19 @@ exports.Explore = async page=>{
   await text(page,"키를 확인합니다.").waitFor();
   await role(page,"checkbox","차이만 표시").click();
   await text(page,"공통 지원").waitFor({state:"hidden"});
-  await click("기준: 확장");
-  await text(page,"Δ -3").waitFor();
-  await click("근거");
+  await role(page,"radio","기준: 확장").click();
+  await text(page,"-3").waitFor();
+  await role(page,"checkbox","근거").click();
   await text(page,"세 번 측정했습니다.").waitFor();
-  await click("근거");
+  await role(page,"checkbox","근거").click();
   await text(page,"세 번 측정했습니다.").waitFor({state:"hidden"});
   await click("힌트");
   await text(page,"이미 저장된 값입니다.").waitFor();
-  await role(page,"radio","실패").click();
+  await click("실패");
   await click("정답 확인");
   await text(page,"다시 가져와야 합니다.").waitFor();
   await click("다시 풀기");
-  await role(page,"radio","적중").click();
+  await click("적중");
   await click("정답 확인");
   await text(page,"기존 값을 사용합니다.").waitFor();
-};
-exports.Annotations = async page=>{
-  await role(page,"button","이미지 불러오기").click();
-  await role(page,"button","2. 작업 창").nth(1).waitFor();
-  await role(page,"button","2. 작업 창").first().click();
-  await text(page,"선택한 작업을 확인합니다.").waitFor();
-  await role(page,"button","1. 탐색").last().click();
-  await text(page,"작업 목록을 엽니다.").waitFor();
 };

@@ -12,6 +12,7 @@ import { InlineTimeline } from "./client/inline";
 import { GalleryScreen } from "./client/gallery";
 import { ComponentThemeSettings, ThemeSettings } from "./client/appearance-settings";
 import { GeneralSettings } from "./client/general-settings";
+import { ComponentUsageSettings } from "./client/component-usage-settings";
 import { SessionMode } from "./client/session-mode";
 import { pluginMessages } from "./client/i18n";
 
@@ -25,10 +26,11 @@ export default function contribute(client: PluginClientContext) {
 
   const cleanup = [
     client.addSettingsScreen({id:"general",title:pluginMessages.message("tabGeneral"),icon:"SlidersHorizontal",Component:GeneralSettings}),
+    client.addSettingsScreen({id:"usage",title:pluginMessages.message("tabUsage"),icon:"ListChecks",Component:ComponentUsageSettings}),
     client.addSettingsScreen({id:"appearance",title:pluginMessages.message("tabTheme"),icon:"Palette",Component:ThemeSettings}),
     client.addSettingsScreen({id:"components",title:pluginMessages.message("tabComponents"),icon:"LayoutGrid",Component:ComponentThemeSettings}),
     client.addTimelineTransformer({id:"inline-openui",query:{itemType:"assistant_message"},transform({item,phase}){
-      if(/^ {0,3}```(?:a2ui(?:-pane)?|openui-(?:lang|pane))(?:\s|$)/m.test(item.text))return {items:[{type:"plugin",kind:"protocol-message",version:1,data:{text:item.text,phase}}]};
+      if(/^ {0,3}```openui-(?:lang|pane)(?:\s|$)/m.test(item.text))return {items:[{type:"plugin",kind:"protocol-message",version:1,data:{text:item.text,phase}}]};
     }}),
     client.addTimelineRenderer({kind:"protocol-message",version:1,schema:protocolMessage,Component:withComposerLookup(ProtocolTimeline)}),
     client.addTimelineRenderer({kind:"pane-prose",version:1,schema:paneProseSchema,Component:PaneProse}),

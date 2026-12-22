@@ -1,4 +1,19 @@
 import { useCallback, useRef, useState } from "react";
+import { sceneDependencies } from "../shared/links.ts";
+import type { Component, Json } from "../shared/surface";
+
+// A queued placement is valid only for the same objects, binding and scale.
+// A window may have lifted the title into its caption.
+export function editingBasis(component: Component | undefined, components?: readonly Component[], drafts?: ReadonlyMap<string, Json>) {
+  if (!component) return;
+  const {title, ...props} = component.props;
+  const views=component.type==="Scene" ? component.children?.map(id=>components?.find(c=>c.id===id)) : undefined;
+  const basis:unknown[] = [component.type, component.binding, component.editable, props, views];
+  if (component.type === "Scene" && props.rules && components && views?.every(Boolean)) {
+    basis.push(sceneDependencies(component,components,drafts));
+  }
+  return JSON.stringify(basis);
+}
 
 export function useDirtyFields() {
   const [dirtyFields, setDirtyFields] = useState<ReadonlySet<string>>(new Set());

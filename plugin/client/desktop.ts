@@ -88,7 +88,7 @@ export function desktopBar(c: Colors, pad: number): Finish {
   };
 }
 
-export function desktopTitle(c: Colors): TextStyle {
+export function desktopTitle(c: Colors): TextStyle & {color:string} {
   return {color:"#FFFFFF",fontSize:c.styleId==="winxp"?15:14,fontWeight:"700",lineHeight:21,
     ...(c.styleId==="winxp" ? {textShadowColor:xpPalette(c).shadow,textShadowOffset:{width:1,height:1},textShadowRadius:1} : {})};
 }

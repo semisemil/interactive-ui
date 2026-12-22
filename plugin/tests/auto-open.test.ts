@@ -24,10 +24,15 @@ test("a different focused agent or a hidden owning chat cannot auto-open a pane"
   assert.equal(canAutoOpen(state("work","chat"),"b"),false);
 });
 
+test("obsolete automatic execution flags do not change other preferences",()=>{
+  assert.deepEqual(appearance.schema.parse({theme:"ledger",autoRunPreviews:true}),appearance.schema.parse({theme:"ledger"}));
+});
+
 test("appearance settings default paneLocation to explorer and stay backward compatible",()=>{
-  assert.deepEqual(appearance.schema.parse({}),{theme:"fieldwork",accent:"paseo",secondaryAccent:"auto",paneLocation:"explorer",language:"paseo",formDestination:"send",componentThemes:defaultComponentThemes});
-  assert.deepEqual(appearance.schema.parse({theme:"ledger",accent:"teal"}),{theme:"ledger",accent:"#65C9BA",secondaryAccent:"auto",paneLocation:"explorer",language:"paseo",formDestination:"send",componentThemes:defaultComponentThemes});
-  assert.deepEqual(appearance.schema.parse({paneLocation:"workspace",language:"ko"}),{theme:"fieldwork",accent:"paseo",secondaryAccent:"auto",paneLocation:"workspace",language:"ko",formDestination:"send",componentThemes:defaultComponentThemes});
+  const defaults={theme:"fieldwork",accent:"paseo",secondaryAccent:"auto",paneLocation:"explorer",language:"paseo",formDestination:"send",componentThemes:defaultComponentThemes};
+  assert.deepEqual(appearance.schema.parse({}),defaults);
+  assert.deepEqual(appearance.schema.parse({theme:"ledger",accent:"teal"}),{...defaults,theme:"ledger",accent:"#65C9BA"});
+  assert.deepEqual(appearance.schema.parse({paneLocation:"workspace",language:"ko"}),{...defaults,paneLocation:"workspace",language:"ko"});
 });
 
 test("openSurface places panes in explorer by default, reveals hidden explorer, and honors workspace setting",()=>{

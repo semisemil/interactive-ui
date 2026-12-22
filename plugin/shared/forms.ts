@@ -62,6 +62,7 @@ export function answerErrors(fields: FormField[], answers: Answers, required = t
 }
 
 export function answerText(type: string, value: Json): string {
+  if (type==="Grid") return JSON.stringify(value);
   if (Array.isArray(value)) return value.map(item => {
     const label = plainText(String(item));
     return /[,"\r\n]/.test(label) ? JSON.stringify(label) : label;
@@ -72,7 +73,7 @@ export function answerText(type: string, value: Json): string {
 export function formMessage(component: { id: string; type: string; props: Record<string, Json> }): string {
   const { props } = component;
   const title = plainText(String(props.title ?? "")).trim();
-  if (component.type !== "InputForm") {
+  if (component.type !== "InputForm" || props.selected!==undefined) {
     if (!props.selected) throw Error("Choose an option before submitting");
     const selected = plainText(String(props.selected));
     return title ? title + ": " + selected : selected;

@@ -54,11 +54,21 @@ function units(value: number) {
   return BigInt(sign) * BigInt(digits.padEnd(point + places, "0"));
 }
 
+// Distances need not fit a JS number, even when both endpoints do.
+export function decimalDistance(to:number,from:number) {
+  return units(to)-units(from);
+}
+
 function fromUnits(value: bigint, scale = places) {
   return Number(`${value}e${-scale}`);
 }
 
-export type Calculation = number | [unknown, Calculation, Calculation];
+const unaryOperators=new Set(["abs","floor","ceil","not"]);
+const binaryOperators=new Set(["+","-","*","/","min","max","mod","round","<","<=","==","!=",">=",">","and","or"]);
+export function arithmeticArity(op:string) {
+  return unaryOperators.has(op)?1:binaryOperators.has(op)?2:0;
+}
+export type Calculation = number | [string, Calculation] | [unknown, Calculation, Calculation] | ["if", Calculation, Calculation, Calculation];
 
 // Keep the decimal operands as fractions throughout the bounded expression.
 // Rounding even one intermediate division changes e.g. (0.1 / 3) * 3.
@@ -70,12 +80,56 @@ function fraction(value: Calculation): [bigint, bigint] {
     const n = BigInt(sign) * BigInt(digits), scale = digits.length - point;
     return scale > 0 ? [n, 10n ** BigInt(scale)] : [n * 10n ** BigInt(-scale), 1n];
   }
-  const [a,b] = fraction(value[1]), [c,d] = fraction(value[2]);
+  const [a,b] = fraction(value[1]);
+  if(value.length===2) {
+    if(!b)return [0n,0n];
+    const negative=(a<0n)!==(b<0n),part=a%b!==0n;
+    switch(value[0]){
+      case "abs":return [negative?-a:a,b];
+      case "floor":return [a/b-(negative&&part?1n:0n),1n];
+      case "ceil":return [a/b+(!negative&&part?1n:0n),1n];
+      case "not":return [a?0n:1n,1n];
+      default:throw Error("Unsupported arithmetic operator");
+    }
+  }
+  if (value.length === 4) {
+    // Validate both arms, but an undefined number in the unused arm (e.g.
+    // division by zero) must not hide the result of a guard.
+    const yes = fraction(value[2]), no = fraction(value[3]);
+    return !b ? [0n,0n] : a ? yes : no;
+  }
+  const [c,d] = fraction(value[2]);
   switch (value[0]) {
     case "+": return b === d ? [a+c, b] : [a*d + b*c, b*d];
     case "-": return b === d ? [a-c, b] : [a*d - b*c, b*d];
     case "*": return [a*c, b*d];
     case "/": return d === 0n ? [0n, 0n] : b === d ? [a, c] : [a*d, b*c];
+    case "mod": {
+      // Euclidean remainder, only for integer operands and a positive period.
+      if(!b || !d || a%b || c%d || c/d<=0n)return [0n,0n];
+      const period=c/d;
+      return [((a/b)%period+period)%period,1n];
+    }
+    case "round": {
+      if(!b || !d || c%d || c/d<0n || c/d>100n)return [0n,0n];
+      const scale=10n**(c/d), n=(a<0n?-a:a)*scale, denominator=b<0n?-b:b;
+      // Round ties away from zero in decimal, before converting to Number.
+      const rounded=(2n*n+denominator)/(2n*denominator);
+      return [(a<0n)===(b<0n)?rounded:-rounded,scale];
+    }
+    case "and": case "or":
+      if(!b||!d)return [0n,0n];
+      return [(value[0]==="and" ? a&&c : a||c) ? 1n : 0n,1n];
+    case "min": case "max": case "<": case ">": case "<=": case ">=": case "==": case "!=": {
+      if (!b || !d) return [0n, 0n];
+      // Division can leave a negative denominator. Compare before rounding either fraction.
+      const delta = (b < 0n) === (d < 0n) ? a*d - b*c : b*c - a*d;
+      if (value[0] === "min") return delta <= 0n ? [a,b] : [c,d];
+      if (value[0] === "max") return delta >= 0n ? [a,b] : [c,d];
+      const match = value[0] === "<" ? delta < 0n : value[0] === ">" ? delta > 0n :
+        value[0] === "<=" ? delta <= 0n : value[0] === ">=" ? delta >= 0n : value[0] === "!=" ? delta !== 0n : delta === 0n;
+      return [match ? 1n : 0n, 1n];
+    }
     default: throw Error("Unsupported arithmetic operator");
   }
 }
@@ -106,9 +160,10 @@ export function sliderGrid(min: number, limit: number, step: number) {
 
   return {
     max,
-    aligned(value: number) {
+    aligned(value: number, exact=false) {
       const distance = units(value) - start;
       const remainder = distance % stride;
+      if (exact) return remainder===0n;
       // Keep the original tolerance of 1e-7 steps for existing slider values.
       if (remainder * 10_000_000n < stride || (stride - remainder) * 10_000_000n < stride) return true;
       // At the precision limit, the displayed number can round to either side of a tick.

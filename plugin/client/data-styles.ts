@@ -1,21 +1,21 @@
 ﻿import { sizeSpace, type ComponentSize, type StyleId } from "./design.ts";
 
 export const dataStyles = {
-  fieldwork: { table: "rounded-header", rowPadding: 8, reflow: true, timeline: "ring", marker: 12, line: 2 },
-  ledger: { table: "grid", rowPadding: 6, reflow: false, timeline: "log", marker: 10, line: 1 },
-  paseo: { table: "flat", rowPadding: 8, reflow: false, timeline: "dot", marker: 8, line: 1 },
-  editorial: { table: "document", rowPadding: 12, reflow: false, timeline: "rail", marker: 0, line: 2 },
-  soft: { table: "cards", rowPadding: 10, reflow: true, timeline: "bubble", marker: 14, line: 2 },
-  aurora: { table: "rounded-header", rowPadding: 11, reflow: true, timeline: "ring", marker: 11, line: 2 },
-  glass: { table: "cards", rowPadding: 12, reflow: true, timeline: "bubble", marker: 12, line: 1 },
-  winxp: { table: "framed", rowPadding: 7, reflow: true, timeline: "ring", marker: 10, line: 1 },
-  win95: { table: "grid", rowPadding: 6, reflow: true, timeline: "square", marker: 9, line: 1 },
-  studio: { table: "framed", rowPadding: 9, reflow: true, timeline: "square", marker: 8, line: 1 },
+  fieldwork: { table: "rounded-header", rowPadding: 8, reflow: true },
+  ledger: { table: "grid", rowPadding: 6, reflow: false },
+  paseo: { table: "flat", rowPadding: 8, reflow: false },
+  editorial: { table: "document", rowPadding: 12, reflow: false },
+  soft: { table: "cards", rowPadding: 10, reflow: true },
+  aurora: { table: "rounded-header", rowPadding: 11, reflow: true },
+  glass: { table: "cards", rowPadding: 12, reflow: true },
+  winxp: { table: "framed", rowPadding: 7, reflow: true },
+  win95: { table: "grid", rowPadding: 6, reflow: true },
+  studio: { table: "framed", rowPadding: 9, reflow: true },
 } as const;
 
 export function dataStyle(style?: StyleId, size:ComponentSize="normal") {
   const base=dataStyles[style ?? "fieldwork"];
-  return size==="normal" ? base : {...base,rowPadding:sizeSpace({size},base.rowPadding),marker:sizeSpace({size},base.marker)};
+  return size==="normal" ? base : {...base,rowPadding:sizeSpace({size},base.rowPadding)};
 }
 /** The theme changes the finish, never the axis or the signed data scale. */
 export function barStyle(style: StyleId, bar: { left: number; width: number }) {

@@ -1,10 +1,12 @@
+import { savedSurface as saved } from "./surface-result.ts";
+import { linkedDisplay as resolveMetric } from "../shared/links.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test, { type TestContext } from "node:test";
 import type { PromoteInput } from "../shared/inline.ts";
-import type { Result, SurfaceView } from "../shared/surface.ts";
+import type { SurfaceView } from "../shared/surface.ts";
 
 import { SurfaceRepository } from "../server/repository.ts";
 import { applyProgram, project } from "../shared/engine.ts";
@@ -12,6 +14,10 @@ import { projectInline } from "../server/inline.ts";
 import { paneCommand } from "../server/declarative.ts";
 import { resultSchema } from "../shared/surface.ts";
 
+function total(view:SurfaceView) {
+  const byId=new Map(view.components.map(c=>[c.id,c]));
+  return resolveMetric(byId.get("total~total")!,byId)!.props;
+}
 const agentId = "owner";
 const fence = (body: string) => '```openui-pane\n'+body+'\n```';
 
@@ -24,11 +30,6 @@ async function fixture(t: TestContext) {
   return { dir, repo: new SurfaceRepository(dir) };
 }
 
-function saved(result: Result) {
-  assert.equal(result.ok, true, result.error);
-  assert.ok(result.surface);
-  return result.surface;
-}
 function props(surface: SurfaceView, id: string) {
   const item = surface.components.find(c => c.id === id);
   assert.ok(item, "missing " + id);
@@ -87,7 +88,7 @@ test("a chat copy survives restart, keeps unsent forms private and accepts user 
   const pane = saved(await reopened.get(agentId, surfaceId));
   assert.deepEqual(props(pane,"todo").items, tasks);
   assert.equal(props(pane,"qty").value, 0);
-  assert.equal(props(pane,"total").total, 0);
+  assert.equal(total(pane).value, 0);
   assert.equal(props(pane,"choice").selected, "Pro");
   assert.deepEqual(props(pane,"form").answers, answers);
   assert.deepEqual(await reopened.list("other"), []);
@@ -96,7 +97,7 @@ test("a chat copy survives restart, keeps unsent forms private and accepts user 
   assert.ok(snapshot);
   assert.deepEqual(applyProgram(undefined,snapshot.source).dataModel, {$tasks:tasks,$n:0,$plan:"",$answers:{}});
   const changed = saved(await reopened.edit({agentId,surfaceId,expectedRevision:1,operationId:"quantity",componentId:"qty",prop:"value",value:3}));
-  assert.equal(props(changed,"total").total, 15);
+  assert.equal(total(changed).value, 15);
   assert.equal(saved(await reopened.promote(input)).surfaceId, surfaceId);
   assert.equal((await reopened.list(agentId)).length, 1);
   const update = (revision: number) => paneCommand(fence(JSON.stringify([surfaceId, revision, ["tasks","b","text","Publish"]])), "patch-"+revision)!;
@@ -106,7 +107,7 @@ test("a chat copy survives restart, keeps unsent forms private and accepts user 
   assert.deepEqual(props(next,"todo").items, [tasks[0],{id:"b",text:"Publish",done:false}]);
   assert.deepEqual(props(next,"form").answers, answers);
   assert.equal(props(next,"choice").selected, "Pro");
-  assert.equal(props(next,"total").total, 15);
+  assert.equal(total(next).value, 15);
 });
 
 test("shared form and input edits keep only the latest private value across restart", async t => {
@@ -157,7 +158,7 @@ root = Column([pick,ask])`;
 test("compact scores follow criterion order and reject mismatched lengths",()=>{
   const source='root=WeightedChoice("Test",[["z","Speed",0],["a","Depth",5]],[["q","Quick","Short",[5,1]],["f","Full","Long",[2,5]]],"Timing")';
   const result=project(applyProgram(undefined,source)).components[0];
-  assert.equal(result.type,"WeightedChoice");
+  assert.equal(result.type,"GuidedChoice");
   assert.deepEqual(result.props.options,[
     {id:"q",title:"Quick",detail:"Short",scores:{z:5,a:1}},
     {id:"f",title:"Full",detail:"Long",scores:{z:2,a:5}},
@@ -182,7 +183,7 @@ test("promotion rejects invalid state, oversized data and operation ID reuse wit
 test("short pane commands create editable items and apply multiple changes without accepting duplicate IDs", async t => {
   const { repo } = await fixture(t);
   const source = `$tasks = [["a","a, b|c"],["b","검토",true]]
-root = Todo("Tasks",$tasks)`;
+root = Table("Tasks",{edit:["done"]},$tasks)`;
   const create = paneCommand(fence('["launch","Launch"]\n'+source), "create")!;
   const pane = saved(await repo.mutate(agentId, create));
   assert.equal(pane.surfaceId, "launch");
@@ -195,7 +196,7 @@ root = Todo("Tasks",$tasks)`;
   const replace = {operation:"update" as const,surfaceId:"launch",expectedRevision:2};
   const invalid = await repo.mutate(agentId, {...replace,operationId:"duplicate",source:'$tasks = [["a","one"],["a","two"]]'});
   assert.equal(invalid.ok, false);
-  const renamed = saved(await repo.mutate(agentId, {...replace,operationId:"rename",source:'root = Todo("Renamed",$tasks)'}));
+  const renamed = saved(await repo.mutate(agentId, {...replace,operationId:"rename",source:'root = Table("Renamed",{edit:["done"]},$tasks)'}));
   assert.equal(props(renamed,"root").title, "Renamed");
   assert.deepEqual(props(renamed,"root").items, props(next,"root").items);
 });

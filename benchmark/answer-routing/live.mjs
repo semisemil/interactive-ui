@@ -6,14 +6,16 @@ import {inlineMessages} from '../../plugin/shared/inline.ts';
 
 const file=name=>new URL(name,import.meta.url);
 const read=name=>JSON.parse(readFileSync(file(name),'utf8'));
-const questions=read('questions.json').concat([
+const holdout=process.argv.includes("--holdout");
+const interaction=holdout||process.argv.includes("--interaction");
+const questions=interaction?read(holdout?"../interaction/holdout.json":"../interaction/cases.json").map(([,question])=>question):read('questions.json').concat([
   "웹 카드의 여백, 둥근 정도, 간격, 글자 크기, 폭, 그림자를 바꿔 미리 보고 정한 값을 한 번에 보내고 싶어.",
   "요청 1000건과 캐시 적중률 40%를 조정하며 비용과 절감액을 볼래. 요청당 일반 5원, 캐시 1원이야.",
   "A는 완료, B는 대기야. 표에서 완료만 굵게, 대기는 기울임으로 표시해 줘.",
   "검토에서 승인으로 이어지는 두 노드를 Diagram으로 보여줘. 각 단계 설명도 넣어줘."
 ]);
 const old=read('before-routing.json').panels;
-const compact=process.argv.includes("--compact");
+const compact=interaction||process.argv.includes("--compact");
 const paired=process.argv.includes("--paired");
 const retry=process.argv.includes("--retry");
 const examples=process.argv.includes("--examples");
@@ -49,7 +51,7 @@ if(!repair&&existsSync(file(path)))throw Error("Results already exist");
 const activeHint=compact||paired?data.panels.hint:candidate?hint:baseline.hint;
 const session=sessionHash(compact||paired?data.panels:{...baseline,hint:activeHint});
 const baselineSession=paired?sessionHash(baseline):undefined;
-const experiment=paired?"paired":compact?"compact":retry?"retry":examples?"examples":candidate?"candidate":"routing";
+const experiment=holdout?(retry?"holdout-retry":"holdout"):interaction?"interaction":paired?"paired":compact?"compact":retry?"retry":examples?"examples":candidate?"candidate":"routing";
 const prior=repair?read(path):undefined;
 if(prior&&(prior.model!==model||prior.hint!==activeHint||prior.session!==session||prior.baselineSession!==baselineSession||prior.experiment!==experiment||
   JSON.stringify(prior.config)!==JSON.stringify(config)||JSON.stringify(prior.questions)!==JSON.stringify(questions)))
@@ -64,7 +66,15 @@ async function run(id,variant){
  });
  const contents=[message('user',questions[id-1])];
  const result={id,variant,turns:[]};
- if(retry){
+ if(holdout&&retry){
+   const original=read("../interaction/runs/unseen.json");
+   const diagnostic=process.env.IUI_DIAGNOSTIC;
+   if(!diagnostic||String(id)!==process.env.IUI_CASES||original.model!==model||original.session!==session||
+      original.questions[id-1]!==questions[id-1])throw Error("Use one matching recorded question and its browser diagnostic");
+   const text=original.runs.find(r=>r.id===id).turns.at(-1).text;
+   result.diagnostic=diagnostic;
+   contents.push(message("model",text),message("user",diagnostic));
+ }else if(retry){
    const previous=read("live-results.json").runs.find(r=>r.variant==="current"&&r.id===id);
    const text=previous.turns.at(-1).text;
    const [block]=inlineMessages(text);
@@ -82,7 +92,7 @@ async function run(id,variant){
    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':streamGenerateContent?alt=sse',{
      method:'POST',headers:{'x-goog-api-key':process.env.GEMINI_API_KEY,'Content-Type':'application/json'},
      body:JSON.stringify({systemInstruction:{parts:[{text:panel.hint}]},contents,tools:[{functionDeclarations:declarations}],generationConfig:config}),
-     signal:AbortSignal.timeout(90000)
+     signal:AbortSignal.timeout(interaction?180000:90000)
    });
    if(!res.ok)throw Error('HTTP '+res.status+' '+(await res.text()).slice(0,420));
    const turn={text:'',calls:[]},parts=[];
@@ -103,7 +113,7 @@ async function run(id,variant){
          if(part.functionCall)turn.calls.push(part.functionCall);
          if(part.text&&!part.thought){
            turn.text+=part.text;
-           if(!result.validMs&&turn.text.includes('```openui-lang')&&/```openui-lang[^]*?\n```/.test(turn.text)){
+           if(!result.validMs&&/```openui-(?:lang|preview)[^]*?\n```/.test(turn.text)){
              try{
                const blocks=inlineMessages(turn.text);
                if(blocks.length){
@@ -132,7 +142,7 @@ async function run(id,variant){
  return result;
 }
 try{
- const ids=process.env.IUI_CASES?.split(",").map(Number)??(retry?[9,10,12]:examples?[4,3,9,10,12]:[4,3,1,2,5,6,7,8,9,10,11,12]);
+ const ids=process.env.IUI_CASES?.split(",").map(Number)??(interaction?questions.map((_,i)=>i+1):retry?[9,10,12]:examples?[4,3,9,10,12]:[4,3,1,2,5,6,7,8,9,10,11,12]);
  for(const id of ids){
    if(!questions[id-1])throw Error("Unknown case "+id);
    const variants=paired?["baseline","compact"]:["before","current"];
@@ -140,10 +150,12 @@ try{
      if(runs.some(r=>r.id===id&&r.variant===variant))continue;
      let r;
      for(let attempt=0;;attempt++){
-       try{r=await run(id,variant);break;}
+       try{r=await run(id,variant);if(interaction&&attempt)r.transportRetries=attempt;break;}
        catch(error){
-         if(attempt>=2||!(/^(UNAVAILABLE|HTTP 503\b)/.test(error.message)))throw error;
+         const timeout=interaction&&error.name==="TimeoutError";
+         if(attempt>=(interaction&&!timeout?5:2)||!(timeout||/^(UNAVAILABLE|HTTP 503\b)/.test(error.message)))throw error;
          console.warn(id,variant,"service unavailable, retrying transport");
+         if(interaction)await new Promise(resolve=>setTimeout(resolve,2000*2**attempt));
        }
      }
      runs.push(r);

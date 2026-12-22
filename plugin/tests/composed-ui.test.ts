@@ -1,3 +1,4 @@
+import { savedSurface as success } from "./surface-result.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,6 +8,12 @@ import type { Result, SubmitInput, SurfaceView } from "../shared/surface.ts";
 
 import { SurfaceRepository } from "../server/repository.ts";
 import * as engine from "../shared/engine.ts";
+import { catalogGroups } from "../shared/catalog.ts";
+import { checkAuthoring } from "../shared/authoring-source.ts";
+import { disabledCall, usageComponents, type UsageComponent } from "../shared/component-usage.ts";
+import { openUiFences } from "../shared/pane-fence.ts";
+import { buildHint } from "../server/session.ts";
+import { paneCommand } from "../server/declarative.ts";
 import { rankChoices, submissionMessage } from "../shared/choices.ts";
 const agentId = "composed-ui-test";
 const surfaceId = "release";
@@ -33,11 +40,6 @@ async function fixture(t: TestContext) {
   });
   return { root, repo: new SurfaceRepository(root) };
 }
-function success(result: Result): SurfaceView {
-  assert.equal(result.ok, true, result.error);
-  assert.ok(result.surface);
-  return result.surface;
-}
 function failure(result: Result) {
   assert.equal(result.ok, false, "invalid operation unexpectedly succeeded");
   assert.ok(result.error, "invalid operation must explain its failure");
@@ -54,12 +56,74 @@ function submission(surface: SurfaceView, operationId: string, fields: object = 
   return { agentId, surfaceId, expectedRevision: surface.revision, componentId: "root", operationId, ...fields } as SubmitInput;
 }
 
+test("all compact hint and catalog examples project without recovery in OpenUI and A2UI",async t=>{
+  const examples=new Set<string>(),paneSequences=new Set<string>();
+  const variants:UsageComponent[][]=[
+    [],...usageComponents.map(id=>[id]),...usageComponents.map(only=>usageComponents.filter(id=>id!==only)),
+    ["Table","Text"],["Track","Drawing"],["Slider","Metric","Select","Button","Column","Chart"],
+    ["Drawing","Track","Metric","Text","Chart","Swatch"],["Column","InputForm","MultiSelect","Checkbox","Play"],
+  ];
+  for(const disabled of variants)for(const text of [
+    buildHint(false,true,disabled),buildHint(true,true,disabled),
+    engine.catalogHelp(undefined,undefined,disabled),engine.catalogHelp("full",undefined,disabled),
+    ...catalogGroups.split(",").map(group=>engine.catalogHelp(group,undefined,disabled)),
+  ]){
+    const lines=text.split("\n"),panes:string[]=[];
+    for(const {kind,start,end} of openUiFences(lines)){
+      assert.ok(end!==undefined,"unclosed "+lines[start]);
+      const block=lines.slice(start,end+1).join("\n");
+      const source=kind==="pane"?paneCommand(block,"check")!.source:lines.slice(start+1,end).join("\n");
+      if(source)assert.equal(disabledCall(source,disabled),undefined,block);
+      if(kind==="pane")panes.push(block);
+      else examples.add(source!);
+    }
+    if(panes.length)paneSequences.add(panes.join("\n"));
+  }
+  const seen=new Set<string>();
+  for(const source of examples){
+    checkAuthoring(source);
+    const open=engine.project(engine.applyProgram(undefined,source));
+    assert.deepEqual(engine.project(engine.applyProgram(undefined,source,"work")),open,source);
+    assert.ok(open.components.length>0 && open.components.every(c=>c.type!=="RenderError"),source);
+    for(const c of open.components)seen.add(c.type);
+  }
+  for(const name of ["Slider","Table","Scene","Drawing","Play","Track","Sample","InputForm","GuidedChoice","Button",
+    "TextInput","TextArea","DatePicker","Checkbox","NumberInput","Select","MultiSelect","Grid","Chart","Plot","Kanban",
+    "Text","Metric","Diagram"])
+    assert.ok(seen.has(name),name);
+  const sources=[...examples].join("\n");
+  for(const syntax of [/Input\(/,/Plot\(.*"bar"/,/Table\(.*"done date status"/,/Kanban\(.*,"order filter axis"/,
+    /Track\(.*\[\["A",1,4\]/,/circle\(\d+,\d+,\d+\)/,/group\(.*polygon\(.*curve\(/])
+    assert.match(sources,syntax);
+
+  const {repo}=await fixture(t);
+  assert.equal(paneSequences.size,2); // hint; catalog also demonstrates a declaration patch
+  for(const protocol of ["openui","a2ui"] as const)for(const sequence of paneSequences){
+    const lines=sequence.split("\n"),blocks=openUiFences(lines);
+    const agent=protocol+"-"+blocks.length;
+    for(const [index,{start,end}] of blocks.entries()){
+      const command=paneCommand(lines.slice(start,end!+1).join("\n"),"turn-"+index,protocol)!;
+      if(index===1)assert.deepEqual(command.stateEdits,[
+        {state:"tasks",itemId:"a",field:"done",value:true},
+        {state:"tasks",op:"add",item:{id:"b",text:"Ship"}},
+        {state:"tasks",op:"remove",itemId:"a"},
+      ]);
+      const next=success(await repo.mutate(agent,command,protocol));
+      assert.equal(next.surfaceId,"plan");
+      assert.equal(next.revision,index+1);
+      assert.equal(component(next).props.title,index===2?"Shipping":"Tasks");
+      assert.deepEqual(component(next).props.items,index===0?[{id:"a",text:"Draft",done:false}]:[{id:"b",text:"Ship",done:false}]);
+    }
+  }
+});
+
 test("the session and catalog examples update work in place and collect choices and questions only in chat", async t => {
   const { repo } = await fixture(t);
-  const { paneCommand } = await import("../server/declarative.ts");
   const { inlineHint, sessionHint } = await import("../server/session.ts");
   const { openUiTimeline } = await import("../shared/inline.ts");
-  const [chat, initial, patch] = sessionHint.match(/```openui-(?:lang|pane)\n[^]*?\n```/g)!;
+  const [chat, initial] = sessionHint.match(/```openui-(?:lang|pane)\n[^]*?\n```/g)!;
+  const [create,patch] = engine.catalogHelp("work").match(/```openui-pane\n[^]*?\n```/g)!;
+  assert.equal(initial,create);
   const [decision] = engine.catalogHelp("decisions").match(/```openui-lang\n[^]*?\n```/g)!;
   assert.ok(inlineHint.includes(chat));
   assert.ok(!sessionHint.includes(decision));
@@ -75,12 +139,16 @@ test("the session and catalog examples update work in place and collect choices 
   assert.equal(data.before + data.after, "");
   const inline = engine.project(engine.applyDisplay(data.source)).components;
   const choice = inline.find(c => c.type === "GuidedChoice")!;
-  assert.equal(submissionMessage(inline, choice.id, {optionId:"a",promptIndices:[1]}), "Plan: Basic.\nLimits?");
-  const updated = success(await repo.mutate(agentId, paneCommand(reply, "next")!));
+  assert.equal(submissionMessage(inline, choice.id, {optionId:"a",promptIndices:[1]}), "Tier: Basic.\nLimits?");
+  const command=paneCommand(reply,"next")!;
+  // Check the field edit on its own as well as the full add/remove batch.
+  const fieldOnly=engine.patchState(engine.applyProgram(undefined,paneCommand(initial,"start")!.source!),command.stateEdits!.slice(0,1));
+  assert.deepEqual(engine.project(fieldOnly).components[0].props.items,[{id:"a",text:"Draft",done:true}]);
+  const updated = success(await repo.mutate(agentId,command));
   assert.equal(updated.surfaceId, created.surfaceId);
   assert.equal(updated.revision, 2);
-  assert.deepEqual(updated.components.map(c => c.type), ["Todo"]);
-  assert.deepEqual(component(updated).props.items, [{id:"a",text:"Draft",done:true}]);
+  assert.deepEqual(updated.components.map(c => c.type), ["Table"]);
+  assert.deepEqual(component(updated).props.items, [{id:"b",text:"Ship",done:false}]);
 });
 
 test("QuickQuestions keeps every question and delivers only the requested visible question", async t => {
@@ -152,7 +220,7 @@ test("combined delivery works without an explicit button and never borrows quest
 test("the authoring catalog offers decisions and controls without the internal error placeholder", () => {
   const full = engine.catalogHelp("full");
   assert.doesNotMatch(full,/RenderError/);
-  for(const component of ["Tabs","Button","GuidedChoice","WeightedChoice","QuickQuestions","DataView","Plot"])
+  for(const component of ["Tabs","Button","GuidedChoice","InputForm","DataView","Plot"])
     assert.ok(full.includes(component+"("),component);
   const decisions = engine.catalogHelp("decisions");
   assert.match(decisions,/no count limit/);
@@ -174,13 +242,14 @@ test("syntax available on demand in panel mode remains in the tool-free chat pro
   const {inlineHint,sessionHint}=await import("../server/session.ts");
   assert.match(sessionHint,/interactive_ui_catalog/);
   assert.doesNotMatch(inlineHint,/interactive_ui_/);
-  const groups={summary:["Metric","Badge","Callout","Progress"],charts:["Comparison"],data:["Timeline"],forms:["ChoiceForm"],
-    organize:["Board","Calendar"],planning:["Kanban","Schedule"],diagram:["Diagram"]};
+  const groups={summary:["Metric"],charts:["Chart"],data:["Table"],forms:["InputForm"],
+    layout:["Row","Card"],planning:["Kanban","Table"],diagram:["Diagram"]};
   for(const [group,names] of Object.entries(groups)){
     const scoped=engine.catalogHelp(group);
     for(const name of names){
       assert.ok(scoped.includes(name+"("),group+": "+name);
-      assert.ok(inlineHint.includes(name+"("),name);
+      if(name==="Chart")assert.match(inlineHint,/Plot\(.*\bbar\b/);
+      else assert.ok(inlineHint.includes(name+"("),name);
     }
   }
 });

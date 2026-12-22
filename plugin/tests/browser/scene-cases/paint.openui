@@ -1,0 +1,2 @@
+$s={a:25,b:25}
+Scene("물감 번짐",$s,{a:[20,40,5],b:[20,40,5]},[Track("",-10,130,{unit:"cm",inside:[0,120],compare:[1,2],marks:[{label:"빨강",color:"red",center:30,radius:"@a",drag:"resize"},{label:"파랑",color:"blue",center:90,radius:"@b",drag:"resize"}]})])

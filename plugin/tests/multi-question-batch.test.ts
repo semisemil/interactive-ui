@@ -1,3 +1,4 @@
+import { savedSurface as success } from "./surface-result.ts";
 import assert from "node:assert/strict";
 import { loadNative } from "./render-client.ts";
 import { mkdtemp as mkdtempAsync, rm as rmAsync } from "node:fs/promises";
@@ -6,6 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import test, { type TestContext } from "node:test";
 import * as design from "../client/design.ts";
 import * as styles from "../client/form-styles.ts";
+import { estimateTextWidth } from "../client/responsive.ts";
 import * as theme from "../client/theme.ts";
 import type { Result, SubmitInput, SurfaceView } from "../shared/surface.ts";
 
@@ -27,11 +29,6 @@ async function fixture(t: TestContext) {
   return { root, repo: new SurfaceRepository(root) };
 }
 
-function success(result: Result): SurfaceView {
-  assert.equal(result.ok, true, result.error);
-  assert.ok(result.surface);
-  return result.surface;
-}
 
 function failure(result: Result) {
   assert.equal(result.ok, false, "invalid operation unexpectedly succeeded");
@@ -334,7 +331,7 @@ test("UI hides individual footers for multi-question surfaces and coordinates cr
     "./visuals": { Visual: ({ component }: any) => element("Text", null, component.props.text) },
     "./feedback": { HistoryBar: "HistoryBar" },
     "./field-controls": { ChoiceIndicator: "Indicator", ChoiceControl: "Choice", ValueTrack: "ValueTrack", FieldControl: "Field" },
-    "./responsive": { bareControls: new Set(), groupSiblings: (items: string[]) => items.map(id => [id]) },
+    "./responsive": { estimateTextWidth, bareControls: new Set(), groupSiblings: (items: string[]) => items.map(id => [id]) },
     "./field-draft": { useInputDraft: ({ remote }: any) => ({ value: remote, change: () => {}, dirty: false, conflict: false, error: "" }) },
   };
   const batch = loadNative(element, "batch-submit", modules);
@@ -492,7 +489,9 @@ test("UI hides individual footers for multi-question surfaces and coordinates cr
 
 test("system prompt and decision catalog guide agents to group multiple questions", () => {
   for (const hint of [buildHint(false), buildHint(true)]) {
-    assert.match(hint, /multiple questions in one openui-lang block/i);
+    assert.match(hint, /openui-lang fences/);
+    assert.match(hint, /batch questions.*send\/composer/i);
+    assert.match(hint, /Button\(\[prompts\]\)/);
   }
   assert.match(engine.catalogHelp("decisions"), /share one combined submit/i);
 });

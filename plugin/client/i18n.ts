@@ -1,11 +1,13 @@
 import { defineTranslations } from "@getpaseo/plugin/client";
-import type { ComponentGroup, LanguageId, PaneLocation, StyledComponent, ThemeId, UiLanguage } from "./theme";
+import type { ComponentGroup, LanguageId, PaneLocation, ThemeId, UiLanguage } from "./theme";
 import type { ComponentSize } from "./design";
+import type { UsageComponent } from "../shared/component-usage";
 
 export const pluginMessages = defineTranslations({
   resources: {
     en: {
       tabTheme: "Theme",
+      tabUsage: "Component usage",
       tabComponents: "Components",
       tabGeneral: "General",
       galleryTitle: "Interactive UI gallery",
@@ -14,6 +16,7 @@ export const pluginMessages = defineTranslations({
     },
     ko: {
       tabTheme: "테마",
+      tabUsage: "컴포넌트 사용",
       tabComponents: "세부 스타일",
       tabGeneral: "일반",
       galleryTitle: "Interactive UI 갤러리",
@@ -82,7 +85,8 @@ export type SettingsCopy = {
   languageHint: string;
   themes: Record<ThemeId, { label: string; summary: string }>;
   groups: Record<ComponentGroup, string>;
-  components: Record<StyledComponent, string>;
+  components: Record<UsageComponent, string>;
+  usage: { hint:string; search:string; empty:string; interaction:string; decisions:string; };
   paneLocations: Record<PaneLocation, string>;
   languages: Record<LanguageId, string>;
   preview: {
@@ -116,7 +120,7 @@ export type SettingsCopy = {
     timelineTitle: string;
     timelineTimes: [string, string];
     timelineEvents: [[string, string], [string, string]];
-    calculatorTitle: string;
+    estimateTitle: string;
     release: {
       topic: string;
       options: [[string, string], [string, string], [string, string]];
@@ -152,11 +156,11 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     selectedAccentColor: "Selected accent color",
     colorPresets: "Color choices",
     presetColorLabel: hex => "Choose " + hex,
-    sessionSection:"New conversations",defaultModeLabel:"Default UI mode",defaultModeHint:"Choose the default for new conversations on this host. You can override it in the composer before starting; existing conversations keep their mode.",modeChat:"Chat UI only",modePanels:"Chat UI + panels",
-    defaultProtocolLabel:"Default UI runtime",defaultProtocolHint:"Both runtimes use the same compact model syntax. Choose the runtime for new conversations on this host. Existing conversations keep their runtime.",
+    sessionSection:"New conversations",defaultModeLabel:"Default UI mode",defaultModeHint:"Choose the default for new conversations. You can override it in the composer before starting. Existing conversations keep their mode.",modeChat:"Chat UI only",modePanels:"Chat UI + panels",
+    defaultProtocolLabel:"Default UI runtime",defaultProtocolHint:"Both runtimes use the same compact model syntax. Changes apply only to new conversations.",
     proactiveSection: "Interactive UI usage",
     proactiveLabel: "Proactive UI",
-    proactiveHint: "Render structured or interactive replies as UI by default, even when skills specify markdown templates. Turn off to use UI only when needed. Applies on the next session open on this host.",
+    proactiveHint: "Render structured or interactive replies as UI by default, even when skills specify markdown templates. Turn off to use UI only when needed. Applies the next time a session opens.",
     filesSection: "Workspace files",
     fileLimitLabel: "CSV and JSON file size limit",
     fileLimitHint: size => `Default: ${size} MiB. Applies to the next load or refresh on this host. Up to 100,000 cells per file.`,
@@ -201,14 +205,21 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     },
     groups: {
       layout: "Layout & navigation", information: "Information", visualization: "Visualization",
-      exploration: "Data exploration", tasks: "Task management", dates: "Dates & scheduling", input: "User input",
+      exploration: "Data exploration", tasks: "Task management", input: "User input",
+    },
+    usage: {
+      hint:"Choose which components the AI can use in new conversations. Existing chats and work panes keep their settings.",
+      search:"Search components", empty:"No matching components.", interaction:"Interactive answers", decisions:"Questions and choices",
     },
     components: {
-      Card: "Card", Tabs: "Tabs", Metric: "Metric", Badge: "Badge", Callout: "Callout", Progress: "Progress",
-      Chart: "Bar chart", Comparison: "Comparison", Diagram: "Diagram", Table: "Table", Timeline: "Timeline",
-      Todo: "Checklist", Plan: "Plan", Board: "Board", Kanban: "Kanban", Calendar: "Calendar", Schedule: "Schedule",
-      GuidedChoice: "Guided choice", WeightedChoice: "Weighted choice", QuickQuestions: "Quick questions",
-      ChoiceForm: "Choice form", InputForm: "Input form", Calculator: "Calculator",
+      Play:"State playback", Scene:"Direct manipulation", Sample:"Component sample",
+      Plot:"Series plot", Drawing:"Interactive drawing", Track:"Position and range", Swatch:"Color swatch", Grid:"Editable grid", DataView:"File data",
+      TextInput:"Text input", TextArea:"Multiline text", NumberInput:"Number input", DatePicker:"Date picker", Checkbox:"Checkbox",
+      Select:"Single select", MultiSelect:"Multiple select", Slider:"Slider", Button:"Submit & follow-ups",
+      Text:"Text", Column:"Column", Row:"Row", Reveal:"Conditional content",
+      Card: "Card", Tabs: "Tabs", Metric: "Metric",
+      Chart: "Bar chart", Diagram: "Diagram", Table: "Table & editable records",
+      Kanban: "Kanban", GuidedChoice: "Guided choice", InputForm: "Input form",
     },
     paneLocations: {
       explorer: "Right sidebar",
@@ -264,7 +275,7 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       timelineTitle: "Recent activity",
       timelineTimes: ["Dec 8", "Dec 10"],
       timelineEvents: [["Draft approved", "The team confirmed the first draft."], ["Schedule confirmed", "The release date is set for Dec 18."]],
-      calculatorTitle: "Print estimate ($)",
+      estimateTitle: "Print estimate ($)",
     },
   },
   ko: {
@@ -289,11 +300,11 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     selectedAccentColor: "선택된 강조 색상",
     colorPresets: "추천 색상",
     presetColorLabel: hex => hex + " 선택",
-    sessionSection:"새 대화",defaultModeLabel:"기본 UI 모드",defaultModeHint:"이 호스트에서 새로 시작하는 대화의 기본값입니다. 시작 전 입력창에서 바꿀 수 있으며, 기존 대화의 모드는 유지됩니다.",modeChat:"채팅 UI만",modePanels:"채팅 UI + 패널",
-    defaultProtocolLabel:"기본 UI 실행 엔진",defaultProtocolHint:"두 엔진은 같은 문법을 사용합니다. 이 호스트의 새 대화에만 적용되며, 기존 대화의 실행 엔진은 유지됩니다.",
+    sessionSection:"새 대화",defaultModeLabel:"기본 UI 모드",defaultModeHint:"새 대화에 적용할 기본값입니다. 시작 전 입력창에서 바꿀 수 있으며, 기존 대화의 모드는 유지됩니다.",modeChat:"채팅 UI만",modePanels:"채팅 UI + 패널",
+    defaultProtocolLabel:"기본 UI 실행 엔진",defaultProtocolHint:"두 엔진은 같은 문법을 사용합니다. 변경 사항은 새 대화에만 적용됩니다.",
     proactiveSection: "UI 사용 방식",
     proactiveLabel: "적극적 UI 사용",
-    proactiveHint: "구조화되거나 인터랙티브한 응답을 기본으로 UI로 표시하며, 스킬이 마크다운 양식을 지정한 경우에도 UI를 우선합니다. 끄면 필요할 때만 조용히 사용합니다. 이 호스트에서 다음 세션이 열릴 때 반영됩니다.",
+    proactiveHint: "구조화된 답변이나 상호작용이 필요한 답변에는 UI를 우선합니다. 스킬이 마크다운 양식을 지정한 경우에도 적용됩니다. 끄면 다음 세션부터 필요할 때만 UI를 사용합니다.",
     filesSection: "작업 폴더 파일",
     fileLimitLabel: "CSV 및 JSON 파일 크기 제한",
     fileLimitHint: size => `기본값은 ${size} MiB입니다. 이 호스트에서 다음에 파일을 불러오거나 새로고침할 때부터 적용됩니다. 파일당 최대 10만 셀까지 불러올 수 있습니다.`,
@@ -338,14 +349,21 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     },
     groups: {
       layout: "레이아웃 및 탐색", information: "정보 표시", visualization: "데이터 시각화",
-      exploration: "데이터 탐색", tasks: "작업 관리", dates: "날짜 및 일정", input: "사용자 입력",
+      exploration: "데이터 탐색", tasks: "작업 관리", input: "사용자 입력",
+    },
+    usage: {
+      hint:"새 대화에서 AI가 사용할 컴포넌트를 선택하세요. 기존 대화와 작업 패널은 바뀌지 않습니다.",
+      search:"컴포넌트 검색", empty:"검색 결과가 없습니다.", interaction:"미리보기와 탐색", decisions:"질문과 선택",
     },
     components: {
-      Card: "카드", Tabs: "탭", Metric: "핵심 수치", Badge: "배지", Callout: "안내 상자", Progress: "진행률",
-      Chart: "막대 차트", Comparison: "비교", Diagram: "다이어그램", Table: "표", Timeline: "타임라인",
-      Todo: "체크리스트", Plan: "계획표", Board: "보드", Kanban: "칸반", Calendar: "달력", Schedule: "일정",
-      GuidedChoice: "추천 선택", WeightedChoice: "가중치 비교", QuickQuestions: "빠른 질문",
-      ChoiceForm: "선택 폼", InputForm: "입력 폼", Calculator: "계산기",
+      Play:"상태 재생", Scene:"직접 조작", Sample:"컴포넌트 샘플",
+      Plot:"시리즈 차트", Drawing:"직접 조작 그림", Track:"위치와 구간", Swatch:"색상 견본", Grid:"격자 편집", DataView:"파일 데이터",
+      TextInput:"한 줄 입력", TextArea:"여러 줄 입력", NumberInput:"숫자 입력", DatePicker:"날짜 선택", Checkbox:"체크박스",
+      Select:"단일 선택", MultiSelect:"다중 선택", Slider:"슬라이더", Button:"제출 및 후속 질문",
+      Text:"텍스트", Column:"세로 배치", Row:"가로 배치", Reveal:"조건부 표시",
+      Card: "카드", Tabs: "탭", Metric: "핵심 수치",
+      Chart: "막대 차트", Diagram: "다이어그램", Table: "표 및 항목 편집",
+      Kanban: "칸반", GuidedChoice: "추천 선택", InputForm: "입력 폼",
     },
     paneLocations: {
       explorer: "오른쪽 사이드바",
@@ -401,7 +419,7 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       timelineTitle: "최근 활동",
       timelineTimes: ["12월 8일", "12월 10일"],
       timelineEvents: [["초안 승인", "팀이 첫 초안을 확인했습니다."], ["일정 확정", "12월 18일로 출시일을 정했습니다."]],
-      calculatorTitle: "인쇄 비용 (천 원)",
+      estimateTitle: "인쇄 비용 (천 원)",
     },
   },
 };

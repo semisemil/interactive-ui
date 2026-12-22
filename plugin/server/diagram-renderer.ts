@@ -32,6 +32,8 @@ export function renderDiagram({nodes,edges,width,colors,styleId="fieldwork",size
   const source=["flowchart "+(width>=560?"LR":"TB"),...nodes.map(node=>ids.get(node.id)+'["Node"]'),...edges.map(edge=>ids.get(edge.from)+" --> "+ids.get(edge.to))].join("\n");
   const model=parse(source,{limit:10000,maxEdges:80});
   if(model.type!=="flowchart")throw Error("Expected a flowchart");
+  // Preserve input order even when layout reverses a cycle or groups parallel edges.
+  model.edges.forEach((edge,index)=>{edge.id="e"+index;});
   for(const node of nodes)model.nodes.get(ids.get(node.id)!)!.text=inlineRuns(node.text).map(run=>{
     let text=run.text.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
     if(run.code)text="<code>"+text+"</code>";

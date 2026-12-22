@@ -5,4 +5,5 @@ records = Card("플랫폼별 판매 실적",[table])
 $platforms = ["Steam","모바일"]
 launch = Card("출시안 설정",[MultiSelect("출시 플랫폼",["Steam","모바일","Nintendo Switch","PlayStation"],$platforms)])
 $n = 1
-root = Tabs("달빛상점",["매출","판매표","일정","출시안","숫자 점검"],[sales,records,Calendar("출시 일정","2026-12",[]),launch,NumberInput("골드 수량",$n)])
+$launchEvents=[]
+root = Tabs("달빛상점",["매출","판매표","일정","출시안","숫자 점검"],[sales,records,Table("출시 일정",{edit:["date"],month:"2026-12"},$launchEvents),launch,NumberInput("골드 수량",$n)])

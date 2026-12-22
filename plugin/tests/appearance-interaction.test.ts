@@ -13,13 +13,11 @@ test("drag coordinates use fixed track origin and clamp outside the track", () =
   assert.deepEqual([100,150,200,250,300].map(x=>sliderValue(dragRatio(x,100,200),10)),[0,3,5,8,10]);
 });
 
-test("data themes select different table and timeline structures", () => {
+test("data themes select different table structures", () => {
   const styles = ["fieldwork","ledger","paseo","editorial","soft"] as const;
   assert.deepEqual(styles.map(style=>dataStyle(style).table),["rounded-header","grid","flat","document","cards"]);
-  assert.deepEqual(styles.map(style=>dataStyle(style).timeline),["ring","log","dot","rail","bubble"]);
   assert.deepEqual(styles.map(style=>dataStyle(style).reflow),[true,false,false,false,true]);
   assert.deepEqual(styles.map(style=>dataStyle(style).rowPadding),[8,6,8,12,10]);
-  assert.deepEqual(styles.map(style=>dataStyle(style).marker),[12,10,8,0,14]);
   assert.equal(dataStyle(undefined),dataStyle("fieldwork"));
 });
 

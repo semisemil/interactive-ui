@@ -1,11 +1,13 @@
 import { plainText } from "../shared/markdown";
 import { DisplayText } from "./display-text";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { Platform, Text, TextInput, View } from "react-native";
+import { ScrollView } from "@getpaseo/plugin/client/ui";
 import type { Context } from "./surface-context";
 import { useDirtyFields } from "./edit-state";
 import { operationId } from "./requests";
 import { values, record, titleText } from "./component-values";
+import type { RecordColumns } from "../shared/records";
 import type { Json, Component } from "../shared/surface";
 import {
   hasMaterial, materialPanel, materialInset, body, border, controlRadius, caption, divider, heading, input,
@@ -15,6 +17,7 @@ import { MotionPressable, MotionDisclosure } from "./motion";
 import { Action, Title, Caption, controlBoxFor, controlStackFor, HeaderRow, useMobileLayout, ProgressTrack, StatusPill } from "./presentation";
 import { spreadWidths } from "./responsive";
 import { ChoiceIndicator, FieldControl } from "./field-controls";
+import { QuickBoard } from "./quick-board";
 import { CalendarGrid, shiftMonth, useEventSelection } from "./calendar-grid";
 import { isIsoDate } from "../shared/date";
 import { formStyle } from "./form-styles";
@@ -95,7 +98,7 @@ function EditField({ fieldKey, value, label, save, context, componentId, validat
   );
 }
 
-function TodoItem({ id, label, done, index, colors, disabled, onToggle }: {
+function CheckRow({ id, label, done, index, colors, disabled, onToggle }: {
   id: string; label: string; done: boolean; index: number; colors: Colors; disabled: boolean; onToggle: (id: string, done: boolean) => void;
 }) {
   const ledger = colors.styleId === "ledger", soft = colors.styleId === "soft";
@@ -113,9 +116,21 @@ function TodoItem({ id, label, done, index, colors, disabled, onToggle }: {
     <DisplayText style={[itemText, { color: done ? colors.foregroundMuted : colors.foreground, textDecorationLine: done ? "line-through" : "none", flex: 1 }]}>{label}</DisplayText>
   </MotionPressable>;
 }
-const TodoRow = memo(TodoItem);
+const BooleanRow = memo(CheckRow);
 
-export function Todo({ component, context }: EditorProps) {
+// Saved snapshots keep their original wire type, IDs and binding. Adapt
+// their implicit columns here, without rewriting the stored list or history.
+export function EditableRecords(props:EditorProps) {
+  const {type,props:values}=props.component;
+  const columns = values.columns as RecordColumns | undefined;
+  const month=columns?.month ?? values.month;
+  if(month)return <DatedGrid {...props} initialMonth={String(month)} />;
+  const edit=columns?.edit ?? (type==="Todo"?["done"]:["date","status"]);
+  return edit.length===1 && edit[0]==="done" ? <CheckRows {...props}/>
+    : <RecordRows {...props} edit={edit} statuses={columns?.statuses}/>;
+}
+
+function CheckRows({ component, context }: EditorProps) {
   const { colors } = context;
   const items = values(component.props.items).map(record);
   const editable = component.editable?.includes("items") === true;
@@ -148,75 +163,85 @@ export function Todo({ component, context }: EditorProps) {
       <StatusPill colors={colors} label={completed + " / " + items.length} tone="neutral" />
     </HeaderRow>
     <ProgressTrack colors={colors} value={completed} max={items.length} tone={allDone ? "good" : "info"} />
-    {!items.length ? <Caption colors={colors}>No items yet. Ask the agent to add tasks.</Caption> : null}
+    {!items.length ? <Caption colors={colors}>No records yet.</Caption> : null}
     <View style={{ gap: colors.styleId === "soft" ? 6 : 0 }}>{items.map((item, index) => {
       const id = titleText(item.id);
-      return <TodoRow key={id || index} id={id} label={titleText(item.text)} done={item.done === true} index={index}
+      return <BooleanRow key={id || index} id={id} label={titleText(item.text)} done={item.done === true} index={index}
         colors={colors} disabled={!editable || pendingIds.has(id) || (context.pending && !pendingIds.size)} onToggle={toggle} />;
     })}</View>
   </View>;
 }
 
-const planStatuses = ["pending", "in-progress", "done"];
-const planStatusLabel = (status: string) => status === "in-progress" ? "In progress" : status === "done" ? "Done" : status === "pending" ? "Pending" : status;
-export function Plan({ component, context }: EditorProps) {
-  const { colors } = context;
+function statusKey(status: string) {
+  const key = status.trim().toLowerCase();
+  return key === "in progress" ? "in-progress" : key;
+}
+const statusLabel = (status: string) => status === "in-progress" ? "In progress" : status === "done" ? "Done" : status === "pending" ? "Pending" : status;
+function RecordRows({ component, context, edit, statuses }: EditorProps & RecordColumns) {
+  const { colors, ko } = context;
   const items = values(component.props.items).map(record);
   const editable = component.editable?.includes("items") === true;
-  const [selected, setSelected] = useState(() => items.find(item => context.focusField === component.id + ":" + titleText(item.id) + ":date")?.id);
+  const [selected,setSelected] = useState(() => items.find(item =>
+    context.focusField?.startsWith(component.id + ":" + item.id + ":"))?.id);
   const { dirty, editContext } = useItemEditor(context);
   const tiled = colors.styleId === "soft" || hasMaterial(colors);
+  const hasStatus=edit.includes("status"), hasDate=edit.includes("date"), hasCheck=edit.includes("done");
+  const count=items.filter(item=>hasCheck ? item.done : statusKey(titleText(item.status))==="done").length;
+  const options=statuses ?? ["pending","in-progress","done"];
+  const progress=hasCheck || hasStatus && options.some(option=>statusKey(option)==="done");
   return <View style={controlStackFor(colors)}>
     <HeaderRow trailing={context.trailingAction}>
       <Title value={component.props.title} colors={colors} />
-      <StatusPill colors={colors} label={items.filter(item => item.status === "done").length + " / " + items.length} tone="neutral" />
+      <StatusPill colors={colors} label={progress ? count+" / "+items.length : String(items.length)} tone="neutral" />
     </HeaderRow>
-    {!items.length ? <Caption colors={colors}>No milestones yet. Ask the agent to add dates.</Caption> : null}
-    <View>{items.map((item, index) => {
-      const itemId = titleText(item.id);
-      const status = titleText(item.status);
-      const update = (field: string, value: Json) => context.change({ componentId: component.id, prop: "items", itemId, field, value });
-      const expanded = selected === itemId;
-      const pillTone = status === "done" ? "good" : status === "in-progress" ? "info" : "neutral";
-      const pillShape = status === "done" ? "check" : status === "in-progress" ? "active" : "ring";
-      return <View key={itemId || index} style={{
+    {!items.length ? <Caption colors={colors}>{ko?"항목이 없습니다.":"No records yet."}</Caption> : null}
+    {items.map(item=>{
+      const itemId=titleText(item.id), name=titleText(item.text), status=titleText(item.status);
+      const key=statusKey(status);
+      // Only default options have aliases. Custom values must round-trip exactly.
+      const active=!statuses && options.includes(key) ? key : status;
+      const update=(field:string,value:Json)=>context.change({componentId:component.id,prop:"items",itemId,field,value});
+      const expanded=selected===itemId;
+      const prefix=component.id+":"+itemId+":";
+      return <View key={itemId} style={{
         ...(tiled ? { marginBottom: 6 } : divider(colors)),
         backgroundColor: expanded ? colors.accentSoft : tiled ? colors.surface0 : "transparent",
         ...(hasMaterial(colors) ? materialPanel(colors, expanded) : {}),
         borderRadius: expanded || tiled ? controlRadius(colors) : 0, paddingVertical: sizeStep(colors, 7, 10, 14),
         paddingHorizontal: expanded || tiled ? 10 : 2, gap: 10
       }}>
-        <MotionPressable accessibilityRole="button" accessibilityLabel={"Edit " + plainText(titleText(item.text))}
+        <MotionPressable accessibilityRole="button" aria-expanded={expanded} accessibilityLabel={"Edit "+plainText(name)}
           accessibilityState={{ expanded, disabled: !editable || dirty }} disabled={!editable || dirty}
-          onPress={() => {
-            context.anchor({ componentId: component.id });
-            setSelected(previous => previous === itemId ? undefined : itemId);
-          }}
-          style={[row, { justifyContent: "space-between", flexWrap: "nowrap", minHeight: controlBoxFor(colors).minHeight }]}>
-          <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
-            <DisplayText style={heading(colors)}>{titleText(item.text)}</DisplayText>
-            <DisplayText style={[caption(colors), numeric]}>{titleText(item.date) || "No date"}</DisplayText>
+          onPress={() => { context.anchor({componentId:component.id}); setSelected(expanded?undefined:itemId); }}
+          style={[row,{justifyContent:"space-between",minHeight:controlBoxFor(colors).minHeight}]}>
+          <View style={{flex:1,minWidth:0,gap:3}}>
+            <DisplayText style={heading(colors)}>{name}</DisplayText>
+            {hasDate ? <DisplayText style={[caption(colors),numeric]}>{titleText(item.date)||"No date"}</DisplayText> : null}
           </View>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 0 }}>
-            <StatusPill colors={colors} label={planStatusLabel(status)} tone={pillTone} shape={pillShape} />
-            {editable ? <View style={{ width: 20, height: 20, alignItems: "center", justifyContent: "center" }}>
-              <DisplayText style={{ color: colors.foregroundMuted, fontSize: 14, lineHeight: 16 }}>{expanded ? "▴" : "▾"}</DisplayText>
-            </View> : null}
-          </View>
+          {hasCheck ? <ChoiceIndicator styles={formStyle(colors)} selected={!!item.done} multiple lineHeight={20}/> : null}
+          {hasStatus ? <StatusPill colors={colors} label={statuses?status:statusLabel(active)}
+            tone={key==="done"?"good":key==="in-progress"?"info":"neutral"}/> : null}
+          <DisplayText style={caption(colors)}>{expanded?"▴":"▾"}</DisplayText>
         </MotionPressable>
         {expanded && editable ? <MotionDisclosure style={{ ...divider(colors), paddingTop: 10, gap: 8 }}>
-          <Caption colors={colors}>Date (YYYY-MM-DD)</Caption>
-          <EditField key={itemId} fieldKey={component.id + ":" + itemId + ":date"} componentId={component.id}
-            label={"Date for " + titleText(item.text)} value={titleText(item.date)} context={editContext}
-            validate={date => !date || isIsoDate(date) ? undefined : "Enter a valid date (YYYY-MM-DD)"}
-            save={date => update("date", date)} />
-          <View style={row}>
-            {Array.from(new Set([...planStatuses, status].filter(Boolean))).map(next => <Action key={next} label={planStatusLabel(next)} colors={colors}
-              selected={next === status} disabled={!editable || context.pending} onPress={() => { context.anchor({ componentId: component.id }); void update("status", next); }} />)}
-          </View>
+          <EditField fieldKey={prefix+"text"} componentId={component.id} label={ko?"제목":"Title"} value={name}
+            context={editContext} save={text=>update("text",text)} />
+          {edit.map(field=>field==="date" ? <View key={field}>
+            <Caption colors={colors}>Date (YYYY-MM-DD)</Caption>
+            <EditField fieldKey={prefix+field} componentId={component.id} label={"Date for "+name}
+              value={titleText(item.date)} context={editContext}
+              validate={date=>!date||isIsoDate(date)?undefined:"Enter a valid date (YYYY-MM-DD)"}
+              save={date=>update(field,date)} />
+          </View> : field==="done" ? <BooleanRow key={field} id={itemId} label={name} done={!!item.done}
+            colors={colors} index={0} disabled={context.pending} onToggle={(_,next)=>void update(field,next)} />
+            : <View key={field} style={row}>
+              {Array.from(new Set([...options,active].filter(Boolean))).map(next=><Action key={next}
+                label={statuses?next:statusLabel(next)} colors={colors} selected={next===active}
+                disabled={context.pending} onPress={()=>{if(next!==active)void update(field,next);}} />)}
+            </View>)}
         </MotionDisclosure> : null}
       </View>;
-    })}</View>
+    })}
   </View>;
 }
 
@@ -235,7 +260,11 @@ function AddItem({ component, context, label, create }: EditorProps & { label: s
   </View>;
 }
 
-export function Kanban({ component, context }: EditorProps) {
+export function Kanban(props: EditorProps) {
+  return props.component.props.quick ? <QuickBoard {...props}/> : <BoardEditor {...props}/>;
+}
+
+function BoardEditor({ component, context }: EditorProps) {
   const { colors } = context;
   const columns = values(component.props.columns).map(titleText), items = values(component.props.items).map(record);
   const editable = component.editable?.includes("items") === true;
@@ -262,7 +291,7 @@ export function Kanban({ component, context }: EditorProps) {
             {cards.map(card => {
               const active = selected === card.id, disabled = dirty && !active;
               const text = titleText(card.text);
-              return <MotionPressable key={titleText(card.id)} accessibilityRole="button"
+              return <MotionPressable key={titleText(card.id)} accessibilityRole="button" aria-expanded={active}
                 accessibilityState={{ selected: active, disabled }} disabled={disabled} accessibilityLabel={plainText(text) + ", " + plainText(status)}
                 onPress={() => { context.anchor({ componentId: component.id }); setSelected(titleText(card.id)); }}
                 style={{
@@ -294,12 +323,11 @@ export function Kanban({ component, context }: EditorProps) {
   </View>;
 }
 
-export function Schedule({ component, context }: EditorProps) {
+function DatedGrid({ component, context, initialMonth }: EditorProps & {initialMonth:string}) {
   const { colors, ko } = context;
   const events = values(component.props.items).map(record).map(item => ({ id: titleText(item.id), date: titleText(item.date), title: titleText(item.text) }));
   const editable = component.editable?.includes("items") === true;
   const mobile = useMobileLayout();
-  const initialMonth = titleText(component.props.month);
   const [view, setView] = useState({ initialMonth, month: initialMonth });
   const month = view.month;
   function setMonth(month: string) { setView({ initialMonth, month }); }
@@ -342,7 +370,7 @@ export function Schedule({ component, context }: EditorProps) {
       <Action colors={colors} label={ko ? "전체 일정" : "All events"} disabled={locked} onPress={() => browse()} />
     </View> : null}
     {visible.map(event => <View key={event.id} style={{ gap: 8 }}>
-      <MotionPressable accessibilityRole="button" accessibilityLabel={event.date + " " + plainText(event.title)}
+      <MotionPressable accessibilityRole="button" aria-expanded={event.id===selected} accessibilityLabel={event.date + " " + plainText(event.title)}
         accessibilityState={{ selected: event.id === selected, expanded: event.id === selected, disabled: locked }} disabled={locked}
         onPress={() => { setEditing(false); pickEvent(event.id); setMonth(event.date.slice(0, 7)); context.anchor({ componentId: component.id }); }}
         style={[row, controlBoxFor(colors), {

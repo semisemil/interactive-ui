@@ -1,4 +1,4 @@
-import { Text, type TextProps, type TextStyle } from "react-native";
+import { Platform, Text, View, type TextProps, type TextStyle } from "react-native";
 import { inlineRuns } from "../shared/markdown";
 import type { ReactNode } from "react";
 
@@ -17,4 +17,16 @@ function format(child:ReactNode):ReactNode {
 
 export function DisplayText({children,literal,...props}:TextProps & {literal?:boolean}){
   return <Text {...props}>{literal?children:Array.isArray(children)?children.map(format):format(children)}</Text>;
+}
+
+// Let a changing result occupy its tallest layout in the actual font and
+// available width, without announcing or exposing the measuring copies.
+export function reserveHeight(content:ReactNode, alternatives:ReactNode[]) {
+  return <View style={{flexDirection:"row"}}>
+    <View style={{width:"100%"}}>{content}</View>
+    {alternatives.map((sample,i)=><View key={i} aria-hidden pointerEvents="none"
+      style={{width:"100%",marginStart:"-100%",...(Platform.OS==="web"?{visibility:"hidden"}:{opacity:0})}}>
+      {sample}
+    </View>)}
+  </View>;
 }

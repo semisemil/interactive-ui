@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { historySchema } from "./history.ts";
+import { sceneEventEdit, wireData } from "./scene-wire.ts";
+import { recordId, recordText } from "./records.ts";
 
 export const agentIdSchema = z.string().min(1);
 export const surfaceIdSchema = z.string().min(1).max(128);
@@ -9,6 +11,8 @@ export type Json = z.infer<typeof jsonValue>;
 export const componentSchema = z.object({
   id: z.string(), type: z.string(), props: z.record(z.string(), jsonValue),
   children: z.array(z.string()).optional(), editable: z.array(z.string()).optional(), binding: z.string().optional(),
+  sceneInputs: z.array(z.string()).optional(),
+  readBindings: z.record(z.string(), z.string()).optional(),
 });
 export type Component = z.infer<typeof componentSchema>;
 const choiceSelection = z.object({
@@ -36,13 +40,16 @@ export const surfaceSchema = z.object({
 });
 export const summarySchema = surfaceSchema.pick({agentId:true,surfaceId:true,title:true,revision:true,presentation:true,deleted:true,updatedAt:true});
 export const surfaceKey = z.object({agentId:agentIdSchema,surfaceId:surfaceIdSchema});
+// Only the bound editor knows the order and types of the optional columns.
+const itemRow=z.tuple([recordId,recordText],z.union([z.boolean(),z.string()]))
+  .refine(row=>row.length<=5,"Too many record fields");
 export const stateEditSchema=z.object({
   state:z.string().regex(/^\$?[A-Za-z_][A-Za-z0-9_]*$/),
   op:z.enum(["set","add","remove"]).optional(),
   itemId:z.string().min(1).max(128).optional(),
   field:z.enum(["text","done","date","status"]).optional(),
   value:jsonValue.optional(),
-  item:z.record(z.string(),jsonValue).optional(),
+  item:wireData.pipe(z.union([z.record(z.string(),jsonValue),itemRow])).optional(),
 });
 export type StateEdit=z.infer<typeof stateEditSchema>;
 export const renderInput = z.object({
@@ -50,11 +57,15 @@ export const renderInput = z.object({
   operationId:z.string().min(1).max(128), expectedRevision:z.number().int().positive().optional(),
   title:z.string().min(1).max(160).optional(), presentation:z.enum(["inline","pane"]).optional(),source:z.string().max(61440).optional(),stateEdits:z.array(stateEditSchema).min(1).max(32).optional(),
 });
-export const editInput = surfaceKey.extend({
+const editEnvelope = surfaceKey.extend({
   operationId:z.string().min(1).max(128),expectedRevision:z.number().int().positive(),
+}).strict();
+const valueEditInput = editEnvelope.extend({
   componentId:z.string(),prop:z.string(),value:jsonValue,itemId:z.string().optional(),field:z.string().optional(),
   resolve:z.enum(["user","server"]).optional(),
 });
+export const editInput = z.union([valueEditInput,editEnvelope.extend(sceneEventEdit.shape)]);
+export type ValueEditInput=z.infer<typeof valueEditInput>;
 export type Submission = z.infer<typeof selection>;
 export const submitInput = surfaceKey.extend({
   operationId:z.string().min(1).max(128),expectedRevision:z.number().int().positive(),
@@ -71,8 +82,6 @@ export const historyInput=surfaceKey.extend({
 export type HistoryInput=z.infer<typeof historyInput>;
 export const historyRpc=defineRpc({name:"surface.history",input:historyInput,output:resultSchema});
 export const submitRpc=defineRpc({name:"surface.submit",input:submitInput,output:resultSchema});
-export const presetIdSchema=z.enum(["Todo","Plan","Kanban","Schedule"]);
-export type PresetId=z.infer<typeof presetIdSchema>;
 export const watchRpc=defineSubscription({name:"surface.watch",input:z.object({agentId:agentIdSchema,surfaceId:surfaceIdSchema.optional(),eventsOnly:z.boolean().optional()}),event:z.object({type:z.enum(["snapshot","changed","open"]),surface:surfaceSchema,requestId:z.string().optional()})});
 export const timelineSchema=z.object({surfaceId:surfaceIdSchema,title:z.string(),revision:z.number().int(),presentation:z.enum(["inline","pane"]),retired:z.boolean().optional()});
 export type SurfaceView=z.infer<typeof surfaceSchema>;

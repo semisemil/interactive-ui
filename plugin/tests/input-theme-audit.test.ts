@@ -20,11 +20,17 @@ const hosts = ["#14171A", "#191B1B", "#FFFFFF", "#F5F5F5"].map((surface0, i): Co
   };
 });
 
+const luminances = new Map<string,number>();
 function luminance(input: unknown) {
-  const rgb = hexToRgb(String(input));
+  const key = String(input);
+  const cached = luminances.get(key);
+  if (cached !== undefined) return cached;
+  const rgb = hexToRgb(key);
   assert.ok(rgb, "Expected opaque hex color, got " + String(input));
   const [r,g,b] = [rgb.r,rgb.g,rgb.b].map(x => x/255).map(x => x <= 0.04045 ? x/12.92 : ((x+0.055)/1.055)**2.4);
-  return 0.2126*r + 0.7152*g + 0.0722*b;
+  const value = 0.2126*r + 0.7152*g + 0.0722*b;
+  luminances.set(key,value);
+  return value;
 }
 
 // Ignore hue and radius values. Count differences in independent parts of the
@@ -48,6 +54,7 @@ function signatures(colors: Colors) {
 function nativeModule(fileName: string, mocks: Record<string,unknown> = {}) {
   const modules: Record<string,unknown> = {
     "react-native":{View:"View",Text:"Text",Platform:{OS:"web"}},
+    react:{createContext:(value:unknown)=>({value})},
     "./motion":{MotionDisclosure:"View",MotionFill:"View"},
     "./design":design, "./form-styles":{formStyle}, "./presentation":{useMobileLayout:()=>true},
     ...mocks,
@@ -112,7 +119,7 @@ test("input themes: structure, legibility and interaction geometry", () => {
   const {HoverTip} = nativeModule("hover-tip.tsx");
   const {StatusGlyph} = nativeModule("presentation.tsx");
   for (const id of themeIds) for (const host of hosts) for (const size of design.componentSizeIds) for (const accent of accents)
-  for (const secondary of ["auto","#F28BA8","#F0B45A","#000000","#FFFFFF",accent==="paseo"?"#60A5FA":accent] as const) {
+  for (const secondary of new Set(["auto","#F28BA8","#F0B45A","#000000","#FFFFFF",accent==="paseo"?"#60A5FA":accent] as const)) {
     const colors = withComponentSize(themeColors(host,id,accent,secondary),size);
     const f = formStyle(colors), t = tabStyle(colors);
     const key = [id,size,host.surface0,accent,secondary].join("/");
@@ -271,7 +278,7 @@ test("component sizes scale touch controls and marks without changing normal geo
 });
 test("native radio and check marks follow the centered label in a 44pt touch tile",()=>{
   const {ChoiceControl,ChoiceIndicator}=nativeModule("field-controls.tsx",{
-    react:{useRef:(current:boolean)=>({current}),useEffect:()=>{}},
+    react:{createContext:(value:unknown)=>({value}),useRef:(current:boolean)=>({current}),useEffect:()=>{}},
     "./presentation":{controlBoxFor:()=>({minHeight:44})},
   });
   for(const id of ["winxp","win95","aurora","glass"] as const){

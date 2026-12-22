@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { ScrollView } from "@getpaseo/plugin/client/ui";
 import type { Context } from "./surface-context";
 import { Action, HeaderRow } from "./presentation";
 import { body, border, caption, displayValue, heading, inset, numeric, row, seriesColor, stack, sizeSpace, sizedStyle, sizeStep } from "./design";
@@ -17,7 +18,10 @@ export function Plot({data,context,originalValue,xLabel,trailing}:{data:PlotData
   const [selected,setSelected]=useState({row:0,series:0});
   const [failure,setFailure]=useState<string>();
   const [height,setHeight]=useState<number>();
-  const signature=JSON.stringify(data);
+  // Series emphasis is visual only; changing it must not seek the inspector.
+  const focus=typeof data.focus==="string"
+    ? data.series.findIndex(series=>series.name===data.focus) : -1;
+  const signature=JSON.stringify({...data,focus:undefined});
   useEffect(()=>{setSelected({row:0,series:0});setFailure(undefined);},[signature]);
   const lengthsMatch=data.series.every(series=>series.values.length===data.labels.length&&series.values.every(value=>value===null||Number.isFinite(value)));
   const valid=data.labels.length>0&&data.series.length>0&&lengthsMatch&&data.series.some(series=>series.values.some(value=>value!==null));
@@ -25,30 +29,46 @@ export function Plot({data,context,originalValue,xLabel,trailing}:{data:PlotData
   // Page dense matrices, never silently sample or drop points. The inspector
   // uses full-dataset coordinates; the frame only sees its visible window.
   const dense=data.kind==="heatmap"||data.kind==="stacked";
-  const size=Math.max(1,Math.floor(Math.min((width||320)/(dense?sizeSpace(colors,12):sizeStep(colors,2.5,3,3.5)),marksPerFrame/data.series.length)));
+  const capacity=data.kind==="bar"
+    ? ((width||320)-sizeSpace(colors,62)-sizeSpace(colors,22))/(sizeSpace(colors,18)*data.series.length)
+    : (width||320)/(dense?sizeSpace(colors,12):sizeStep(colors,2.5,3,3.5));
+  const size=Math.max(1,Math.floor(Math.min(capacity,marksPerFrame/data.series.length)));
   const offset=Math.max(0,Math.floor(active.row/size)*size);
   const end=Math.min(data.labels.length,offset+size);
   const paged=data.labels.length>size;
+  // Keep the same zero and scale across pages, even if a page has only gains.
+  const domain=useMemo(()=>{
+    if(!paged||data.kind!=="bar")return;
+    let low=0,high=0;
+    for(const {values} of data.series)for(const value of values){
+      if(value===null)continue;
+      low=Math.min(low,value);
+      high=Math.max(high,value);
+    }
+    return [low,high] as const;
+  },[signature,paged]);
   const html=useMemo(()=>{
     if(!valid||!width)return "";
-    const window:PlotData=paged?{...data,labels:data.labels.slice(offset,end),series:data.series.map(s=>({name:s.name,values:s.values.slice(offset,end)}))}:data;
+    const window:PlotData=paged?{...data,barDomain:domain,
+      labels:data.labels.slice(offset,end),series:data.series.map(s=>({name:s.name,values:s.values.slice(offset,end)}))}:data;
     return window.series.some(s=>s.values.some(v=>v!==null))?plotDocument(window,colors,width,ko,literal):"";
-  },[signature,colors,width,valid,offset,end,paged,ko,literal]);
+  },[signature,colors,width,valid,offset,end,paged,ko,literal,focus,domain]);
   const series=data.series[active.series];
   const value=series?.values[active.row]??originalValue?.(active.row,active.series);
   const target=String(data.labels[active.row])+", "+series?.name+" = "+displayValue(value)+(data.unit?" "+data.unit:"");
   const selection=useMemo(()=>({row:active.row-offset,series:active.series}),[active.row,offset,active.series]);
-  const kinds={line:"선 그래프",stacked:"누적 막대",scatter:"산점도",heatmap:"히트맵"};
+  const kinds={line:"선 그래프",bar:"묶은 막대",stacked:"누적 막대",scatter:"산점도",heatmap:"히트맵"};
   return <View style={sizedStyle(colors,stack)}>
     <HeaderRow trailing={trailing}>
       <Label selectable style={[xLabel?caption(colors):heading(colors),{flexShrink:1}]}>{xLabel?(ko?"X축: ":"X: ")+xLabel:data.title}</Label>
-      <Label selectable style={caption(colors)}>{ko?kinds[data.kind]:data.kind}{data.unit?" / "+data.unit:""}</Label>
+      <Label selectable style={caption(colors)}>{ko?kinds[data.kind]:data.kind}{data.unit?" / "+data.unit:""}
+        {data.rule!==undefined?" · "+(ko?"기준 ":"Rule ")+displayValue(data.rule):""}</Label>
     </HeaderRow>
     {!valid?<Text selectable accessibilityRole="alert" style={[body(colors),{color:colors.statusDanger}]}>{lengthsMatch?
       ko?"표시할 수치가 없습니다.":"No numeric values to plot.":ko?"계열 길이와 축 길이가 다릅니다.":"Each series must have one value per label."}</Text>:<>
       <ScrollView horizontal contentContainerStyle={{gap:sizeSpace(colors,8)}}>{data.series.map((item,index)=>
         <View key={index} style={[row,{gap:5}]}>
-          {data.kind!=="heatmap"?<View style={{height:sizeStep(colors,2,3,4),width:sizeSpace(colors,16),backgroundColor:seriesColor(colors,index)}}/>:null}
+          {data.kind!=="heatmap"?<View style={{height:focus===index?sizeStep(colors,4,6,8):sizeStep(colors,2,3,4),width:sizeSpace(colors,16),backgroundColor:seriesColor(colors,index)}}/>:null}
           {data.series.length>1?<Action colors={colors} label={item.name} literal={literal} selected={active.series===index} onPress={()=>setSelected({...active,series:index})}/>:
             <Label selectable style={caption(colors)}>{item.name}</Label>}
         </View>)}</ScrollView>

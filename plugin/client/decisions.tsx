@@ -3,7 +3,7 @@ import { DisplayText } from "./display-text";
 import { memo, useMemo, useRef, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import type { Submission, Component } from "../shared/surface";
-import { fieldLines, rankChoices, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices";
+import { isWeighted, isFollowUp, fieldLines, rankChoices, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices";
 import type { Destination } from "./form-delivery";
 import { useDeliveryStatus } from "./delivery-status";
 import { useDeliveryPicker } from "./delivery-picker";
@@ -127,7 +127,7 @@ function QuickQuestion({ prompt, context, busy, last, onSubmit }: {
 function Decision({ component, context, actionColors, components, group, inputs, bundled = false, externalBatch = false, batchAction }: Props) {
   const { colors } = context, ko = context.ko === true;
   const t = (en: string, korean: string) => ko ? korean : en;
-  const weighted = component.type === "WeightedChoice", quick = component.type === "QuickQuestions", button = component.type === "Button";
+  const weighted = isWeighted(component), quick = isFollowUp(component), button = !quick && component.type === "Button";
   const batchTargets = button && group?.targets?.length ? group.targets : undefined;
   const options = (Array.isArray(component.props.options) ? component.props.options : noOptions) as ChoiceOption[];
   const criteria = (Array.isArray(component.props.criteria) ? component.props.criteria : noCriteria) as Criterion[];

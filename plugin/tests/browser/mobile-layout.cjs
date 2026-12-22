@@ -33,7 +33,11 @@ module.exports = async function checkMobileLayout(page) {
     await tab("매출").click();
     await settle();
     const tabs = await Promise.all(["매출", "판매표", "일정", "출시안", "숫자 점검"].map(name => box(tab(name))));
-    assert.equal(new Set(tabs.map(rect => rect.y)).size, 1, JSON.stringify({width,tabs}));
+    const lines = [...Map.groupBy(tabs, rect => rect.y).values()];
+    assert.deepEqual(lines.map(line => line.length), width < 500 ? [3,2] : [5], JSON.stringify({width,tabs}));
+    for (const line of lines) for (const [i,rect] of line.entries()) {
+      if (i) assert.ok(rect.x >= line[i-1].x + line[i-1].width, "Tabs must not overlap");
+    }
     const [total, pc, phone] = await Promise.all(["3,510만 원", "2,180만 원", "1,330만 원"].map(name => box(text(name))));
     assert.equal(pc.y, phone.y);
     if (width < 500) {
@@ -41,6 +45,10 @@ module.exports = async function checkMobileLayout(page) {
       assert.ok([total, pc, phone].every(rect => rect.height < 40), "Keep the unit beside its amount");
     } else assert.equal(total.y, pc.y);
 
+    await tab("일정").click();
+    await settle();
+    await box(text("출시 일정"));
+    await box(page.getByRole("button", { name: /^2026-12-31(,|$)/ }));
     await tab("출시안").click();
     await settle();
     const platforms = await page.getByRole("checkbox", { name: /^출시 플랫폼:/ }).all();

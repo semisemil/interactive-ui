@@ -13,6 +13,7 @@ export const sessionPreferences=defineSettings({id:"session",scope:"host",versio
   defaultMode:z.enum([inlineMode,panelMode]).default(panelMode),
   defaultProtocol:z.enum([openuiProtocol,a2uiProtocol]).default(openuiProtocol),
   proactiveUi:z.boolean().default(defaultProactiveUi),
+  disabledComponents:z.array(z.string()).default([]),
 })});
 
 function parseProactive(value:unknown):boolean|undefined {

@@ -1,0 +1,587 @@
+{
+  "prompts": {
+    "plain": [
+      "Explain the difference between HTTP 401 Unauthorized and HTTP 403 Forbidden in three concise sentences, with one short example for each."
+    ],
+    "inline": [
+      "Compare our Q1 to Q4 monthly cloud spend ($1,200, $1,450, $1,380, $1,820) and let me quickly estimate next year's cost by adjusting seat count at $24 per seat. Keep it concise in this reply."
+    ],
+    "work": [
+      "Let's manage the v2.0 launch together over the next few messages so I can check off items and keep revising the plan beside our chat. Target launch is 2026-12-20. Tasks: finalize API docs (done), run load test (todo), audit billing webhooks (todo), publish release notes (todo). Milestones: code freeze on 2026-12-14 (done), beta rollout on 2026-12-17 (pending), GA launch on 2026-12-20 (pending).",
+      "We finished the load test, and beta rollout slipped to 2026-12-18. Please update our launch plan.",
+      "Also rename the billing task to verify Stripe webhook retries, and add a new task to confirm rollback script (todo)."
+    ]
+  },
+  "runs": [
+    {
+      "scenario": "work",
+      "arm": "current",
+      "trial": 1,
+      "sequence": 0,
+      "turns": [
+        {
+          "seconds": 12.621,
+          "input": 16986,
+          "cached": 5888,
+          "output": 173,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0245148,
+          "reply": "```openui-pane\n[\"v2-launch\",\"v2.0 launch\"]\n$tasks=[[\"api-docs\",\"finalize API docs\",true],[\"load-test\",\"run load test\",false],[\"billing-webhooks\",\"audit billing webhooks\",false],[\"release-notes\",\"publish release notes\",false]]\n$milestones=[[\"freeze\",\"code freeze\",\"2026-12-14\",\"done\"],[\"beta\",\"beta rollout\",\"2026-12-17\",\"pending\"],[\"ga\",\"GA launch\",\"2026-12-20\",\"pending\"]]\nColumn([Text(\"Target launch: 2026-12-20\"),Todo(\"Tasks\",$tasks),Plan(\"Milestones\",$milestones)])\n```\n\nThe target date has passed, and GA launch is still marked pending.\nI’ve kept your dates and statuses as given."
+        },
+        {
+          "seconds": 3.661,
+          "input": 17190,
+          "cached": 16983,
+          "output": 73,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0028423,
+          "reply": "```openui-pane\n[\"v2-launch\",1,[\"tasks\",\"load-test\",\"done\",true],[\"milestones\",\"beta\",\"date\",\"2026-12-18\"]]\n```\n\nMarked **run load test** done and moved **beta rollout** to **2026-12-18**. Beta rollout is still pending."
+        },
+        {
+          "seconds": 5.307,
+          "input": 17292,
+          "cached": 17187,
+          "output": 116,
+          "reasoning": 12,
+          "calls": 1,
+          "usd": 0.0030887,
+          "reply": "```openui-pane\n[\"v2-launch\",2]\n$tasks=[[\"api-docs\",\"finalize API docs\",true],[\"load-test\",\"run load test\",true],[\"billing-webhooks\",\"verify Stripe webhook retries\",false],[\"release-notes\",\"publish release notes\",false],[\"rollback-script\",\"confirm rollback script\",false]]\n```\n\nRenamed the billing task to **verify Stripe webhook retries** and added **confirm rollback script**. Both are still to do."
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 6414,
+      "hintSHA256": "738c3d5ba684e1bfe1792ced172d5638e23b8fb0fa233e86de92e1dfa561c03b",
+      "seconds": 21.589,
+      "input": 51468,
+      "cached": 40058,
+      "output": 362,
+      "reasoning": 12,
+      "calls": 3,
+      "usd": 0.0304458,
+      "panes": 1,
+      "revision": 3,
+      "history": [
+        {
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "run load test",
+              "done": false
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "beta rollout",
+              "date": "2026-12-17",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "run load test",
+              "done": true
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ],
+          "$tasks": [
+            {
+              "id": "api-docs",
+              "text": "finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load-test",
+              "text": "run load test",
+              "done": true
+            },
+            {
+              "id": "billing-webhooks",
+              "text": "verify Stripe webhook retries",
+              "done": false
+            },
+            {
+              "id": "release-notes",
+              "text": "publish release notes",
+              "done": false
+            },
+            {
+              "id": "rollback-script",
+              "text": "confirm rollback script",
+              "done": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "work",
+      "arm": "current",
+      "trial": 2,
+      "sequence": 1,
+      "turns": [
+        {
+          "seconds": 9.914,
+          "input": 16986,
+          "cached": 5888,
+          "output": 176,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0245448,
+          "reply": "I’ve set up the v2.0 launch plan beside the chat. Check off tasks in the pane, and tell me what you’d like to revise as we go.\n\n```openui-pane\n[\"v2-launch\",\"v2.0 launch\"]\n$tasks=[[\"docs\",\"finalize API docs\",true],[\"load\",\"run load test\",false],[\"billing\",\"audit billing webhooks\",false],[\"notes\",\"publish release notes\",false]]\n$milestones=[[\"freeze\",\"code freeze\",\"2026-12-14\",\"done\"],[\"beta\",\"beta rollout\",\"2026-12-17\",\"pending\"],[\"ga\",\"GA launch\",\"2026-12-20\",\"pending\"]]\nColumn([Text(\"Target launch: 2026-12-20\"),Todo(\"Tasks\",$tasks),Plan(\"Milestones\",$milestones)])\n```"
+        },
+        {
+          "seconds": 6.771,
+          "input": 17193,
+          "cached": 16983,
+          "output": 117,
+          "reasoning": 33,
+          "calls": 1,
+          "usd": 0.0032883,
+          "reply": "Marked “run load test” done and moved “beta rollout” to 2026-12-18. Beta rollout remains pending, and the launch target stays 2026-12-20.\n\n```openui-pane\n[\"v2-launch\",1,[\"tasks\",\"load\",\"done\",true],[\"milestones\",\"beta\",\"date\",\"2026-12-18\"]]\n```"
+        },
+        {
+          "seconds": 4.671,
+          "input": 17339,
+          "cached": 17190,
+          "output": 129,
+          "reasoning": 36,
+          "calls": 1,
+          "usd": 0.003307,
+          "reply": "Renamed the billing task to “verify Stripe webhook retries” and added “confirm rollback script” as a to-do.\n\n```openui-pane\n[\"v2-launch\",2]\n$tasks=[[\"docs\",\"finalize API docs\",true],[\"load\",\"run load test\",true],[\"billing\",\"verify Stripe webhook retries\",false],[\"notes\",\"publish release notes\",false],[\"rollback\",\"confirm rollback script\",false]]\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 6414,
+      "hintSHA256": "738c3d5ba684e1bfe1792ced172d5638e23b8fb0fa233e86de92e1dfa561c03b",
+      "seconds": 21.356,
+      "input": 51518,
+      "cached": 40061,
+      "output": 422,
+      "reasoning": 69,
+      "calls": 3,
+      "usd": 0.0311401,
+      "panes": 1,
+      "revision": 3,
+      "history": [
+        {
+          "$tasks": [
+            {
+              "id": "docs",
+              "text": "finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load",
+              "text": "run load test",
+              "done": false
+            },
+            {
+              "id": "billing",
+              "text": "audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "notes",
+              "text": "publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "beta rollout",
+              "date": "2026-12-17",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$tasks": [
+            {
+              "id": "docs",
+              "text": "finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load",
+              "text": "run load test",
+              "done": true
+            },
+            {
+              "id": "billing",
+              "text": "audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "notes",
+              "text": "publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ],
+          "$tasks": [
+            {
+              "id": "docs",
+              "text": "finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load",
+              "text": "run load test",
+              "done": true
+            },
+            {
+              "id": "billing",
+              "text": "verify Stripe webhook retries",
+              "done": false
+            },
+            {
+              "id": "notes",
+              "text": "publish release notes",
+              "done": false
+            },
+            {
+              "id": "rollback",
+              "text": "confirm rollback script",
+              "done": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": "work",
+      "arm": "current",
+      "trial": 3,
+      "sequence": 2,
+      "turns": [
+        {
+          "seconds": 10.054,
+          "input": 16986,
+          "cached": 10496,
+          "output": 170,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0157296,
+          "reply": "```openui-pane\n[\"v2-launch\",\"v2.0 launch\"]\n$tasks=[[\"docs\",\"finalize API docs\",true],[\"load\",\"run load test\",false],[\"billing\",\"audit billing webhooks\",false],[\"notes\",\"publish release notes\",false]]\n$milestones=[[\"freeze\",\"code freeze\",\"2026-12-14\",\"done\"],[\"beta\",\"beta rollout\",\"2026-12-17\",\"pending\"],[\"ga\",\"GA launch\",\"2026-12-20\",\"pending\"]]\nColumn([Text(\"Target launch: 2026-12-20\"),Todo(\"Tasks\",$tasks),Plan(\"Milestones\",$milestones)])\n```\n\nThe target date has passed, and GA is still marked pending. Did v2.0 launch, or should we revise the target date?"
+        },
+        {
+          "seconds": 4.475,
+          "input": 17187,
+          "cached": 16983,
+          "output": 42,
+          "reasoning": 0,
+          "calls": 1,
+          "usd": 0.0025263,
+          "reply": "```openui-pane\n[\"v2-launch\",1,[\"tasks\",\"load\",\"done\",true],[\"milestones\",\"beta\",\"date\",\"2026-12-18\"]]\n```"
+        },
+        {
+          "seconds": 4.499,
+          "input": 17258,
+          "cached": 17184,
+          "output": 111,
+          "reasoning": 42,
+          "calls": 1,
+          "usd": 0.0029764,
+          "reply": "```openui-pane\n[\"v2-launch\",2]\n$tasks=[[\"docs\",\"finalize API docs\",true],[\"load\",\"run load test\",true],[\"billing\",\"verify Stripe webhook retries\",false],[\"notes\",\"publish release notes\",false],[\"rollback\",\"confirm rollback script\",false]]\n```"
+        }
+      ],
+      "tools": [],
+      "errors": [],
+      "hintChars": 6414,
+      "hintSHA256": "738c3d5ba684e1bfe1792ced172d5638e23b8fb0fa233e86de92e1dfa561c03b",
+      "seconds": 19.028,
+      "input": 51431,
+      "cached": 44663,
+      "output": 323,
+      "reasoning": 42,
+      "calls": 3,
+      "usd": 0.0212323,
+      "panes": 1,
+      "revision": 3,
+      "history": [
+        {
+          "$tasks": [
+            {
+              "id": "docs",
+              "text": "finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load",
+              "text": "run load test",
+              "done": false
+            },
+            {
+              "id": "billing",
+              "text": "audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "notes",
+              "text": "publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "beta rollout",
+              "date": "2026-12-17",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$tasks": [
+            {
+              "id": "docs",
+              "text": "finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load",
+              "text": "run load test",
+              "done": true
+            },
+            {
+              "id": "billing",
+              "text": "audit billing webhooks",
+              "done": false
+            },
+            {
+              "id": "notes",
+              "text": "publish release notes",
+              "done": false
+            }
+          ],
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ]
+        },
+        {
+          "$milestones": [
+            {
+              "id": "freeze",
+              "text": "code freeze",
+              "date": "2026-12-14",
+              "status": "done"
+            },
+            {
+              "id": "beta",
+              "text": "beta rollout",
+              "date": "2026-12-18",
+              "status": "pending"
+            },
+            {
+              "id": "ga",
+              "text": "GA launch",
+              "date": "2026-12-20",
+              "status": "pending"
+            }
+          ],
+          "$tasks": [
+            {
+              "id": "docs",
+              "text": "finalize API docs",
+              "done": true
+            },
+            {
+              "id": "load",
+              "text": "run load test",
+              "done": true
+            },
+            {
+              "id": "billing",
+              "text": "verify Stripe webhook retries",
+              "done": false
+            },
+            {
+              "id": "notes",
+              "text": "publish release notes",
+              "done": false
+            },
+            {
+              "id": "rollback",
+              "text": "confirm rollback script",
+              "done": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

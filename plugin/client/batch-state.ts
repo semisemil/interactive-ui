@@ -1,4 +1,4 @@
-import { fieldLines, isDecision, type BatchGroup, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices.ts";
+import { fieldLines, isWeighted, isDecision, type BatchGroup, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices.ts";
 import { answerErrors, answerText, formFields, isEmpty } from "../shared/forms.ts";
 import { plainText } from "../shared/markdown.ts";
 import type { ChoiceSubmission, Component, Submission } from "../shared/surface.ts";
@@ -107,7 +107,7 @@ export function evaluateBatch(
       const chosen = picked?.optionId ? options.find(option => option.id === picked.optionId) : undefined;
       if (chosen) {
         const entry: ChoiceSubmission = { optionId: chosen.id };
-        if (item.type === "WeightedChoice") {
+        if (isWeighted(item)) {
           const criteria = (Array.isArray(item.props.criteria) ? item.props.criteria : []) as Criterion[];
           entry.weights = picked!.weights ?? Object.fromEntries(criteria.map(criterion => [criterion.id, criterion.weight ?? 1]));
         }
@@ -119,7 +119,7 @@ export function evaluateBatch(
         answers[id] = entry;
         summary.push({ id, label: compactText(plainText(String(item.props.topic ?? "")), 20), value: compactText(plainText(chosen.title), 28) });
       }
-    } else if (item.type === "ChoiceForm" || item.type === "Form") {
+    } else if (item.props.selected!==undefined || item.type === "ChoiceForm" || item.type === "Form") {
       if (dirtyIds?.has(id)) dirty = true;
       const options = Array.isArray(item.props.options) ? item.props.options : [];
       if (typeof item.props.selected === "string" && item.props.selected && options.includes(item.props.selected)) {

@@ -1,0 +1,2 @@
+$s={a:5,b:9}
+Scene("녹음 편집",$s,{a:[0,12],b:[0,12]},[Track("",0,12,{unit:"초",compare:[1,2],marks:[{label:"말소리",from:2,to:6},{label:"효과음",from:"@a",to:"@b",drag:"both"}]}),Metric("효과음 길이",["-","@b","@a"],"초")],"apply")

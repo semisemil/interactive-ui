@@ -1,3 +1,4 @@
+import {estimateTextWidth} from "../client/responsive.ts";
 import assert from "node:assert/strict";
 import { loadNative } from "./render-client.ts";
 import test from "node:test";
@@ -86,7 +87,7 @@ function fixture(os="web", analytics=false) {
         const value = typeof initial==="function" ? initial() : initial;
         return [Object.prototype.toString.call(value)==="[object Map]" ? tabs : value,()=>{}];
       },
-      useMemo:(init:Function)=>init(), useRef:(current:unknown)=>({current}),useEffect:()=>{},
+      useMemo:(init:Function)=>init(), useRef:(current:unknown)=>({current}),useEffect:()=>{},useLayoutEffect:()=>{},
     },
     "react-native":{...native,Platform:{OS:os}}, "./design":design, "./theme":theme,"./form-styles":styles,
     "@getpaseo/plugin/client":{
@@ -97,7 +98,7 @@ function fixture(os="web", analytics=false) {
     "./i18n":{settingsCopy:{en:{},ko:{}}},
     "./visuals":{Visual:({component}:any)=>element("Text",null,component.props.text)},
     "./feedback":{HistoryBar:"HistoryBar"}, "./field-controls":{ChoiceIndicator:"Indicator",ChoiceControl:"Choice"},
-    "./responsive":{bareControls:new Set(),groupSiblings:(items:string[])=>items.map(id=>[id])},
+    "./responsive":{estimateTextWidth,bareControls:new Set(),groupSiblings:(items:string[])=>items.map(id=>[id])},
     "./field-draft":{useInputDraft:()=>({value:{}})},
     "../shared/forms":{formFields:{parse:()=>[]},answerErrors:()=>({})},
     "../shared/controls":{pendingControls:()=>new Set()},
@@ -261,7 +262,8 @@ test("Fieldwork keeps contrasting ink on both sides of the moving highlight, inc
   const modules:Record<string,unknown>={
     ...ui.modules,
     react:{
-      useState:(init:Function)=>{
+      useState:(init:unknown)=>{
+        if(typeof init!=="function")return [init,()=>{}];
         const value=init();
         return [value instanceof Value?value:boxes,()=>{}];
       },
@@ -361,16 +363,16 @@ test("mobile plots and file views keep the chart and controls below the copy slo
   }
 });
 
-test("320px headers reserve a top-right copy slot before wrapping titles and badges",()=>{
+test("320px headers reserve a top-right copy slot before wrapping titles and status text",()=>{
   const title="Review remaining issues for release QA";
   const badge="Awaiting formal compliance verification";
   for (const size of design.componentSizeIds) {
     const layouts=[
-      {components:[{...card,children:["badge"]},{id:"badge",type:"Badge",props:{text:badge}}],label:badge},
-      {components:[{id:"tasks",type:"Todo",props:{title,items:[]}}],label:title},
+      {components:[{...card,props:{title},children:["status"]},{id:"status",type:"Text",props:{text:badge}}],label:title},
+      {components:[{id:"tasks",type:"Table",props:{title,columns:{edit:["done"]},items:[]}}],label:title},
     ];
     for (const {components,label} of layouts) {
-      const tree=ui.render(components,{Card:size,Todo:size,Badge:size});
+      const tree=ui.render(components,{Card:size,Table:size});
       const header=nodes(tree).find(n=>n.children[1]?.children?.[0]?.type==="Copy")!;
       const [left,right]=header.children;
       assert.ok(nodes(left).some(n=>n.type==="Text" && n.children[0]?.toString()===label));
@@ -388,7 +390,7 @@ test("320px headers reserve a top-right copy slot before wrapping titles and bad
       const remaining=available-outer.gap-style(icon).width;
       assert.ok(remaining>=rail.minWidth && remaining>0);
       assert.ok(padding+remaining+outer.gap+style(icon).width<=320);
-      if (label===badge) assert.equal(style(left.children[1]).maxWidth,"100%");
+      if (components.length===2) assert.ok(nodes(tree).some(n=>n.type==="Text" && String(n.children[0])===badge));
     }
   }
 });

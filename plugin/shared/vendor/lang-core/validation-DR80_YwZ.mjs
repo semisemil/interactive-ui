@@ -1,4 +1,4 @@
-import { literal, object, z } from "zod/v4";
+import { literal, object, z } from "zod";
 //#region src/reactive.ts
 /** WeakSet tracks reactive schemas without mutating the schema objects. */
 const reactiveSchemas = /* @__PURE__ */ new WeakSet();

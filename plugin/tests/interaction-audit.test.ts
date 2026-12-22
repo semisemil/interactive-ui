@@ -6,7 +6,6 @@ import { copySurface, readSnapshot, visibleComponents } from "../server/surface-
 import { submissionMessage } from "../shared/choices.ts";
 import { applyProgram, changeValue, persist, project, readDeclarations } from "../shared/engine.ts";
 import { linkedDisplay } from "../shared/links.ts";
-import { livePreview } from "../shared/live-preview.ts";
 import type { Component } from "../shared/surface.ts";
 
 const layout = ["layout", "plan", "notes"];
@@ -107,9 +106,8 @@ for (const pane of [undefined, "work"]) {
 test("A cache estimate at equal unit prices always costs the uncached amount", () => {
   const source = 'root=CacheCost("Cost",134289,66.123456,0.012345,0.012345,"USD")';
   const { components } = project(applyProgram(undefined, source));
-  const preview = livePreview(components.find(c => c.type === "CacheCost")!, new Map(components.map(c => [c.id, c])));
-  assert.ok(preview.kind === "CacheCost");
-  assert.deepEqual([preview.baseline, preview.total, preview.savings], [1657.797705, 1657.797705, 0]);
+  const map=new Map(components.map(c=>[c.id,c]));
+  assert.deepEqual(components.filter(c=>c.type==="Metric").map(c=>linkedDisplay(c,map)?.props.value),[1657.797705,1657.797705,0]);
 });
 
 function switchSharedForms() {

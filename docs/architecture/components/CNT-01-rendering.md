@@ -10,6 +10,10 @@
 
 타임라인은 메시지당 한 번 에이전트의 실행 엔진과 Pane 복사에 필요한 작업공간만 구독한다.
 닫힌 블록 뒤에 일반 텍스트만 늘면 파싱한 카드를 유지하고 경계가 모호하면 전체 메시지를 다시 파싱한다.
+열린 블록은 표시 전용이다. 닫힌 블록은 답변이 계속되는 동안에도 조작할 수 있다.
+Paseo가 답변 아래쪽을 따라가면 이어진 글 한 줄만으로도 조작부가 움직일 수 있다.
+마지막 카드 뒤에 첫 줄 자리를 확보한다. 사용자가 손잡이를 끄는 동안 도착한 설명은 손을 놓거나 조작을 취소한 뒤 표시한다.
+이 처리는 채팅 전체의 스크롤을 막거나 다른 카드의 입력을 보류하지 않는다.
 초기 표시 데이터는 실행 엔진과 소스로 구분해 재사용하지만 서로 다른 카드의 편집값은 공유하지 않는다.
 
 Paseo 0.20.0 웹 클라이언트는 좁은 화면과 넓은 화면 사이를 전환할 때 타임라인을 다시 만들고 같은 행의 `timestamp` 객체는 유지한다.
@@ -24,7 +28,7 @@ Paseo 0.20.0 웹 클라이언트는 좁은 화면과 넓은 화면 사이를 전
 이 구독을 설정 화면에서 분리해 답변 전달 코드가 설정 미리보기를 거쳐 렌더러를 다시 불러오지 않도록 한다.
 
 ## Pane 편집 순서와 메시지 전달
-<!-- am: {"id":"AM-8265e5fc-83f3-4dfb-952e-f71d484d7c8e","paths":["plugin/client/edit-state.ts","plugin/client/inline-controller.ts","plugin/client/surface-controller.ts","plugin/client/work-editors.tsx","plugin/client/surface-submissions.ts","plugin/client/batch-state.ts","plugin/client/batch-submit.tsx","plugin/client/form-delivery.ts","plugin/shared/choices.ts"]} -->
+<!-- am: {"id":"AM-8265e5fc-83f3-4dfb-952e-f71d484d7c8e","paths":["plugin/client/edit-state.ts","plugin/client/inline-controller.ts","plugin/client/surface-controller.ts","plugin/client/work-editors.tsx","plugin/client/surface-submissions.ts","plugin/client/batch-state.ts","plugin/client/batch-submit.tsx","plugin/client/form-delivery.ts","plugin/shared/choices.ts","plugin/client/placement-edit.tsx","plugin/shared/history.ts"],"terms":["확정 전 비교","편집 취소","편집 충돌","editingBasis"]} -->
 
 **confirmed/current**
 
@@ -42,8 +46,17 @@ Todo는 저장 대기 중인 항목만 잠그고 다른 행의 연속 입력은 
 카드는 키 입력을 구독하지 않고 초안에 추가할 때만 해당 에이전트의 입력창을 조회한다.
 웹에서는 마지막 타이핑이 반영된 뒤 읽어 미전송 문장을 보존한다.
 
+목록을 바꾸는 배치와 구간 편집은 항목을 선택하고 변경 결과를 비교한 다음 적용한다.
+취소하면 이력에 남지 않는다. 적용하면 목록 한 필드를 한 번 쓴다. 격자 창은 화살표를 누를 때마다 원점을 한 번 쓴다.
+인라인은 마지막으로 바뀐 필드의 이전 값으로, Pane은 서버 이력으로 되돌린다.
+비교 중인 값은 저장하거나 전송하지 않는다. 적용하거나 취소한 뒤에만 채팅에서 Pane으로 복사할 수 있다.
+여러 표시가 한 상태를 편집할 때는 [공유 값과 직접 조작](../../a2ui.md#direct-manipulation-with-shared-values)의 확정 단위를 따른다.
+`editingBasis`는 편집할 대상과 바인딩, 눈금과 현재 값을 기록한다. 창 제목으로 옮겨질 수 있는 부모 제목은 제외한다.
+`Scene`은 순서가 있는 자식 정의도 기준에 포함한다. 같은 숫자라도 눈금이나 조작 방법이 바뀌면 같은 편집이 아니기 때문이다.
+앞선 요청을 처리한 뒤나 버전 충돌로 다시 시도할 때 이 기준이 바뀌었으면 이전 후보로 덮어쓰지 않는다.
+
 ## 테마 렌더링과 데이터 탐색
-<!-- am: {"id":"AM-6befcd3c-4cb9-4173-afa7-a7d63c97a835","paths":["plugin/client/surface-content.tsx","plugin/client/surface-layout.tsx","plugin/client/inline.tsx","plugin/client/presentation.tsx","plugin/client/form-styles.ts","plugin/client/form-controls.tsx","plugin/client/surface-context.ts","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/palette.ts","plugin/client/motion.tsx","plugin/client/data-frame.tsx","plugin/client/plot.tsx","plugin/client/diagram.tsx","plugin/server/diagram-renderer.ts","plugin/client/explore-table.tsx","plugin/client/table.tsx","plugin/client/decisions.tsx","plugin/client/finish.ts","plugin/client/materials.ts","plugin/client/desktop.ts","plugin/client/field-controls.tsx"]} -->
+<!-- am: {"id":"AM-6befcd3c-4cb9-4173-afa7-a7d63c97a835","paths":["plugin/client/surface-content.tsx","plugin/client/surface-layout.tsx","plugin/client/inline.tsx","plugin/client/presentation.tsx","plugin/client/form-styles.ts","plugin/client/form-controls.tsx","plugin/client/surface-context.ts","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/palette.ts","plugin/client/motion.tsx","plugin/client/data-frame.tsx","plugin/client/plot.tsx","plugin/client/diagram.tsx","plugin/server/diagram-renderer.ts","plugin/client/explore-table.tsx","plugin/client/table.tsx","plugin/client/decisions.tsx","plugin/client/finish.ts","plugin/client/materials.ts","plugin/client/desktop.ts","plugin/client/field-controls.tsx","plugin/client/axis.tsx","plugin/client/scaled-board.tsx","plugin/client/intervals.tsx","plugin/client/grid-window.tsx","plugin/client/visuals.tsx","plugin/shared/placement.ts","plugin/shared/coordinates.ts","plugin/shared/links.ts"],"terms":["Kanban","Track","Grid","Diagram","Swatch","축척","직접 편집","도달 가능성","간격","구간"]} -->
 
 **confirmed/current**
 
@@ -100,3 +113,40 @@ XP와 w99의 독립 표는 제목 표시줄에 행 수와 탐색 버튼을 함�
 
 `shared/decimal.ts`는 입력한 수의 십진 표현으로 계산한다.
 연결된 수식, 계산기, 캐시 비용과 비교 차액은 중간 계산을 분수로 유지하고 최종 결과만 화면에 쓸 숫자로 변환한다.
+
+직접 편집할 대상이 순서대로 붙는 경우에만 `Kanban`의 `axis:true`로 길이를 표시한다.
+`shared/placement.ts`는 원본과 후보의 순서, 소속, 크기로 시작점과 끝점을 구한다.
+초과는 금지하지 않고 한도를 넘은 부분만 표시한다.
+독립 구간을 편집하는 `Track`은 각 행에 두 끝점을 저장한다. 재생에 쓰던 한 점과 한 구간은 읽기 전용이다.
+두 편집기는 같은 눈금과 위치 표시를 사용한다.
+`Grid`의 이동 창은 좌상단 한 칸만 편집하고 고정된 표식과 창의 크기는 유지한다.
+
+`Diagram`에 출발점이 있으면 열린 연결을 따라 도달하는 노드를 계산한다.
+`diagram-renderer.ts`에서 선언 순서로 부여한 연결 ID로 같은 두 노드를 잇는 연결도 구별한다.
+체크박스를 바꾸면 기존 그래프에 연결 상태를 보내고 경로별 문구를 바꾼다.
+`Swatch`는 세 입력이나 식의 결과를 색과 숫자로 표시한다. 테마나 마크다운의 색상 규칙을 바꾸지 않는다.
+
+## 공유 값과 직접 조작의 경계
+<!-- am: {"id":"AM-55b60069-ed21-4bed-8930-5c9aa268322c","paths":["plugin/shared/scene.ts","plugin/client/scene.tsx","plugin/client/marked-track.tsx","plugin/shared/coordinates.ts","plugin/client/drag-area.tsx","plugin/shared/links.ts","plugin/client/surface-layout.tsx","plugin/client/scene-size.ts","plugin/client/display-text.tsx"],"terms":["Scene","Track","공통 눈금","직접 조작","조작 대상","고정 중심","공유 상태","구간 편집","읽기 전용 수식","조건부 설명","연결된 표시"]} -->
+
+**confirmed/current**
+
+[모델이 표현과 조작을 설계한다는 원칙](../decisions/ADR-0010-model-interaction-intent.md)에 따라, 같은 값이 여러 곳에 보인다는 이유만으로 조작 방법을 정하지 않는다.
+모델은 `Scene`에서 함께 바꿀 수치와 표시 순서를 정하고, `Track`의 점과 구간에 읽을 값과 허용할 동작을 지정한다.
+위치를 계산하는 수식은 쓰기 규칙이 아니다. 손잡이는 직접 연결한 값만 바꾼다.
+예를 들어 중심이 고정된 구간은 양 끝을 같은 거리만큼 벌리거나 좁히고, 다른 구간은 한쪽 끝만 조절하거나 길이를 유지하며 옮길 수 있다.
+눈금의 표시 범위와 넘친 길이를 재는 기준 구간도 별개다.
+
+엔진은 처음 잡은 위치를 기준으로 이동량을 눈금 단위에 맞추고 연결된 표시를 함께 계산한다.
+공유 상태를 쓰는 동안에는 읽기 전용 눈금을 포함해 모든 표시가 유효해야 한다.
+한 표시라도 결과를 낼 수 없으면 그 값을 미리 보여 주거나 저장하지 않는다. 서버는 최초 표시와 복원에도 같은 검사를 적용한다.
+단독 표시는 기존처럼 그 자리에서 오류를 알릴 수 있다.
+조건부 설명이나 수치 대신 표시하는 문구가 길어져도 손잡이와 버튼이 밀리지 않도록, 같은 폭과 글꼴에서 가장 높은 문구만큼 공간을 잡는다.
+수치의 폭은 현재 값이 아니라 선언한 범위와 식으로 정한다. 적은 수의 조합은 실제 표시 수식으로 재고, 조합이 많으면 자릿수 상한을 사용한다.
+폭 계산은 조작할 때마다 하지 않는다. 두 수가 함께 변하는 진행률처럼 줄이 바뀔 수 있는 표시는 실제 글꼴과 가용 폭에서 필요한 높이도 함께 확보한다.
+자리를 맞추기 위해 결과를 반올림하거나 표시 순서를 바꾸지 않는다. 눈금의 폭을 재기 전에는 포커스를 받을 수 있는 손잡이를 노출하지 않는다.
+기본 모드는 손을 놓거나 한 단계를 조절할 때, 적용 모드는 여러 조작을 마치고 적용할 때 공유 값 한 묶음을 확정한다.
+길이가 고정된 구간을 변경하거나 복사할 때는 서버에서도 이전 길이와 비교한다.
+표시 추가만 필요하면 편집 상태를 새로 만들지 않고 같은 눈금에 고정값이나 기존 입력을 연결한다.
+
+[작성 규약과 예시](../../a2ui.md#direct-manipulation-with-shared-values)

@@ -44,7 +44,7 @@ test("sliders expose and commit reachable decimal steps without overflowing nati
     const drag = (x:number) => {
       slider.onLayout({nativeEvent:{layout:{width:300, height:44}}});
       const event = {nativeEvent:{pageX:10+x, pageY:20, locationX:x, locationY:20}};
-      slider.onResponderGrant(event);
+      assert.equal(slider.onResponderGrant(event), true, "the Android drag must block native parent interception");
       slider.onResponderRelease(event);
     };
     return {slider, changes, drag};
@@ -80,4 +80,41 @@ test("sliders expose and commit reachable decimal steps without overflowing nati
     seed:20261217, numRuns:100,
     examples:[[{start:12_976_457, cents:1, ticks:2, remainder:0}], [{start:10_000_000_000, cents:1, ticks:2, remainder:0}]],
   });
+});
+
+test("native gestures use Paseo's panel-aware hit area only while a control can be dragged", async t => {
+  const env = globalThis as typeof globalThis & {IS_REACT_ACT_ENVIRONMENT?:boolean};
+  const previous = env.IS_REACT_ACT_ENVIRONMENT;
+  env.IS_REACT_ACT_ENVIRONMENT = true;
+  t.after(() => {
+    if (previous === undefined) delete env.IS_REACT_ACT_ENVIRONMENT;
+    else env.IS_REACT_ACT_ENVIRONMENT = previous;
+  });
+  for (const OS of ["ios", "android"]) {
+    const {DragArea} = loadClient({}, {Platform:{OS}, View:"View"}, () => {})("./client/drag-area");
+    const moves:unknown[] = [], commits:unknown[] = [];
+    const control = (disabled:boolean) => h(DragArea, {
+      relative:true, disabled, onPreview:(p:unknown) => moves.push(p), onCommit:(p:unknown) => commits.push(p),
+    });
+    let tree:ReturnType<typeof renderer.create>;
+    await act(async () => { tree = renderer.create(control(false)); });
+    try {
+      const grip = tree!.root.findByType("View");
+      const guard = grip.findByType("ScrollView");
+      assert.equal(guard.props.horizontal, true);
+      assert.equal(guard.props.scrollEnabled, false);
+      assert.equal(guard.props.disableScrollViewPanResponder, true);
+      const point = (x:number, y:number) => ({nativeEvent:{pageX:x, pageY:y}});
+      assert.equal(grip.props.onResponderGrant(point(90,120)), true);
+      grip.props.onResponderMove(point(140,70));
+      grip.props.onResponderRelease(point(160,85));
+      assert.deepEqual(structuredClone(moves), [{x:50, y:-50}]);
+      assert.deepEqual(structuredClone(commits), [{x:70, y:-35}]);
+      await act(async () => tree.update(control(true)));
+      assert.equal(grip.props.onStartShouldSetResponder(), false);
+      assert.equal(grip.findAllByType("ScrollView").length, 0);
+    } finally {
+      await act(async () => tree.unmount());
+    }
+  }
 });

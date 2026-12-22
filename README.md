@@ -16,8 +16,8 @@ Choose **Copy to work pane** to keep a checklist or comparison beside the conver
 - **Compare options.** Adjust the weight of each criterion or show only the differences between options.
 - **Answer several questions at once.** Send your selections, written answers and follow-up questions in a single message.
 - **Explore data.** Find values in tables and charts and ask about a specific data point.
-- **Calculate and preview.** Adjust inputs, see the results immediately and send your chosen settings to the agent.
-- **Explore explanations.** Step through a solution, explore an annotated image or check your understanding with a quiz.
+- **Try a change.** Check how items fit, adjust an interval, or change an input and see the result. You can also adjust a supplied button and send just the selected values.
+- **Explore explanations.** Step through a solution or check your understanding with a quiz.
 - **Manage work.** Keep a plan or checklist beside the conversation. Edit it yourself or ask the agent to update individual items.
 
 ## Try it in chat
@@ -37,8 +37,30 @@ Set the default in **Form responses**.
 Switching tabs preserves your inputs.
 Changing weights, editing a field or switching tabs does not start an agent turn.
 
-In Paseo's Command Center, open **Interactive UI: Component gallery** and try **Choose a scope** or **Independent inputs**.
-In **Tune a web card**, you can adjust padding, corner radius, spacing, font size, width and shadow.
+> My rectangle is 9 cm wide and 4 cm tall. Use two number inputs and formulas to show its area and perimeter as I edit.
+
+Change the dimensions to 7 cm and 3 cm. The area becomes 21 cm² and the perimeter becomes 20 cm.
+
+> Here is my button: `<button style="background:#2453ac;color:white;padding:8px 16px">Add</button>`.
+> Let me adjust the vertical and horizontal padding with two sliders, then send you my choice.
+
+For a static button with inline styles, the reply can show your button immediately.
+Move the sliders to change its padding and use the action below them to send only the chosen values.
+Moving the sliders does not run the project, edit its files or start a new agent turn.
+
+In Paseo's Command Center, open **Interactive UI: Component gallery**.
+In **Size a component**, adjust the padding of the supplied button.
+In **Selection sort**, change the numbers and replay comparisons and swaps.
+In **Boss damage**, adjust attack, defense or hits per second and step through the fight. Remaining health, damage and elapsed time change together.
+In **Shelf space**, select a tool and a destination to see how much room would remain. Apply or cancel the change.
+In **Shared room**, drag a booking to move it or drag either end to resize it. Check for overlaps before applying your changes.
+In **Two fixed centers**, drag either edge to change how far the paint spreads on both sides of a fixed point.
+In **Move and trim**, keep the voice fixed, move the sound effect or trim one end, then apply the edits together.
+Both examples use [the same scale and shared values](docs/a2ui.md#direct-manipulation-with-shared-values).
+**Alternate routes**, **Move the frame** and **Choose a color** let you test connections, drag a frame over fixed points and see a color as you mix it.
+In **Cargo route**, choose a stop or a chart point to move the route, distance and cargo together.
+In **Place paired pins**, toggle a cell and its reflection with one press. See [linked views](docs/a2ui.md#linked-views) and [direct editing](docs/a2ui.md#direct-editing) for the syntax.
+Select **Source** to see the code for that example.
 Select **Narrow pane** to preview the layout at a smaller width.
 The gallery does not send messages or read your files.
 In a chat reply, you can send the settings you choose to the agent or add them to your message draft.
@@ -49,8 +71,8 @@ In a chat reply, you can send the settings you choose to the agent or add them t
 - **Inputs:** Text, number and date fields, single and multiple selections, and checkboxes can appear on their own or together in a form. Sliders let you adjust a value directly.
 - **Comparisons:** Choice cards show trade-offs. Comparison tables let you switch the baseline or hide matching rows.
 - **Visualizations:** Line charts, stacked bars, scatter plots, heatmaps and step-by-step diagrams.
-- **Calculations:** Inputs can update metrics and charts. The cache cost calculator estimates spending and savings as request volume and hit rate change.
-- **Explanations:** Expand supporting notes or get hints and feedback on a quiz. On a workspace image, select a numbered marker to read the agent's explanation for that area.
+- **Calculations:** Change an input to see a total with conditional shipping or compare damage per second against time to defeat a boss.
+- **Explanations:** Expand supporting notes or get hints and feedback on a quiz.
 - **Text:** Table cells, tab labels and other display text support bold, italics, underline, strikethrough and inline code. You can select and copy text from a reply.
 
 </details>
@@ -71,7 +93,11 @@ The defaults are **Chat UI + panels** and **OpenUI**.
 Changes to these defaults apply to new conversations.
 Existing conversations and saved panes keep their runtime. Conversations without a recorded choice use OpenUI.
 
-**Proactive UI** is on by default. Turn it off in General to use UI only when needed. The change applies the next time a session opens on this host.
+**Proactive UI** is on by default. Turn it off in General to use UI only when needed, starting with the next session.
+
+In **Interactive UI → Component usage**, search for a component by name and switch it on or off.
+For example, turn off **Quiz** to keep step-by-step explanations without knowledge checks.
+Existing conversations and work panes are unaffected.
 
 ## Showcase
 
@@ -92,7 +118,7 @@ For a CSV or JSON file from your workspace, the chart and table share the same f
 
 The table lists costs for 50, 75 and 100 seats.
 The slider in the interactive reply recalculates the monthly cost for other quantities without a new message.
-The example uses a fixed price of $24 per seat. A calculator can also make both quantity and unit price editable.
+The example uses a fixed price of $24 per seat. Two number inputs can make both quantity and unit price editable.
 
 | Without plugin (static Markdown) | With Interactive UI (inline OpenUI) |
 | --- | --- |
@@ -129,26 +155,25 @@ Select **Default** to make just that type follow the device theme again.
 
 ## Benchmark (Before vs After Install)
 
-On 2026-12-14, we ran the same prompts in Paseo 0.21.1 with and without Interactive UI [`297ac5a`](https://github.com/semisemil/interactive-ui/commit/297ac5aac5bb4a04ac54dbe5599199a497063275).
-Both conditions used `codex/gpt-6.2-sol` with low reasoning.
-Each value is the median of three fresh sessions.
-For the launch plan, each session includes all three turns.
+On 2026-12-22 we compared Paseo 0.22.1 with and without Interactive UI 0.5.0 using GPT-6.1 Terra, medium reasoning and auto-review. We ran each scenario five times per setup in fresh chats, alternating which setup went first.
 
-### Response time, token usage and API-equivalent cost
+Each cell shows the median **before → after installation (change)**. Code review includes three turns: review, rollout checklist and edit. The other scenarios use one turn each. For all four, we summed the four sessions per repeat before taking the median.
 
-| Scenario | State | Time | Input tokens (cached) | Output tokens | API equivalent (USD) | Result |
-| --- | --- | ---: | ---: | ---: | ---: | --- |
-| General question (1 turn) | Before install | 7.46 s | 16,638 (6,016) | 68 | $0.0226 | Text |
-| General question (1 turn) | After install | 7.18 s | 17,248 (7,552) | 67 | $0.0199 | Text |
-| Cost comparison (1 turn) | Before install | 9.05 s | 16,668 (7,552) | 172 | $0.0205 | Static Markdown |
-| Cost comparison (1 turn) | After install | 8.78 s | 17,278 (7,552) | 137 | $0.0215 | Chart and calculator |
-| Launch plan and two edits (3 turns) | Before install | 20.01 s | 50,783 (32,000) | 466 | $0.0455 | Static Markdown |
-| Launch plan and two edits (3 turns) | After install | 16.80 s | 52,409 (34,688) | 276 | $0.0416 | One work pane updated twice |
+| Scenario | Time (s) | Total tokens | API equivalent (USD) |
+| --- | ---: | ---: | ---: |
+| General question | 4.309 → 4.475 (+3.852%) | 12,383 → 13,122 (+5.968%) | $0.00111700 → $0.00109640 (-1.844%) |
+| Cost comparison | 6.966 → 6.893 (-1.048%) | 12,565 → 13,278 (+5.674%) | $0.00192700 → $0.00178640 (-7.296%) |
+| Log analysis | 28.770 → 26.451 (-8.060%) | 45,358 → 72,642 (+60.153%) | $0.01203090 → $0.02315510 (+92.464%) |
+| Code review and rollout | 45.347 → 41.166 (-9.220%) | 138,603 → 114,839 (-17.145%) | $0.02978205 → $0.02935090 (-1.448%) |
+| All four | 86.488 → 79.641 (-7.917%) | 208,566 → 212,624 (+1.946%) | $0.04529155 → $0.05448535 (+20.299%) |
 
-Cached tokens are part of the input total.
-The benchmark used these [GPT-6.2 Sol Standard rates](https://developers.openai.com/api/docs/models/gpt-6.2-sol) per million tokens: $2.00 for uncached input, $0.10 for cached input and $10.00 for output.
-We calculated [each session's cost](benchmark/results/paseo-tokens-20261214/README.md) before taking the median.
-These estimates are not actual charges.
+Log analysis had the largest cost increase. The full worker log appeared in four of five installed sessions and the full API CSV in three. Neither appeared in full before installation. These runs do not isolate the effect of the plugin instructions.
+
+**Chromium 149 checks:** We opened all 20 installed chats. All five HTTP answers had three sentences, both examples and no UI. All five seat calculators matched their stated baselines at 75, 0 and 7 seats. Four showed quarterly charts. Seven seats added $2,016 per year, for a total of $23,856 at the Q4 rate or $19,566 if the same four quarters repeat.
+
+The five log sliders passed all 85 threshold checks. All five code reviews had selectable choices and saved both checklist revisions. Two made only the requested edit. One added a separate checked row, and two split an existing row. We saw no display errors or browser crashes. These were automated checks, not a first-time user study.
+
+Total tokens include input and output. We used [standard rates](https://developers.openai.com/api/docs/pricing#text-tokens) of $1.00 for uncached input, $0.05 for cached input and $5.00 for output per million tokens, calculated each session’s cost, then took the median. These estimates are not actual charges. [See interquartile ranges, five-run totals and all 40 sessions.](benchmark/results/paseo-tokens-20261221/README.md)
 
 ### Display speed
 

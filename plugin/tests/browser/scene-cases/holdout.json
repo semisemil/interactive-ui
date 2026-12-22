@@ -1,0 +1,18 @@
+{
+  "question": "시럽 96mL를 레몬, 자두, 생강 세 잔에 이 순서로 남김없이 나눌 거야. 0부터 96mL까지 같은 눈금에 세 잔의 몫을 길이로 보여 줘. 처음엔 24mL와 64mL 지점에서 나눠. 첫 경계는 8~40mL, 둘째 경계는 56~88mL 사이에서 각각 4mL씩 직접 끌고 싶어. 경계 하나를 옮기면 그 양옆의 잔끼리만 주고받고 다른 경계는 그대로야. 매번 세 잔의 양과 자두에 40mL 이상 들어가는지 바로 알려 줘.",
+  "expected": {
+    "sharedScale": [0, 96],
+    "unit": "mL",
+    "order": ["레몬", "자두", "생강"],
+    "transitions": [
+      {"action": "처음", "boundaries": [24, 64], "volumes": [24, 40, 32], "enough": true},
+      {"action": "첫 경계를 오른쪽 한 칸", "boundaries": [28, 64], "volumes": [28, 36, 32], "enough": false},
+      {"action": "둘째 경계를 오른쪽 한 칸", "boundaries": [28, 68], "volumes": [28, 40, 28], "enough": true},
+      {"action": "둘째 경계를 오른쪽 한 칸", "boundaries": [28, 72], "volumes": [28, 44, 24], "enough": true},
+      {"action": "첫 경계를 상한까지", "boundaries": [40, 72], "volumes": [40, 32, 24], "enough": false},
+      {"action": "둘째 경계를 하한까지", "boundaries": [40, 56], "volumes": [40, 16, 40], "enough": false},
+      {"action": "첫 경계를 하한까지", "boundaries": [8, 56], "volumes": [8, 48, 40], "enough": true},
+      {"action": "둘째 경계를 상한까지", "boundaries": [8, 88], "volumes": [8, 80, 8], "enough": true}
+    ]
+  }
+}

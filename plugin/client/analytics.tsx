@@ -14,13 +14,16 @@ import { ExploreTable,useExplore,type Dataset,type Scalar } from "./explore-tabl
 import { Plot } from "./plot";
 import { fitsPlotFrame, type PlotData, type PlotKind } from "./plot-document";
 
-const kinds:PlotKind[]=["line","stacked","scatter","heatmap"];
+const kinds:PlotKind[]=["line","bar","stacked","scatter","heatmap"];
 
 export function Analytics({component,context}:{component:Component;context:Context}) {
   if(component.type==="DataView")return <FileData component={component} context={context}/>;
   if(component.type==="Plot") {
     const props=component.props;
-    const data:PlotData={title:String(props.title??""),kind:props.kind as PlotKind,labels:props.labels as (string|number)[],series:props.series as PlotData["series"],unit:typeof props.unit==="string"?props.unit:undefined};
+    const options=props.options as Pick<PlotData,"rule"|"focus">|undefined;
+    const data:PlotData={title:String(props.title??""),kind:props.kind as PlotKind,labels:props.labels as (string|number)[],
+      series:props.series as PlotData["series"],unit:typeof props.unit==="string"?props.unit:undefined,
+      rule:options?.rule,focus:options?.focus};
     return <Plot data={data} context={context} trailing={context.trailingAction}/>;
   }
   return <InlineTable component={component} context={context}/>;

@@ -1,60 +1,65 @@
 import type { PluginSessionOpenRequest } from "@getpaseo/plugin/server";
-import { defaultProactiveUi,isInlineOnly,sessionProactive } from "../shared/session-mode.ts";
-import { markdownSyntax } from "../shared/markdown.ts";
-import { experienceSyntax } from "../shared/experiences.ts";
-import { annotatedSyntax } from "../shared/annotated.ts";
-import { linkSyntax } from "../shared/links.ts";
-import { previewSyntax } from "../shared/live-preview.ts";
+import { authoring, paneCreate } from "../shared/authoring.ts";
+import { sessionDisabled, usageComponents } from "../shared/component-usage.ts";
+import { defaultProactiveUi, isInlineOnly, sessionProactive } from "../shared/session-mode.ts";
 
-const proactiveRule="Use interactive UI by default, even when skills specify markdown templates.";
+// Paseo versions before 0.21 do not supply this field.
+type OpenRequest = PluginSessionOpenRequest & {
+  capabilities?: { tools:boolean; disabledTools:readonly string[]; appendSystemPrompt:boolean };
+};
 
-const taskExample=`$tasks=[["a","Draft"]]
-Todo("Tasks",$tasks)`;
-
-const syntax=`Short replies plain. Answer first; skip obvious tips. Explore/input: minified fences, not render tools; prose for explanation alone. One root, positional literals, omit defaults, no JS. User language, supplied data only, labels verbatim. Editable $state. ${markdownSyntax}
-\`\`\`openui-lang
-${taskExample}
-\`\`\`
-Column/Row([children]) Card(title,children) Text(text) Tabs(title,labels,children) independent sections, one child/label, no prose duplication. Keep steps together.
-Todo[[id,verbatimText,done=false]] Plan(title,$items)[[id,text,date,status]] Table(title,columns,rows,[$select,column]?) no components in cells. DataView(title,path,x?,series?,kind?,filter?)
-Chart(title,labels,values,unit?) Plot(title,line/stacked/scatter/heatmap,labels,[[name,values]],unit?) Never infer units.
-TextInput/TextArea/NumberInput/DatePicker/Checkbox(label,$v) Select/MultiSelect(label,options,$v) Slider(label,$v,min,max,step?) Button(label,[$v,...])
-InputForm(title,[[id,label,type="text",required=false,options?]],$a,submit?) $a={} textarea/number/select/multiselect/checkbox/date.
-Multiple questions in one openui-lang block. QuickQuestions(prompts) single alone. GuidedChoice(topic,[[id,title,detail]],recommendedId?,inputs?) 2-5 tradeoffs. WeightedChoice(topic,[[id,label,weight]],[[id,title,detail,scores]],basis,inputs?) evidence only; weights 0-5,scores 1-5 higher better. Respect send/composer.
-${previewSyntax}
-${linkSyntax}
-${experienceSyntax}
-${annotatedSyntax}
-Diagram(title,[[id,text,detail?]],[[from,to]])`;
-
-const inlineSyntax=`Chat only. ChoiceForm(title,options,$v) Badge(text,tone) Callout(title,text,tone) Progress(title,value,max) Comparison(title,[[name,value]]) Timeline(title,[[time,title,text]]) Board(title,[[title,items]]) Calendar(title,month,[[date,title]]) Kanban(title,columns,$items)[[id,text,status]] Schedule(title,month,$items)[[id,text,date]]`;
-
-const panes=`Temporary chat. One pane on request:
-\`\`\`openui-pane
-["plan","Tasks"]
-${taskExample}
-\`\`\`
-Same pane without re-mention unless chat-only; never duplicate.
-Unknown ID (inline UI): interactive_ui_list once by content. Unsure: interactive_ui_read.
-Choices and questions outside openui-pane; separate openui-lang.
-[id,expectedRevision]+changed declarations or patches; start 1,+1/success:
-\`\`\`openui-pane
-["plan",1,["tasks","a","done",true]]
-\`\`\`
-Use examples directly. Only missing syntax: interactive_ui_catalog.`;
-
-export function buildHint(inline:boolean,proactive:boolean=defaultProactiveUi):string {
-  const parts=[syntax,inline?inlineSyntax:panes];
-  return (proactive?[proactiveRule,...parts]:parts).join("\n");
+export function buildHint(inline:boolean, proactive=defaultProactiveUi, disabled:readonly string[]=[], available?: PluginSessionOpenRequest["tools"]): string {
+  const {on,grammar}=authoring(disabled);
+  const policy=proactive
+    ? on("GuidedChoice")
+      ? "When the user wants to explore live thresholds, drag or adjust values, or compare 2 to 5 trade-offs, include an openui-lang block; use GuidedChoice instead of a Markdown table for trade-offs, and keep straightforward factual answers as plain text."
+      : "When the user wants to explore live thresholds or drag or adjust values, include an openui-lang block, and keep straightforward factual answers as plain text."
+    : "Include an openui-lang block only when the user asks for an interactive view, and keep straightforward factual answers as plain text.";
+  const example=on("Column") && on("Slider") && on("Text") &&
+    'Column([Slider("N",$n=2,1,5),Text($n*2)])';
+  const lines=[
+    "Paseo's chat viewer renders openui-lang code fences as live interactive controls. "+policy,
+    "Each block has one root expression with positional arguments (t is title; trailing arguments are optional), $v=JSON state, and arithmetic, comparison, or ternary (? :) expressions instead of JavaScript. Labels and values use the user's language and known figures without repeating them in prose, and the UI can stand alone when sufficient.",
+    example && '```openui-lang\n'+example+'\n```',
+    grammar,
+    "You can batch questions in one reply to share one send/composer control.",
+  ];
+  if(!inline){
+    const tool=(name:string)=>!available || available.some(item=>item.name==="interactive_ui_"+name);
+    const lookup=[
+      tool("list") && "interactive_ui_list once to find an unknown pane ID by content",
+      tool("read") && "interactive_ui_read when unsure of pane state",
+      tool("catalog") && "interactive_ui_catalog for the component manual",
+    ].filter((item): item is string => Boolean(item));
+    const joined=lookup.length<=1 ? (lookup[0] ?? "")
+      : lookup.length===2 ? `${lookup[0]} or ${lookup[1]}`
+      : `${lookup.slice(0,-1).join(", ")}, or ${lookup[lookup.length-1]}`;
+    lines.push(
+      "When the user asks for a persistent work pane beside chat, Paseo renders openui-pane fences (reusing the existing pane on follow-ups unless chat-only is requested, while keeping questions and choices in chat).",
+      on("Table") ? paneCreate : "A pane starts with [id, title] followed by the openui-lang source.",
+      "In-place pane updates pass [id, expectedRevision] plus changed declarations, or row edits such as "+(on("Table")
+        ? '["plan",1,["tasks","a","done",true],["tasks","+",["b","Next"]],["tasks","-","a"]] (fields: text/done/date/status).'
+        : '[id,rev,["state","id","field",value],["state","+",row],["state","-","id"]].'),
+      [tool("render") && "An openui-pane fence is preferred over interactive_ui_render.",
+        joined && `You can use ${joined}.`].filter(Boolean).join(" "),
+    );
+  }
+  return lines.filter(Boolean).join("\n");
 }
 
 export const inlineHint=buildHint(true);
 export const sessionHint=buildHint(false);
 
-export function sessionContribution(request:PluginSessionOpenRequest,tools:PluginSessionOpenRequest["tools"],defaultProactive:boolean=defaultProactiveUi) {
+export function sessionContribution(request:OpenRequest,tools:PluginSessionOpenRequest["tools"],defaultProactive=defaultProactiveUi) {
   if(request.background||request.purpose!=="interactive"||request.labels["interactive-ui.enabled"]==="false")return;
+  const {capabilities}=request;
   const inline=isInlineOnly(request.labels,request.metadata);
+  const disabled=sessionDisabled(request.metadata);
+  if(usageComponents.every(id=>disabled.includes(id)))return;
+  const available=inline || capabilities?.tools===false ? [] : tools.filter(tool=>!capabilities?.disabledTools.includes(tool.name));
+  const result={...request,tools:available.length?[...request.tools,...available]:request.tools};
+  if(capabilities?.appendSystemPrompt===false)return result;
   const proactive=sessionProactive(request.labels,request.metadata,defaultProactive);
-  const hint=buildHint(inline,proactive);
-  return {...request,tools:inline?request.tools:[...request.tools,...tools],appendSystemPrompt:[...(request.appendSystemPrompt??[]),hint]};
+  const hint=buildHint(inline,proactive,disabled,available);
+  return {...result,appendSystemPrompt:[...(request.appendSystemPrompt??[]),hint]};
 }

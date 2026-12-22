@@ -1,3 +1,4 @@
+import { savedSurface as saved } from "./surface-result.ts";
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -11,11 +12,6 @@ import { submissionMessage } from "../shared/choices.ts";
 import { applyProgram, changeValue, patchState, persist, project, readDeclarations } from "../shared/engine.ts";
 import type { Result } from "../shared/surface.ts";
 
-function saved(result: Result) {
-  assert.ok(result.ok, result.error);
-  assert.ok(result.surface);
-  return result.surface;
-}
 
 async function paneDirectory(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "pane-isolation-"));

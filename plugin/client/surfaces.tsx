@@ -72,7 +72,7 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
   const hasTab = Boolean(tab);
   const contentContext = useMemo<Context>(() => ({
     colors:theme.colors, pending:pending||!ready||disconnected,
-    change:edit=>live.current.change(edit), submit:(...args)=>live.current.send(...args),
+    change:(...args)=>live.current.change(...args), submit:(...args)=>live.current.send(...args),
     ask:(...args)=>live.current.ask(...args), navigate:hasTab?direction=>live.current.navigate(direction):undefined,
     dirty:setDirty, dirtyIds:dirtyFields, focusField:initialAnchor?.field,
     anchor:anchor=>{ lastAnchor.current = anchor; },
@@ -83,11 +83,15 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
     {disconnected && !failure ? <Action colors={colors} label="Reconnect" onPress={reconnect}/> : null}
   </View>;
   const isReference = retired || reference || surface.deleted;
+  const editable=!isReference && ready && !disconnected;
+  const status=surface.deleted?"Deleted":pending?"Saving":!ready?"Refreshing":disconnected?"Disconnected":undefined;
+  const indicator=status && <StatusPill colors={colors} label={status} tone={surface.deleted||disconnected?"warn":"info"}/>;
   return <View style={{backgroundColor:colors.surface0,...(tab?{}:card(colors)),gap:14}}>
     <View style={[row,{justifyContent:"space-between"}]}>
-      <View style={{flex:1,minWidth:120,gap:2}}>
-        <DisplayText style={sectionTitle(colors)}>{surface.title}</DisplayText>
-        {surface.deleted||pending||!ready||disconnected?<StatusPill colors={colors} label={surface.deleted?"Deleted":pending?"Saving":!ready?"Refreshing":"Disconnected"} tone={surface.deleted||disconnected?"warn":"info"}/>:null}
+      <View style={[{flex:1,minWidth:120,gap:2},editable&&{flexDirection:"row",alignItems:"center",minHeight:32}]}>
+        <DisplayText style={[sectionTitle(colors),editable&&{flex:1,minWidth:0}]}>{surface.title}</DisplayText>
+        {/* Preserve the width of a wrapped title and the row height across saves. */}
+        {editable?<View style={{width:80,alignItems:"flex-end"}}>{indicator}</View>:indicator}
       </View>
       {workspaceLayout && !surface.deleted ? <Action colors={colors} label={ko?"패널 열기":"Open pane"} disabled={dirty} onPress={showPane}/> : null}
     </View>

@@ -1,7 +1,8 @@
 import { plainText } from "../shared/markdown";
-import { DisplayText } from "./display-text";
-import { useState, type ReactNode } from "react";
+import { DisplayText, reserveHeight } from "./display-text";
+import { useState, type ReactElement, type ReactNode } from "react";
 import { MotionFill, TabHighlight, MotionPressable } from "./motion";
+import { estimateTextWidth } from "./responsive";
 import { tabStyle, formStyle } from "./form-styles";
 import {
   Animated, Pressable, type LayoutRectangle, type StyleProp, type ViewStyle, Platform, View,
@@ -20,6 +21,7 @@ export function useMobileLayout() {
 
 // Keep native controls touch-sized and let long labels grow beyond the minimum.
 export const controlBox = { minHeight: Platform.OS === "web" ? 32 : 44, paddingVertical: 5 };
+export const captionFaceSize = Platform.OS === "web" ? 22 : 26;
 export const controlStack = { gap: space.md };
 
 export function controlBoxFor(colors:Colors) {
@@ -43,18 +45,22 @@ export function HeaderRow({children, trailing, style}: {
 // A caption is part of a real panel, not a decorative window behind the chat.
 // Nested panels retain their ordinary heading instead of a second title bar.
 export function WindowCaption({colors,title,trailing,children}:{
-  colors:Colors; title:string; trailing?:ReactNode; children?:ReactNode;
+  colors:Colors; title:string | ReactElement; trailing?:ReactNode; children?:ReactNode;
 }) {
   const xp = colors.styleId === "winxp" ? xpPalette(colors) : undefined;
   // Only the title needs inset. Buttons already include their full touch height.
   const {paddingVertical,...bar}=desktopBar(colors,desktopPadding(colors));
-  return <View style={[row,bar,{flexWrap:"nowrap",gap:7},!!trailing && {paddingRight:0}]}>
+  return <View style={[row,bar,{flexWrap:"nowrap",gap:7,zIndex:1},!!trailing && {paddingRight:0}]}>
     <View accessible={false} style={{width:15,height:14,backgroundColor:"#fff",borderWidth:1,borderColor:"#102758",borderRadius:xp?2:0}}>
       <View style={{height:4,backgroundColor:xp?.bar ?? "#000080"}}/>
       <View style={{margin:2,height:3,backgroundColor:xp?.rim ?? "#bcbcbc"}}/>
     </View>
     <View style={{flex:1,minWidth:0,flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:5}}>
-      <DisplayText selectable style={[desktopTitle(colors),{flexGrow:1,maxWidth:"100%",marginVertical:paddingVertical}]}>{title}</DisplayText>
+      {typeof title==="string"
+        ? <DisplayText selectable style={[desktopTitle(colors),{flexGrow:1,maxWidth:"100%",marginVertical:paddingVertical,
+            ...(colors.narrow ? {fontSize:14} : {}),
+            ...(Platform.OS === "web" ? {wordBreak:"keep-all",overflowWrap:"anywhere"} : {})}]}>{title}</DisplayText>
+        : title}
       {children}
     </View>
     {trailing}
@@ -90,7 +96,12 @@ export function Action({
   );
 }
 
-export function Title({ value, colors, trailing }: { value: Json | undefined; colors: Colors; trailing?:ReactNode }) {
+export function Title({ value, colors, trailing, choices }: { value: Json | undefined; colors: Colors; trailing?:ReactNode; choices?:Json }) {
+  if(Array.isArray(choices)){
+    const samples=choices.filter(choice=>choice!==value).map(choice=><Title value={choice} colors={colors}/>);
+    const label=reserveHeight(<Title value={value} colors={colors}/>,samples);
+    return trailing?<HeaderRow trailing={trailing}>{label}</HeaderRow>:label;
+  }
   const text = titleText(value);
   if (colors.windowCaption && text) return <WindowCaption colors={colors} title={text} trailing={trailing}/>;
   const label = text ? <DisplayText selectable style={[heading(colors),{flexShrink:1}]}>{text}</DisplayText> : null;
@@ -168,6 +179,7 @@ export function MotionTabs({colors,labels,active,onSelect,title,doneLabels,ko}:{
 }) {
   const mobile = useMobileLayout();
   const styles = tabStyle(colors);
+  const [width,setWidth]=useState(0);
   const [boxes,setBoxes] = useState<Map<string,LayoutRectangle>>(()=>new Map());
   const box = boxes.get(active);
   // onLayout reports from the outer edge; absolute offsets start inside the border.
@@ -180,10 +192,24 @@ export function MotionTabs({colors,labels,active,onSelect,title,doneLabels,ko}:{
   const labelStyle = [styles.label,{fontSize:sizeStep(colors,12,mobile||title?13:14,15)}];
   const mask = glide && colors.styleId==="fieldwork";
   const display = (label:string) => doneLabels?.has(label) ? "✓ " + label : label;
+  // Use the actual strip width, not the host viewport: a desktop work pane
+  // can fit fewer tabs than a phone. Avoid a lone full-width final tab.
+  const gap=Number(styles.list.gap)||0;
+  const inner=width-2*(Number(styles.list.paddingHorizontal??styles.list.padding??0)+Number(inset));
+  const pad=mobile?(colors.narrow?8:4):Number(styles.item.paddingHorizontal??10);
+  const minimum=Math.max(mobile?44:60,...labels.map(label=>estimateTextWidth(plainText(display(label)))+2*pad+4));
+  const fit=Math.max(1,Math.floor((inner+gap)/(minimum+gap)));
+  const rows=Math.ceil(labels.length/fit),small=Math.floor(labels.length/rows),extra=labels.length%rows;
+  function balanced(index:number){
+    if(labels.length<4 || rows<=1 || small<2)return;
+    const count=small+(index<extra*(small+1)?1:0);
+    return {flexGrow:1,flexBasis:Math.floor((inner+gap)/count)-gap};
+  }
   // Android can retain stale border insets on the tab buttons and the clipped
   // label. Rebuild only the strip on theme changes, never the panels or drafts.
   return <View key={Platform.OS === "android" ? colors.styleId : undefined}
-    accessibilityRole="tablist" accessibilityLabel={title && plainText(title)} style={styles.list}>
+    accessibilityRole="tablist" accessibilityLabel={title && plainText(title)} style={styles.list}
+    onLayout={e=>setWidth(e.nativeEvent.layout.width)}>
     {glide && <TabHighlight rect={glide} style={{borderRadius:styles.item.borderRadius,
       borderWidth:styles.item.borderWidth,borderBottomWidth:styles.item.borderBottomWidth,...styles.selected}}>
       {mask ? labels.map(label=>{
@@ -194,7 +220,7 @@ export function MotionTabs({colors,labels,active,onSelect,title,doneLabels,ko}:{
         </View>;
       }) : null}
     </TabHighlight>}
-    {labels.map(label=>{
+    {labels.map((label,index)=>{
       const current=active===label;
       const done=Boolean(doneLabels?.has(label));
       return <Pressable key={label} accessibilityRole="tab" accessibilityLabel={done ? plainText(label) + (ko ? ", 답변 완료" : ", answered") : plainText(label)}
@@ -208,7 +234,7 @@ export function MotionTabs({colors,labels,active,onSelect,title,doneLabels,ko}:{
             return new Map(prev).set(label,{x,y,width,height});
           });
         }}
-        style={[item,
+        style={[item,balanced(index),
           current && (glide ? {backgroundColor:"transparent",borderColor:"transparent"} : styles.selected)]}>
         <DisplayText style={[labelStyle,{color:current && !mask?styles.selectedText:styles.inactiveText}]}>{display(label)}</DisplayText>
       </Pressable>;

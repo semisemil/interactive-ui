@@ -22,7 +22,7 @@ Paseo 0.20 이상이 필요하다.
 표는 최대 100,000셀이다.
 
 ## 인라인과 지속 작업물의 분리
-<!-- am: {"id":"AM-dd3800df-e595-4e4b-94e2-9cd99c7e0652","paths":["plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/surfaces.tsx","plugin/server/inline.ts","plugin/server/agent.ts","plugin/server/repository.ts","plugin/server/surface-record.ts","plugin/server/surface-changes.ts","plugin/server/projection.ts","plugin/server/storage.ts","plugin/shared/engine.ts","plugin/shared/compact.ts","plugin/shared/control-presets.ts","plugin/shared/openui.ts","plugin/shared/a2ui.ts"]} -->
+<!-- am: {"id":"AM-dd3800df-e595-4e4b-94e2-9cd99c7e0652","paths":["plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/surfaces.tsx","plugin/server/inline.ts","plugin/server/agent.ts","plugin/server/repository.ts","plugin/server/surface-record.ts","plugin/server/surface-changes.ts","plugin/server/projection.ts","plugin/server/storage.ts","plugin/shared/engine.ts","plugin/shared/compact.ts","plugin/shared/control-presets.ts","plugin/shared/openui.ts","plugin/shared/a2ui.ts","plugin/shared/links.ts","plugin/shared/decimal.ts","plugin/shared/inline.ts","plugin/shared/pane-fence.ts","plugin/client/surface-content.tsx"]} -->
 
 **confirmed/current**
 
@@ -42,6 +42,14 @@ Paseo 0.20 이상이 필요하다.
 수정 명령은 ID, 예상 버전과 변경 선언 또는 항목 ID 기반 상태 편집을 받는다.
 A2UI 세션에서는 네이티브 메시지 블록도 지원한다.
 명령과 도구는 같은 저장소를 사용하며 예상 버전이 맞지 않으면 기존 편집을 덮어쓰지 않는다.
+
+[ADR-0008](decisions/ADR-0008-remove-custom-preview.md)에 따라 모델이 작성한 독립 문서를 실행하지 않는다.
+채팅 호스트가 보관한 이전 답변의 문서 블록은 플러그인에서 처리하지 않는다.
+`shared/engine.ts`는 문서를 컴포넌트 입력으로 받지 않으며 표시 복구 때도 일부 선언을 추출하지 않는다.
+데몬은 이전 문서의 원문, 입력과 편집 이력을 파일에 보존한다.
+`surface-record.ts`는 해당 패널을 열 때 내용이나 이력 대신 지원 종료 안내만 반환한다.
+`repository.ts`는 편집, 이력 이동과 제출을 허용하지 않는다. 에이전트는 목록에서 제목과 버전을 볼 수 있지만 내용을 읽을 수 없다.
+같은 대화의 다른 컴포넌트 패널은 계속 읽고 수정할 수 있다.
 
 두 엔진은 `shared/control-presets.ts`에서 계산기, 캐시 비용과 웹 카드의 축약 선언을 기존 입력과 표시 컴포넌트로 변환한다.
 `shared/compact.ts`는 갱신한 화면에서 수식과 전송 대상이 참조할 편집기를 찾는다.
@@ -71,7 +79,7 @@ A2UI 세션에서는 네이티브 메시지 블록도 지원한다.
 타임라인 기록이 지연돼도 Pane 편집을 막지 않으며, 기록을 재시도할 때 같은 행 ID를 사용한다.
 
 ## 화면 설정과 세션 지침의 소유권
-<!-- am: {"id":"AM-2e2395cd-27af-4c09-9981-e9635d52f649","paths":["plugin/client/preferences.tsx","plugin/client/general-settings.tsx","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/session-mode.tsx","plugin/shared/session-mode.ts","plugin/server/agent.ts","plugin/server/session.ts"]} -->
+<!-- am: {"id":"AM-2e2395cd-27af-4c09-9981-e9635d52f649","paths":["plugin/client/preferences.tsx","plugin/client/general-settings.tsx","plugin/client/appearance-settings.tsx","plugin/client/component-usage-settings.tsx","plugin/client/theme.ts","plugin/client/session-mode.tsx","plugin/shared/session-mode.ts","plugin/shared/component-usage.ts","plugin/shared/authoring.ts","plugin/server/agent.ts","plugin/server/session.ts"]} -->
 
 **confirmed/current**
 
@@ -79,8 +87,17 @@ A2UI 세션에서는 네이티브 메시지 블록도 지원한다.
 기본 테마는 Fieldwork, Ledger, Paseo, Editorial, Soft, Studio, Aurora, Glass, XP, w99 중에서 고른다.
 보조색은 기본 강조색에서 자동 생성하거나 직접 지정한다.
 
-호스트의 기본 UI 모드와 기본 실행 엔진은 새 대화를 만들 때 적용하며 기존 대화의 선택을 바꾸지 않는다.
+플러그인 설정의 **컴포넌트 사용**은 AI가 새 대화에서 어떤 컴포넌트를 쓸 수 있는지 정한다.
+사용자는 호스트나 모델 제공자를 따로 선택하지 않는다.
+모든 항목은 기본으로 켜져 있다.
+기존 답변과 작업 패널을 유지하기 위해 대화를 만들 때 끈 항목을 대화에 고정한다.
+모델 지침과 카탈로그, 채팅과 패널의 새 컴포넌트 검사에는 같은 목록을 쓴다.
+이 선택은 **세부 스타일**을 바꾸지 않는다.
+
+기본 UI 모드와 기본 실행 엔진은 새 대화를 만들 때 적용하며 기존 대화의 선택을 바꾸지 않는다.
 사용자는 새 대화를 시작하기 전에 입력창에서 채팅 전용 모드와 패널 모드 사이를 전환할 수 있다.
-적극적 UI 사용(Proactive UI)은 기본값이 켜짐인 호스트 세션 설정이다.
+적극적 UI 사용(Proactive UI)은 기본값이 켜짐인 세션 설정이다.
 대화형 세션을 열 때 이 설정이 켜져 있으면 Markdown 템플릿보다 인터랙티브 UI를 우선하는 지침을 추가한다.
 꺼도 이 지침만 빠지며 UI 기능이나 실행 엔진은 바뀌지 않는다.
+패널을 읽고 쓰는 도구의 전달 여부와 답변의 패널 명령을 처리하는 경로는 독립적이다.
+Paseo가 도구를 전달하지 않는 대화에서는 모델에게 그 도구의 호출을 안내하지 않는다.

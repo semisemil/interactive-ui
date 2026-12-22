@@ -53,15 +53,16 @@ export function tableColumnWidths(preferred:readonly number[],numericColumns:rea
 // Standalone fields and buttons already draw their own surfaces in a work pane.
 export const bareControls: ReadonlySet<string> = new Set([...controlNames, "Button"]);
 
-export function groupSiblings(ids:readonly string[],components:ReadonlyMap<string,{type:string}>):string[][] {
+export function groupSiblings(ids:readonly string[],components:ReadonlyMap<string,{type:string;children?:readonly string[]}>):string[][] {
   const groups:string[][]=[];
   let previous: "metrics" | "controls" | undefined;
   for(const id of ids){
-    const type=components.get(id)?.type;
+    const item=components.get(id),type=item?.type;
     const kind = type === "Metric" ? "metrics" : type && bareControls.has(type) ? "controls" : undefined;
     if (kind && kind === previous) groups[groups.length-1].push(id);
     else groups.push([id]);
-    previous = kind;
+    // An explicit row starts a new group. A trailing metric can still share its remaining space.
+    previous = item?.type==="Row" && item.children?.length && item.children.every(key=>components.get(key)?.type==="Metric") ? "metrics" : kind;
   }
   return groups;
 }

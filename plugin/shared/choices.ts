@@ -9,6 +9,9 @@ export const BATCH_SUBMIT_ID = "__batch__";
 
 export const isDecision = (item: Component) => item.type === "GuidedChoice" || item.type === "WeightedChoice";
 export const isQuestionForm = (item: Pick<Component,"type">) => item.type === "ChoiceForm" || item.type === "Form" || item.type === "InputForm";
+export const isWeighted = (item: Component) => isDecision(item) && Array.isArray(item.props.criteria);
+export const isFollowUp = (item: Component) => item.type === "QuickQuestions" || item.type === "Button" && Array.isArray(item.props.prompts);
+const isSubmitButton = (item: Component) => item.type === "Button" && !isFollowUp(item);
 export const isQuestionItem = (item: Component) => isDecision(item) || isQuestionForm(item);
 
 export function rankChoices(options: ChoiceOption[], criteria: Criterion[], weights: Record<string, number>) {
@@ -32,14 +35,15 @@ function decisionTitle(title: string) {
 }
 
 export function decisionProps(type: string, props: Record<string, Json>): Pick<Component, "type" | "props"> {
-  if (type === "QuickQuestions") distinct((props.prompts as string[]).map(plainText), "Questions");
-  if (type === "GuidedChoice" || type === "WeightedChoice") {
+  if (props.prompts && type === "Button") distinct((props.prompts as string[]).map(plainText), "Questions");
+  if (type === "GuidedChoice") {
     const options = props.options as ChoiceOption[];
     distinct(options.map(option => option.id), "Option IDs");
     distinct(options.map(option => decisionTitle(option.title)), "Option titles");
     if (props.recommendedId && !options.some(option => option.id === props.recommendedId))
       throw Error("The recommended ID must match an option");
-    if (type === "WeightedChoice") {
+    if (!props.criteria && options.some(option=>option.scores)) throw Error("Scores require criteria");
+    if (props.criteria) {
       const criteria = props.criteria as Criterion[];
       const ids = criteria.map(criterion => criterion.id);
       distinct(ids, "Criterion IDs");
@@ -76,7 +80,7 @@ function collectReachable(children: Component[], byId: ReadonlyMap<string, Compo
   function visit(item: Component, crossedTabs: boolean) {
     if (seen.has(item.id)) return;
     seen.add(item.id);
-    if (isQuestionItem(item) || (!crossedTabs && item.type === "QuickQuestions")) result.push(item);
+    if (isQuestionItem(item) || (!crossedTabs && isFollowUp(item))) result.push(item);
     if (!item.children) return;
     const nextCrossed = crossedTabs || item.type === "Tabs";
     for (const childId of item.children) {
@@ -113,14 +117,14 @@ export function submissionLayout(byId: ReadonlyMap<string, Component>) {
   for (const parent of byId.values()) {
     if (!parent.children || parent.type === "Tabs") continue;
     const children = parent.children.map(id => byId.get(id)!).filter(Boolean);
-    for (const button of children.filter(item => item.type === "Button")) {
+    for (const button of children.filter(isSubmitButton)) {
       const ids = button.props.fields as string[];
       const reachable = collectReachable(children.filter(item => item.id !== button.id), byId);
       const refs = reachable.filter(item => ids.includes(item.id));
       if (!refs.length) continue;
       distinct(ids, "Included field IDs");
       const items = refs.filter(isQuestionItem);
-      const questions = refs.filter(item => item.type === "QuickQuestions");
+      const questions = refs.filter(isFollowUp);
       if (questions.length > 1 || refs.some(item => attached.has(item.id) || groups.has(item.id) || bundled.has(item.id)))
         throw Error("A decision or question list can belong to only one submit group");
       const inputs = ids.filter(id => !refs.some(item => item.id === id));
@@ -141,12 +145,12 @@ export function submissionLayout(byId: ReadonlyMap<string, Component>) {
     }
     // Existing, unambiguous sibling pairs work without a new button or new syntax.
     const remaining = children.filter(item => !attached.has(item.id) && !bundled.has(item.id));
-    const questions = remaining.filter(item => item.type === "QuickQuestions");
-    const targets = remaining.filter(item => isQuestionItem(item) || item.type === "Button");
+    const questions = remaining.filter(isFollowUp);
+    const targets = remaining.filter(item => isQuestionItem(item) || isSubmitButton(item));
     if (questions.length === 1 && targets.length === 1) {
       const target = targets[0], group = groups.get(target.id);
       if (!group?.questions) {
-        const fields = isDecision(target) || target.type === "Button" ? target.props.fields as string[] : [];
+        const fields = isDecision(target) || target.type === "Button" ? (target.props.fields ?? []) as string[] : [];
         groups.set(target.id, { fields, ...group, questions: questions[0] });
         attached.add(questions[0].id);
       }
@@ -196,11 +200,11 @@ function formatQuestionItem(
     return [formMessage(target), ...followUps].join("\n");
   }
   if (!isDecision(target)) throw Error("Component has no submit action");
-  if (weights !== undefined && type !== "WeightedChoice") throw Error("Unexpected selection fields");
+  if (weights !== undefined && !isWeighted(target)) throw Error("Unexpected selection fields");
   const option = (props.options as ChoiceOption[]).find(item => item.id === optionId);
   if (!option) throw Error("Choose one of the visible options");
   const lines: string[] = [plainText(String(props.topic)) + ": " + decisionTitle(option.title)];
-  if (type === "WeightedChoice") {
+  if (isWeighted(target)) {
     const criteria = props.criteria as Criterion[];
     if (!weights || Object.keys(weights).length !== criteria.length || criteria.some(({ id }) => !Object.hasOwn(weights, id) ||
         !Number.isInteger(weights[id]) || weights[id] < 0 || weights[id] > 5))
@@ -283,7 +287,7 @@ function formatSubmission(byId: ReadonlyMap<string, Component>, { groups, attach
   if (answers !== undefined || included !== undefined) throw Error("Unexpected selection fields");
   if (promptIndex === undefined && isQuestionItem(target)) return formatQuestionItem(byId, target, group, selection);
   const followUps = promptIndices !== undefined ? selectedPrompts(group?.questions, promptIndices) : [];
-  if (type === "QuickQuestions") {
+  if (isFollowUp(target)) {
     const prompts = props.prompts as string[];
     if (optionId !== undefined || weights !== undefined || promptIndex === undefined || !Number.isInteger(promptIndex) || !prompts[promptIndex])
       throw Error("Choose a visible question");

@@ -1,5 +1,7 @@
 # Answer routing and prompt cost
 
+[Self-contained interaction: live arithmetic, editable walkthroughs, component code and browser checks](../interaction/README.md)
+
 [Compact syntax: token boundaries, matched UI examples and saved-answer replay](SYNTAX.md)
 
 [Compact controls: Gemini and Codex measurements, replay, and tradeoffs](COMPACT.md)

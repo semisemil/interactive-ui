@@ -17,7 +17,7 @@ export type SavedProgram=z.infer<typeof programSchema>;
 export type PresetOwnership=NonNullable<SavedProgram["generated"]>;
 export type Program=Omit<SavedProgram,"runtime">&{runtime?:string};
 export type Binding={field:{value:unknown;setValue:(value:Json)=>void};target:string};
-export type UiNode={id:string;typeName:string;props:Record<string,unknown>;bindings?:Map<string,Binding>};
+export type UiNode={filterAll?:string;id:string;typeName:string;props:Record<string,unknown>;bindings?:Map<string,Binding>;readTargets?:Record<string,string>};
 export type Evaluation={
   components:SurfaceView["components"];dataModel:State;bindings:Map<string,Binding>;
   store:{getSnapshot:()=>unknown;dispose:()=>void};

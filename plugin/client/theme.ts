@@ -13,12 +13,11 @@ export {
 // Navigation only. Moving a component between groups must never change its saved theme.
 export const componentGroups = {
   layout: ["Card", "Tabs"],
-  information: ["Metric", "Badge", "Callout", "Progress"],
-  visualization: ["Chart", "Comparison", "Diagram"],
-  exploration: ["Table", "Timeline"],
-  tasks: ["Todo", "Plan", "Board", "Kanban"],
-  dates: ["Calendar", "Schedule"],
-  input: ["GuidedChoice", "WeightedChoice", "QuickQuestions", "ChoiceForm", "InputForm", "Calculator"],
+  information: ["Metric"],
+  visualization: ["Chart", "Diagram"],
+  exploration: ["Table"],
+  tasks: ["Kanban"],
+  input: ["GuidedChoice", "InputForm"],
 } as const;
 export type ComponentGroup = keyof typeof componentGroups;
 export type StyledComponent = typeof componentGroups[ComponentGroup][number];
@@ -45,16 +44,11 @@ export const defaultComponentThemes: ComponentThemes = {
 function styleKey(type: string): string {
   switch (type) {
     case "Form": return "ChoiceForm";
-    case "CardPreview": return "Card";
-    case "Compare": return "Table";
-    case "AnnotatedVisual": case "Step": return "Diagram";
-    case "InlineExploration": return "Card";
-    case "KnowledgeCheck": return "ChoiceForm";
-    case "CacheCost": return "Calculator";
-    case "Plot": return "Chart";
+    case "Sample": return "Card";
+    case "Drawing": case "Swatch": case "Track": case "Scene": case "Play": case "Plot": return "Chart";
     case "DataView": return "Table";
     case "TextInput": case "TextArea": case "NumberInput": case "DatePicker":
-    case "Checkbox": case "Select": case "MultiSelect": case "Slider": case "Button":
+    case "Checkbox": case "Select": case "MultiSelect": case "Grid": case "Slider": case "Button":
       return "InputForm";
     default: return type;
   }
@@ -82,19 +76,14 @@ export function updateComponentSize(sizes: ComponentSizes | undefined, type: Sty
 export function componentFamily(type: string): LegacyFamily {
   switch (styleKey(type)) {
     case "Chart":
-    case "Comparison":
       return "charts";
     case "Table":
-    case "Timeline":
-    case "Board":
-    case "Calendar":
     case "Diagram":
       return "data";
     case "Todo":
     case "Plan":
     case "Kanban":
     case "Schedule":
-    case "Calculator":
       return "work";
     case "ChoiceForm":
     case "InputForm":
@@ -172,6 +161,12 @@ const secondaryAccentSchema = z.preprocess(value => {
 
 const themeSetting = z.enum(componentThemeIds);
 const familyThemeSchema = themeSetting.default("inherit");
+// Discard obsolete style keys without dropping other appearance preferences.
+function activeStyles(input:unknown){
+  if(!input || typeof input!=="object" || Array.isArray(input))return input;
+  const {Calculator,Comparison,Badge,Callout,Progress,Timeline,Board,Calendar,Todo,Plan,Schedule,ChoiceForm,Form,QuickQuestions,WeightedChoice,...current}=input as Record<string,unknown>;
+  return current;
+}
 const componentThemesSchema = z.preprocess(value => {
   if(value && typeof value==="object" && !Array.isArray(value) && !("forms" in value)) {
     return {...value,forms:"work" in value?value.work:"inherit"};
@@ -183,7 +178,7 @@ const componentThemesSchema = z.preprocess(value => {
   data: familyThemeSchema,
   work: familyThemeSchema,
   forms: familyThemeSchema,
-  byType: z.partialRecord(z.enum(styledComponents), themeSetting).optional(),
+  byType: z.preprocess(activeStyles,z.partialRecord(z.enum(styledComponents), themeSetting)).optional(),
 })).default(defaultComponentThemes);
 
 export const appearance = defineSettings({
@@ -198,7 +193,7 @@ export const appearance = defineSettings({
     language: z.enum(languageIds).default("paseo"),
     formDestination: z.enum(["send", "composer"]).default("send"),
     componentThemes: componentThemesSchema,
-    componentSizes: z.partialRecord(z.enum(styledComponents),z.enum(componentSizeIds)).optional(),
+    componentSizes: z.preprocess(activeStyles,z.partialRecord(z.enum(styledComponents),z.enum(componentSizeIds))).optional(),
   }),
 });
 

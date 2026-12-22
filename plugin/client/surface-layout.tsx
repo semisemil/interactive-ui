@@ -1,21 +1,39 @@
-import { DisplayText } from "./display-text";
-import type { ReactNode } from "react";
-import { View, type ViewStyle } from "react-native";
+import { DisplayText, reserveHeight } from "./display-text";
+import { useState, type ReactNode } from "react";
+import { View } from "react-native";
 import { isQuestionItem } from "../shared/choices";
+import { displayValue } from "../shared/markdown";
 import type { Component } from "../shared/surface";
-import { titleText, values } from "./component-values";
+import type { SceneSize } from "./scene-size";
+import { metricText, titleText, values } from "./component-values";
 import { card, divider, hasMaterial, headerBand, isDesktop, materialSection, section, sectionTitle, sizeStep, type Colors } from "./design";
 import { controlStackFor, HeaderRow, WindowCaption } from "./presentation";
-import { bareControls, groupSiblings } from "./responsive";
+import { bareControls, estimateTextWidth, groupSiblings } from "./responsive";
+import { SliderColumns } from "./field-controls";
 import type { Context } from "./surface-context";
 
-const windowTypes = new Set(["Tabs", "Card", "GuidedChoice", "WeightedChoice", "InputForm", "QuickQuestions", "Calculator", "ChoiceForm", "Form", "Table"]);
+const windowTypes = new Set(["Kanban", "Column", "Tabs", "Card", "GuidedChoice", "WeightedChoice", "InputForm", "QuickQuestions", "ChoiceForm", "Form", "Table", "Play", "Scene", "Sample", "Grid", "Track"]);
 const footerTypes = new Set(["GuidedChoice", "WeightedChoice", "Button", "InputForm", "ChoiceForm", "Form", "QuickQuestions"]);
-const headerTypes = new Set(["Todo", "Plan", "Tabs", "Table", "Schedule", "Chart", "Comparison", "Plot", "DataView", "Kanban", "Calculator", "AnnotatedVisual"]);
-const unframed = new Set(["Column", "Row", "Text", "RichText", "Reveal", "Metric", "Badge", "Callout", "Tabs"]);
+const headerTypes = new Set(["Todo", "Plan", "Tabs", "Table", "Schedule", "Chart", "Plot", "DataView", "Diagram", "Kanban", "Play", "Scene", "Sample", "Grid", "Track"]);
+const unframed = new Set(["Column", "Row", "Text", "Reveal", "Swatch", "Metric", "Tabs"]);
 
 function titledCard(component: Component) {
   return component.type === "Card" && !!titleText(component.props.title);
+}
+
+// A group of controls manipulating one result is one desktop window. Do
+// not combine independent sections, tabs or a column with its own heading.
+export function controlledDisplay(column:Component,components:ReadonlyMap<string,Component>) {
+  let result:Component|undefined;
+  for(const id of column.children??[]){
+    const item=components.get(id)!;
+    if(item.type==="Swatch" || item.type==="Play" || item.type==="Scene" || item.type==="Sample" || item.type==="Track"){
+      if(result)return;
+      result=item;
+    }else if(!bareControls.has(item.type) && item.type!=="Metric" &&
+      !(item.type==="Row" && item.children?.every(key=>components.get(key)?.type==="Metric")))return;
+  }
+  return result;
 }
 
 export function activeTab(component: Component, choices: ReadonlyMap<string, string>) {
@@ -32,6 +50,10 @@ export function actionPath(roots: Component[], components: ReadonlyMap<string, C
     const { type, id, children } = component;
     if (attached.has(id) || ancestors.includes(id)) return;
     const path = [...ancestors, id];
+    if (!fallback && type==="Column") {
+      const display=controlledDisplay(component,components);
+      if(display)fallback=[...path,display.id];
+    }
     if (footerTypes.has(type) && !suppressed.has(id) && (type !== "QuickQuestions" || values(component.props.prompts).length)) footer = path;
     if (!fallback && type !== "Column" && type !== "Reveal" && (type !== "Card" || titledCard(component))) fallback = path;
     if (type === "Tabs") {
@@ -55,9 +77,16 @@ export function hasActionSlot(component: Component, suppressed: ReadonlySet<stri
   return headerTypes.has(type) || titledCard(component) || (footerTypes.has(type) && (type !== "Button" || !suppressed.has(id)));
 }
 
-export function windowColors(component: Component, palette: Colors, insideWindow: boolean): Colors {
+export function windowColors(component: Component, palette: Colors, insideWindow: boolean, {components, attached}: Layout): Colors {
   if (insideWindow || !isDesktop(palette) || !windowTypes.has(component.type)) return palette;
+  if(component.type==="Kanban" && !component.props.quick)return palette;
   if (component.type === "Card" && !titledCard(component)) return palette;
+  if (component.type === "Column") {
+    const children = (component.children ?? []).filter(id => !attached.has(id));
+    const first = components.get(children[0]);
+    if (first?.type !== "Text" || !titleText(first.props.text).trim() ||
+        !children.some(id => components.get(id)?.type !== "Text")) return palette;
+  }
   return { ...palette, windowCaption: true };
 }
 
@@ -69,66 +98,128 @@ export function componentFrame(type: string, colors: Colors, contained: boolean)
   return contained || bare ? undefined : card(colors);
 }
 
-export type Placement = { contained?: boolean; stretch?: boolean; hidden?: boolean };
+export type Placement = { contained?: boolean; stretch?: boolean; hidden?: boolean; caption?: Colors; joined?:boolean };
 type Layout = {
   components: ReadonlyMap<string, Component>;
+  metric: (id: string) => Component;
+  sizes: ReadonlyMap<string,SceneSize>;
   attached: ReadonlySet<string>;
   suppressed: ReadonlySet<string>;
   mobile: boolean;
 };
 
-export function renderContainer(component: Component, context: Context, { components, attached, suppressed, mobile }: Layout,
-  render: (child: Component, placement?: Placement) => ReactNode) {
+function BalancedGrid({cells, gap, widths}: {
+  cells: {id: string; content: ReactNode}[]; gap: number; widths: number[];
+}) {
+  const [width, setWidth] = useState(0);
+  const minimum=Math.max(...widths);
+  const contentWidth=width-(cells.length-1)*gap;
+  const fitsOne=minimum*cells.length>contentWidth && widths.reduce((a,b)=>a+b,0)<=contentWidth;
+  const fit = fitsOne ? cells.length : Math.max(1, Math.floor((width + gap) / (minimum + gap)));
+  // Balance incomplete rows (in particular, four results should wrap as two pairs).
+  const columns = Math.ceil(cells.length / Math.ceil(cells.length / fit));
+  const basis = Math.floor((width + gap) / columns) - gap;
+  return <View onLayout={event => setWidth(event.nativeEvent.layout.width)}
+    style={{ flexDirection: "row", flexWrap: "wrap", gap }}>
+    {cells.map(({id, content}, index) => <View key={id} style={{ flexGrow: 1, minWidth: 0,
+      flexBasis: fitsOne ? Math.floor(widths[index]) : columns === 2 && cells.length % 2 === 1 && !index ? "100%" : basis }}>
+      {content}
+    </View>)}
+  </View>;
+}
+
+export function sceneResult(display:Component, samples:(string|number)[], render:(result:Component)=>ReactNode) {
+  const prop=display.type==="Metric"?"value":"text";
+  const others=samples.filter(sample=>displayValue(sample)!==displayValue(display.props[prop]));
+  return reserveHeight(render(display),others.map(sample=>render({...display,props:{...display.props,...(display.props.max!==undefined?{note:"100%"}:{}),[prop]:sample}})));
+}
+
+export function renderContainer(component: Component, context: Context, { components, metric, sizes, attached, suppressed, mobile }: Layout,
+  render: (child: Component, placement?: Placement) => ReactNode, takeAction?: (child: Component) => ReactNode) {
   const { colors, trailingAction } = context;
   const children = (component.children ?? []).filter(id => !attached.has(id));
-  const metricBasis = (count: number, index: number): ViewStyle["flexBasis"] => {
-    if (!mobile) return 124;
-    return count % 2 === 1 && index === 0 ? "100%" : "46%";
-  };
+  const metricColors = context.colorsFor?.("Metric") ?? colors;
+  function renderMetrics(ids: string[]) {
+    const items = ids.map(metric);
+    const gap = sizeStep(metricColors, 6, 8, 10);
+    const widths = items.map(({id,props}) => {
+      const {amount, detail, suffix} = metricText(props);
+      const compact = (!detail || suffix) && metricColors.styleId !== "ledger";
+      const floor = !compact ? sizeStep(metricColors, 108, 120, 144) :
+        isDesktop(metricColors)||component.type==="Play"||component.type==="Scene" ? sizeStep(metricColors, 78, 82, 112) : sizeStep(metricColors, 84, 90, 112);
+      // The width estimator uses body text. Reserve larger digits, a baseline suffix and both insets.
+      const alternatives=sizes.get(id)?.samples??[amount];
+      const digits = Math.max(...alternatives.map(value=>estimateTextWidth(displayValue(value)))) * sizeStep(metricColors, 1.4, 1.55, 1.8);
+      return Math.max(floor, digits + (suffix ? estimateTextWidth(detail) + 6 : 0) + 20);
+    });
+    const cells = ids.map(id => ({id, content: render(components.get(id)!, {stretch:true})}));
+    return <BalancedGrid key={ids[0]} cells={cells} gap={gap} widths={widths}/>;
+  }
   if (component.type === "Row") {
-    const metrics = mobile && children.every(id => components.get(id)?.type === "Metric");
+    if (children.length && children.every(id => components.get(id)?.type === "Metric"))
+      return renderMetrics(children);
     return <View style={{ flexDirection: "row", flexWrap: "wrap", gap: sizeStep(colors, 8, 12, 16), alignItems: "stretch" }}>
-      {children.map((id, index) => {
+      {children.map(id => {
         const child = components.get(id);
         if (!child) return null;
-        const compactBadge = mobile && child.type === "Badge";
-        const flexBasis = child.type === "Metric" ? metricBasis(metrics ? children.length : 0, index) : compactBadge ? "auto" : 160;
-        return <View key={id} style={{ flexGrow: compactBadge ? 0 : 1, flexBasis, minWidth: 0 }}>{render(child, { stretch: true })}</View>;
+        const flexBasis = child.type === "Metric" ? (mobile ? "46%" : 124) : 160;
+        return <View key={id} style={{ flexGrow: 1, flexBasis, minWidth: 0 }}>{render(child, { stretch: true })}</View>;
       })}
     </View>;
   }
 
   const isCard = component.type === "Card";
   const title = isCard ? titleText(component.props.title) : "";
-  const first = components.get(children[0]);
-  const badge = title && first?.type === "Badge" ? first : undefined;
   const ledger = colors.styleId === "ledger";
-  const metricColors = context.colorsFor?.("Metric") ?? colors;
   const ledgerMetrics = metricColors.styleId === "ledger";
-  const gap = sizeStep(colors, isCard ? 12 : 14, ledger ? 14 : colors.narrow ? 12 : isCard ? 20 : mobile ? 18 : 24, isCard ? 26 : 30);
-  const grouped = groupSiblings(badge ? children.slice(1) : children, components);
+  const grouped = groupSiblings(children, components);
+  const calculation = component.type==="Play" || component.type==="Scene" || children.some(id => {
+    const item = components.get(id);
+    return item?.type === "Slider" || item?.type === "Checkbox" || item?.type === "Metric" || item?.type==="Swatch" || item?.type==="Play" || item?.type==="Scene" || item?.type==="Sample" || item?.type==="Track" ||
+      (item?.type === "Row" && item.children?.some(key => components.get(key)?.type === "Metric"));
+  });
+  const gap = calculation ? sizeStep(colors, 7, 10, 14) :
+    sizeStep(colors, isCard ? 12 : 14, ledger ? 14 : colors.narrow ? 12 : isCard ? 20 : mobile ? 18 : 24, isCard ? 26 : 30);
   const bundled = (item?: Component) => !!item && isQuestionItem(item) && suppressed.has(item.id);
   const framed = (item?: Component) => item?.type === "Card" || item?.type === "Tabs";
 
   return <View style={{ gap }}>
     {title ? colors.windowCaption
-      ? <WindowCaption colors={colors} title={title} trailing={trailingAction}>{badge ? render(badge, { contained: true }) : null}</WindowCaption>
+      ? <WindowCaption colors={colors} title={title} trailing={trailingAction}/>
       : <HeaderRow trailing={trailingAction} style={[headerBand(colors), ledger
         ? { padding: sizeStep(colors, 8, 9, 11), margin: -sizeStep(colors, 9, 10, 11), marginBottom: 0 }
         : colors.styleId === "paseo" ? { paddingBottom: 8 } : undefined]}>
         <DisplayText selectable style={[sectionTitle(colors), { flexShrink: 1 }]}>{title}</DisplayText>
-        {badge ? <View style={{ maxWidth: "100%" }}>{render(badge, { contained: true })}</View> : null}
       </HeaderRow> : null}
     {grouped.map((group, index) => {
       const id = group[0], child = components.get(id);
       if (!child) return null;
-      if (bareControls.has(child.type)) return <View key={id} style={controlStackFor(colors)}>
-        {group.map(control => render(components.get(control)!, { contained: true }))}
-      </View>;
-      if (group.length > 1) return <View key={id} style={ledgerMetrics ? {} :
-        { flexDirection: "row", flexWrap: "wrap", gap: sizeStep(colors, 8, metricColors.narrow ? 8 : 12, 16) }}>
-        {group.map((key, i) => <View key={key} style={ledgerMetrics ? divider(metricColors) :
-          { flexGrow: 1, flexBasis: metricBasis(group.length, i), minWidth: 0 }}>
+      // Keep the heading's original id, measurement and copy-action path in both chat and panes.
+      if (component.type === "Column" && colors.windowCaption && index === 0) return render(child, {caption:colors});
+      if (group.length>1 && group.every(key=>components.get(key)?.type==="Checkbox")) {
+        const options=group.map(key=>components.get(key)!);
+        const widths=options.map(item=>Math.max(sizeStep(colors,100,120,144),
+          estimateTextWidth(titleText(item.props.label))+sizeStep(colors,42,54,66)));
+        const cells=options.map(item=>({id:item.id,content:render(item,{contained:true,stretch:true})}));
+        return <BalancedGrid key={id} cells={cells} widths={widths} gap={sizeStep(colors,4,6,8)}/>;
+      }
+      if (bareControls.has(child.type)) {
+        const controls=group.map(key=>components.get(key)!);
+        const sliders=controls.filter(item=>item.type==="Slider");
+        const style=sliders.length===group.length ? {gap:sizeStep(colors,3,5,7)} : controlStackFor(colors);
+        const action=sliders.length>1&&child.type==="Slider"?takeAction?.(child):undefined;
+        const fields=controls.map(item=>render(item,{contained:true}));
+        if(sliders.length<2)return <View key={id} style={style}>{fields}</View>;
+        return <HeaderRow key={id} trailing={action}>
+          <View style={[style,{flex:1,minWidth:0}]}>
+            <SliderColumns sliders={sliders}>{fields}</SliderColumns>
+          </View>
+        </HeaderRow>;
+      }
+      if (group.length > 1 && child.type === "Row") return render({...child,children:[...child.children!,...group.slice(1)]}, {contained:isCard});
+      if (group.length > 1 && !ledgerMetrics) return renderMetrics(group);
+      if (group.length > 1) return <View key={id}>
+        {group.map(key => <View key={key} style={divider(metricColors)}>
           {render(components.get(key)!, { contained: true })}
         </View>)}
       </View>;

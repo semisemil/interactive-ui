@@ -39,6 +39,7 @@
                             "@types/node":  "^22.0.0"
                         },
     "dependencies":  {
+                         "parse5":  "8.1.1",
                          "zod":  "^4.4.3",
                          "pele":  "1.13.0"
                      },

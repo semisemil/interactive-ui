@@ -1,19 +1,27 @@
 import { useRpc, useSubscription } from "@getpaseo/plugin/client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { editRpc, getRpc, historyRpc, submitRpc, watchRpc, type Json, type Submission, type SurfaceView } from "../shared/surface";
+import { editRpc, getRpc, historyRpc, submitRpc, watchRpc, type EditInput, type Json, type Submission, type SurfaceView } from "../shared/surface";
 import { record } from "./component-values";
 import { errorText, operationId } from "./requests";
 import type { Edit } from "./surface-context";
 import { prepareSubmission } from "../shared/choices";
 import { useFormDelivery, type Destination } from "./form-delivery";
-import { rememberView, useEditQueue } from "./edit-state";
+import { editingBasis, rememberView, useEditQueue } from "./edit-state";
 
 function readField(surface: SurfaceView, edit: Edit): Json | undefined {
-  const value = surface.components.find(item => item.id === edit.componentId)?.props[edit.prop];
-  if (!edit.itemId) return value;
+  const component=surface.components.find(item => item.id === edit.componentId);
+  const value=component?.props[edit.prop];
+  // Equal empty answers do not identify a question. Include the complete
+  // definition (also scalar choices) and the path the user actually saw.
+  if (component?.type === "InputForm")
+    return [component.type,component.binding ?? null,component.editable ?? [],component.props];
+  if ("events" in edit || !edit.itemId) return value;
   if (!Array.isArray(value)) return undefined;
   const item = value.map(record).find(row => row.id === edit.itemId);
-  return item && edit.field ? item[edit.field] : undefined;
+  // Reordering or editing a sibling field is safe; a different binding,
+  // missing row or revoked editor is not the same cell.
+  return component?.binding && component.editable?.includes(edit.prop) && item && edit.field && Object.hasOwn(item,edit.field)
+    ? [component.type,component.binding,item[edit.field]] : undefined;
 }
 
 const recentSurfaces = new Map<string, SurfaceView>();
@@ -31,6 +39,7 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
   const [failure, setFailure] = useState<string>();
   const [pending, setPending] = useState(false);
   const current = useRef<SurfaceView | undefined>(initial);
+  const [uncertain] = useState(() => new WeakMap<Edit, { request: EditInput; rebased: boolean }>());
   const busy = useRef(false);
   const mounted = useRef(true);
 
@@ -79,22 +88,37 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
     }
   }
 
-  function change(input: Edit) {
+  function change(input: Edit, basis?: string) {
     // Clear on intent, not on dequeue: a later successful edit must not hide a prior failure.
     setFailure(undefined);
     return enqueue(() => run(async base => {
-      const request = { ...input, agentId, surfaceId, operationId: operationId(), expectedRevision: base.revision };
-      let result = await edit(request);
-      accept(result.surface);
-      if (!result.ok && !input.resolve) {
-        const latest = await get({ agentId, surfaceId });
-        accept(latest.surface);
-        // A newer edit to another field is safe to rebase. A competing edit to this field is not.
-        if (latest.ok && latest.surface && !latest.surface.deleted && latest.surface.revision > base.revision &&
-          JSON.stringify(readField(base, input)) === JSON.stringify(readField(latest.surface, input))) {
-          result = await edit({ ...request, expectedRevision: latest.surface.revision });
-          accept(result.surface);
+      const matches = (view: SurfaceView) => basis === editingBasis(view.components.find(c => c.id === input.componentId),view.components);
+      if (base.deleted || ("events" in input && !basis) || (basis && !matches(base)))
+        throw Error("The placement changed. Review it before applying.");
+      const retry = uncertain.get(input);
+      async function save(expectedRevision: number, rebased: boolean) {
+        // Keep the envelope with the draft if both responses are lost. A manual
+        // retry must not create another operation or permit a second rebase.
+        const request = uncertain.get(input)?.request ?? { ...input, agentId, surfaceId, operationId: operationId(), expectedRevision };
+        let result;
+        try { result = await edit(request); }
+        catch {
+          if ("events" in input) uncertain.set(input, { request, rebased });
+          result = await edit(request);
         }
+        uncertain.delete(input);
+        accept(result.surface);
+        return result;
+      }
+      const revision = retry?.request.expectedRevision ?? base.revision;
+      let result = await save(revision, !!retry?.rebased);
+      if (!result.ok && !retry?.rebased && !("resolve" in input && input.resolve) && /revision conflict/i.test(result.error ?? "")) {
+        if (!result.surface) accept((await get({ agentId, surfaceId })).surface);
+        // The subscription can be newer still. Only rebase once, after a definite conflict.
+        const latest = current.current;
+        if (latest && !latest.deleted && latest.revision > revision &&
+          (basis ? matches(latest) : JSON.stringify(readField(base, input)) === JSON.stringify(readField(latest, input))))
+          result = await save(latest.revision, true);
       }
       if (!result.ok) throw Error(result.error ?? "Could not save. Check current values and retry.");
     }));
@@ -107,7 +131,7 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
       if (!delivery.ready) throw Error("Form delivery settings are not available yet.");
       // InputForm saves immediately before submit. Other actions must still target the view the user saw.
       const targets = surface && prepareSubmission(surface.components, componentId, selection).targets;
-      if (surface !== latest && !targets?.some(item => item.type === "InputForm"))
+      if (surface !== latest && !targets?.some(item => item.type === "InputForm" && item.props.answers!==undefined))
         throw Error("The content changed. Review it before sending.");
       const result = await submit({ ...selection, agentId, surfaceId, componentId, operationId: id, expectedRevision: latest.revision, destination });
       accept(result.surface);

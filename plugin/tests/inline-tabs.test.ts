@@ -22,7 +22,8 @@ const simpleTabs = [
   "```",
 ].join("\n");
 
-async function mountInlineTabs(t: TestContext, text = nestedTabs, settings: { theme?: ThemeId; componentThemes?: Partial<ComponentThemes> } = {}) {
+async function mountInlineTabs(t: TestContext, text = nestedTabs, settings: { theme?: ThemeId; componentThemes?: Partial<ComponentThemes> } = {}, catalogVersion?:number,
+  session: {protocol?: string; disabled?: string[]} = {}) {
   const env = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
   const prior = env.IS_REACT_ACT_ENVIRONMENT;
   env.IS_REACT_ACT_ENVIRONMENT = true;
@@ -37,8 +38,9 @@ async function mountInlineTabs(t: TestContext, text = nestedTabs, settings: { th
 
   let diagramRequests = 0;
   const sent: unknown[] = [];
+  const project = t.mock.fn(projectInline);
   const rpc: Record<string, Function> = {
-    "inline.project": async (input: Parameters<typeof projectInline>[0]) => projectInline(input),
+    "inline.project": async (input: Parameters<typeof projectInline>[0]) => project(input),
     "diagram.render": async (input: Parameters<typeof renderDiagram>[0]) => {
       diagramRequests++;
       return renderDiagram(input);
@@ -47,7 +49,7 @@ async function mountInlineTabs(t: TestContext, text = nestedTabs, settings: { th
   const host = {
     defineTranslations: () => ({}), useTranslation: () => ({ locale: "en" }),
     useSettings: () => ({ status: "ready", values: { language: "en", theme: "fieldwork", formDestination: "composer", ...settings } }),
-    useAgent: () => ({ protocol: "openui", workspaceId: "w" }), useWorkspaceLayout: () => ({}),
+    useAgent: () => ({ protocol: "openui", workspaceId: "w", catalogVersion, ...session }), useWorkspaceLayout: () => ({}),
     usePaseo: () => ({}), useRpc: ({ name }: { name: string }) => rpc[name],
   };
   const native = {
@@ -93,7 +95,66 @@ async function mountInlineTabs(t: TestContext, text = nestedTabs, settings: { th
   const hasText = (text: string) => tree.root.findAllByType("Text")
     .some(({ props: { children } }: { props: { children: unknown } }) =>
       (Array.isArray(children) ? children.join("") : children) === text);
-  return { tree, press, button, buttons, changeTheme, remount, documents, hasText, sent, diagramRequests: () => diagramRequests };
+  return { tree, press, button, buttons, changeTheme, remount, documents, hasText, sent, project, diagramRequests: () => diagramRequests };
+}
+
+for(const protocol of ["openui","a2ui"]){
+  const mount=(t: TestContext,source:string,...disabled:string[])=>mountInlineTabs(t,
+    ["```openui-lang",source,"```"].join("\n"),{theme:"paseo"},3,{protocol,disabled});
+  for(const labels of ["$xs","xs"]){
+    test(protocol+": ProtocolTimeline keeps grouped bar cells for "+labels+" before, during and after saving",async t=>{
+      t.mock.timers.enable({apis:["setTimeout"]});
+      const source=labels+'=[1,2];Column([Input("N",$n=2),Plot("T","bar",'+labels+',[["A",[$n,4]],["B",[5,$n]]])])';
+      const {tree,documents,project}=await mount(t,source);
+      function checkBars(n:number){
+        const html:string=documents()[0].props.html;
+        const marks=Array.from(html.matchAll(/aria-label="(\d, [AB]: \d)"/g),m=>m[1]).sort();
+        assert.deepEqual(marks,["1, A: "+n,"1, B: 5","2, A: 4","2, B: "+n]);
+      }
+      checkBars(2);
+      await act(async()=>tree.root.findByType("TextInput").props.onChangeText("7"));
+      checkBars(7);
+      assert.equal(project.mock.callCount(),1);
+      await act(async()=>t.mock.timers.tick(1000));
+      assert.equal(project.mock.calls[1].result?.dataModel.$n,7);
+      checkBars(7);
+    });
+  }
+  test(protocol+": ProtocolTimeline recovers aliased Input beside a bad Slider",async t=>{
+    const {tree}=await mount(t,'$n=2\nalias=$n\nColumn([Input("N",alias),Slider("Bad",$m=0,1,5)])');
+    assert.equal(tree.root.findByType("TextInput").props.value,"2");
+  });
+  for(const disabled of ["NumberInput","Chart"]){
+    test(protocol+": ProtocolTimeline blocks "+disabled+" during aliased Input recovery",async t=>{
+      // An unmatched bracket forces the disabled-choice check to probe each sibling.
+      const source='$n=2; a=$n; b=a; k="bar"; Column([Input("N",b),Plot("T",k,["A"],[1]),Table("Bad",["X"],[[1])])';
+      const {tree}=await mount(t,source,disabled);
+      assert.match(JSON.stringify(tree.toJSON()),/Component turned off/);
+      assert.equal(tree.root.findAllByType("TextInput").length,0);
+    });
+    test(protocol+": ProtocolTimeline blocks "+disabled+" even when a duplicate declaration requires recovery",async t=>{
+      const {tree}=await mount(t,'Column([Plot("T","bar",["A"],[1]),Input("N",$n=2),Slider("Bad",$n=0,1,5)])',disabled);
+      assert.match(JSON.stringify(tree.toJSON()),/Component turned off/);
+      assert.equal(tree.root.findAllByType("TextInput").length,0);
+    });
+  }
+  test(protocol+": ProtocolTimeline never displays disabled bars after changing the Plot kind",async t=>{
+    t.mock.timers.enable({apis:["setTimeout"]});
+    const {press,documents,button}=await mount(t,'Column([Input("Kind",$k="line",["line","bar"]),Plot("T",$k,["A"],[["a",[1]],["b",[2]]])])',"Chart");
+    assert.match(documents()[0].props.html,/<path /);
+    await press("Kind: bar");
+    await act(async()=>t.mock.timers.tick(1000));
+    assert.match(documents()[0].props.html,/<path /);
+    assert.equal(button("Kind: line").props.accessibilityState.checked,true);
+  });
+  test(protocol+": authored Select moves grouped bar emphasis without seeking the inspector",async t=>{
+    const {press,documents,hasText}=await mount(t,'Column([Input("S",$s="a",["a","b"]),Plot("T","bar",["Q"],[["a",[1]],["b",[2]]],"",{focus:$s})])');
+    const focused=()=>documents()[0]?.props.html.match(/data-series="(\d+)"[^>]*><rect [^>]*class="focus"/)?.[1];
+    assert.equal(focused(),"0");
+    await press("S: b");
+    assert.equal(focused(),"1");
+    assert.ok(hasText("Q, a = 1"));
+  });
 }
 
 test("rebuilding the same timeline row keeps drafts, tab and table order without seeding an identical reply", async t => {
@@ -182,10 +243,79 @@ test("the copy button follows an XP tab caption even when the chat theme is diff
   assert.equal(hasText("Copy to work pane"), false);
 });
 
+test("a headed column owns one desktop caption without remounting its nested input", async t => {
+  const text = [
+    "```openui-lang",
+    '$count=3',
+    'root=Column([Text("Order"),Card("Details",[NumberInput("Count",$count)])])',
+    "```",
+  ].join("\n");
+  const {tree, buttons, changeTheme} = await mountInlineTabs(t, text, {theme:"win95"});
+  const input = tree.root.findByType("TextInput");
+  await act(async () => input.props.onChangeText("3.00"));
+  for (const theme of ["win95","glass","winxp"] as const) {
+    await changeTheme(theme);
+    const titles = tree.root.findAllByType("Text").filter(({props}:any) => props.children === "Order");
+    assert.equal(titles.length,1);
+    const bars = tree.root.findAllByType("View").filter((view:any) => {
+      const style = Object.assign({}, ...[view.props.style].flat(Infinity));
+      return ["#000080","#3261BB"].includes(style.backgroundColor) && style.experimental_backgroundImage?.includes("linear-gradient") &&
+        view.findAllByType("Text").some(({props}:any) => ["Order","Details"].includes(props.children));
+    });
+    assert.equal(bars.length, theme === "glass" ? 0 : 1, theme);
+    const copies = buttons("Copy to work pane");
+    assert.equal(copies.length,1);
+    if (bars.length) {
+      const style = Object.assign({}, ...[bars[0].props.style].flat(Infinity));
+      assert.equal(style.backgroundColor, theme === "winxp" ? "#3261BB" : "#000080");
+      assert.ok(bars[0].findAllByType("Text").includes(titles[0]));
+      assert.ok(bars[0].findAllByType("Pressable").includes(copies[0]));
+    }
+    assert.equal(tree.root.findByType("TextInput"),input);
+    assert.equal(input.props.value,"3.00");
+  }
+});
+
+for(const version of [1,2,3])test("catalog "+version+" gates old chat calls without changing a stored checklist",async t=>{
+  const source='```openui-lang\n$t=[["a","Review"]]\nTodo("Original",$t)\n```';
+  const {button,press,hasText}=await mountInlineTabs(t,source,{theme:"paseo"},version);
+  if(version===3){
+    assert.equal(button("Review"),undefined);
+    assert.equal(hasText("Original"),false);
+    return;
+  }
+  assert.equal(button("Review").props.accessibilityState.checked,false);
+  await press("Review");
+  assert.equal(button("Review").props.accessibilityState.checked,true);
+});
+
+test("a version 1 chat keeps lesson navigation, feedback and retry",async t=>{
+  const text=[
+    "```openui-lang",
+    's=Step("Lookup",[["Find","Look up key",[["Value",0,true]]],["Fetch","Call origin",[["Value",1]]]])',
+    'q=KnowledgeCheck("Which?",[["hit","Hit","Hit feedback"],["miss","Miss","Miss feedback"]],"hit","Stored value","Hits avoid origin calls.")',
+    'Column([s,q])',
+    "```",
+  ].join("\n");
+  const {press,button,hasText}=await mountInlineTabs(t,text,{theme:"paseo"},1);
+  assert.equal(button("Previous").props.disabled,true);
+  assert.ok(hasText("Look up key"));
+  await press("Next");
+  assert.ok(hasText("Call origin"));
+  assert.equal(button("Next").props.disabled,true);
+  await press("Previous");assert.ok(hasText("Look up key"));
+  await press("Hint");assert.ok(hasText("Stored value"));
+  await press("Miss");await press("Check answer");
+  assert.ok(hasText("Miss feedback"));
+  await press("Hit");assert.ok(hasText("Miss feedback"));
+  await press("Retry");await press("Hit");await press("Check answer");
+  assert.ok(hasText("Correct"));assert.ok(hasText("Hits avoid origin calls."));
+});
+
 test("native XP and w99 show block separators on progress, not data bars", async t => {
   const text = [
     "```openui-lang",
-    'Column([Chart("Balance",["Loss"],[-35]),Comparison("Time",[["Before",100]]),Progress("Steps",6,15)])',
+    'Column([Chart("Balance",["Loss"],[-35]),Chart("Time",["Before"],[100]),Progress("Steps",6,15)])',
     "```",
   ].join("\n");
   const { tree, changeTheme } = await mountInlineTabs(t, text, { theme:"winxp" });
@@ -195,12 +325,31 @@ test("native XP and w99 show block separators on progress, not data bars", async
   });
   for (const theme of ["winxp","win95"] as const) {
     await changeTheme(theme);
-    assert.ok(segmented(tree.root.findByProps({accessibilityRole:"progressbar"})), theme);
+    const bar=tree.root.findByProps({accessibilityRole:"progressbar"});
+    assert.deepEqual(bar.props.accessibilityValue,{min:0,max:100,now:40});
+    assert.ok(segmented(bar), theme);
     for (const label of ["Loss: -35","Before: 100"]) {
       const bar = tree.root.findByProps({accessibilityRole:"image",accessibilityLabel:label});
       assert.equal(segmented(bar), false, theme + " " + label);
     }
   }
+});
+
+test("a retired image is read-only and does not break neighboring tabs", async t => {
+  const text = [
+    "```openui-lang",
+    'image=AnnotatedVisual("Screenshot","media/card.gif",[["a","Card",0.5,0.5,"A preview"]])',
+    'root=Tabs("Files",["Image","Notes"],[image,Text("Ready")])',
+    "```",
+  ].join("\n");
+  const { tree, buttons, changeTheme, press, hasText } = await mountInlineTabs(t, text,
+    { theme: "win95", componentThemes: { byType: { Diagram: "winxp" } } });
+  assert.ok(hasText("Unsupported view"));
+  assert.equal(buttons("Load image").length,0);
+  await changeTheme("paseo");
+  assert.ok(hasText("Unsupported view"));
+  await press("Notes");
+  assert.ok(hasText("Ready"));
 });
 
 test("the copy control changes theme with its visible slot and returns to the inherited theme", async t => {

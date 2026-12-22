@@ -56,6 +56,33 @@ export function loadNative(element: (...args: any[]) => unknown, name: string, m
   return evaluate(sourceFile(resolve(plugin, "client"), name), expose);
 }
 
+// Share executable code only. Each loadClient still creates its own module
+// graph with fresh exports, mocks, frame queue and commit recorder.
+const factories = new Map<string, Function>();
+export function clientFactory(file: string, recordCommits = false) {
+  const instrument = recordCommits && file.endsWith("surface-content.tsx");
+  const key = instrument ? file + ":commits" : file;
+  const cached = factories.get(key);
+  if (cached) return cached;
+
+  let source = readFileSync(file, "utf8");
+  if (instrument) {
+    // Inside the real memo boundary: a parent render is not a card commit.
+    const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+    const component = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === "SurfaceContent");
+    assert.ok(component && ts.isFunctionDeclaration(component) && component.body);
+    const pos = component.body.getStart() + 1;
+    source = source.slice(0, pos) + 'require("react").useLayoutEffect(()=>recordCommit(surface.surfaceId));' + source.slice(pos);
+  }
+  const { outputText } = ts.transpileModule(source, {
+    fileName: file,
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+  });
+  const factory = new Function("require", "exports", "requestAnimationFrame", "recordCommit", outputText);
+  factories.set(key, factory);
+  return factory;
+}
+
 // Node's native strip-types loader cannot execute the plugin's TSX. Keep this
 // CommonJS graph local; never patch the process loader.
 export function loadClient(host: Record<string, any>, native: object, frame: (cb: () => void) => void, commits?: string[]) {
@@ -66,23 +93,12 @@ export function loadClient(host: Record<string, any>, native: object, frame: (cb
     if (id === "@getpaseo/plugin/client/ui") return new Proxy({}, { get: (_, key) => String(key) });
     if (!id.startsWith(".")) return require(id);
     const file = sourceFile(from, id);
+    // The vendored parser is already JavaScript ESM, not TSX to transpile.
+    if (file.endsWith(".mjs")) return require(file);
     if (cache.has(file)) return cache.get(file);
     const exports = {};
     cache.set(file, exports);
-    let source = readFileSync(file, "utf8");
-    if (commits && file.endsWith("surface-content.tsx")) {
-      // Inside the real memo boundary: a parent render is not a card commit.
-      const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
-      const component = ast.statements.find(n => ts.isFunctionDeclaration(n) && n.name?.text === "SurfaceContent");
-      assert.ok(component && ts.isFunctionDeclaration(component) && component.body);
-      const pos = component.body.getStart() + 1;
-      source = source.slice(0, pos) + 'require("react").useLayoutEffect(()=>recordCommit(surface.surfaceId));' + source.slice(pos);
-    }
-    const { outputText } = ts.transpileModule(source, {
-      fileName: file,
-      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
-    });
-    new Function("require", "exports", "requestAnimationFrame", "recordCommit", outputText)(
+    clientFactory(file, !!commits)(
       (child: string) => load(child, dirname(file)), exports, frame, (id: string) => { commits?.push(id); });
     return exports;
   }

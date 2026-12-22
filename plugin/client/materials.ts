@@ -11,15 +11,14 @@ export function hasMaterial(c: Colors) {
 // Paint a component once. Collections with styled items use those instead of
 // another enclosing panel. Layout-only nodes (Column/Row) never get painted.
 const placement = {
-  Card:"section", Tabs:"items", Metric:"items", Badge:"items", Callout:"items", Progress:"section",
-  Chart:"section", Comparison:"section", Diagram:"section", Table:"section", Timeline:"section",
-  Todo:"section", Plan:"items", Board:"items", Kanban:"items", Calendar:"section", Schedule:"section",
-  GuidedChoice:"items", WeightedChoice:"items", QuickQuestions:"items", ChoiceForm:"items",
-  InputForm:"section", Calculator:"items",
+  Card:"section", Tabs:"items", Metric:"items",
+  Chart:"section", Diagram:"section", Table:"section",
+  Kanban:"items", GuidedChoice:"items",
+  InputForm:"section",
 } satisfies Record<StyledComponent, "section" | "items">;
 
 export function materialSection(type: string) {
-  return type==="Plot" || type==="DataView" || placement[type as StyledComponent]==="section";
+  return type==="Plot" || type==="Play" || type==="Scene" || type==="Sample" || type==="DataView" || placement[type as StyledComponent]==="section";
 }
 
 // Glass tuner v1. Its sliders scale the original CSS alpha values, not the
@@ -129,7 +128,6 @@ export function sectionFinish(c: Colors, type = "Card"): Finish {
   const a = c.series![0];
   const b = c.materialLight!;
   const base = {...panel, backgroundColor: c.dark ? c.surface2 : c.surface0};
-  if (type === "Progress") return panel;
   // Android drops negative offsets, centering the glow mid-panel. Move
   // its origin to the top and preserve the visible height and peak alpha.
   function bloom(x:number, width:number, height:number, offset:number, color:string, alpha:number) {
@@ -142,7 +140,7 @@ export function sectionFinish(c: Colors, type = "Card"): Finish {
     ...base,
     ...gradient(c, [bloom(94,54,170,26,b,0x36),bloom(52,65,200,62,a,0x2b)].join(", ")),
   };
-  const chart = type === "Plot" || type === "Chart" || type === "Comparison" || type === "Diagram";
+  const chart = type === "Drawing" || type === "Plot" || type === "Chart" || type === "Diagram";
   return {
     ...base,
     ...gradient(c, chart

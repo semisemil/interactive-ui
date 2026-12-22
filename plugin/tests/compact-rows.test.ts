@@ -34,11 +34,13 @@ for (const id of [undefined, "work"]) {
       Board("Board",[["Ready",["A","B"]],["Done",[]]]),
       Calendar("Month","2028-02",[["2028-02-29","Leap day"]]),
       Table("Raw",["A","B","C"],[["t","Text",false]])])`);
-    const [,comparison,timeline,board,calendar,table] = project(persist(program)).components;
-    assert.deepEqual(comparison.props.rows,[{name:"Before",value:0},{name:"After",value:2.5}]);
-    assert.deepEqual(timeline.props.items,[{time:"09:30",title:"Review",text:"Keep (1), [2]"}]);
-    assert.deepEqual(board.props.columns,[{title:"Ready",items:["A","B"]},{title:"Done",items:[]}]);
-    assert.deepEqual(calendar.props.events,[{date:"2028-02-29",title:"Leap day"}]);
+    const [,comparison,timeline,...rest] = project(persist(program)).components;
+    assert.deepEqual(comparison.props,{title:"Speed",labels:["Before","After"],values:[0,2.5],unit:""});
+    assert.deepEqual(timeline.props.rows,[["09:30","Review","Keep (1), [2]"]]);
+    assert.deepEqual(rest.filter(c=>c.type==="Card").map(c=>c.props.title),["Ready","Done","Month"]);
+    assert.deepEqual(rest.filter(c=>c.type==="Text").map(c=>c.props.text),["Board","2","A","B","0 (Empty)"]);
+    const [calendar,table]=rest.filter(c=>c.type==="Table");
+    assert.deepEqual(calendar.props.rows,[["2028-02-29","Leap day"]]);
     assert.deepEqual(table.props.rows,[["t","Text",false]]);
   });
 

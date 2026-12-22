@@ -6,6 +6,16 @@ import { renderDiagram } from "../server/diagram-renderer.ts";
 const colors={surface0:"#111111",surface1:"#222222",surface2:"#333333",foreground:"#eeeeee",
   foregroundMuted:"#cccccc",accent:"#338855",statusDanger:"#ff4444",border:"#323232"};
 
+test("static reference uses the same vertical scale, including a level outside the samples",()=>{
+  const data:PlotData={title:"Reading",kind:"line",labels:["a","b"],series:[{name:"Meter",values:[0,2]}],rule:4};
+  const html=plotDocument(data,{...colors,statusWarning:"#bb5500"} as Parameters<typeof plotDocument>[1],400);
+  const level=html.match(/class="rule"[^>]+y1="([^"]+)"/);
+  const ys=Array.from(html.matchAll(/<circle cx=[^>]*cy="([^"]+)"/g),m=>Number(m[1]));
+  assert.ok(level&&ys.length===2);
+  assert.ok(Number(level[1])<ys[1]&&ys[1]<ys[0]);
+  assert.ok(Math.abs((ys[0]+Number(level[1]))/2-ys[1])<0.001);
+});
+
 test("plot axes truncate visible text, while tooltip and accessible labels retain the full value",()=>{
   const data:PlotData={title:"**Trend**",kind:"heatmap",labels:["***12345678901234567890***"],unit:"<u>ms</>",
     series:[{name:"~~net~~",values:[3]},{name:"`**x**`",values:[4]},{name:"</template><script>",values:[5]}]};

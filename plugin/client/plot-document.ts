@@ -1,8 +1,13 @@
 import { hasMaterial,displayValue,seriesColor,sizeStep,sizeSpace,type Colors } from "./design.ts";
 import { inlineRuns,plainText } from "../shared/markdown.ts";
 
-export type PlotKind = "line"|"stacked"|"scatter"|"heatmap";
-export type PlotData = {title:string;kind:PlotKind;labels:(string|number)[];series:{name:string;values:(number|null)[]}[];unit?:string};
+export type PlotKind = "line"|"bar"|"stacked"|"scatter"|"heatmap";
+export type PlotData = {
+  title:string;kind:PlotKind;labels:(string|number)[];
+  series:{name:string;values:(number|null)[]}[];
+  unit?:string;rule?:number;focus?:string;
+  barDomain?:readonly [number,number];
+};
 export const marksPerFrame = 500;
 
 // Each mark includes its full row and series names. Bound their repetition in
@@ -48,14 +53,21 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false,l
     if(Math.abs(value)>=1e6&&Math.abs(value)<1e18)return compact.format(value);
     return Math.abs(value)>=1e18||value!==0&&Math.abs(value)<0.001 ? value.toExponential(2) : displayValue(Number(value.toPrecision(4)));
   };
-  const heat=data.kind==="heatmap";
+  const heat=data.kind==="heatmap",grouped=data.kind==="bar";
+  const focus=typeof data.focus==="string"?data.series.findIndex(series=>series.name===data.focus):-1;
+  const dim=(si:number)=>!grouped && focus>=0 && si!==focus?' opacity="0.55"':"";
+  const banded=heat||grouped||data.kind==="stacked";
   const px=(n:number)=>sizeSpace(colors,n);
   const font=sizeStep(colors,11,12,14);
   const radius=sizeStep(colors,3,4,5)+(data.kind==="scatter"?1:0);
   const w=Math.max(240,Math.floor(width)),left=heat?Math.min(px(100),w*0.28):px(62),right=px(22),top=px(24),bottom=px(heat?50:38);
   const h=heat?Math.max(px(180),data.series.length*px(38)+top+bottom):px(270);
   const pw=w-left-right,ph=h-top-bottom;
-  const all=data.series.flatMap(series=>series.values).filter((value):value is number=>value!==null);
+  const all=grouped&&data.barDomain?[...data.barDomain]:
+    data.series.flatMap(series=>series.values).filter((value):value is number=>value!==null);
+  if(grouped)all.push(0);
+  const rule=(data.kind==="line"||grouped)&&Number.isFinite(data.rule)?data.rule:undefined;
+  if(rule!==undefined)all.push(rule);
   const extent=all.reduce((range,value)=>({min:Math.min(range.min,value),max:Math.max(range.max,value),magnitude:Math.max(range.magnitude,Math.abs(value))}),{min:Infinity,max:-Infinity,magnitude:0});
   const scale=extent.magnitude||1;
   let min=extent.min/scale,max=extent.max/scale;
@@ -70,7 +82,7 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false,l
   const xs=rawXs.map(value=>value/xscale);
   let xmin=xs.reduce((a,b)=>Math.min(a,b),Infinity),xmax=xs.reduce((a,b)=>Math.max(a,b),-Infinity);
   if(xmin===xmax){xmin-=0.5;xmax+=0.5;}
-  const x=(index:number)=>data.kind==="stacked"||heat?left+(index+0.5)*pw/data.labels.length:left+(xs[index]-xmin)/(xmax-xmin)*pw;
+  const x=(index:number)=>banded?left+(index+0.5)*pw/data.labels.length:left+(xs[index]-xmin)/(xmax-xmin)*pw;
   const scaledY=(value:number)=>top+(max-value)/(max-min)*ph;
   const y=(value:number)=>scaledY(value/scale);
   const tickLabel=(value:number,factor:number)=>Number.isFinite(value*factor)?format(value*factor):`${format(value)} × ${format(factor)}`;
@@ -78,7 +90,7 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false,l
   const mark=(row:number,series:number,shape:string)=>{
     const value=displayValue(data.series[series].values[row]);
     const description=labels[row].text+", "+names[series].text+": "+value+(unit.text?" "+unit.text:"");
-    return `<g class="mark" tabindex="0" role="button" data-row="${row}" data-series="${series}" data-value="${escape(value)}" aria-label="${escape(description)}">${shape}</g>`;
+    return `<g class="mark" tabindex="0" role="button" data-row="${row}" data-series="${series}"${dim(series)} data-value="${escape(value)}" aria-label="${escape(description)}">${shape}</g>`;
   };
   const content:string[]=[];
   if(!heat) {
@@ -88,7 +100,8 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false,l
     }
     if(min<=0&&max>=0)content.push(`<line x1="${left}" x2="${w-right}" y1="${y(0)}" y2="${y(0)}" stroke="${escape(colors.foregroundMuted)}"/>`);
   }
-  const banded=heat||data.kind==="stacked";
+  const ruleLine=rule===undefined?"":`<line class="rule" x1="${left}" x2="${w-right}" y1="${y(rule)}" y2="${y(rule)}" stroke="${escape(colors.statusWarning)}" stroke-width="2" stroke-dasharray="7 4" pointer-events="none"/>`;
+  if(!grouped)content.push(ruleLine);
   const maxChars=Math.max(...labels.map(({text})=>text.length>18?17:text.length));
   const tickWidth=px(numericX?85:Math.min(180,Math.max(28,maxChars*9+10)));
   const tickCount=Math.max(2,Math.floor(pw/tickWidth)+(banded?0:1));
@@ -96,8 +109,9 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false,l
   if(numericX)for(let tick=0;tick<tickCount;tick++)content.push(label(left+pw*tick/(tickCount-1),h-bottom+px(23),tickLabel(xmin+(xmax-xmin)*tick/(tickCount-1),xscale),tick===tickCount-1?"end":"middle"));
   else for(const index of indices) {
     const center=x(index);
-    const anchor=center+tickWidth/2>w?"end":center-tickWidth/2<0?"start":"middle";
-    content.push(label(center,h-bottom+px(23),labels[index].markup("tspan",18),anchor));
+    const anchor=grouped?"middle":center+tickWidth/2>w?"end":center-tickWidth/2<0?"start":"middle";
+    const limit=grouped?Math.max(3,Math.min(18,Math.floor(pw/data.labels.length/font))):18;
+    content.push(label(center,h-bottom+px(23),labels[index].markup("tspan",limit),anchor));
   }
   if(heat) {
     const cw=pw/data.labels.length,ch=ph/data.series.length,magnitude=extent.magnitude||1;
@@ -110,6 +124,27 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false,l
       });
     });
     content.push(label(left,h-5,`${format(extent.min)} – ${format(extent.max)}${unit.text?" "+unit.markup("tspan",18):""}`,"start"));
+  } else if(grouped) {
+    // Keep a slot for every series, even when a category has a missing value.
+    const zero=y(0),count=data.series.length;
+    const slot=Math.min(px(48),pw/data.labels.length*0.8/count);
+    const bar=slot-Math.min(px(3),slot*0.12);
+    const rx=colors.styleId==="win95"?0:colors.styleId==="soft"?px(5):1.5;
+    const fills=data.series.map((_,si)=>escape(seriesColor(colors,si)));
+    const emphasis=fills.map((_,si)=>focus<0?"":si===focus
+      ? ` class="focus" stroke="${escape(colors.foreground)}" stroke-width="1"` : ' fill-opacity="0.55"');
+    data.labels.forEach((_,ri)=>data.series.forEach((series,si)=>{
+      const value=series.values[ri];
+      if(value===null)return;
+      const center=x(ri)+(si-(count-1)/2)*slot;
+      const tip=y(value),height=Math.abs(tip-zero);
+      const rect=`<rect x="${center-bar/2}" y="${Math.min(zero,tip)}" width="${bar}" height="${height}" fill="${fills[si]}" rx="${rx}"${emphasis[si]}/>`;
+      // Zero and tiny values stay selectable without inflating their magnitude.
+      const hairline=height===0?`<line x1="${center-bar/2}" x2="${center+bar/2}" y1="${zero}" y2="${zero}" stroke="${fills[si]}"/>`:"";
+      const hit=height<px(16)?`<rect class="hit" x="${center-slot/2}" y="${(tip+zero)/2-px(8)}" width="${slot}" height="${px(16)}" fill="transparent"/>`:"";
+      content.push(mark(ri,si,rect+hairline+hit));
+    }));
+    content.push(ruleLine);
   } else if(data.kind==="stacked") {
     const pos=data.labels.map(()=>0),neg=data.labels.map(()=>0),bar=Math.max(1,Math.min(px(60),pw/data.labels.length*sizeStep(colors,0.64,0.72,0.8)));
     data.series.forEach((series,si)=>series.values.forEach((value,ri)=>{
@@ -121,7 +156,7 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false,l
   } else {
     data.series.forEach((series,si)=>{
       const color=escape(seriesColor(colors,si));
-      if(data.kind==="line")content.push(`<path fill="none" stroke="${color}" stroke-width="${sizeStep(colors,2,2.5,3)}" stroke-linejoin="round" stroke-linecap="round" pointer-events="none" d="${series.values.map((value,index)=>value===null?"":`${index&&series.values[index-1]!==null?"L":"M"}${x(index)},${y(value)}`).join(" ")}"/>`);
+      if(data.kind==="line")content.push(`<path fill="none" stroke="${color}"${dim(si)} stroke-width="${sizeStep(colors,2,2.5,3)}" stroke-linejoin="round" stroke-linecap="round" pointer-events="none" d="${series.values.map((value,index)=>value===null?"":`${index&&series.values[index-1]!==null?"L":"M"}${x(index)},${y(value)}`).join(" ")}"/>`);
       series.values.forEach((value,ri)=>{if(value!==null)content.push(mark(ri,si,`<circle cx="${x(ri)}" cy="${y(value)}" r="${radius}" fill="${color}" stroke="${escape(colors.surface0)}" stroke-width="1.5"/><circle class="hit" cx="${x(ri)}" cy="${y(value)}" r="8" fill="transparent"/>`));});
     });
   }

@@ -9,11 +9,15 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 // Exercise the same entry points as existing OpenUI contracts, not a translator's internals.
 import contribute from "../index.server.ts";
 import { buildHint } from "../server/session.ts";
-import { openUiTimeline, inlineMessage } from "../shared/inline.ts";
+import { openUiTimeline, inlineMessages } from "../shared/inline.ts";
+import { paneCommand } from "../server/declarative.ts";
 import { SurfaceRepository } from "../server/repository.ts";
 import { applyDisplay, project, changeValue, applyProgram, readDeclarations } from "../shared/engine.ts";
+import { linkedDisplay } from "../shared/links.ts";
 import { gallery } from "../shared/gallery.ts";
 import { catalogId } from "../shared/a2ui.ts";
+import { catalogGroups } from "../shared/catalog.ts";
+import { disabledKey } from "../shared/component-usage.ts";
 import { z } from "zod";
 
 const request={purpose:"interactive",agentId:"session",background:false,labels:{},metadata:{},tools:[]} as unknown as PluginSessionOpenRequest;
@@ -24,7 +28,7 @@ const data=(value:unknown,path="/")=>({version:"1.0",updateDataModel:{surfaceId,
 const components=(...items:unknown[])=>({version:"1.0",updateComponents:{surfaceId,components:items}});
 const todo={id:"root",component:"Todo",title:"Tasks",items:{"@path":"/tasks"}};
 const source=JSON.stringify([create,components(todo),data({tasks:[["a","Draft",false]]})]);
-const openSource='$tasks=[["a","Draft",false]]\nroot=Todo("Tasks",$tasks)';
+const openSource='$tasks=[["a","Draft",false]]\nroot=Table("Tasks",{edit:["done"]},$tasks)';
 const changes={
   openui:'$tasks=[["a","Draft",true]]',
   a2ui:JSON.stringify([data([["a","Draft",true]],"/tasks")]),
@@ -58,32 +62,47 @@ test("real create/open hooks freeze the protocol and inject a matching catalog a
   assert.doesNotMatch(descriptions,/A2UI/);
   assert.match(descriptions,/OpenUI/i);
   const catalog=json.tools.find((tool:{name:string})=>tool.name==="interactive_ui_catalog");
+  assert.equal(catalog.description,"OpenUI groups; full=all.");
+  assert.equal((await catalog.execute({})).text,catalogGroups);
   const index=(await catalog.execute({group:"unknown"})).text;
+  assert.equal(index,catalogGroups);
   assert.ok(index.split(",").includes("explore"));
   assert.doesNotMatch(index,/\(/);
   const scoped=(await catalog.execute({group:"links,explore"})).text;
   assert.match(scoped,/Reveal\(/);
-  assert.match(scoped,/Step\(/);
+  assert.match(scoped,/Play\(/);
   assert.doesNotMatch(scoped,/Diagram\(/);
   const toolInput=(name:string)=>json.tools.find((tool:{name:string})=>tool.name==="interactive_ui_"+name).input;
   const render=toolInput("render");
   const advertised=render.toJSONSchema({target:"draft-7",io:"input"});
   assert.doesNotMatch(JSON.stringify(advertised),/\$ref/);
+  assert.deepEqual(advertised.properties.stateEdits,{type:"array",items:{}});
   const update={operation:"update",surfaceId,operationId:"apply",expectedRevision:1,
     stateEdits:[{state:"tasks",op:"add",item:{id:"new",text:"A",done:false}},
+      {state:"tasks",itemId:"new",field:"done",value:true},
+      {state:"tasks",op:"remove",itemId:"a"},
       {state:"answers",value:{nested:[false,0,null]}}]};
   assert.deepEqual(z.fromJSONSchema(advertised).parse(update),update);
   assert.deepEqual(render.parse(update),update);
   for(const invalid of [{surfaceId:""},{operationId:""},{expectedRevision:1.5},{expectedRevision:0},
     {source:"a".repeat(61441)},{stateEdits:[]},{stateEdits:[{state:"!"}]},
+    {stateEdits:[null]},{stateEdits:[{state:"tasks",op:"delete"}]},
+    {stateEdits:[{state:"tasks",field:"invalid"}]},{stateEdits:[{state:"tasks",op:"add",item:[]}]},
     {stateEdits:[{state:"tasks",value:Infinity}]},{stateEdits:Array(33).fill({state:"tasks"})}])
     assert.equal(render.safeParse({...update,...invalid}).success,false);
   const read=toolInput("read");
   assert.deepEqual(read.parse({surfaceId,declarations:["tasks"]}),{surfaceId,declarations:["tasks"]});
   for(const declarations of [[],[""],["x".repeat(129)],Array(17).fill("id")])
     assert.equal(read.safeParse({surfaceId,declarations}).success,false);
-  const example=inlineMessage(json.appendSystemPrompt[0])!;
-  assert.deepEqual(project(applyDisplay(example.source,"inline")),project(applyDisplay(openSource)));
+  const examples=inlineMessages(json.appendSystemPrompt[0]);
+  assert.equal(examples.length,1);
+  const [example]=examples;
+  const chat=project(applyDisplay(example.source,"inline"));
+  assert.deepEqual(chat,project(applyDisplay(example.source)));
+  assert.deepEqual(chat.components.map(c=>c.type),["Column","Slider","Text"]);
+  const pane=paneCommand(json.appendSystemPrompt[0],"test","a2ui")!;
+  assert.equal(pane.surfaceId,surfaceId);
+  assert.deepEqual(project(applyDisplay(pane.source!,"inline")),project(applyDisplay(openSource)));
   cleanup();
 });
 
@@ -136,7 +155,7 @@ test("OpenUI rejects native messages; native A2UI accepts compact and native upd
 test("legacy code samples stay literal; promoted A2UI IDs and edited state survive read and patch",async t=>{
   const sample="```a2ui\n"+source+"\n```";
   assert.equal(openUiTimeline(sample,"complete","openui"),undefined);
-  assert.ok(openUiTimeline(sample,"complete","a2ui"));
+  assert.equal(openUiTimeline(sample,"complete","a2ui"),undefined);
   assert.deepEqual(openUiTimeline('```openui-pane\n["plan","QA"]\n'+openSource+'\n```',"complete","a2ui"),{items:[]});
   const repo=await repository(t);
   const edited=changeValue(applyDisplay(source),"root","items",[{id:"a",text:"Edited",done:true}]);
@@ -166,7 +185,7 @@ test("invalid messages, references and paths never replace a valid surface",()=>
   assert.deepEqual(project(saved),project(applyDisplay(source)));
 });
 
-test("completed turn hooks execute only matching fences, retaining edits through a session reopen",async t=>{
+for(const mixed of [false,true])test("completed turn hooks execute only matching fences, retaining "+(mixed?"mixed":"field")+" edits through a session reopen",async t=>{
   const dir=await mkdtemp(join(tmpdir(),"a2ui-turn-"));
   t.after(()=>rm(dir,{recursive:true,force:true}));
   const home=process.env.PASEO_HOME;
@@ -185,7 +204,7 @@ test("completed turn hooks execute only matching fences, retaining edits through
   }
   const rows:{kind:string}[]=[];
   const agent={id:request.agentId};
-  const open=async(metadata:Record<string,string>)=>callbacks.get("agent.open.before")!({request:{...request,metadata}});
+  const open=async(metadata:Record<string,unknown>)=>callbacks.get("agent.open.before")!({request:{...request,metadata}});
   async function turn(turnId:string,text:string){
     const timeline={
       refetch:async()=>({entries:[{turnId,item:{type:"assistant_message",text}}]}),
@@ -197,17 +216,27 @@ test("completed turn hooks execute only matching fences, retaining edits through
   const example='```openui-pane\n["plan","Example"]\n'+openSource+'\n```';
   await open({});
   await turn("legacy",createPane);
-  assert.deepEqual(rows,[]);
+  assert.equal(rows.length,0);
+  await open({[key]:"a2ui",[disabledKey]:["Table"]});
+  await turn("blocked-native",createPane);
+  assert.equal(rows.length,0);
+  await turn("blocked-compact",example);
+  assert.deepEqual(rows.splice(0).map(row=>row.kind),["pane-failure"]);
   await open({[key]:"a2ui"});
   await turn("example","ordinary prose");
   assert.equal(rows.length,0);
   await turn("create",example);
   const reopened=await open({[key]:"a2ui"});
-  const update=reopened.appendSystemPrompt[0].split("```openui-pane\n")[2].split("```")[0];
-  await turn("update","```openui-pane\n"+update+"```");
+  const catalog=reopened.tools.find((tool:{name:string})=>tool.name==="interactive_ui_catalog");
+  const work=(await catalog.execute({group:"work"})).text;
+  const update=work.split("```openui-pane\n")[2].split("```")[0];
+  const [id,revision,field]=JSON.parse(update);
+  assert.deepEqual(field,["tasks","a","done",true]);
+  const edits=mixed ? update : JSON.stringify([id,revision,field])+"\n";
+  await turn("update","```openui-pane\n"+edits+"```");
   const record=await new SurfaceRepository(join(dir,"interactive-ui-data")).get(agent.id,surfaceId);
   assert.equal(record.surface?.revision,2,record.error);
-  assert.deepEqual(record.surface?.components[0].props.items,[{id:"a",text:"Draft",done:true}]);
+  assert.deepEqual(record.surface?.components[0].props.items,mixed ? [{id:"b",text:"Ship",done:false}] : [{id:"a",text:"Draft",done:true}]);
   assert.deepEqual(rows.map((r:{kind:string})=>r.kind),["surface"]);
 });
 
@@ -246,7 +275,7 @@ test("old chat messages and persisted two-envelope history reopen and upgrade wi
   }
 });
 
-test("compact compiler emits A2UI 1.0 for every gallery item without changing the UI",()=>{
+test("compact compiler emits A2UI 1.0 for every declarative gallery item",()=>{
   for(const sample of gallery){
     const original=applyDisplay(sample.source);
     const compiled=applyProgram(undefined,sample.source,sample.id);
@@ -301,19 +330,19 @@ test("compact A2UI launch pane survives restart, ID-based patch, source edit, un
 
 test("copying a compact chat to an A2UI pane retains edited state, live reads and linked controls",async t=>{
   const repo=await repository(t);
-  const source='$n=1\nroot=Column([NumberInput("Seats",$n),Calculator("Annual",$n,288)])';
+  const source='$n=1\nroot=Column([NumberInput("Seats",$n),Metric("Annual",["*",$n,288])])';
   const chat=applyDisplay(source,"inline");
   const edited=changeValue(chat,"root.0","value",7);
   const copied=await repo.promote({agentId:"copy",operationId:"seats",source,dataModel:edited.dataModel},"a2ui");
   assert.ok(copied.ok,copied.error);
   const id=copied.surface!.surfaceId;
-  assert.equal(copied.surface!.components[2].props.total,2016);
+  assert.equal(linkedDisplay(copied.surface!.components[2],new Map(copied.surface!.components.map(c=>[c.id,c])))?.props.value,2016);
   const read=await repo.read("copy",id,["n"]);
   assert.equal(read!.source,"$n = 7");
   const updated=await repo.mutate("copy",{operation:"update",surfaceId:id,operationId:"annual",expectedRevision:1,
-    source:'root=Column([NumberInput("Seats",$n),Calculator("New rate",$n,300)])'});
+    source:'root=Column([NumberInput("Seats",$n),Metric("New rate",["*",$n,300])])'});
   assert.ok(updated.ok,updated.error);
-  assert.equal(updated.surface!.components[2].props.total,2100);
+  assert.equal(linkedDisplay(updated.surface!.components[2],new Map(updated.surface!.components.map(c=>[c.id,c])))?.props.value,2100);
 });
 
 test("compact snapshots pin a compiler; old compiled books reopen and history can cross into native JSON",async t=>{

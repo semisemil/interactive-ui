@@ -6,6 +6,14 @@ import {withEmulator} from "./emulator.mjs";
 import {withHost} from "./host.mjs";
 
 const answers = {TabCheck:"```openui-lang\nroot=Tabs(\"탭 테스트\",[\"첫 번째\",\"두 번째\"],[Text(\"첫 번째 내용입니다.\"),Text(\"두 번째 내용입니다.\")])\n```"};
+// Leave room above the reply for the chat to scroll if it steals a vertical drag.
+answers.MobileDrag = "Previous messages.\n\n".repeat(28) + [
+  "```openui-lang", "$box=[2,4]", '$spans=[["a","말소리",0,7],["b","효과음",5,12]]',
+  'Column([Track("녹음 편집",0,12,{step:1,unit:"초"},$spans),Grid("인쇄할 영역",$box,6,10,{window:[3,4],marks:[[3,5],[5,8]]})])',
+  "```",
+].join("\n");
+const scenario = process.argv[2] ?? "TabCheck";
+assert.ok(Object.hasOwn(answers, scenario), "Unknown Android scenario: " + scenario);
 const labels = ["첫 번째", "두 번째"];
 const id = name => node => node["resource-id"] === name;
 const label = name => node => node["content-desc"] === name;
@@ -36,7 +44,7 @@ function checkInk(png, node) {
 }
 
 await withHost(answers, async host => {
-  const workspace = host.chat("TabCheck");
+  const workspace = host.chat(scenario);
   const row = "sidebar-workspace-row-" + host.server + ":" + workspace;
   await withEmulator(host, adb => {
     const shell = cmd => adb("shell", cmd).toString().trim();
@@ -67,21 +75,64 @@ await withHost(answers, async host => {
       wait(name, () => screen.some(id(name)));
       shell(tap(screen.find(id(name)), true));
     }
+    function mobileDrag() {
+      const find = name => screen.find(id("iui-" + name));
+      const sidebar = () => screen.some(id("sidebar-project-workspace-list-scroll"));
+      function swipe(description, x, y, dx, dy) {
+        step = description;
+        shell("input swipe " + [x,y,x+dx,y+dy].map(Math.round).join(" ") + " 550; sleep 0.55");
+        wait(description, () => true); // Read the settled tree, not a transient edit behind a panel.
+      }
+      wait("scrollable chat", () => find("window") && !sidebar());
+      const frame = bounds(find("window"));
+      const header = bounds(find("window-bounds"));
+      assert.match(find("window-bounds").text, /2–4/);
+      swipe("move down two rows", frame.left+frame.width/2, frame.top+frame.height/2, 0, frame.height*2/3);
+      const offset = bounds(find("window-bounds")).top - header.top;
+      console.log("Android chat offset after drag:", offset);
+      assert.equal(offset, 0, "Paseo scrolled instead of moving the frame");
+      assert.match(find("window-bounds").text, /4–7\s+Rows 4–6/);
+
+      // Scroll on the label instead, bringing the first recording into view.
+      swipe("scroll outside frame", header.left+header.width/2, header.top+header.height/2, 0, 395);
+      assert.ok(bounds(find("window-bounds")).top > header.top+200);
+      const start = bounds(find("start-a"));
+      swipe("trim from left", start.left+10, start.top+start.height/2, 510, 0);
+      console.log("Android sidebar open after drag:", sidebar());
+      assert.ok(!sidebar());
+      assert.match(find("endpoints-a").text, /6–7/);
+      const end = bounds(find("end-b"));
+      swipe("trim from right", end.left+end.width-10, end.top+end.height/2, -477, 0);
+      assert.match(find("endpoints-b").text, /5–6/);
+      // The chat can stay mounted behind an open panel. Check the visible ink too.
+      checkInk(PNG.sync.read(screenshot()), find("endpoints-b"));
+      const title = bounds(find("window-bounds"));
+      swipe("sidebar outside controls", start.left+10, title.top+title.height/2, 510, 0);
+      assert.ok(sidebar(), "Paseo lost its sidebar gesture outside the controls");
+      console.log("PASS MobileDrag: frame, both grips, outside chat scroll and sidebar");
+    }
     function theme(name) {
       click("menu-button");
       click("sidebar-settings");
       wait("settings", () => screen.some(id("settings-sidebar")));
-      if (!screen.some(id("settings-host-section-plugins"))) shell("input swipe 800 2025 800 666 350");
-      click("settings-host-section-plugins");
+      const plugins = id("settings-host-section-plugins");
+      if (!screen.some(plugins)) {
+        shell("input swipe 800 2025 800 666 350");
+        wait("settings-host-section-plugins", () => screen.some(plugins));
+      }
+      shell(tap(screen.find(plugins), true));
       click("plugin-row-interactive-ui");
       click("plugin-settings-tab-appearance");
       const radio = () => screen.find(n => n.checkable === "true" && n["content-desc"].startsWith(name+"."));
       wait("theme " + name, radio);
       shell(tap(radio()));
-      wait("apply " + name, () => radio()?.checked === "true");
-      for (const view of ["plugin-settings-tabs", "plugin-installed-list", "settings-sidebar"]) {
-        wait("leave " + view, () => screen.some(id(view)) && screen.some(id("header-back-button")));
-        shell(tap(screen.find(id("header-back-button"))));
+      // Check the selected theme and its back target in the same UI dump.
+      const back = id("header-back-button");
+      wait("apply " + name, () => radio()?.checked === "true" && screen.some(id("plugin-settings-tabs")) && screen.some(back));
+      shell(tap(screen.find(back)));
+      for (const view of ["plugin-installed-list", "settings-sidebar"]) {
+        wait("leave " + view, () => screen.some(id(view)) && screen.some(back));
+        shell(tap(screen.find(back)));
       }
       // The 0.21 phone sidebar replaced Close with navigation back to the workspace.
       wait("return to sidebar", () => screen.some(id(row)));
@@ -118,6 +169,7 @@ await withHost(answers, async host => {
       shell(tap(screen.find(id("plugin-execution-approval-allow"))));
       click("menu-button");
       click(row);
+      if (scenario === "MobileDrag") return mobileDrag();
       selected(0, "initial reply");
 
       theme("XP");

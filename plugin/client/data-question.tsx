@@ -1,37 +1,45 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { TextInput, View } from "react-native";
 import { plainText } from "../shared/markdown";
 import { DisplayText as Text } from "./display-text";
 import { useDeliveryPicker } from "./delivery-picker";
 import type { Context } from "./surface-context";
-import { Action } from "./presentation";
+import { Action, HeaderRow } from "./presentation";
 import { caption, input, row } from "./design";
 
-export function DataQuestion({title, target, context, values, labels, navigation, literal}: {
-  title: string; target: string; context: Context; values?: string[]; labels?: string[]; navigation?: ReactNode; literal?: boolean;
+export function DataQuestion({title, target, targetId, context, values, labels, navigation, literal, heading, compact}: {
+  title: string; target: string; targetId?: string; context: Context; values?: string[]; labels?: string[]; navigation?: ReactNode; literal?: boolean; heading?: ReactNode; compact?: boolean;
 }) {
   const { ko, colors } = context;
   const [open, setOpen] = useState(false);
+  // Preserve keyboard focus on the walkthrough controls, not the previous node's draft.
+  useLayoutEffect(()=>setOpen(false),[targetId]);
   const [selected, setSelected] = useState(0);
   const point = values?.[selected] ?? target;
-  if (!navigation && (!context.ask || !point)) return null;
+  if (!heading && !navigation && (!context.ask || !point)) return null;
   const stacked = !!navigation && colors.narrow;
+  const expanded=open&&!!point;
+  const questionLabel = expanded ? ko ? "질문 접기" : "Hide question" : ko ? "이 항목에 질문" : "Ask about this";
+  const shortLabel = expanded ? ko ? "접기" : "Hide" : ko ? "질문" : "Ask";
+  const question = context.ask && (point || heading) ? <Action colors={colors} disabled={!point} selected={expanded}
+    style={stacked?{flexShrink:1,paddingHorizontal:8}:undefined} accessibilityLabel={questionLabel}
+    label={compact?shortLabel:questionLabel} onPress={()=>setOpen(!open)}/> : null;
   return <View style={{gap:8}}>
+    {heading ? <HeaderRow trailing={context.trailingAction}>{heading}{question}</HeaderRow> :
     <View style={stacked ? {gap:8} : [row,{justifyContent:"space-between"}]}>
       {navigation?<Text literal={literal} selectable style={{color:colors.foreground,fontWeight:"600",fontVariant:["tabular-nums"],maxWidth:"100%"}}>{target}</Text>:null}
       <View style={[row,stacked?{justifyContent:"space-between",flexWrap:"nowrap"}:navigation?{marginLeft:"auto",justifyContent:"flex-end",maxWidth:"100%"}:null]}>
         {navigation}
-        {context.ask && point ? <Action colors={colors} selected={open} style={stacked?{flexShrink:1,paddingHorizontal:8}:undefined} label={open ? ko ? "질문 접기" : "Hide question" : ko ? "이 항목에 질문" : "Ask about this"}
-          onPress={() => setOpen(!open)}/> : null}
+        {question}
       </View>
-    </View>
+    </View>}
     {open && values ? <View style={row}>{values.map((label, index) =>
       <Action key={index} colors={colors} literal={literal} label={labels?.[index]??label} selected={selected===index} onPress={()=>setSelected(index)}/>)}</View> : null}
-    {open ? <QuestionEditor key={JSON.stringify([title,point,literal])} title={plainText(title)} point={literal?point:plainText(point)} context={context}/> : null}
+    {expanded ? <QuestionEditor key={JSON.stringify([title,targetId,point,literal])} title={plainText(title)} point={literal?point:plainText(point)} context={context}/> : null}
   </View>;
 }
 
-function QuestionEditor({title,point,context}:{title:string;point:string;context:Context}) {
+export function QuestionEditor({title,point,context}:{title:string;point:string;context:Context}) {
   const {ko,colors,preview}=context;
   const subject=point.length>1000?point.slice(0,1000)+"…":point;
   const [question,setQuestion]=useState(()=>ko ? "‘"+title+"’에서 "+subject+"의 의미를 설명해 주세요." :

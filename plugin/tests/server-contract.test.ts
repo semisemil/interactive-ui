@@ -5,16 +5,16 @@ import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import type { AgentToolContext, AgentToolDefinition, PluginServerContext } from "@getpaseo/plugin/server";
 import contribute from "../index.server.ts";
-import type { SurfaceEvent } from "../shared/surface.ts";
+import type { Result, SurfaceEvent } from "../shared/surface.ts";
 
 type Handler = (input: unknown, context: unknown) => Promise<unknown>;
 type Row = { id: string; kind: string; data: Record<string, unknown> };
 const agentId = "owner", surfaceId = "plan";
-const source = '$tasks=[["a","Draft",false]]\nroot=Todo("Tasks",$tasks)';
+const source = '$tasks=[["a","Draft",false]]\nroot=Table("Tasks",{edit:["done"]},$tasks)';
 const create = { operation: "create", operationId: "first", surfaceId, title: "Work", source, presentation: "pane" };
 const edit = { agentId, surfaceId, operationId: "tick", expectedRevision: 1, componentId: "root", prop: "items", itemId: "a", field: "done", value: true };
 
-async function host(t: TestContext) {
+async function host(t: TestContext, disabledComponents: string[] = [], toolsEnabled = true, defaultProtocol = "openui") {
   const root = await mkdtemp(join(tmpdir(), "interactive-ui-server-"));
   t.after(() => rm(root, { recursive: true, force: true }));
   const hooks = new Map<string, Handler>(), handlers = new Map<string, Handler>();
@@ -23,7 +23,7 @@ async function host(t: TestContext) {
   try {
     process.env.PASEO_HOME = root;
     dispose = contribute({
-      registerSettings: () => ({ read: async () => ({ status: "ready", values: {} }) }),
+      registerSettings: () => ({ read: async () => ({ status: "ready", values: {defaultMode:"panels", defaultProtocol, disabledComponents} }) }),
       addHook: (name: string, hook: Handler) => hooks.set(name, hook),
       handle: ({ name }: { name: string }, handler: Handler) => handlers.set(name, handler),
     } as unknown as PluginServerContext);
@@ -41,16 +41,20 @@ async function host(t: TestContext) {
   const paseo = {
     agents: {
       ref: (id: string) => ({
-        timeline, refresh: async () => ({ agent: { id, labels: {}, archivedAt: id === "archived" ? "yesterday" : null } }),
+        timeline, refresh: async () => ({ agent: { id, labels: {}, metadata, archivedAt: id === "archived" ? "yesterday" : null } }),
       })
     }
   };
   const agent = { id: agentId };
-  const request = { agentId, labels: {}, metadata: {}, purpose: "interactive", background: false, tools: [] };
-  const { tools } = await hooks.get("agent.open.before")!({ request }, { paseo }) as { tools: AgentToolDefinition[] };
+  const {metadata} = await hooks.get("agent.create.before")!({request:{config:{},metadata:{}}},{paseo}) as {metadata:object};
+  const request = { agentId, labels: {}, metadata, purpose: "interactive", background: false, tools: [],
+    capabilities:{tools:toolsEnabled,disabledTools:[],appendSystemPrompt:true} };
+  const { tools, appendSystemPrompt } = await hooks.get("agent.open.before")!({ request }, { paseo }) as { tools: AgentToolDefinition[]; appendSystemPrompt:string[] };
   const render = tools.find(tool => tool.name === "interactive_ui_render")!;
+  const catalog = tools.find(tool => tool.name === "interactive_ui_catalog");
   return {
-    rows, timeline, dispose,
+    rows, timeline, dispose, prompt:appendSystemPrompt[0], renderInput:render?.input,
+    catalog:async(group:string)=>(await catalog!.execute({group},{agent,paseo} as unknown as AgentToolContext)).text!,
     execute: (input: unknown, id = agentId) => render.execute(input, { agent: { id }, paseo } as unknown as AgentToolContext),
     rpc: async (name: string, input: unknown, context = {}) => handlers.get(name)!(input, { paseo, ...context }),
     turn: async (turnId: string, texts: string[], kind = "completed") => {
@@ -64,6 +68,83 @@ async function host(t: TestContext) {
     },
   };
 }
+
+test("a new conversation uses the same switches for its prompt, tool catalog, pane fences and render tool", async t => {
+  const {prompt, catalog, rows, turn, execute}=await host(t,["Table","Metric","InputForm","Button","Diagram","Scene"]);
+  for(const instructions of [prompt,await catalog("full"),await catalog("work,planning,preview,forms,decisions,explore,diagram")]){
+    assert.doesNotMatch(instructions,/\b(Table|InputForm|Button|Todo|Metric|ChoiceForm|Form|QuickQuestions|Diagram|WeightedChoice|Scene|Step|Compare|KnowledgeCheck|Timeline|Board|Calendar|Badge|Callout|Progress)\b|openui-preview|iui\(/);
+    assert.match(instructions,/Kanban\(/);
+    assert.match(instructions,/GuidedChoice\(/);
+  }
+  for(const content of [source,'Metric("Total",14,"USD")',
+    '$v=""\nColumn([Form("Choose",["A","B"],$v)])']){
+    const result=await execute({...create,source:content});
+    assert.ok(result.isError);
+    assert.match(result.text!,/Component disabled/);
+  }
+  const obsolete=await execute({...create,source:'<title>demo</title><button>OK</button>'});
+  assert.ok(obsolete.isError);
+  assert.doesNotMatch(obsolete.text!,/Component disabled/);
+  await turn("blocked",['```openui-pane\n["plan","Work"]\n'+source+'\n```']);
+  assert.deepEqual(rows.map(row=>row.kind),["pane-failure"]);
+  const ok=await execute({...create,source:'Text("Todo(a) is only text")'});
+  assert.equal(JSON.parse(ok.text!).revision,1);
+  const update=await execute({operation:"update",operationId:"update",surfaceId,expectedRevision:1,source});
+  assert.match(update.text!,/Component disabled/);
+  assert.deepEqual(rows.map(row=>row.kind),["pane-failure","surface"]);
+});
+
+for(const protocol of ["openui","a2ui"]){
+  test(protocol+": interactive_ui_render accepts tuple and object additions through the same stateEdits contract",async t=>{
+    const {execute,rpc,renderInput}=await host(t,[],true,protocol);
+    const source='Column([Table("Tasks","done",$tasks=[]),Kanban("Board",["Todo"],$cards=[])])';
+    assert.equal(JSON.parse((await execute({...create,source})).text!).revision,1);
+    const update={operation:"update",operationId:"append",surfaceId,expectedRevision:1,stateEdits:[
+      {state:"tasks",op:"add",item:["a","Draft"]},
+      {state:"tasks",itemId:"a",field:"done",value:true},
+      {state:"tasks",op:"add",item:{id:"b",text:"Ship",done:false}},
+      {state:"$cards",op:"add",item:["k1","Card","Todo"]},
+    ]};
+    for(const item of [[],[1,"bad"],["a",{}],{id:"b",text:"Ship",["__proto__"]:{}}])
+      assert.equal(renderInput.safeParse({...update,stateEdits:[{state:"tasks",op:"add",item}]}).success,false);
+    const invalid={...update,stateEdits:[...update.stateEdits,{state:"cards",op:"add",item:["k2","Bad","Other"]}]};
+    assert.ok((await execute(renderInput.parse(invalid))).isError);
+    const result=await execute(renderInput.parse(update));
+    assert.equal(JSON.parse(result.text!).revision,2);
+    const {surface}=await rpc("surface.get",{agentId,surfaceId}) as Result;
+    assert.deepEqual(surface?.components.find(c=>c.type==="Table")?.props.items,
+      [{id:"a",text:"Draft",done:true},{id:"b",text:"Ship",done:false}]);
+    assert.deepEqual(surface?.components.find(c=>c.type==="Kanban")?.props.items,[{id:"k1",text:"Card",status:"Todo"}]);
+  });
+  test(protocol+": repository checks disabled bars against the merged pane before committing a patch",async t=>{
+    const {execute,rpc,rows}=await host(t,["Chart"],true,protocol);
+    assert.equal(JSON.parse((await execute({...create,source:'k="bar";Text(k)'})).text!).revision,1);
+    const patch=await execute({operation:"update",operationId:"show",surfaceId,expectedRevision:1,
+      source:'Plot("T",k,["A"],[["a",[1]],["b",[2]]])'});
+    assert.match(patch.text!,/Component disabled.*Chart/);
+    assert.equal((await rpc("surface.get",{agentId,surfaceId}) as Result).surface?.revision,1);
+    assert.equal(rows.length,1);
+  });
+  test(protocol+": repository rejects a disabled bar switch without losing the allowed pane",async t=>{
+    const {execute,rpc}=await host(t,["Chart"],true,protocol);
+    const source='Column([Input("Kind",$k="line",["line","bar"]),Plot("T",$k,["A"],[["a",[1]],["b",[2]]])])';
+    assert.equal(JSON.parse((await execute({...create,source})).text!).revision,1);
+    const result=await rpc("surface.edit",{agentId,surfaceId,operationId:"switch",expectedRevision:1,componentId:"root.0",prop:"value",value:"bar"}) as Result;
+    assert.equal(result.ok,false);
+    assert.match(result.error!,/Component disabled.*Chart/);
+    const {surface}=await rpc("surface.get",{agentId,surfaceId}) as Result;
+    assert.ok(surface);
+    assert.equal(surface.revision,1);
+    assert.equal(surface.components[2].props.kind,"line");
+  });
+}
+
+test("a pane can still be created from a reply when no tools are delivered", async t => {
+  const {prompt,rows,turn}=await host(t,[],false);
+  assert.doesNotMatch(prompt,/interactive_ui_/);
+  await turn("new",['```openui-pane\n["plan","Work"]\n'+source+'\n```']);
+  assert.deepEqual(rows.map(row=>row.kind),["surface"]);
+});
 
 test("client watches distinguish snapshots, scoped changes and one-time open requests, then release on abort or unload", async t => {
   const { rpc, execute, dispose } = await host(t);

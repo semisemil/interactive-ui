@@ -4,7 +4,7 @@ import { modeKey,protocolKey,sessionMode,sessionProtocol,sessionPreferences,with
 
 test("OpenUI remains the protocol default for legacy settings and existing conversations",()=>{
   assert.equal(sessionPreferences.schema.parse({}).defaultProtocol,"openui");
-  assert.deepEqual(sessionPreferences.schema.parse({defaultMode:"inline"}),{defaultMode:"inline",defaultProtocol:"openui",proactiveUi:true});
+  assert.deepEqual(sessionPreferences.schema.parse({defaultMode:"inline"}),{defaultMode:"inline",defaultProtocol:"openui",proactiveUi:true,disabledComponents:[]});
   assert.equal(sessionProtocol({},{}),"openui");
   assert.equal(sessionProtocol({},{[modeKey]:"work"}),"openui");
   assert.equal(sessionProtocol({},{[protocolKey]:"unsupported"}),"openui");

@@ -33,6 +33,7 @@ export type Context = {
   change: (edit: Edit, basis?: string) => Promise<boolean>;
   submit: (componentId: string, selection: Submission | undefined, destination: Destination) => Promise<boolean>;
   agentId?: string;
+  blockNumber?: number;
   ask?: (question: string, destination: Destination) => Promise<boolean>;
   dirtyIds?: ReadonlySet<string>;
   navigate?: (direction: "undo" | "redo") => Promise<boolean>;

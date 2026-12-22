@@ -33,6 +33,11 @@ const answers = {
   ...Object.fromEntries(Object.entries(layout.sources).map(([name,source])=>[name,chat(source)])),
   Drawing:fixture("scene-cases/dock"),DrawingTouch:fixture("scene-cases/dock"),
   Retired:retired,
+  Repair:[
+    chat('Text("Working sibling")'),
+    chat('Column([Swatch("RGB",[$r=73,$g=110,$b=235]),Slider("Red",$r,0,255)])'),
+    chat('bad=Table(["Item"],[["First"]])\nColumn([Text("Other content"),bad])'),
+  ].join("\n\n"),
   ...rd.answers(chat),
   Scene:fixture("scene-cases/paint"),
   SceneEdit:fixture("scene-cases/recording"),
@@ -99,6 +104,28 @@ const cases = {
   ...Object.fromEntries(Object.keys(layout.sources).map(name=>[name,layout.check(name)])),
   Drawing:drawing.dock, DrawingTouch:drawing.touch,
   Retired:checkRetired,
+  async Repair(page) {
+    await page.getByText("Table 부분을 표시할 수 없습니다",{exact:true}).waitFor();
+    await page.getByText("이 UI 블록을 표시할 수 없습니다",{exact:true}).waitFor();
+    for (const index of [0,1]) {
+      await button(page,"전송 방식").nth(index).click();
+      await page.getByRole("option",{name:"채팅 입력창에 추가",exact:true}).click();
+      await button(page,"수정 요청을 입력창에 추가").click();
+      await page.getByText("입력창에 추가됨",{exact:true}).nth(index).waitFor();
+      const request = await composer(page).inputValue();
+      assert.match(request,/표시되지 않습니다\. 이 부분만 수정해 주세요\./);
+      assert.doesNotMatch(request,/직전 답변|Working sibling|Other content/);
+      if (index===0) {
+        assert.match(request,/2번째 UI 블록/);
+        assert.match(request,/Swatch.*RGB/);
+        assert.match(request,/오류: .+/);
+      } else {
+        assert.match(request,/3번째 UI 블록.*Table.*bad/);
+        assert.doesNotMatch(request,/Swatch/);
+      }
+      await composer(page).fill("");
+    }
+  },
   ...rd.cases,
   StableSlider:manipulate.color,
   Scene:scene.paint, SceneEdit:scene.edit,

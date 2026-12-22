@@ -230,7 +230,7 @@ function SurfaceContent({ surface, context, onMeasure, compact = false, themeOve
             ? "이 문서 형식은 지원이 종료되었습니다. 저장한 내용은 그대로 남아 있습니다."
             : "This document format is no longer supported. Your saved content is unchanged."}</DisplayText>;
           break;
-        case "RenderError": content = <RenderDiagnostic component={titleText(component.props.failedComponent)} context={compContext} />; break;
+        case "RenderError": content = <RenderDiagnostic component={titleText(component.props.failedComponent)} componentId={component.id} context={compContext} />; break;
         case "Todo": case "Plan": case "Schedule": case "Table":
           content = component.props.items ? <EditableRecords component={component} context={compContext} />
             : <Analytics component={component} context={compContext} />;

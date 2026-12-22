@@ -43,23 +43,28 @@ export function HistoryBar({ surface, context, expanded, toggle }: {
   </View>;
 }
 
-export function RenderDiagnostic({ context, component, source, error, retry }: {
-  context: Pick<Context, "colors" | "ko" | "pending" | "formDestination" | "ask" | "preview">;
-  component?: string; source?: string; error?: string; retry?: () => void;
+export function RenderDiagnostic({ context, component, componentId, source, error, retry }: {
+  context: Pick<Context, "colors" | "ko" | "pending" | "formDestination" | "ask" | "preview" | "blockNumber">;
+  component?: string; componentId?: string; source?: string; error?: string; retry?: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [requested, setRequested] = useState<Context["formDestination"]>();
   const { colors, ko, ask } = context;
   const {destination:formDestination,picker,doneLabel} = useDeliveryPicker(context);
   const title = component ? ko ? component + " 부분을 표시할 수 없습니다" : "Could not display " + component
-    : ko ? "이 답변의 UI를 표시할 수 없습니다" : "Could not display this response";
+    : ko ? "이 UI 블록을 표시할 수 없습니다" : "Could not display this UI block";
   const reason = component === "Table" || error?.includes("Table") ?
     ko ? "표 제목, 열 이름 배열, 각 행의 셀 개수를 확인해야 합니다." : "The table needs a title, column labels and one cell per column in each row."
     : component ? ko ? "다른 항목은 계속 사용할 수 있습니다." : "You can still use the rest of this view."
     : ko ? "아래에서 원문을 확인하거나 다시 시도할 수 있습니다." : "Review the source below or try rendering again.";
-  const question = component ?
-    ko ? "직전 답변에서 표시되지 않은 " + component + " 부분만 수정해 주세요." : "Please correct only the " + component + " that failed to display in the last answer."
-    : ko ? "직전 답변의 OpenUI 구문을 확인하고 올바른 UI로 다시 작성해 주세요." : "Please correct the OpenUI syntax in the previous answer and show the view again.";
+  const block = context.blockNumber ? ko ? `답변의 ${context.blockNumber}번째 UI 블록` : `UI block #${context.blockNumber}` : "";
+  const target = component ? [block, `${component} (ID: ${componentId})`].filter(Boolean).join(" / ") : block;
+  const question = [
+    ko ? `${target}이 표시되지 않습니다. 이 부분만 수정해 주세요.`
+      : `${target} failed to display. Please fix only this part.`,
+    source && (ko ? "원문 시작: " : "Source prefix: ") + JSON.stringify(source.slice(0, 180)),
+    error && (ko ? "오류: " : "Error: ") + JSON.stringify(error.slice(0, 240)),
+  ].filter(Boolean).join("\n");
   return <View style={{ ...inset(colors), gap: 8, borderLeftColor: colors.statusWarning, borderLeftWidth: 3 }}>
     <Text selectable style={heading(colors)} accessibilityRole="alert">{title}</Text>
     <Text selectable style={body(colors)}>{reason}</Text>

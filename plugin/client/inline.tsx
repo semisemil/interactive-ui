@@ -172,6 +172,7 @@ const TransientProgram = memo(function TransientProgram(props: ProgramProps) {
   const activeSecondary = secondaryAccentOverride ?? saved?.secondaryAccent;
   const colors = chromeColors(hostColors,saved,themeOverride,activeSecondary);
   const { surface, context, blocked, sceneBlocked, copyToPane, loadError, retry, failure, message } = useInlineSurface(props, ko);
+  const blockNumber = (segmentId ?? 0) + 1;
   const { preview, pending, ask } = context;
   if (workspaceId && agentId && !preview && sceneBlocked)
     context.sceneCopyHint=ko?"변경을 적용하거나 취소한 뒤 복사하세요.":"Apply or cancel changes before copying to a pane.";
@@ -186,12 +187,12 @@ const TransientProgram = memo(function TransientProgram(props: ProgramProps) {
   const disabled=surface && props.disabled && disabledProjection(surface.components,props.disabled);
   if (disabled) return <DisabledNotice name={disabled} colors={colors}/>;
   return <View style={{ gap: 8 }}>
-    {surface ? <SurfaceContent surface={surface} context={context} compact={compact} renderTrailingAction={renderTrailingAction}
+    {surface ? <SurfaceContent surface={surface} context={{...context, blockNumber}} compact={compact} renderTrailingAction={renderTrailingAction}
       externalBatch={Boolean(messageBatch?.active && segmentId !== undefined)} onBatchReport={onBatchReport}
       themeOverride={themeOverride} secondaryAccentOverride={activeSecondary}
       componentThemesOverride={componentThemesOverride} componentSizesOverride={componentSizesOverride}/>
       : loadError && !props.streaming ? <RenderDiagnostic source={source} error={loadError} retry={retry}
-        context={{ colors, ko, pending, ask, preview, formDestination: delivery?.destination }}/>
+        context={{ colors, ko, pending, ask, preview, blockNumber, formDestination: delivery?.destination }}/>
       : <InlineStatus colors={colors}/>}
     {surface && props.streaming ? <InlineStatus colors={colors}/> : null}
     {failure ? <Text selectable accessibilityRole="alert" style={{color:colors.statusDanger}}>{failure}</Text> : null}

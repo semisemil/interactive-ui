@@ -17,9 +17,9 @@ const collapsedPanel: ViewStyle = Platform.OS === "web"
   ? { display: "none" }
   : { height: 0, overflow: "hidden", opacity: 0 };
 
-function detailsContainer(colors: Colors): ViewStyle {
+function detailsContainer(colors: Colors, insideWindow:boolean): ViewStyle {
   const pad = (value: number) => sizeSpace(colors, value);
-  if (isDesktop(colors)) return { ...desktopPanel(colors, "group"), padding: desktopPadding(colors), gap: pad(8) };
+  if (isDesktop(colors)) return insideWindow ? {gap:pad(8)} : { ...desktopPanel(colors, "group"), padding: desktopPadding(colors), gap: pad(8) };
   if (hasMaterial(colors)) return { ...materialPanel(colors), borderRadius: cardRadius(colors), padding: pad(colors.narrow ? 10 : 12), gap: pad(8) };
   if (colors.styleId === "editorial" || colors.styleId === "paseo") {
     return { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: pad(6), gap: pad(8) };
@@ -30,9 +30,9 @@ function detailsContainer(colors: Colors): ViewStyle {
 }
 
 export function DetailsView({
-  node, colors, expanded, onToggle, trailingAction, children,
+  node, colors, insideWindow, expanded, onToggle, trailingAction, children,
 }: {
-  node: RenderNode; colors: Colors; expanded: boolean; onToggle: () => void;
+  node: RenderNode; colors: Colors; insideWindow:boolean; expanded: boolean; onToggle: () => void;
   trailingAction?: ReactNode; children: ReactNode;
 }) {
   const focused = useRef<HostInstance | null>(null);
@@ -69,7 +69,7 @@ export function DetailsView({
         control,
         {
           flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: sizeStep(colors, 6, 8, 10),
-          paddingHorizontal: desktop ? sizeSpace(colors, 8) : 0,
+          ...(desktop ? { paddingHorizontal: sizeSpace(colors, 12), paddingVertical: sizeSpace(colors, 7) } : {}),
         },
         desktop ? desktopPanel(colors, expanded ? "selected" : "button") : undefined,
       ]}
@@ -82,7 +82,7 @@ export function DetailsView({
   );
 
   return (
-    <View style={detailsContainer(colors)}>
+    <View style={detailsContainer(colors,insideWindow)}>
       {trailingAction ? <HeaderRow trailing={trailingAction}>{toggle}</HeaderRow> : toggle}
       <View
         collapsable={false}

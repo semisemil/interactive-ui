@@ -198,6 +198,7 @@ export function renderContainer(component: RenderNode, context: Context, layout:
       ? <WindowCaption colors={colors} title={title} trailing={trailingAction}/>
       : <HeaderRow trailing={trailingAction} style={[headerBand(colors), ledger
         ? { padding: sizeStep(colors, 8, 9, 11), margin: -sizeStep(colors, 9, 10, 11), marginBottom: 0 }
+        : isDesktop(colors) ? { paddingHorizontal:sizeStep(colors,10,12,14), paddingVertical:sizeStep(colors,6,8,10) }
         : colors.styleId === "paseo" ? { paddingBottom: 8 } : undefined]}>
         <DisplayText selectable style={[sectionTitle(colors), { flexShrink: 1 }]}>{title}</DisplayText>
       </HeaderRow> : null}

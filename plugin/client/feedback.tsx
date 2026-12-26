@@ -12,7 +12,7 @@ export function RenderDiagnostic({ context, component, componentId, source, erro
   const [expanded, setExpanded] = useState(false);
   const [requested, setRequested] = useState<Context["formDestination"]>();
   const { colors, ko, ask } = context;
-  const {destination:formDestination,picker,doneLabel} = useDeliveryPicker(context);
+  const {destination:formDestination,picker,doneLabel} = useDeliveryPicker(context,false,undefined,"secondary");
   const title = component ? ko ? component + " 부분을 표시할 수 없습니다" : "Could not display " + component
     : ko ? "이 UI 블록을 표시할 수 없습니다" : "Could not display this UI block";
   const reason = component === "Table" || error?.includes("Table") ?

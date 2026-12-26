@@ -114,7 +114,7 @@ export function DecisionControl(props: Props) {
 function QuickQuestion({ prompt, context, busy, last, onSubmit }: {
   prompt: string; last:boolean; context: Context; busy: boolean; onSubmit: (destination: Destination) => Promise<boolean>;
 }) {
-  const {destination, picker, doneLabel, measureRow, actionStyle} = useDeliveryPicker(context, busy,last?context.trailingAction:undefined);
+  const {destination, picker, doneLabel, measureRow, actionStyle} = useDeliveryPicker(context, busy,last?context.trailingAction:undefined,"chip");
   const [sent, setSent] = useState<Destination>();
   const done = destination !== undefined && sent === destination;
   return <View style={row} onLayout={measureRow}>

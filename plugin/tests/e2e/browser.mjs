@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
+import {PNG} from 'pngjs';
 import {chromium} from '../../node_modules/playwright/index.mjs';
 import {withHost} from './host.mjs';
 import {fence,sources} from './fixtures.mjs';
@@ -9,7 +10,7 @@ import {generatedLogSources,generatedLogs} from './generated-logs.mjs';
 // These tests operate the real host. There is no renderer stub, injected state,
 // synthetic plugin RPC, modified stylesheet or model/network dependency.
 const requested=process.argv.slice(2);
-const cases={Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs,Structured:structured,Themes:themes,AnswerStream:answerStream,SettingsAndSlash:settingsAndSlash};
+const cases={Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Buttons:buttons,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs,Structured:structured,Themes:themes,AnswerStream:answerStream,SettingsAndSlash:settingsAndSlash};
 assert(requested.every(name=>Object.hasOwn(cases,name)), 'Cases: '+Object.keys(cases).join(', '));
 const selected=requested.length?requested:Object.keys(cases);
 if(selected.includes('Interference'))sources.Interference=fence('answer',readFileSync(new URL('../fixtures/first-interference.answer',import.meta.url),'utf8').trim());
@@ -40,11 +41,12 @@ async function open(t,name,protocol){
   await t.page.waitForURL(url=>url.pathname.includes('/workspace/'+workspace));
   return workspace;
 }
-async function theme(page,name){
+async function theme(page,name,inspectPreview){
   for(const id of ['sidebar-settings','settings-host-section-plugins','plugin-row-interactive-ui','plugin-settings-tab-appearance'])await page.getByTestId(id).click();
   const choice=role(page,'radio',new RegExp('^'+name+'[.]'));
   await choice.click();
   await until(page,()=>choice.isChecked(),'theme selected '+name);
+  if(inspectPreview)await inspectPreview();
   await page.keyboard.press('Escape');
   await visible(page.getByTestId('agent-chat-scroll')).waitFor();
 }
@@ -488,6 +490,162 @@ async function structured(t){
 
 const allThemes=['Fieldwork','Ledger','Paseo','Editorial','Soft','Studio','Aurora','Glass','XP','w99'];
 
+const luminance=rgb=>rgb.reduce((sum,v,i)=>{
+  const c=v/255;
+  return sum+[.2126,.7152,.0722][i]*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4);
+},0);
+
+// The horizontal fade is brightest under the rightmost glyph, not the edge of the flex box.
+async function checkW99Title(root,png,title){
+  const point=await text(root,title).evaluate(el=>{
+    const range=document.createRange();
+    range.selectNodeContents(el);
+    const bar=el.parentElement.parentElement.getBoundingClientRect();
+    const frame=el.closest('[data-testid^="iui-"]').getBoundingClientRect();
+    return {x:Math.floor(range.getBoundingClientRect().right-frame.left),y:Math.round(bar.top-frame.top)+2,color:getComputedStyle(el).color};
+  });
+  assert.equal(point.color,'rgb(255, 255, 255)');
+  const {width,data}=PNG.sync.read(png);
+  const index=4*(point.y*width+point.x);
+  const ratio=1.05/(luminance(data.subarray(index,index+3))+.05);
+  console.log('w99 title',width,ratio.toFixed(2));
+  assert(ratio>=4.5,'w99 title contrast '+ratio);
+}
+
+// Sample the composited face beside the label, including gradients and translucent panels.
+async function buttonFace(root,label){
+  const button=role(root,'button',label);
+  const face=await button.evaluate(el=>{
+    const s=getComputedStyle(el);
+    const label=[...el.children].find(n=>n.textContent.toLowerCase()===el.getAttribute('aria-label').toLowerCase());
+    return {fill:s.backgroundColor,edge:s.borderBottomColor,line:s.borderBottomWidth,color:getComputedStyle(label).color};
+  });
+  const ink=luminance(face.color.match(/\d+/g).slice(0,3).map(Number));
+  const {width,height,data}=PNG.sync.read(await button.screenshot());
+  let ratio=Infinity;
+  for(const x of [12,Math.floor(width*.3),Math.floor(width*.7),width-13])for(let y=Math.floor(height*.3);y<height*.7;y++){
+    const i=4*(y*width+x),bg=luminance(data.subarray(i,i+3));
+    ratio=Math.min(ratio,(Math.max(bg,ink)+.05)/(Math.min(bg,ink)+.05));
+  }
+  assert(ratio>=4.5,label+' contrast '+ratio+' '+JSON.stringify(face));
+  return {face,ratio};
+}
+
+async function checkBand(root,title){
+  const heading=await text(root,title).evaluate(el=>{
+    const band=el.parentElement,s=getComputedStyle(band);
+    return {left:el.getBoundingClientRect().left-band.getBoundingClientRect().left,
+      top:parseFloat(s.paddingTop),bottom:parseFloat(s.paddingBottom),image:s.backgroundImage,shadow:s.boxShadow,
+      x:band.getBoundingClientRect().left};
+  });
+  assert(heading.left>=10&&heading.top>=5&&heading.bottom>=5,title+' '+JSON.stringify(heading));
+  assert.equal(heading.image,'none');
+  assert.equal(heading.shadow,'none');
+  return heading;
+}
+
+async function buttons(t){
+  const {page}=t;
+  await open(t,'Buttons');
+  for(const scheme of ['light','dark']){
+    await page.emulateMedia({colorScheme:scheme});
+    const root=visible(page.getByTestId('iui-'+scheme)).first();
+    await shown(root,'채팅 화면 예시');
+    for(const style of allThemes){
+      await theme(page,style,async()=>{
+        const preview=role(page,'button',/^(Primary button|기본 버튼)$/);
+        await preview.waitFor();
+        await role(page,'button',/^(Secondary button|보조 버튼)$/).waitFor();
+        if(style==='XP'){
+          await preview.click();
+          await until(page,async()=>(await preview.innerText()).includes('✓'),'preview completed');
+          await preview.click();
+        }
+      });
+      const name=style+'-'+scheme;
+      const desktop=style==='XP'||style==='w99';
+      for(const width of desktop?[1280,390]:[1280]){
+        await page.setViewportSize({width,height:1000});
+        await shown(root,'채팅 화면 예시');
+        if(desktop){
+          const heading=await checkBand(root,'채팅 화면 예시');
+          const toggle=role(root,'button','전송 기록 확인');
+          const inset=await toggle.evaluate(el=>parseFloat(getComputedStyle(el).paddingLeft));
+          assert(inset>=10&&Math.abs((await toggle.boundingBox()).x-heading.x)<2,name+' disclosure alignment');
+          await toggle.click();
+          await checkBand(root,'전송 내역');
+          assert.match(await role(root,'button','Locked').innerText(),/✓/);
+          assert.doesNotMatch(await role(root,'button','Confirm').innerText(),/✓/);
+          const captions=await root.evaluate(el=>[...el.querySelectorAll('div')].filter(n=>
+            n.getBoundingClientRect().width>el.clientWidth*.6&&!n.closest('[role=button]')&&
+            getComputedStyle(n).backgroundImage.includes('gradient')).map(n=>n.textContent));
+          assert.equal(captions.length,1,name+' captions: '+captions);
+          assert.match(captions[0],/스트리밍 동작 예시/);
+          await toggle.click();
+          await absent(page,root,'전송 내역');
+          assert(await root.evaluate(el=>el.scrollWidth<=el.clientWidth+1),name+' overflow');
+        }
+        const png=await root.screenshot({path:join(process.env.IUI_BUTTON_SHOTS||t.host.results,name+(width<480?'-narrow':'')+'.png')});
+        if(style==='w99')await checkW99Title(root,png,'스트리밍 동작 예시');
+      }
+      await page.setViewportSize({width:1280,height:1000});
+      const primary=await buttonFace(root,'Primary'),secondary=await buttonFace(root,'Secondary');
+      assert.notDeepEqual(primary.face,secondary.face,name);
+      const selected=await buttonFace(root,'Selected'),disabled=await buttonFace(root,'Disabled');
+      assert.notDeepEqual(secondary.face,disabled.face,name+' disabled');
+      console.log(name,'contrast',...[primary,secondary,selected,disabled].map(item=>item.ratio.toFixed(2)));
+      if(desktop){
+        const toggle=role(root,'button','전송 기록 확인');
+        const secondaryButton=role(root,'button','Secondary');
+        await secondaryButton.focus();
+        await secondaryButton.press('Enter');
+        await until(page,async()=>!(await role(root,'button','Selected').innerText()).includes('✓'),'secondary action');
+        for(const button of [secondaryButton,role(root,'button','Primary')]){
+          const shadow=()=>button.evaluate(el=>getComputedStyle(el).boxShadow);
+          const raised=await shadow();
+          await button.hover();
+          await page.mouse.down();
+          try{
+            await until(page,async()=>await shadow()!==raised,name+' pressed bevel');
+          }finally{await page.mouse.up();}
+        }
+        await until(page,async()=>(await role(root,'button','Selected').innerText()).includes('✓'),'primary action');
+        await toggle.click();
+        assert.deepEqual((await buttonFace(root,'Locked')).face,selected.face,name+' disabled selection');
+        for(const [title,cell] of [['Channel','Chat'],['Status','Ready']]){
+          const a=await role(root,'button','Sort by '+title).boundingBox(),b=await text(root,cell).boundingBox();
+          assert(Math.abs(a.x-b.x)<1&&Math.abs(a.width-b.width)<1,name+' misaligned '+title);
+        }
+        await toggle.click();
+      }
+    }
+  }
+  const shots=process.env.IUI_BUTTON_SHOTS||t.host.results;
+  await open(t,'DetailsChoice');
+  const delivery=visible(page.getByTestId('iui-dark')).first();
+  await role(delivery,'radio',/^A[.]/).click();
+  await theme(page,'w99');
+  await delivery.screenshot({path:join(shots,'delivery-w99.png')});
+
+  await open(t,'ThemedStructured');
+  const title='인증 및 결제 서비스 장애 복구 절차 종합 점검';
+  for(const scheme of ['light','dark']){
+    await page.emulateMedia({colorScheme:scheme});
+    const root=visible(page.getByTestId('iui-'+scheme)).first();
+    await shown(root,title);
+    await theme(page,'w99',async()=>{
+      const thumbnail=role(page,'radio',/^w99[.]/);
+      await thumbnail.screenshot({path:join(shots,'settings-w99-'+scheme+'.png')});
+    });
+    for(const width of [1280,390]){
+      await page.setViewportSize({width,height:1000});
+      await shown(root,title);
+      const png=await root.screenshot({path:join(shots,'long-w99-'+scheme+'-'+width+'.png')});
+      await checkW99Title(root,png,title);
+    }
+    await page.setViewportSize({width:1280,height:1000});
+  }
+}
 
 async function themes(t){
   await open(t,'ThemedStructured');

@@ -2,7 +2,7 @@ import type { PluginTheme } from "@getpaseo/plugin";
 import type { TextStyle, ViewStyle } from "react-native";
 import type { ComponentSize, ThemeId } from "../shared/themes.ts";
 export { displayValue } from "../shared/markdown.ts";
-import { isDesktop, desktopPanel, xpPalette } from "./desktop.ts";
+import { isDesktop, desktopPanel, w99ActiveTitle, xpPalette } from "./desktop.ts";
 export { isDesktop, trackGaps, desktopBar, desktopTitle, desktopPanel, desktopFace, xpPalette } from "./desktop.ts";
 import { materialPanel, sectionFinish } from "./materials.ts";
 export { disabledFill, glassBorder, hasMaterial, materialAction, choiceFinish, metricFinish, materialPanel, materialSection, materialInset, materialFill } from "./materials.ts";
@@ -101,7 +101,10 @@ function baseTitle(colors:Colors):TextStyle {
 }
 // A shared rule separates headers from data even when adjacent dark surfaces are close.
 export function headerBand(colors: Colors): ViewStyle {
-  if (isDesktop(colors)) return desktopPanel(colors,"button");
+  if (isDesktop(colors)) return {
+    backgroundColor: colors.styleId==="winxp" ? colors.dark ? "#2B3640" : "#DDE6F1" : colors.dark ? "#404040" : "#E4E1DB",
+    borderBottomWidth:1, borderBottomColor:colors.styleId==="winxp" ? xpPalette(colors).line : colors.dark ? "#777" : "#808080",
+  };
   if (colors.styleId !== "ledger" && colors.styleId !== "paseo") return {};
   return {
     borderBottomWidth: 1, borderBottomColor: colors.border,
@@ -159,6 +162,6 @@ export function progressStyle(colors: Colors, tone: unknown) {
   const borderRadius = isDesktop(colors) ? styleId==="winxp"?3:0 : styleId==="glass" || styleId==="aurora" ? height/2 : styleId==="editorial" ? 0 : styleId==="ledger" || styleId==="studio" ? 1 : 4;
   const fill = tone !== "info" || !isDesktop(colors) ? toneColor(colors, tone)
     : styleId === "winxp" ? xpPalette(colors).progress
-    : colors.dark ? "#588BDE" : "#000080";
+    : colors.dark ? "#588BDE" : w99ActiveTitle;
   return { height, borderRadius, fill };
 }

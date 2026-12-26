@@ -10,10 +10,11 @@ import {
 } from "react-native";
 import {
   isDesktop, trackGaps, desktopPanel, desktopBar, desktopTitle, xpPalette, hasMaterial, materialPanel, materialFill, caption,
-  controlRadius, numeric, progressStyle, row, desktopPadding, sizeStep, space, toneColor, type Colors, heading, border,
+  controlRadius, numeric, progressStyle, row, desktopPadding, sizeStep, space, toneColor, type Colors, heading,
 } from "./design";
 import type { Json } from "../shared/surface";
 import { titleText } from "./component-values";
+import { w99TitleLimit } from "./desktop";
 
 export function useMobileLayout() {
   return useWindowDimensions().width <= 480;
@@ -48,16 +49,20 @@ export function WindowCaption({colors,title,trailing,children}:{
   colors:Colors; title:string | ReactElement; trailing?:ReactNode; children?:ReactNode;
 }) {
   const xp = colors.styleId === "winxp" ? xpPalette(colors) : undefined;
+  const [width,setWidth] = useState(0);
+  const iconInset = 6 + 15 + 7;
+  const longTitle = !xp && width>0 && typeof title==="string" && iconInset+estimateTextWidth(title)>width/2;
   // Only the title needs inset. Buttons already include their full touch height.
-  const {paddingVertical,...bar}=desktopBar(colors,desktopPadding(colors));
-  return <View style={[row,bar,{flexWrap:"nowrap",gap:7,zIndex:1},!!trailing && {paddingRight:0}]}>
+  const {paddingVertical,...bar}=desktopBar(colors,desktopPadding(colors),longTitle);
+  return <View onLayout={xp ? undefined : e=>setWidth(e.nativeEvent.layout.width)}
+    style={[row,bar,{flexWrap:"nowrap",gap:7,zIndex:1},!!trailing && {paddingRight:0}]}>
     <View accessible={false} style={{width:15,height:14,backgroundColor:"#fff",borderWidth:1,borderColor:"#102758",borderRadius:xp?2:0}}>
-      <View style={{height:4,backgroundColor:xp?.bar ?? "#000080"}}/>
+      <View style={{height:4,backgroundColor:bar.backgroundColor}}/>
       <View style={{margin:2,height:3,backgroundColor:xp?.rim ?? "#bcbcbc"}}/>
     </View>
     <View style={{flex:1,minWidth:0,flexDirection:"row",alignItems:"center",flexWrap:"wrap",gap:5}}>
       {typeof title==="string"
-        ? <DisplayText selectable style={[desktopTitle(colors),{flexGrow:1,maxWidth:"100%",marginVertical:paddingVertical,
+        ? <DisplayText selectable style={[desktopTitle(colors),{flexGrow:1,maxWidth:longTitle ? Math.max(1,width*w99TitleLimit-iconInset) : "100%",marginVertical:paddingVertical,
             ...(colors.narrow ? {fontSize:14} : {}),
             ...(Platform.OS === "web" ? {wordBreak:"keep-all",overflowWrap:"anywhere"} : {})}]}>{title}</DisplayText>
         : title}
@@ -77,18 +82,18 @@ export function Action({
   const styles = formStyle(colors);
   const controlBox = controlBoxFor(colors);
   const inactive = disabled && !selected && !done;
-  const action = primary ? styles.button : (chip || hasMaterial(colors) || isDesktop(colors)) ? styles.chip(Boolean(selected)) : border(colors);
-  const labelStyle = primary ? styles.buttonText : chip ? styles.chipText(Boolean(selected)) : {color:colors.foreground};
-  const stateText = done ? styles.doneText : inactive ? styles.disabledText : undefined;
+  const action = primary ? styles.button : chip ? styles.chip(Boolean(selected)) : styles.secondaryButton;
+  const labelStyle = primary ? styles.buttonText : chip ? styles.chipText(Boolean(selected)) : styles.secondaryButtonText;
+  const stateText = done ? styles.doneText : inactive ? styles.disabledText : selected ? {fontWeight:"700" as const} : undefined;
   return (
     <MotionPressable disabled={disabled} accessibilityRole={accessibilityRole}
-      pressedStyle={isDesktop(colors) ? {...desktopPanel(colors,"selected"), transform:[{translateY:1}]} : undefined}
+      pressedStyle={styles.pressed(!!primary)}
       aria-checked={accessibilityRole === "checkbox" ? selected : undefined}
       accessibilityLabel={literal ? accessibilityLabel ?? label : plainText(accessibilityLabel ?? label)} accessibilityState={{ disabled, busy, selected, checked: accessibilityRole === "checkbox" ? selected : undefined }}
       onPress={onPress} style={[controlBox, {
-        minWidth:controlBox.minHeight, maxWidth:"100%", alignItems:"center", justifyContent:"center", paddingHorizontal:sizeStep(colors,8,10,12),
-        flexDirection:"row", gap:6, backgroundColor:selected ? colors.accentSoft ?? colors.surface2 : colors.surface0,
-      }, action, style, done ? styles.doneButton : inactive ? styles.disabledButton : null ]}>
+        minWidth:controlBox.minHeight, maxWidth:"100%", alignItems:"center", justifyContent:"center",
+        flexDirection:"row", gap:6,
+      }, action, selected && !primary && !chip && styles.selectedButton, style, done ? styles.doneButton : inactive ? styles.disabledButton : null ]}>
       {done || (selected && !primary) ? <DisplayText accessible={false} style={[labelStyle,stateText,{fontSize:13,fontWeight:"700"}]}>✓</DisplayText> : null}
       <DisplayText literal={literal} style={[{fontSize:sizeStep(colors,12,13,15),fontWeight:"600",lineHeight:sizeStep(colors,16,18,21),textAlign:"center",flexShrink:1},labelStyle,textStyle,stateText]}>{label}</DisplayText>
       {primary && colors.styleId==="editorial" && !done && !busy ? <DisplayText accessible={false} style={[labelStyle,stateText]}>→</DisplayText> : null}

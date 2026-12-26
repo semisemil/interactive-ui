@@ -259,13 +259,22 @@ function washLight(ink: Rgb) {
   return hslToRgb({ h: h > 200 ? h - 40 : h + 40, s, l: 0.64 });
 }
 
-// Keep both ends of the Aurora action at least as legible as its solid accent.
+// Keep both ends of a luminous action at least as legible as its solid accent.
 function actionLights(accent: Rgb, label: Rgb, light: Rgb): [string, string] {
   const darkText = luminance(label) < luminance(accent);
   const channel = darkText ? Math.max : Math.min;
   return [darkText ? "#FFFFFF" : "#000000", rgbToHex({
     r: channel(accent.r, light.r), g: channel(accent.g, light.g), b: channel(accent.b, light.b),
   })];
+}
+
+// Let the backdrop through only if even its worst extreme keeps the label legible.
+export function glassActionFill(c: Colors) {
+  const accent=hexToRgb(c.accent), ink=hexToRgb(c.accentForeground);
+  if (!c.webMaterial || !accent || !ink) return c.accent;
+  const worst=luminance(ink)>luminance(accent) ? 255 : 0;
+  const blended=mix(accent,{r:worst,g:worst,b:worst},25/255);
+  return contrast(ink,hexToRgb(blended)!)>=4.5 ? rgbToHex(accent)+"E6" : c.accent;
 }
 
 export function themeColors(base: Colors, theme: ThemeId, accent: AccentSetting = "paseo", secondary: SecondaryAccentSetting = "auto"): Colors & AccentPalette {
@@ -332,7 +341,7 @@ export function themeColors(base: Colors, theme: ThemeId, accent: AccentSetting 
     ...(material || desktop ? { dark: !!background && luminance(background) < 0.18 } : {}),
     // Decorative light uses an adjacent hue, not the contrasting second data series.
     ...(light ? { materialLight: rgbToHex(light) } : {}),
-    ...(theme === "aurora" && keyRgb && light ? {
+    ...(material && keyRgb && light ? {
       actionLights: actionLights(keyRgb, hexToRgb(accentForeground) ?? text ?? ink, light),
     } : {}),
     accent: key,

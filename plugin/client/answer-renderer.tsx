@@ -212,7 +212,7 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
         if (type==="button" && !node.props.fields && !node.props.prompts) {
           const click = node.props.onClick;
           content = <Action label={titleText(node.props.label)} colors={colors} literal
-            primary={binding?.props.primary===true} accessibilityLabel={binding?node.props.accessibilityLabel:undefined}
+            primary={node.props.primary===true} selected={node.props.selected===true} accessibilityLabel={binding?node.props.accessibilityLabel:undefined}
             disabled={(!binding?.press && !click) || node.props.disabled===true} onPress={binding?.press??(()=>context.events?.dispatch(click))}/>;
           break;
         }
@@ -227,7 +227,7 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
         break;
       case "details": {
         const expanded = isDetailsOpen(node, details);
-        content = <DetailsView node={node} colors={colors} expanded={expanded} trailingAction={trailing}
+        content = <DetailsView node={node} colors={colors} insideWindow={insideWindow} expanded={expanded} trailingAction={trailing}
           onToggle={() => setDetails(prev => new Map(prev).set(node.id, !expanded))}>
           {childrenOf(node).filter(child => !attached.has(child.id)).map(child => render(child, { contained: true, hidden: !expanded }))}
         </DetailsView>;

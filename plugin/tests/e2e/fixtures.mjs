@@ -54,6 +54,17 @@ export const titlelessStepsSource = `<steps items={[["1단계 확인","제목 �
 export const slashPromptText = 'Reply using a closed ```answer interactive UI block for this request:\ncompare A and B';
 
 export const sources = {
+  Buttons:fence('answer',`const state={active:true};
+    <box title="스트리밍 동작 예시">
+      <box title="채팅 화면 예시">
+        <box row><button primary onClick={()=>({active:true})}>Primary</button><button onClick={()=>({active:false})}>Secondary</button></box>
+        <box row><button selected={state.active} onClick={()=>({active:!state.active})}>Selected</button><button disabled onClick={()=>({active:false})}>Disabled</button></box>
+      </box>
+      <details title="전송 기록 확인">
+        <card title="전송 내역"><table columns={["Channel","Status"]} rows={[["Chat","Ready"]]}/></card>
+        <box row><button selected disabled onClick={()=>({active:false})}>Locked</button><button primary selected onClick={()=>({active:true})}>Confirm</button></box>
+      </details>
+    </box>`),
   RejectedEdit:fence('answer',`const state={n:1,data:""};
     <box title="Saved counter"><text>Count {state.n}</text>
       <button onClick={()=>({n:state.n+1,data:"가".repeat(22000)})}>Add large entry</button>

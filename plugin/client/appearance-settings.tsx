@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import type { PluginSurfaceProps } from "@getpaseo/plugin/client";
 import { SettingsSection, SettingsSelect } from "@getpaseo/plugin/client/ui";
-import { Pressable, Text, View, type ViewStyle } from "react-native";
+import { Platform, Pressable, Text, View, type ViewStyle } from "react-native";
 import {
   componentGroups, componentThemeIds, componentThemeSetting, componentSizeSetting, updateComponentSize,
   hasComponentOverrides, resetComponentStyles, themeColors, themeIds, type ComponentGroup, type StyledComponent,
@@ -15,6 +15,16 @@ import type { Edit } from "./surface-context";
 import { usePluginPreferences } from "./preferences";
 import { SettingsErrors, SettingsColumns, PreviewViewport, RadioMark, StyleCard, nativeTarget } from "./settings-controls";
 import { useAccentEditor } from "./accent-editor";
+import { Action } from "./presentation";
+
+function ButtonPreview({colors,copy}:{colors:Colors;copy:SettingsCopy}) {
+  const [active,setActive]=useState<"primary"|"secondary">();
+  const palette={...colors,webMaterial:Platform.OS==="web"};
+  return <View style={{flexDirection:"row",flexWrap:"wrap",gap:10,marginBottom:16}}>
+    <Action colors={palette} label={copy.preview.primaryButton} primary done={active==="primary"} onPress={()=>setActive(active==="primary"?undefined:"primary")}/>
+    <Action colors={palette} label={copy.preview.secondaryButton} selected={active==="secondary"} onPress={()=>setActive(active==="secondary"?undefined:"secondary")}/>
+  </View>;
+}
 
 // Both tabs show the same examples, so a style change is directly comparable.
 function AppearancePreview({ copy, colors, type, ...overrides }: SurfaceOverrides & {
@@ -68,6 +78,7 @@ export function ThemeSettings({ theme, layout }: PluginSurfaceProps) {
       >
         {hasComponentOverrides(values.componentThemes, values.componentSizes) ? <Text style={caption(activeColors)}>{copy.previewOverrides}</Text> : null}
         <View style={{ borderWidth: 1, borderColor: activeColors.border, borderRadius: cardRadius(activeColors), backgroundColor: activeColors.surface0, padding: 12 }}>
+          <ButtonPreview colors={activeColors} copy={copy}/>
           <AppearancePreview copy={copy} colors={theme.colors} themeOverride={selectedTheme} accentOverride={effectiveAccent}
             secondaryAccentOverride={effectiveSecondary} componentThemesOverride={values.componentThemes} componentSizesOverride={values.componentSizes} />
         </View>

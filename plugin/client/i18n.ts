@@ -93,6 +93,8 @@ export type SettingsCopy = {
   paneLocations: Record<PaneLocation, string>;
   languages: Record<LanguageId, string>;
   preview: {
+    primaryButton: string;
+    secondaryButton: string;
     sections: { charts: string; data: string; work: string; forms: string };
     stages: [string, string];
     title: string;
@@ -227,6 +229,7 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       ko: "한국어",
     },
     preview: {
+      primaryButton:"Primary button", secondaryButton:"Secondary button",
       sections: { charts: "Charts & comparisons", data: "Tables & timelines", work: "Tasks & plans", forms: "Forms & tabs" },
       stages: ["In progress", "Done"],
       title: "Launch overview",
@@ -364,6 +367,7 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       ko: "한국어",
     },
     preview: {
+      primaryButton:"기본 버튼", secondaryButton:"보조 버튼",
       sections: { charts: "차트 및 비교", data: "표 및 타임라인", work: "할 일 및 계획", forms: "입력폼 및 탭" },
       stages: ["진행 중", "완료"],
       title: "출시 현황",

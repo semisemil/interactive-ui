@@ -2,12 +2,16 @@ import { Icon, Select } from "@getpaseo/plugin/client/ui";
 import { useState, type ReactNode } from "react";
 import { Platform, Text, View, type LayoutChangeEvent } from "react-native";
 import type { Context } from "./surface-context";
-import { desktopPanel, isDesktop } from "./design";
+import { sizeStep } from "./design";
+import { controlBoxFor } from "./presentation";
 import { formStyle } from "./form-styles";
 import { settingsCopy } from "./i18n";
 import type { Destination } from "./form-delivery";
 
-function DeliverySelect({colors,ko,value,compact,disabled,onChange}: Pick<Context,"colors"|"ko"> & {
+type DeliveryStyle = "primary" | "chip" | "secondary";
+
+function DeliverySelect({colors,ko,value,compact,disabled,onChange,variant}: Pick<Context,"colors"|"ko"> & {
+  variant: DeliveryStyle;
   value: Destination; compact: boolean; disabled: boolean; onChange: (value: Destination) => void;
 }) {
   const [hovered,setHovered] = useState(false);
@@ -22,31 +26,29 @@ function DeliverySelect({colors,ko,value,compact,disabled,onChange}: Pick<Contex
     options={[{value:"send",label:labels.send},{value:"composer",label:labels.composer}]}
     onValueChange={({value})=>onChange(value)}/>;
   const styles = formStyle(colors);
-  if (Platform.OS!=="web") {
-    return <View style={{...styles.chip(false),paddingHorizontal:4,paddingVertical:0,minHeight:44,justifyContent:"center",maxWidth:"100%"}}>{select}</View>;
-  }
-  // Paseo's web Select always paints a pill on hover. Keep its real button,
-  // focus handling and menu, but draw only the themed face underneath it.
+  const face = variant==="primary" ? styles.button : variant==="chip" ? styles.chip(false) : styles.secondaryButton;
+  const label = variant==="primary" ? styles.buttonText : variant==="chip" ? styles.chipText(false) : styles.secondaryButtonText;
+  const ink = String(disabled ? styles.disabledText.color : label.color);
+  // Keep the host's focus handling and menu, but paint the same face as its action.
   const active = !disabled && (hovered || focused);
-  const ink = active ? colors.foreground : colors.foregroundMuted;
-  const highlight = isDesktop(colors) ? desktopPanel(colors,"default") : {
-    outlineWidth:focused?2:1, outlineStyle:"solid" as const, outlineOffset:-1,
+  const highlight = {
+    outlineWidth:focused?2:1, outlineStyle:"solid" as const, outlineOffset:1,
     outlineColor:colors.accentInk ?? colors.accent,
   };
   return <View onPointerEnter={()=>setHovered(true)} onPointerLeave={()=>setHovered(false)}
     onFocus={()=>setFocused(true)} onBlur={()=>setFocused(false)}
-    style={[styles.chip(false),{paddingHorizontal:0,paddingVertical:0,maxWidth:"100%"},active && highlight]}>
+    style={[controlBoxFor(colors),face,{paddingHorizontal:12,maxWidth:"100%",justifyContent:"center"},disabled && styles.disabledButton,active && highlight]}>
     <View pointerEvents="none" aria-hidden style={{flexDirection:"row",alignItems:"center",gap:6,
-      minHeight:28,paddingHorizontal:10,opacity:disabled?0.6:1}}>
+      justifyContent:"center"}}>
       <Icon name={icon} size={14} color={ink}/>
-      <Text numberOfLines={1} style={[styles.chipText(false),{flexShrink:1,color:ink}]}>{labels[value]}</Text>
+      <Text numberOfLines={1} style={[{fontSize:sizeStep(colors,12,13,15),lineHeight:sizeStep(colors,16,18,21)},label,{flexShrink:1,color:ink}]}>{labels[value]}</Text>
       <Icon name="ChevronDown" size={13} color={ink}/>
     </View>
     <View style={{position:"absolute",inset:0,opacity:0}}>{select}</View>
   </View>;
 }
 
-export function useDeliveryPicker(context: Pick<Context, "colors" | "formDestination" | "ko" | "pending" | "preview">, busy = false, trailingAction?: ReactNode) {
+export function useDeliveryPicker(context: Pick<Context, "colors" | "formDestination" | "ko" | "pending" | "preview">, busy = false, trailingAction?: ReactNode, variant:DeliveryStyle="primary") {
   const [override, setOverride] = useState<Destination>();
   const [compact, setCompact] = useState(false);
   const [width,setWidth] = useState(0);
@@ -59,7 +61,7 @@ export function useDeliveryPicker(context: Pick<Context, "colors" | "formDestina
   const select = preview || !destination ? null : <View
     style={{flexGrow:1,flexShrink:1,flexBasis:128,minWidth:0,maxWidth:"100%",alignSelf:"center",alignItems:"flex-end",justifyContent:"center"}}
     onLayout={({nativeEvent})=>setCompact(nativeEvent.layout.width < (ko?220:240))}>
-    <DeliverySelect colors={colors} ko={ko} value={destination} compact={compact} disabled={!!pending || busy} onChange={setOverride}/>
+    <DeliverySelect colors={colors} ko={ko} value={destination} compact={compact} disabled={!!pending || busy} variant={variant} onChange={setOverride}/>
   </View>;
   // The icon and picker wrap as a unit instead of leaving the icon on its own line.
   const pickerWidth = Platform.OS==="web" ? 170 : 194;
@@ -70,7 +72,7 @@ export function useDeliveryPicker(context: Pick<Context, "colors" | "formDestina
   // than squeezing its caption into two or three words per line.
   const stacked = !!measureRow && width>0 && space < (ko?102:122);
   const actionStyle = stacked ? {width:"100%" as const} : measureRow && space>=88
-    ? {maxWidth:space,...(space<145?{paddingHorizontal:8}:{})} : undefined;
+    ? {maxWidth:space,...(space<145?{paddingHorizontal:10}:{})} : undefined;
   const picker = trailingAction ? <View style={{flexDirection:"row",alignItems:"center",justifyContent:"flex-end",
     gap:8,maxWidth:"100%",flexGrow:1,flexShrink:1,flexBasis:stacked?"100%":select?pickerWidth:44}}>
     {select}{trailingAction}

@@ -1,5 +1,6 @@
 import { gradient, type Finish } from "./finish.ts";
 import { isDesktop, desktopFill } from "./desktop.ts";
+import { glassActionFill } from "./palette.ts";
 import type { ViewStyle } from "react-native";
 import type { Colors } from "./design.ts";
 import type { StyledComponent } from "./theme.ts";
@@ -99,15 +100,17 @@ export function materialPanel(c: Colors, selected = false): Finish {
 export function materialAction(c: Colors): Finish {
   if (c.styleId === "glass") {
     const panel = materialPanel(c, true);
-    if (!c.series) return panel;
-    const a = c.series![0];
+    if (!c.series || !c.actionLights) return panel;
+    const a = c.series[0];
+    const [shine,tint] = c.actionLights;
     const g = c.dark ? glass.dark : glass.light;
     return {
       ...panel,
+      backgroundColor:glassActionFill(c),
       borderColor: a + g.border(0.6),
       ...gradient(c, [
-        `radial-gradient(ellipse at ${c.webMaterial?"25% -20%":"left 25% bottom 120%"}, #ffffff${g.reflection(c.dark ? 0.275 : 0.93)}, transparent 67%)`,
-        `linear-gradient(155deg, ${a}${g.tint(0.125)}, transparent 53%, ${a}${g.tint(0.25)})`,
+        `radial-gradient(ellipse at ${c.webMaterial?"25% -20%":"left 25% bottom 120%"}, ${shine}47, transparent 67%)`,
+        `linear-gradient(155deg, ${tint}38, transparent 53%, ${tint}80)`,
       ].join(", ")),
       boxShadow: `inset 0 1px 1px #ffffff${g.edge(c.dark ? 0.3 : 1)}, inset 0 -1px 2px ${a}${g.edge(0.19)}, 0 3px 8px ${a}${g.shadow(0.14)}`,
     };

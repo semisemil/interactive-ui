@@ -101,7 +101,7 @@ export function formStyle(colors: Colors) {
     color: soft ? foreground : colors.accentSecondary ?? ink,
     ...(ledger || editorial ? { textTransform: "uppercase", letterSpacing: editorial ? 0.8 : 0.55 } : {}) };
   function chip(selected: boolean): ViewStyle {
-    if (desktop) return {...desktopPanel(colors,selected?"selected":"button"),paddingHorizontal:10,paddingVertical:6,maxWidth:"100%"};
+    if (desktop) return {...desktopPanel(colors,selected?"selected":"button"),paddingHorizontal:12,paddingVertical:6,maxWidth:"100%"};
     return { ...(aurora ? materialPanel(colors,selected) : choice(selected)), borderRadius: glass ? 999 : radius, paddingHorizontal: editorial ? 4 : 11, paddingVertical: 7,
       ...(ledger ? { borderWidth: 1, borderTopWidth: 1, borderColor: selected ? rim : border } : {}),
       ...(selected && (fieldwork || ledger) ? { paddingLeft: 9 } : {}),
@@ -111,23 +111,39 @@ export function formStyle(colors: Colors) {
   const chipText = (selected: boolean): TextStyle => ({ ...choiceText(selected), fontSize: 13, lineHeight: 19, fontWeight: selected ? "700" : "500" });
   const footer: ViewStyle = { ...row, ...(desktop ? {paddingTop:6,borderTopWidth:1,borderTopColor:border} : ledger || studio ? { borderTopWidth: 1, borderColor: border, paddingTop: 10 }
     : { paddingTop: fieldwork || soft ? 4 : 0 }) };
-  const primary = soft ? colors.primarySoft ?? tint : studio ? tint : accent;
-  const primaryText = desktop || glass ? foreground : studio || soft ? ink : colors.accentForeground;
-  const button: ViewStyle = { borderRadius: radius, paddingHorizontal: editorial ? 4 : paseo ? 12 : 16,
-    paddingVertical: paseo ? 5 : 7, borderWidth: editorial ? 0 : 1, borderBottomWidth: editorial ? 2 : 1,
-    borderColor: editorial ? ink : studio ? rim : primary, backgroundColor: editorial ? "transparent" : primary,
-    ...(soft ? { paddingHorizontal:18, paddingVertical:9 } : {}),
-    ...(glass ? { borderRadius:999, paddingHorizontal:20, paddingVertical:9 } : {}),
-    ...(aurora ? { paddingHorizontal:18, paddingVertical:8 } : {}),
-    ...(desktop ? {...desktopPanel(colors,"default"),minWidth:xp?83:77,paddingHorizontal:xp?17:14,paddingVertical:xp?7:6} : materialAction(colors)) };
-  const buttonText: TextStyle = { color: editorial ? ink : primaryText, fontWeight: studio || paseo ? "600" : "700",
-    letterSpacing: editorial ? 0.6 : ledger ? 0.4 : 0, ...(ledger ? { textTransform: "uppercase" } : {}) };
+  const shape: ViewStyle = {
+    borderRadius: glass || soft ? 999 : ledger ? 0 : studio ? 5 : radius,
+    paddingHorizontal: editorial ? 6 : paseo ? 12 : glass || soft ? 18 : xp ? 16 : 14,
+    paddingVertical: paseo ? 5 : glass || soft ? 9 : aurora ? 8 : 7,
+    borderWidth: editorial ? 0 : 1,
+  };
+  const primary = studio ? ink : accent;
+  const button: ViewStyle = { ...shape, backgroundColor: primary, borderColor: primary,
+    ...(desktop ? {...desktopPanel(colors,"default"),minWidth:xp?83:77}
+      : editorial ? {backgroundColor:"transparent",borderBottomWidth:2,borderColor:ink}
+      : materialAction(colors)) };
+  const typography: TextStyle = ledger ? { textTransform:"uppercase", letterSpacing:0.65 }
+    : editorial ? {letterSpacing:0.45} : {};
+  const buttonText: TextStyle = { ...typography, fontWeight: paseo ? "600" : "700",
+    color: desktop ? "#FFFFFF" : editorial ? ink : studio ? contrastForeground(primary) : colors.accentForeground,
+    ...(xp ? {textShadowColor:xpPalette(colors).shadow,textShadowOffset:{width:1,height:1},textShadowRadius:1} : {}) };
+  const secondaryButton: ViewStyle = { ...shape,
+    backgroundColor: editorial || ledger ? "transparent" : soft ? colors.secondarySoft ?? tint : paseo ? surface2 : surface0,
+    borderColor: ledger || editorial ? foregroundMuted : soft ? rim : border,
+    ...(editorial ? {borderBottomWidth:1} : desktop ? desktopPanel(colors,"button") : hasMaterial(colors) ? materialPanel(colors) : {}) };
+  const secondaryButtonText: TextStyle = { ...typography, color:foreground, fontWeight:ledger || soft ? "600" : "500" };
+  const selectedButton: ViewStyle = desktop ? desktopPanel(colors,"selected")
+    : hasMaterial(colors) ? choiceFinish(colors,true)
+    : editorial ? {borderBottomColor:ink} : {backgroundColor:tint,borderColor:ink};
   const resting:ViewStyle = hasMaterial(colors) ? {...gradient(colors,"none"),boxShadow:colors.webMaterial?"none":[]} : {};
-  const disabledButton: ViewStyle = desktop ? desktopPanel(colors,"button") : { ...resting, backgroundColor: disabledFill(colors), borderColor: glassBorder(colors,border) };
-  const doneButton: ViewStyle = desktop ? desktopPanel(colors,"selected") : { ...resting, backgroundColor: soft ? colors.secondarySoft ?? tint : studio || ledger ? surface1 : tint,
+  const disabledButton: ViewStyle = desktop ? desktopPanel(colors,"disabled") : { ...resting, backgroundColor: editorial ? "transparent" : disabledFill(colors), borderColor: glassBorder(colors,border) };
+  const doneButton: ViewStyle = desktop ? selectedButton : { ...resting, backgroundColor: editorial ? "transparent" : soft ? colors.secondarySoft ?? tint : studio || ledger ? surface1 : tint,
     borderColor: rim };
-  const doneText: TextStyle = { color: desktop || studio || ledger || soft ? foreground : ink };
-  const pressed: ViewStyle = { transform: [{ translateY: 1 }, { scale: 0.99 }], borderColor: studio ? rim : ink };
+  const doneText: TextStyle = { color: desktop || studio || ledger || soft ? foreground : ink, textShadowColor:"transparent" };
+  const disabledText: TextStyle = { color: desktop ? colors.dark ? "#A8B2BF" : "#504F55" : foregroundMuted, textShadowColor:"transparent" };
+  function pressed(primary:boolean): ViewStyle | undefined {
+    if (desktop) return {...desktopPanel(colors,primary?"default":"button",true),transform:[{translateY:1}]};
+  }
   const track: ViewStyle = { height: (editorial ? 3 : ledger || studio ? 4 : soft ? 8 : 6)+sizeStep(colors,-1,0,1),
     borderRadius: ledger || editorial ? 0 : 4, backgroundColor: border };
   const scale = <T extends ViewStyle|TextStyle>(style:T)=>sizedStyle(colors,style);
@@ -136,7 +152,8 @@ export function formStyle(colors: Colors) {
     choice:(selected:boolean,index=0)=>framed(choice(selected,index)),choiceText:(selected:boolean)=>scale(choiceText(selected)),
     detailText:scale(detailText),indicator,badge:scale(badge),badgeText:scale(badgeText),
     badgeDot:studio||aurora,chip:(selected:boolean)=>framed(chip(selected)),chipText:(selected:boolean)=>scale(chipText(selected)),
-    footer:scale(footer),button:framed(button),buttonText,disabledButton,disabledText: { color: foregroundMuted },
+    footer:scale(footer),button:framed(button),buttonText,secondaryButton:framed(secondaryButton),secondaryButtonText,
+    selectedButton,disabledButton,disabledText,
     doneButton, doneText, pressed, track, ink };
 }
 
@@ -185,14 +202,15 @@ export function paneCopyStyle(colors: Colors, highlighted: boolean) {
       break;
     case "win95":
       face = desktopPanel(colors, highlighted ? "default" : "button");
-      iconColor = foreground;
+      iconColor = highlighted ? "#FFFFFF" : foreground;
+      pressed = {transform:[{translateY:1}]};
       break;
     case "winxp": {
       const xp = xpPalette(colors);
       face = {
         borderWidth: 1, borderColor: "#FFFFFF", borderRadius: 4, backgroundColor: xp.bar,
         ...gradient(colors, highlighted ? xp.copyHover : xp.copy),
-        boxShadow: `inset 1px 1px 1px #ffffff66, inset -1px -1px 1px ${xp.shadow}99, 0 1px 2px ${xp.shadow}99`,
+        boxShadow: `inset 1px 1px 1px ${xp.primarySheen}, inset -1px -1px 1px ${xp.shadow}99, 0 1px 2px ${xp.shadow}99`,
       };
       iconColor = "#FFFFFF";
       break;

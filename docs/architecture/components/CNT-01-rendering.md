@@ -4,21 +4,26 @@
 책임 경계: 구독 범위, 입력 순서 및 데이터 탐색은 클라이언트 내부의 별도 계약이다.
 
 ## 타임라인과 설정 구독
-<!-- am: {"id":"AM-48591581-7fab-4642-bd89-f7faabe75538","paths":["plugin/client/protocol-timeline.tsx","plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/preferences.tsx","plugin/client/surfaces.tsx"]} -->
+<!-- am: {"id":"AM-48591581-7fab-4642-bd89-f7faabe75538","paths":["plugin/client/protocol-timeline.tsx","plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/preferences.tsx","plugin/client/surfaces.tsx","plugin/client/stream-preview.ts","plugin/client/answer.tsx","plugin/shared/answer-history.ts"],"terms":["스트리밍 미리보기","autoplay","latch"]} -->
 
 **confirmed/current**
 
-타임라인은 메시지당 한 번 에이전트의 실행 엔진과 Pane 복사에 필요한 작업공간만 구독한다.
+타임라인은 메시지당 한 번 에이전트의 호환 프로토콜과 Pane 복사에 필요한 작업공간만 구독한다.
 닫힌 블록 뒤에 일반 텍스트만 늘면 파싱한 카드를 유지하고 경계가 모호하면 전체 메시지를 다시 파싱한다.
 열린 블록은 표시 전용이다. 닫힌 블록은 답변이 계속되는 동안에도 조작할 수 있다.
+
+`stream-preview.ts`는 열린 `answer`의 작성 중인 마지막 줄을 제외하고 완성된 자식 경계까지 접두사를 취한다. 열린 JSX 태그만 역순으로 닫고 미완성 JavaScript는 추측하지 않는다.
+`inline.tsx`는 같은 미완성 구간에서 새 후보가 잠시 없어도 직전 후보를 유지한다. `inline-controller.ts`는 `inline.project` 호출 빈도를 제한하고 검증 실패 시 마지막으로 성공한 화면을 유지한다.
+미리보기용 `shared/answer-history.ts`의 `AnswerHistory`는 `autoplay`와 무관하게 정지 상태로 시작한다. 구간이 바뀌거나 블록이 닫히면 후보를 버리고 완성된 원문에 별도 이력과 재생 정책을 적용한다.
+
 Paseo가 답변 아래쪽을 따라가면 이어진 글 한 줄만으로도 조작부가 움직일 수 있다.
 마지막 카드 뒤에 첫 줄 자리를 확보한다. 사용자가 손잡이를 끄는 동안 도착한 설명은 손을 놓거나 조작을 취소한 뒤 표시한다.
 이 처리는 채팅 전체의 스크롤을 막거나 다른 카드의 입력을 보류하지 않는다.
-초기 표시 데이터는 실행 엔진과 소스로 구분해 재사용하지만 서로 다른 카드의 편집값은 공유하지 않는다.
+초기 표시 데이터는 프로토콜과 소스로 구분해 재사용하지만 서로 다른 카드의 편집값은 공유하지 않는다.
 
 Paseo 0.20.0 웹 클라이언트는 좁은 화면과 넓은 화면 사이를 전환할 때 타임라인을 다시 만들고 같은 행의 `timestamp` 객체는 유지한다.
-`inline-controller.ts`는 이 객체를 약한 키로 사용하고 호스트, 에이전트, 실행 엔진, 블록 위치, 소스로 카드를 구분한다.
-같은 행을 다시 표시할 때 입력과 선택, 활성 탭, 인라인 표의 필터와 정렬을 복원한다.
+`inline-controller.ts`는 이 객체를 약한 키로 사용하고 호스트, 에이전트, 프로토콜, 블록 위치, 소스로 카드를 구분한다.
+같은 행을 다시 표시할 때 입력과 선택, 활성 탭, 펼침 여부와 로컬 단계 선택, 인라인 표의 필터와 정렬을 복원한다.
 시각의 숫자 값이나 소스만으로 다른 행의 초안을 불러오지 않으며, 이 상태를 파일에 저장하지 않는다.
 스트리밍 중 시각만 바뀌면 복원에 쓰는 키를 갱신하되 완성된 카드를 다시 그리지 않는다.
 
@@ -37,6 +42,9 @@ Pane은 앞 요청의 응답을 받은 뒤 최신 버전으로 다음 쓰기를 
 Todo는 저장 대기 중인 항목만 잠그고 다른 행의 연속 입력은 요청 순서대로 처리한다.
 앞 요청이 실패해도 다음 항목은 실행되며 후속 성공이 앞 오류를 지우지 않는다.
 행별 렌더링을 분리해 변경되지 않은 항목은 다시 그리지 않는다.
+
+Pane에서 먼저 화면에 반영한 값이나 재생 위치의 저장이 거절되면 마지막으로 확인한 실행 계획에서 화면과 이력을 복원한다. 이후 입력이 있으면 이전 요청의 실패로 되돌리지 않는다.
+재시도 후에도 응답이 없으면 거절로 단정하지 않는다. 새로 고침으로 확인한 버전이 쓰기 직전과 같을 때만 해당 입력을 되돌린다.
 
 `shared/choices.ts`는 제출할 질문과 입력을 묶고 답변을 일반 텍스트로 변환한다.
 명시한 버튼, 한 카드의 묶음 제출과 여러 블록을 합친 제출은 같은 답변 준비 상태를 사용한다.
@@ -151,3 +159,17 @@ XP와 w99의 독립 표는 제목 표시줄에 행 수와 탐색 버튼을 함�
 표시 추가만 필요하면 편집 상태를 새로 만들지 않고 같은 눈금에 고정값이나 기존 입력을 연결한다.
 
 [작성 규약과 예시](../../ui-authoring.md#direct-manipulation-and-time)
+
+## 접기와 단계 탐색의 상태 소유권
+<!-- am: {"id":"AM-18ade2a5-62af-441f-8eff-cc78f38e7497","paths":["plugin/client/structured-views.tsx","plugin/client/answer-renderer.tsx","plugin/shared/answer-semantics.ts","plugin/shared/answer-tree.ts"],"terms":["details","steps"]} -->
+
+**confirmed/current**
+
+`client/structured-views.tsx`는 인라인 카드와 Pane에서 같은 접기와 단계 탐색을 제공한다. `answer-renderer.tsx`가 노드별로 관리하는 화면 상태는 답변의 데이터 편집과 구분한다.
+
+| 요소 | 상태와 조작 |
+| --- | --- |
+| `<details>` | `open`은 초기 펼침 여부다. 기본은 접힌 상태이며 제목으로 전환해도 자식 입력을 제거하지 않는다. |
+| `<steps>` | `current`가 없으면 화면에서만 단계를 탐색한다. `current`만 지정하면 읽기 전용이고 `onChange`로 연결하면 선택한 단계의 0부터 시작하는 인덱스를 답변 상태에 반영한다. |
+
+두 요소는 `answer` 전용으로 검증한다. `shared/answer-semantics.ts`의 호환용 `schemas`에 넣지 않아 OpenUI Lang의 `catalog.ts`와 `isolateLeaves`가 인식하는 요소 집합을 바꾸지 않는다.

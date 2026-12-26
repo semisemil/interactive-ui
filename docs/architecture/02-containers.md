@@ -7,12 +7,12 @@
 
 | 컨테이너 | 책임과 경계 |
 | --- | --- |
-| CNT-01 Paseo 클라이언트 | 채팅 카드와 작업 패널(Pane)을 같은 React Native 컴포넌트로 표시한다. 갤러리, 설정 화면과 새 대화의 모드 선택기를 등록하고, 원격 호출(RPC)과 구독으로 데몬과 통신한다. |
+| CNT-01 Paseo 클라이언트 | 채팅 카드와 작업 패널(Pane)을 같은 React Native 컴포넌트로 표시한다. `/iui` 명령, 갤러리, 설정 화면과 새 대화의 모드 선택기를 등록하고, 원격 호출(RPC)과 구독으로 데몬과 통신한다. |
 | CNT-02 플러그인 데몬 | 세션 지침과 도구를 제공하고 UI 선언을 검증해 표시할 데이터를 만든다. 에이전트 도구와 대화 이벤트는 `server/agent.ts`에서, 클라이언트 호출과 구독은 `server/rpc.ts`에서 처리한다. |
-| CNT-03 로컬 저장소 | 에이전트별로 소스, 상태, 버전(revision), 요청 식별자를 보관한다. Pane을 닫거나 기본 엔진을 바꿔도 작업물은 유지된다. |
+| CNT-03 로컬 저장소 | 에이전트별로 소스, 상태, 버전(revision), 요청 식별자를 보관한다. Pane을 닫아도 작업물은 유지된다. |
 
 Paseo 0.20 이상이 필요하다.
-`shared/engine.ts`는 새 `answer`와 저장된 OpenUI 및 A2UI 입력을 공통 `AnswerPlan`으로 변환한다.
+새 답변은 `answer` JSX로 작성한다. 기존 OpenUI와 A2UI 대화 및 Pane은 진입점에서 저장된 프로토콜에 맞게 복원한다. `shared/engine.ts`는 두 호환 형식과 `answer`를 공통 `AnswerPlan`으로 변환한다.
 데몬과 클라이언트는 계획에서 상태와 조작을 복원한다. 원문은 기존 선언 수정과 호환 입력에 필요하지만 화면을 그리거나 변환된 값을 편집할 때 다시 해석하지 않는다.
 `answer-script.ts`는 JSX를 변환하고 `answer-vm.ts`는 동기 JavaScript를 실행마다 새 QuickJS 환경에서 평가한다. WebAssembly 사용이 불가능하면 같은 엔진의 JavaScript 빌드를 사용한다.
 계산에는 상태 사본과 논리 시간을 제공한다. 호스트 함수는 전달하지 않고 메모리, 스택, 실행량과 출력 크기를 제한한다. 결과와 이벤트 식별자는 JSON으로 전달한다.
@@ -94,7 +94,7 @@ A2UI 세션에서는 네이티브 메시지 블록도 지원한다.
 타임라인 기록이 지연돼도 Pane 편집을 막지 않으며, 기록을 재시도할 때 같은 행 ID를 사용한다.
 
 ## 화면 설정과 세션 지침의 소유권
-<!-- am: {"id":"AM-2e2395cd-27af-4c09-9981-e9635d52f649","paths":["plugin/client/preferences.tsx","plugin/client/general-settings.tsx","plugin/client/appearance-settings.tsx","plugin/client/component-usage-settings.tsx","plugin/client/theme.ts","plugin/client/session-mode.tsx","plugin/shared/session-mode.ts","plugin/shared/component-usage.ts","plugin/shared/authoring.ts","plugin/server/agent.ts","plugin/server/session.ts"]} -->
+<!-- am: {"id":"AM-2e2395cd-27af-4c09-9981-e9635d52f649","paths":["plugin/client/preferences.tsx","plugin/client/general-settings.tsx","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/session-mode.tsx","plugin/shared/session-mode.ts","plugin/shared/authoring.ts","plugin/server/agent.ts","plugin/server/session.ts","plugin/client/slash-command.ts"],"terms":["proactiveUi","/iui","적극성"]} -->
 
 **confirmed/current**
 
@@ -102,17 +102,28 @@ A2UI 세션에서는 네이티브 메시지 블록도 지원한다.
 기본 테마는 Fieldwork, Ledger, Paseo, Editorial, Soft, Studio, Aurora, Glass, XP, w99 중에서 고른다.
 보조색은 기본 강조색에서 자동 생성하거나 직접 지정한다.
 
-플러그인 설정의 **컴포넌트 사용**은 AI가 새 대화에서 어떤 컴포넌트를 쓸 수 있는지 정한다.
-사용자는 호스트나 모델 제공자를 따로 선택하지 않는다.
-모든 항목은 기본으로 켜져 있다.
-기존 답변과 작업 패널을 유지하기 위해 대화를 만들 때 끈 항목을 대화에 고정한다.
-모델 지침과 카탈로그, 채팅과 패널의 새 컴포넌트 검사에는 같은 목록을 쓴다.
-이 선택은 **세부 스타일**을 바꾸지 않는다.
+호스트의 기본 모드는 채팅+패널이다. 사용자는 새 대화의 입력창에서 채팅 전용 또는 패널 모드를 선택한다.
+세션을 열 때 `proactiveUi`는 모델이 UI를 제안하는 기준과 예시를 정한다. 사용할 수 있는 요소나 저장 형식을 제한하지 않는다.
+`shared/session-mode.ts`는 세션 라벨, 메타데이터, 호스트 기본값 순으로 적극성을 결정한다. 이전 불리언과 문자열 `true`는 `max`, `false`는 `conservative`로 읽는다.
 
-기본 UI 모드와 기본 실행 엔진은 새 대화를 만들 때 적용하며 기존 대화의 선택을 바꾸지 않는다.
-사용자는 새 대화를 시작하기 전에 입력창에서 채팅 전용 모드와 패널 모드 사이를 전환할 수 있다.
-적극적 UI 사용(Proactive UI)은 기본값이 켜짐인 세션 설정이다.
-대화형 세션을 열 때 이 설정이 켜져 있으면 Markdown 템플릿보다 인터랙티브 UI를 우선하는 지침을 추가한다.
-꺼도 이 지침만 빠지며 UI 기능이나 실행 엔진은 바뀌지 않는다.
+| 수준 | 답변 지침 |
+| --- | --- |
+| `max` (기본값) | 짧은 목록과 코드 설명에도 Markdown 템플릿보다 UI를 우선하고 응답 전에 형식을 점검한다. 단순 사실이나 명시적인 평문 요청은 글로 답한다. |
+| `proactive` | 비교, 계산, 흐름 설명, 선택과 입력에는 UI를 우선하되 짧은 설명은 글로 답한다. |
+| `conservative` | 글을 기본으로 하고 사용자가 요청하거나 직접 조작이 분명히 필요할 때 UI를 쓴다. |
+
+`client/slash-command.ts`는 UI가 활성화된 대화에서 `/iui`를 직전 답변이나 현재 주제의 재구성 요청으로, `/iui <질문>`을 새 질문에 대한 `answer` 작성 요청으로 바꾼다. 현재 카탈로그 버전이 없는 세션에만 모드에 맞는 짧은 작성 지침을 덧붙인다.
+
 패널을 읽고 쓰는 도구의 전달 여부와 답변의 패널 명령을 처리하는 경로는 독립적이다.
 Paseo가 도구를 전달하지 않는 대화에서는 모델에게 그 도구의 호출을 안내하지 않는다.
+
+## 완료된 인라인 답변의 자동 오류 복구
+<!-- am: {"id":"AM-3fc5e68c-6fe7-435c-98d2-b0e05eb5fa6b","paths":["plugin/server/agent.ts","plugin/server/repair.ts","plugin/shared/session-mode.ts"],"terms":["autoRepair","RepairTracker"]} -->
+
+**confirmed/current**
+
+데몬은 전경의 최상위 에이전트가 턴을 완료하면 `agent.turn.after`에서 호스트의 `autoRepair` 설정(기본 켜짐)을 읽는다. `server/agent.ts`는 플러그인 재로드로 세션 캐시가 비었을 때 Paseo에서 에이전트를 다시 조회한다. 보관되거나 백그라운드인 대화와 UI를 끈 대화는 제외하고 라벨과 메타데이터에서 모드와 프로토콜을 복원한다.
+
+`server/repair.ts`는 채팅 전용과 패널 모드 모두에서 닫힌 인라인 블록만 검증한다. 미완성 블록과 별도로 처리하는 `openui-pane`은 제외한다. 실패한 블록 번호와 진단을 한 요청으로 묶어 같은 에이전트가 대기 중인지 다시 확인한 뒤 `activeTurnBehavior: "queue"`로 전송한다.
+
+새 사용자 입력이나 다른 턴이 이어졌으면 보내지 않는다. 메모리의 `RepairTracker`는 에이전트와 턴별로 중복 시도를 막는다. 복구 요청으로 시작한 턴은 대화 기록의 `[interactive-ui-repair]` 표식으로 구별해 다시 수정을 요청하지 않는다.

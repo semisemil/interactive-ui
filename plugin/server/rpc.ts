@@ -6,7 +6,7 @@ import { sessionDisabled } from "../shared/component-usage.ts";
 import { gallery } from "../shared/gallery.ts";
 import { inlineProjectRpc, promoteRpc } from "../shared/inline.ts";
 import { isInlineOnly, sessionProtocol } from "../shared/session-mode.ts";
-import { editRpc, galleryRpc, getRpc, historyRpc, submitRpc, watchRpc, type SurfaceEvent } from "../shared/surface.ts";
+import { editRpc, galleryRpc, getRpc, submitRpc, watchRpc, type SurfaceEvent } from "../shared/surface.ts";
 import { readDataset } from "./data.ts";
 import { renderDiagram } from "./diagram-renderer.ts";
 import { projectInline } from "./inline.ts";
@@ -58,10 +58,6 @@ export function registerClientRpc(server: PluginServerContext, repository: Surfa
   server.handle(editRpc, async (input, { paseo }) => {
     const agent=await activeAgent(paseo, input.agentId);
     return repository.edit(input,sessionDisabled(agent.metadata ?? {}));
-  });
-  server.handle(historyRpc, async (input, { paseo }) => {
-    const agent=await activeAgent(paseo, input.agentId);
-    return repository.history(input,sessionDisabled(agent.metadata ?? {}));
   });
   server.handle(submitRpc, async (input, { paseo }) => {
     await activeAgent(paseo, input.agentId);

@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { defineRpc, defineSubscription } from "@getpaseo/plugin";
-import { historySchema } from "./history.ts";
 import { sceneEventEdit, wireData } from "./scene-wire.ts";
 import { recordId, recordText } from "./records.ts";
 import type { AnswerPlan } from "./answer.ts";
@@ -38,7 +37,7 @@ export const surfaceSchema = z.object({
   revision: z.number().int().positive(), presentation: z.enum(["inline","pane"]),
   deleted: z.boolean(), components: z.array(componentSchema), plan: answerPlanSchema.optional(),
   conflicts: z.array(z.object({componentId:z.string(),prop:z.string(),value:jsonValue,serverValue:jsonValue})),
-  history: historySchema.optional(),selections:selectionsSchema.optional(),
+  selections:selectionsSchema.optional(),
   updatedAt: z.string(),
 });
 export const summarySchema = surfaceSchema.pick({agentId:true,surfaceId:true,title:true,revision:true,presentation:true,deleted:true,updatedAt:true});
@@ -80,11 +79,6 @@ export const resultSchema = z.object({ok:z.boolean(),surface:surfaceSchema.optio
 export const galleryRpc=defineRpc({name:"gallery.preview",input:z.object({id:z.string().max(64)}),output:surfaceSchema});
 export const getRpc=defineRpc({name:"surface.get",input:surfaceKey,output:resultSchema});
 export const editRpc=defineRpc({name:"surface.edit",input:editInput,output:resultSchema});
-export const historyInput=surfaceKey.extend({
-  operationId:z.string().min(1).max(128),expectedRevision:z.number().int().positive(),direction:z.enum(["undo","redo"]),
-}).strict();
-export type HistoryInput=z.infer<typeof historyInput>;
-export const historyRpc=defineRpc({name:"surface.history",input:historyInput,output:resultSchema});
 export const submitRpc=defineRpc({name:"surface.submit",input:submitInput,output:resultSchema});
 export const watchRpc=defineSubscription({name:"surface.watch",input:z.object({agentId:agentIdSchema,surfaceId:surfaceIdSchema.optional(),eventsOnly:z.boolean().optional()}),event:z.object({type:z.enum(["snapshot","changed","open"]),surface:surfaceSchema,requestId:z.string().optional()})});
 export const timelineSchema=z.object({surfaceId:surfaceIdSchema,title:z.string(),revision:z.number().int(),presentation:z.enum(["inline","pane"]),retired:z.boolean().optional()});

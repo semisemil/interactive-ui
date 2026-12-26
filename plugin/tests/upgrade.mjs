@@ -46,7 +46,7 @@ test("upgrade reads authored old OpenUI and current state without rewriting the 
   assert.equal(component(ok(await new SurfaceRepository(root).get(agentId,"saved")),"Slider").props.value,9);
 });
 
-test("saved A2UI compiler marker, selections, private drafts and history survive entry adaptation",async t=>{
+test("saved A2UI compiler marker, selections, and private drafts survive removal of pane history",async t=>{
   const prior={title:"Saved plan",presentation:"pane",source:compactSource,dataModel:{"$n":3,"$a":{}},runtime:{kind:"a2ui",compiler:1,surfaceId:"saved"}};
   const saved=record(compactSource,{"$n":7,"$a":{}},{
     runtime:{kind:"a2ui",compiler:1,surfaceId:"saved"},
@@ -59,15 +59,16 @@ test("saved A2UI compiler marker, selections, private drafts and history survive
   assert.equal(component(restored,"Slider").props.value,7);
   assert.deepEqual(component(restored,"InputForm").props.answers,{note:"UPGRADE-PRIVATE-829"});
   assert.deepEqual(restored.selections,{delivery:{optionId:"careful"}});
-  assert.ok(restored.history.canUndo);
+  assert.ok(!("history" in restored));
   assert.ok(!JSON.stringify(await repo.read(agentId,"saved")).includes("UPGRADE-PRIVATE-829"));
   assert.equal(await readFile(file,"utf8"),bytes);
-  restored=ok(await repo.history({agentId,surfaceId:"saved",operationId:"undo-upgraded",expectedRevision:12,direction:"undo"}));
-  assert.equal(component(restored,"Slider").props.value,3);
-  assert.ok(restored.history.canRedo);
+  ok(await repo.edit({agentId,surfaceId:"saved",operationId:"edit-upgraded",expectedRevision:12,componentId:"units",prop:"value",value:8}));
+  const [stored]=JSON.parse(await readFile(file,"utf8")).surfaces;
+  for(const key of ["past","future","undone"]) assert.ok(!(key in stored));
   const reopened=new SurfaceRepository(root);
-  restored=ok(await reopened.history({agentId,surfaceId:"saved",operationId:"redo-upgraded",expectedRevision:restored.revision,direction:"redo"}));
-  assert.equal(component(restored,"Slider").props.value,7);
+  restored=ok(await reopened.get(agentId,"saved"));
+  assert.equal(component(restored,"Slider").props.value,8);
+  assert.deepEqual(component(restored,"InputForm").props.answers,{note:"UPGRADE-PRIVATE-829"});
   assert.deepEqual(restored.selections,{delivery:{optionId:"careful"}});
   assert.ok(!JSON.stringify(await reopened.read(agentId,"saved")).includes("UPGRADE-PRIVATE-829"));
 });

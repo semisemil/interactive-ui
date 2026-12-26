@@ -3,9 +3,8 @@ import {itemEdit} from "../shared/records.ts";
 import { applyProgram, changeEvents, changeValue, editorTarget, patchState, persist, evaluate, restoreEdits, withBindings } from "../shared/engine.ts";
 import { findTarget, pathsOverlap, readTarget } from "../shared/model-path.ts";
 import { isQuestionForm, prepareSubmission } from "../shared/choices.ts";
-import { describeChange, historyLimit, type ChangeSet } from "../shared/history.ts";
-import type { EditInput, HistoryInput, RenderInput, SubmitInput, SurfaceView } from "../shared/surface.ts";
-import { clearChangedSelections, visibleNodes, visibleProgram, type Draft, type HistoryTarget, type SavedContent, type SurfaceRecord } from "./surface-record.ts";
+import type { EditInput, RenderInput, SubmitInput, SurfaceView } from "../shared/surface.ts";
+import { clearChangedSelections, visibleNodes, visibleProgram, type Draft, type SurfaceRecord } from "./surface-record.ts";
 import { equal } from "./identity.ts";
 
 function touch(record: SurfaceRecord) {
@@ -26,7 +25,7 @@ function markConflicts(record: SurfaceRecord) {
     if (draft.conflict) continue;
     try {
       const target = editorTarget(record, draft.componentId, draft.prop);
-      // Updating an imported pane to JSX (or undoing the update) changes
+      // Updating an imported pane to JSX changes
       // the spelling of top-level keys but not the identity of the form.
       if (!draft.target.includes("/") && !Object.hasOwn(record.dataModel, draft.target) &&
           (target === "$"+draft.target || draft.target === "$"+target))
@@ -56,42 +55,19 @@ function markConflicts(record: SurfaceRecord) {
   }
 }
 
-function content(record: SurfaceRecord): SavedContent {
-  const saved = { title: record.title, presentation: record.presentation, ...persist(record) };
-  if (!record.drafts.length) return saved;
-  try { evaluate(record); return saved; }
+function requiredDrafts(record: SurfaceRecord) {
+  if (!record.drafts.length) return;
+  try { evaluate(record); return; }
   catch {
-    // A saved value may require a private set of choices. Keep only the
-    // drafts needed to reopen this history entry after they are submitted.
+    // A saved value may require a private set of choices.
     let support = record.drafts.filter(draft => !draft.conflict);
     for (const draft of support) {
       const rest = support.filter(item => item !== draft);
       try { evaluate(withBindings(record, rest)); support = rest; }
       catch { /* This binding is needed to display the saved values. */ }
     }
-    return { ...saved, support: support.map(draft => ({ ...draft })) };
+    return support;
   }
-}
-
-function draftTarget(record: SurfaceRecord, draftId: string, prop: string) {
-  return { draftId, prop, value: findDraft(record, draftId, prop)?.value };
-}
-
-function forgetDraftSteps(record: SurfaceRecord, id: string) {
-  record.past = record.past.filter(({ target }) => !("draftId" in target && target.draftId === id));
-  record.future = [];
-}
-
-function remember(record: SurfaceRecord, target: HistoryTarget, before: RenderNode[], by: ChangeSet["by"]) {
-  const after = visibleNodes(record);
-  if (by === "agent") clearChangedSelections(record, before, after);
-  const draft = "draftId" in target;
-  if (draft ? equal(target.value, findDraft(record, target.draftId, target.prop)?.value) : equal(target, content(record))) return;
-  const change = describeChange(before, after, by, draft ? record.title : target.title, record.title);
-  record.past.push({ target, change });
-  record.past = record.past.slice(-historyLimit);
-  record.future = [];
-  record.undone = false;
 }
 
 export function applyAgentChange(record: SurfaceRecord, input: RenderInput) {
@@ -106,21 +82,18 @@ export function applyAgentChange(record: SurfaceRecord, input: RenderInput) {
     delete record.inputLists;
     delete record.generated;
     record.dataModel = {};
-    record.past = [];
-    record.future = [];
-    record.undone = false;
   } else {
     if (!input.source && !input.stateEdits) throw Error("Update requires a source patch or stateEdits");
-    const previous = content(record), before = visibleNodes(record);
+    const before = visibleNodes(record);
     // Only an existing dependency on private choices may need the same
     // overlay after the patch. Do not let drafts mask an invalid new patch.
-    const overlay = previous.support;
+    const overlay = requiredDrafts(record);
     const program = input.source ? applyProgram(record, input.source, undefined, overlay) : record;
     Object.assign(record, persist(input.stateEdits ? patchState(program, input.stateEdits, overlay) : program));
     if (input.title !== undefined) record.title = input.title;
     if (input.presentation !== undefined) record.presentation = input.presentation;
     markConflicts(record);
-    remember(record, previous, before, "agent");
+    clearChangedSelections(record, before, visibleNodes(record));
   }
   touch(record);
 }
@@ -134,7 +107,6 @@ function validateDraft(record: SurfaceRecord, draft: Pick<Draft, "componentId" |
 }
 
 export function editSurface(record: SurfaceRecord, {plan}: SurfaceView, input: EditInput) {
-  const components=visibleNodes(record);
   const hasState = plan?.bindings.some(binding => binding.id.name === "state");
   if ("patch" in input) {
     if (!hasState) throw Error("Expected a bound editor");
@@ -145,19 +117,17 @@ export function editSurface(record: SurfaceRecord, {plan}: SurfaceView, input: E
     }
     const next = restoreEdits(record, {...record.dataModel, ...input.patch});
     if (equal(record.dataModel, next.view.dataModel)) return false;
-    const previous = content(record);
     Object.assign(record, persist({...next.program, dataModel:next.view.dataModel}));
     markConflicts(record);
-    remember(record, previous, components, "user");
     touch(record);
     return true;
   }
+  const components = visibleNodes(record);
   const target = components.find(item => item.id === input.componentId);
   const form = target?.binding ? components.find(c => c.binding === target.binding && isQuestionForm(c)) : undefined;
   if ("resolve" in input && input.resolve) {
     const draft = findDraft(record, input.componentId, input.prop);
     if (!draft?.conflict) throw Error("No draft conflict to resolve");
-    forgetDraftSteps(record, draft.componentId);
     if (input.resolve === "server") removeDraft(record, draft);
     else {
       Object.assign(draft, validateDraft(record, draft), { conflict: false, version: record.revision + 1 });
@@ -187,7 +157,6 @@ export function editSurface(record: SurfaceRecord, {plan}: SurfaceView, input: E
       throw Error("Private answers require a form edit");
     const value = readTarget(changed.dataModel, target.binding);
     if ("events" in input && equal(value, target.props.values)) return false;
-    const previous = form ? draftTarget(record, componentId, prop) : content(record);
     if (form) {
       const version = record.revision + 1;
       if (draft) Object.assign(draft, { value, version });
@@ -211,47 +180,9 @@ export function editSurface(record: SurfaceRecord, {plan}: SurfaceView, input: E
       Object.assign(record, persist(changed));
     }
     markConflicts(record);
-    remember(record, previous, components, "user");
   }
   touch(record);
   return true;
-}
-
-// Restoring content must not replay delivery, restore unrelated answers or repeat file reads.
-export function moveHistory(record: SurfaceRecord, direction: HistoryInput["direction"]) {
-  if (record.drafts.some(d => d.conflict)) throw Error("Resolve input conflicts before changing history");
-  const undo = direction === "undo";
-  const step = (undo ? record.past : record.future).pop();
-  if (!step) throw Error("Nothing to " + direction);
-  const { target, change } = step;
-  let inverse: HistoryTarget;
-  if ("draftId" in target) {
-    const { draftId: componentId, prop, value } = target;
-    inverse = draftTarget(record, componentId, prop);
-    const current = findDraft(record, componentId, prop);
-    if (current) removeDraft(record, current);
-    if (value !== undefined) {
-      const base = validateDraft(record, { componentId, prop, value });
-      record.drafts.push({ componentId, prop, ...base, value, version: record.revision + 1, conflict: false });
-    }
-  } else {
-    inverse = content(record);
-    const before = record.selections ? visibleNodes(record) : undefined;
-    const { support, release, ...saved } = target;
-    Object.assign(record, { runtime: undefined, plan:undefined, inputLists: undefined, generated: undefined }, saved);
-    if (release) record.drafts = record.drafts.filter(draft => !release.includes(draft.target));
-    for (const draft of support ?? []) {
-      if (record.drafts.some(current => current.target === draft.target)) continue;
-      record.drafts.push({ ...draft, version: record.revision + 1 });
-      (inverse.release ??= []).push(draft.target);
-    }
-    markConflicts(record);
-    if (before) clearChangedSelections(record, before, visibleNodes(record));
-    if (record.drafts.some(d => d.conflict)) throw Error("This change would replace an unsent input. Finish the input first.");
-  }
-  (undo ? record.future : record.past).push({ target: inverse, change });
-  record.undone = undo;
-  touch(record);
 }
 
 export function prepareDelivery(record: SurfaceRecord, components: RenderNode[], input: SubmitInput) {
@@ -279,15 +210,10 @@ export function acknowledgeDelivery(record: SurfaceRecord, drafts: ReturnType<ty
     if (live && live.version === saved.version && !live.conflict) active.push(live);
   }
   if (!active.length) return false;
-  const previous = content(record), before = visibleNodes(record);
   // One submitted answer can supply another's choices. Publish all matched
   // versions together, independently of message order and current visibility.
   Object.assign(record, persist(withBindings(record, active)));
-  for (const draft of active) {
-    forgetDraftSteps(record, draft.componentId);
-    removeDraft(record, draft);
-  }
-  remember(record, previous, before, "user");
+  for (const draft of active) removeDraft(record, draft);
   touch(record);
   return true;
 }

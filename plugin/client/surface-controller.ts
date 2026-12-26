@@ -3,7 +3,7 @@ import { useAnswerProjection } from "./answer";
 import { hydrateAnswer, type AnswerState } from "../shared/answer";
 import { useRpc, useSubscription } from "@getpaseo/plugin/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { editRpc, getRpc, historyRpc, submitRpc, watchRpc, type EditInput, type Json, type Submission, type SurfaceView } from "../shared/surface";
+import { editRpc, getRpc, submitRpc, watchRpc, type EditInput, type Json, type Submission, type SurfaceView } from "../shared/surface";
 import { record } from "./component-values";
 import { errorText, operationId } from "./requests";
 import type { Edit } from "./surface-context";
@@ -41,7 +41,6 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
   const [initial] = useState(() => { const cached = recentSurfaces.get(key); return cached && cached.revision >= minimumRevision ? cached : undefined; });
   const get = useRpc(getRpc);
   const edit = useRpc(editRpc);
-  const history = useRpc(historyRpc);
   const submit = useRpc(submitRpc);
   const [surface, setSurface] = useState<SurfaceView | undefined>(initial);
   const [ready, setReady] = useState(false);
@@ -160,16 +159,6 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
     return run(async () => { setFailure(await delivery.deliver(question, destination)); });
   }
 
-  async function navigate(direction: "undo" | "redo") {
-    if (!surface || surface !== current.current) return false;
-    return run(async latest => {
-      setFailure(undefined);
-      const result = await history({ agentId, surfaceId, direction, operationId: operationId(), expectedRevision: latest.revision });
-      accept(result.surface);
-      if (!result.ok) throw Error(result.error ?? "Could not change history.");
-    });
-  }
-
   const live = useAnswerProjection(surface?.plan, undefined, undefined, patch => change({patch}),
     (componentId,value)=>change({componentId,prop:"playback",value}));
   const view = useMemo(() => surface && {...surface,root:live.root}, [surface, live.root]);
@@ -182,5 +171,5 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
     return change(input,basis);
   }
   return { surface:view, events:live.events, failure:live.error || failure, pending, ready, subscription, refresh,
-    change:saveField, send, ask, navigate };
+    change:saveField, send, ask };
 }

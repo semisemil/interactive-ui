@@ -28,7 +28,7 @@ Paseo 0.20.0 웹 클라이언트는 좁은 화면과 넓은 화면 사이를 전
 이 구독을 설정 화면에서 분리해 답변 전달 코드가 설정 미리보기를 거쳐 렌더러를 다시 불러오지 않도록 한다.
 
 ## Pane 편집 순서와 메시지 전달
-<!-- am: {"id":"AM-8265e5fc-83f3-4dfb-952e-f71d484d7c8e","paths":["plugin/client/edit-state.ts","plugin/client/inline-controller.ts","plugin/client/surface-controller.ts","plugin/client/work-editors.tsx","plugin/client/surface-submissions.ts","plugin/client/batch-state.ts","plugin/client/batch-submit.tsx","plugin/client/form-delivery.ts","plugin/shared/choices.ts","plugin/client/placement-edit.tsx","plugin/shared/history.ts"],"terms":["확정 전 비교","편집 취소","편집 충돌","editingBasis"]} -->
+<!-- am: {"id":"AM-8265e5fc-83f3-4dfb-952e-f71d484d7c8e","paths":["plugin/client/edit-state.ts","plugin/client/inline-controller.ts","plugin/client/surface-controller.ts","plugin/client/work-editors.tsx","plugin/client/surface-submissions.ts","plugin/client/batch-state.ts","plugin/client/batch-submit.tsx","plugin/client/form-delivery.ts","plugin/shared/choices.ts","plugin/client/placement-edit.tsx"],"terms":["확정 전 비교","편집 취소","편집 충돌","editingBasis"]} -->
 
 **confirmed/current**
 
@@ -47,8 +47,8 @@ Todo는 저장 대기 중인 항목만 잠그고 다른 행의 연속 입력은 
 웹에서는 마지막 타이핑이 반영된 뒤 읽어 미전송 문장을 보존한다.
 
 목록을 바꾸는 배치와 구간 편집은 항목을 선택하고 변경 결과를 비교한 다음 적용한다.
-취소하면 이력에 남지 않는다. 적용하면 목록 한 필드를 한 번 쓴다. 격자 창은 화살표를 누를 때마다 원점을 한 번 쓴다.
-인라인은 마지막으로 바뀐 필드의 이전 값으로, Pane은 서버 이력으로 되돌린다.
+취소하면 저장하지 않는다. 적용하면 목록 한 필드를 한 번 쓴다. 격자 창은 화살표를 누를 때마다 원점을 한 번 쓴다.
+인라인에서만 마지막으로 바뀐 필드를 이전 값으로 되돌릴 수 있다.
 비교 중인 값은 저장하거나 전송하지 않는다. 적용하거나 취소한 뒤에만 채팅에서 Pane으로 복사할 수 있다.
 여러 표시가 한 상태를 편집할 때는 [공유 값과 직접 조작](../../ui-authoring.md#direct-manipulation-and-time)의 확정 단위를 따른다.
 `editingBasis`는 편집할 대상과 바인딩, 눈금과 현재 값을 기록한다. 창 제목으로 옮겨질 수 있는 부모 제목은 제외한다.

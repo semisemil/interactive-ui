@@ -5,7 +5,6 @@ import { isAnswerSource } from "../shared/authoring-source.ts";
 import { readerState } from "../shared/legacy.ts";
 import { programFields, type Backend } from "../shared/program.ts";
 import { isFollowUp, isDecision, isQuestionForm, submissionLayout } from "../shared/choices.ts";
-import { changeSchema, historyView } from "../shared/history.ts";
 import { readTarget, writeTarget } from "../shared/model-path.ts";
 import type { PromoteInput } from "../shared/inline.ts";
 import {
@@ -20,22 +19,10 @@ const draftSchema = z.object({
 });
 export type Draft = z.infer<typeof draftSchema>;
 
-const contentSchema = z.object({
-  title: z.string(), presentation: z.enum(["inline", "pane"]), ...programFields,
-  support: z.array(draftSchema).optional(), release: z.array(z.string()).optional(),
-});
-export type SavedContent = z.infer<typeof contentSchema>;
-const historyStep = z.object({
-  change: changeSchema,
-  target: z.union([contentSchema, z.object({ draftId: z.string(), prop: z.string(), value: jsonValue.optional() })]),
-});
-export type HistoryTarget = z.infer<typeof historyStep>["target"];
-
 export const recordSchema = z.object({
   agentId: agentIdSchema, surfaceId: surfaceIdSchema, title: z.string(), presentation: z.enum(["inline", "pane"]),
   revision: z.number().int().positive(), deleted: z.boolean(), updatedAt: z.string(), ...programFields,
   drafts: z.array(draftSchema), selections: selectionsSchema.optional(),
-  past: z.array(historyStep).default([]), future: z.array(historyStep).default([]), undone: z.boolean().default(false),
 });
 export type SurfaceRecord = z.infer<typeof recordSchema>;
 
@@ -45,7 +32,7 @@ export function createSurface(agentId: string, input: RenderInput, protocol?: Ba
   const program = createProgram(input.source, protocol, input.surfaceId);
   return {
     ...persist(program), agentId, surfaceId: input.surfaceId, title: input.title, presentation: input.presentation ?? "inline",
-    revision: 1, deleted: false, updatedAt: new Date().toISOString(), drafts: [], past: [], future: [], undone: false,
+    revision: 1, deleted: false, updatedAt: new Date().toISOString(), drafts: [],
   };
 }
 
@@ -60,7 +47,7 @@ export function copySurface(input: PromoteInput, surfaceId: string, protocol?: B
   const record: SurfaceRecord = {
     agentId, surfaceId, title: typeof title === "string" ? title.slice(0, 160) : "Interactive UI",
     presentation: "pane", revision: 1, deleted: false, updatedAt: new Date().toISOString(),
-    ...persist({ ...current, dataModel: live.dataModel }), selections, drafts: [], past: [], future: [], undone: false,
+    ...persist({ ...current, dataModel: live.dataModel }), selections, drafts: [],
   };
   // Restore the published value on every shared binding. Only the user's view overlays drafts.
   const forms = [...live.nodes.values()].filter(isQuestionForm).map(c => ({ id: c.id, prop: c.editable![0], binding: c.binding! }));
@@ -128,7 +115,6 @@ export function view(surface: SurfaceRecord): SurfaceView {
   });
   return {
     ...summary(surface), components, plan, conflicts, ...(surface.selections ? { selections: surface.selections } : {}),
-    history: historyView(surface.past, surface.future, surface.undone),
   };
 }
 

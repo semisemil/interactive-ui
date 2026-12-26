@@ -18,7 +18,7 @@ Select **Source** to see how the example connects the controls to its results.
 ## Work panes
 
 Ask the agent to “Create a release plan in a work pane” to keep it beside the conversation as the chat grows.
-Check off tasks yourself, ask the agent to change a deadline or undo an edit.
+Check off tasks yourself or ask the agent to change a deadline.
 
 Use **Copy to work pane** on an existing reply to keep your current inputs and selections.
 Edits in the pane leave the original reply unchanged.
@@ -31,7 +31,7 @@ Edits in the pane leave the original reply unchanged.
 ## Data handling
 
 - **CSV and JSON:** The plugin reads files only when you load or refresh them. Loading a file doesn’t send its contents to the agent or save them in a pane. You can edit selected values in a follow-up question before sending it.
-- **Work panes:** The Paseo daemon stores pane state and history. The agent can read ordinary inputs, but unsent form responses remain drafts.
+- **Work panes:** The Paseo daemon stores the current pane state. The agent can read ordinary inputs, but unsent form responses remain drafts.
 - **Agent provider:** The plugin adds UI instructions to the conversation and enables editing tools in pane mode. Your configured provider may receive messages you send, tool results and pane updates.
 
 **Per-file limits:** 100,000 cells and 2 MiB by default. Raise the size limit to 10 MiB in General settings.

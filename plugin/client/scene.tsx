@@ -184,7 +184,7 @@ function EventBindings({component,context,components,children}:GestureScope) {
   }
   const start=(id:string)=>begin(targets.find(t=>t.id===id)!,false);
   const staged=mode==="apply" && !!work;
-  const undo=!context.navigate && editor.undo;
+  const undo=!context.inPane && editor.undo;
   const discardLabel=mode==="apply" ? ko?"취소":"Cancel" : ko?"변경 버리기":"Discard changes";
   const status=work?.failed ? ko?"저장되지 않았습니다.":"Changes not saved." : notice;
   function action({props:{command,label,event,onClick}}:RenderNode):ControlBinding|undefined {
@@ -265,7 +265,7 @@ function DirectBindings({component,context,components,children}:GestureScope) {
       }
       case "cancel": if(mode==="apply" && changed)return {props:{label:ko?"취소":"Cancel",disabled},press:reset};return;
       case "apply": return {props:{label:ko?"적용":"Apply",primary:true,disabled:disabled||!changed},press:()=>void editor.apply(values)};
-      case "undo": if(!context.navigate && !changed && editor.undo)return {props:{label:undoLabel,disabled},press:()=>editor.undo?.()};
+      case "undo": if(!context.inPane && !changed && editor.undo)return {props:{label:undoLabel,disabled},press:()=>editor.undo?.()};
     }
   }
   return <SceneContext.Provider value={{targets,active,disabled,focus:setFocus,start,update,cancel,reset}}>

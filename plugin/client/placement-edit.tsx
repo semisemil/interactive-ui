@@ -154,9 +154,7 @@ export function usePlacement<T>({component,context}:EditorProps, views?:RenderNo
         if(component.preview && props.mode==="live")setChoice(undefined);
         return;
       }
-      // Persistent panes have full server history. Chat keeps just the last
-      // inverse for this field, not a snapshot of the other inputs.
-      if(!context.navigate){
+      if(!context.inPane){
         const afterBasis=views && editingBasis({...component,props:{...props,[prop]:next}},
           component.preview?.(next as Values)??views);
         setUndo(reverse?undefined:{before:value,after:next,basis:afterBasis});

@@ -1,47 +1,9 @@
 import { useState } from "react";
 import { Text, View } from "react-native";
-import type { SurfaceView } from "../shared/surface";
 import { useDeliveryPicker } from "./delivery-picker";
 import type { Context } from "./surface-context";
 import { Action } from "./presentation";
-import { body, caption, divider, heading, inset, numeric, row } from "./design";
-
-export function HistoryBar({ surface, context, expanded, toggle }: {
-  surface: Pick<SurfaceView,"history"|"conflicts">; context: Context; expanded: boolean; toggle: () => void;
-}) {
-  const [all, setAll] = useState(false);
-  const history = surface.history;
-  if (!history?.entries.length || !context.navigate) return null;
-  const { colors, ko, navigate } = context;
-  const disabled = context.pending || !!context.dirtyIds?.size || !!surface.conflicts.length;
-  const entries = all ? history.entries : history.entries.slice(0, 4);
-  const count = history.entries.length;
-  return <View style={{ gap: 8 }}>
-    <View style={[row, { gap: 6 }]}>
-      <Action colors={colors} label={ko ? "실행 취소" : "Undo"} disabled={disabled || !history.canUndo} onPress={() => { void navigate("undo"); }}/>
-      <Action colors={colors} label={ko ? "다시 실행" : "Redo"} disabled={disabled || !history.canRedo} onPress={() => { void navigate("redo"); }}/>
-      <Action colors={colors} label={(ko ? "변경 이력" : "History") + " (" + count + ")"} selected={expanded} onPress={toggle}/>
-    </View>
-    {expanded ? <MotionDisclosure style={{ ...inset(colors), gap: 10 }}>
-      <Text selectable style={heading(colors)}>{ko ? "최근 변경점" : "Recent changes"}</Text>
-      {entries.map(({ time, by, diffs, count, undone }, index) =>
-        <View key={time + index} style={{ ...divider(colors), paddingTop: 8, gap: 5 }}>
-          <View style={[row, { justifyContent: "space-between" }]}>
-            <Text selectable style={caption(colors)}>
-              {by === "agent" ? ko ? "에이전트" : "Agent" : ko ? "나" : "You"}
-              {undone ? ko ? " (취소됨)" : " (undone)" : ""}
-            </Text>
-            <Text selectable style={[caption(colors), numeric]}>{new Date(time).toLocaleTimeString(ko ? "ko-KR" : "en-US", { hour: "2-digit", minute: "2-digit" })}</Text>
-          </View>
-          {diffs.length ? diffs.map(({ label, before, after }, i) =>
-            <Text key={i} selectable style={body(colors)}>{label}: <Text style={{ color: colors.foregroundMuted }}>{before}</Text> → <Text style={{ fontWeight: "600" }}>{after}</Text></Text>
-          ) : <Text selectable style={body(colors)}>{ko ? "화면 구성 변경" : "Layout changed"}</Text>}
-          {count > diffs.length ? <Text selectable style={caption(colors)}>+{count - diffs.length}</Text> : null}
-        </View>)}
-      {count > 4 ? <View style={row}><Action colors={colors} label={all ? ko ? "접기" : "Show less" : ko ? "전체 이력" : "View all changes"} onPress={() => setAll(!all)}/></View> : null}
-    </MotionDisclosure> : null}
-  </View>;
-}
+import { body, caption, heading, inset, row } from "./design";
 
 export function RenderDiagnostic({ context, component, componentId, source, error, retry }: {
   context: Pick<Context, "colors" | "ko" | "pending" | "formDestination" | "ask" | "preview" | "blockNumber">;
@@ -82,4 +44,3 @@ export function RenderDiagnostic({ context, component, componentId, source, erro
     </View> : null}
   </View>;
 }
-import { MotionDisclosure } from "./motion";

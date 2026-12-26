@@ -341,6 +341,7 @@ async function persistence(t){
     const reopened=surface(t.page).last();
     await shown(reopened,'B saves 500000 won');
     await value(role(reopened,'slider','Distance'),15000);
+    assert.equal(await reopened.getByRole('button',{name:/^(Undo|Redo|History|실행 취소|다시 실행|변경 이력)(?: \(|$)/}).count(),0);
     assert.equal(await role(reopened,'textbox','Driver').inputValue(),'Pane driver');
   }
 }

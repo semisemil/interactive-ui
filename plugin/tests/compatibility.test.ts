@@ -48,7 +48,7 @@ function native(version="1.0"){
 }
 
 for(const [format,source,protocol] of [["OpenUI",openui,"openui"],["A2UI 1.0",native(),"a2ui"],["A2UI v0.9.1",native("v0.9.1"),"a2ui"]] as const){
-  test(`${format}: reopening preserves edits, private drafts, undo and original identities`,async t=>{
+  test(`${format}: reopening preserves edits, private drafts and original identities`,async t=>{
     const {root,repo}=await workspace(t);
     let current=surface(await repo.mutate("owner",{operation:"create",surfaceId:"plan",operationId:"create",title:"Plan",presentation:"pane",source},protocol));
     const slider=control(current,"Slider"),form=control(current,"InputForm");
@@ -60,16 +60,10 @@ for(const [format,source,protocol] of [["OpenUI",openui,"openui"],["A2UI 1.0",na
     assert.equal(control(current,"Slider").props.value,7);
     assert.deepEqual(control(current,"InputForm").props.answers,{note:"PRIVATE-DRAFT-817"});
     assert.equal(control(current,"InputForm").id,form.id);
-    assert.ok(current.history?.canUndo);
+    assert.ok(!("history" in current));
     const read=await resumed.read("owner","plan");
     assert.ok(read);
     assert.ok(!JSON.stringify(read).includes("PRIVATE-DRAFT-817"),"Agent reads cannot see unsubmitted form state");
-    current=surface(await resumed.history({agentId:"owner",surfaceId:"plan",operationId:"undo",expectedRevision:current.revision,direction:"undo"}));
-    assert.deepEqual(control(current,"InputForm").props.answers,{});
-    assert.equal(control(current,"Slider").props.value,7);
-    current=surface(await resumed.history({agentId:"owner",surfaceId:"plan",operationId:"redo",expectedRevision:current.revision,direction:"redo"}));
-    assert.deepEqual(control(current,"InputForm").props.answers,{note:"PRIVATE-DRAFT-817"});
-    assert.ok(!JSON.stringify(await resumed.read("owner","plan")).includes("PRIVATE-DRAFT-817"));
     assert.equal((await resumed.get("other-owner","plan")).ok,false);
   });
 
@@ -99,7 +93,7 @@ for(const [format,source,protocol] of [["OpenUI",openui,"openui"],["A2UI 1.0",na
     assert.equal((await fresh.list("owner")).length,1,"A failed conversion cannot create a partially initialized pane");
   });
 
-  test(`${format}: rejected edits and stale agent requests cannot replace valid state or history`,async t=>{
+  test(`${format}: rejected edits and stale agent requests cannot replace valid state`,async t=>{
     const {repo}=await workspace(t);
     let current=surface(await repo.mutate("owner",{operation:"create",surfaceId:"plan",operationId:"create",title:"Plan",source},protocol));
     const slider=control(current,"Slider");

@@ -73,7 +73,7 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
   const contentContext = useMemo<Context>(() => ({
     colors:theme.colors, pending:pending||!ready||disconnected, events:controller.events,
     change:(...args)=>live.current.change(...args), submit:(...args)=>live.current.send(...args),
-    ask:(...args)=>live.current.ask(...args), navigate:hasTab?direction=>live.current.navigate(direction):undefined,
+    ask:(...args)=>live.current.ask(...args), inPane:hasTab,
     dirty:setDirty, dirtyIds:dirtyFields, focusField:initialAnchor?.field,
     anchor:anchor=>{ lastAnchor.current = anchor; },
   }), [theme.colors,pending,ready,disconnected,hasTab,setDirty,dirtyFields,initialAnchor?.field,controller.events]);

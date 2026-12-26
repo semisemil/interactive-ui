@@ -60,7 +60,7 @@ Open **Interactive UI: Component gallery** in Paseo’s Command Center to try ex
 
 The plan stays in view as the conversation grows.
 Check off tasks yourself or ask the agent to mark just the login and payment tests as done.
-You can review the change history and undo edits.
+Reopen the pane to continue from the last saved changes.
 
 ![Persistent work pane beside chat](docs/images/benchmark-work-pane.png)
 

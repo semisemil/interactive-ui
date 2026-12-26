@@ -35,7 +35,7 @@ import { DecisionControl, useFollowUps } from "./decisions";
 import { BatchActionFooter } from "./batch-submit";
 import { useSurfaceSubmissions, type BatchOptions } from "./surface-submissions";
 import { Analytics } from "./analytics";
-import { HistoryBar, RenderDiagnostic } from "./feedback";
+import { RenderDiagnostic } from "./feedback";
 import { EditableRecords, Kanban } from "./work-editors";
 import { BarChart } from "./bar-chart";
 import { actionPath, activeTab, componentFrame, controlledDisplay, hasActionSlot, renderContainer, sceneResult, windowColors, type Placement } from "./answer-layout";
@@ -59,7 +59,6 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
   }) {
   const mobile = useMobileLayout();
   const { preferences, ko } = useUiPreferences();
-  const [showHistory, setShowHistory] = useState(false);
   const [tabs, setTabs] = useState<Map<string, string>>(() => context.inlineView?.tabs ?? new Map());
   useEffect(() => {
     if (context.inlineView) context.inlineView.tabs = tabs;
@@ -132,7 +131,7 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
     const owner=single && isDesktop(colorsFor(nodeStyleKey(single)))?single:undefined;
     if(owner)node={...node,tag:"card",props:{title:owner.props.title??(ko?"컴포넌트":"Component")}};
     const colors = windowColors(node, colorsFor(nodeStyleKey(owner??node)), insideWindow, containers);
-    if(node.preview && !ancestors.length && context.navigate && !colors.windowCaption && node.props.title===surface.title)
+    if(node.preview && !ancestors.length && context.inPane && !colors.windowCaption && node.props.title===surface.title)
       node={...node,props:{...node.props,title:""}};
     function render(child: RenderNode, childPlacement: Placement = {}) {
       const joined=owner?.id===child.id;
@@ -159,7 +158,6 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
       return action;
     }
     const trailing=takeAction(next,actionColors);
-    const highlighted = showHistory && surface.history?.highlight.includes(id);
     const compContext = {
       ...baseContext, trailingAction: trailing, hidden: placement.hidden, colors,
       focusField: placement.hidden ? undefined : baseContext.focusField,
@@ -278,7 +276,6 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
         frame, placement.stretch ? { flex: 1 } : undefined,
         type==="grid"&&!placement.stretch ? {width:"100%",alignSelf:"flex-start",
           maxWidth:Math.max(280,Number(node.props.cols)*sizeStep(colors,32,40,46))+(colors.windowCaption?32:0)} : undefined,
-        highlighted ? { borderLeftColor: colors.accent, borderLeftWidth: 3, paddingLeft: 10 } : undefined,
       ]}>
       {content}
     </View>;
@@ -292,7 +289,6 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
     {externalBatch && batch?.questions ? batchFollowUps.picker : null}
     {footer && <BatchActionFooter {...footer} context={{ ...baseContext, trailingAction: renderTrailingAction?.(colorsFor("button")) }}
       followUps={batchFollowUps.picker} />}
-    <HistoryBar surface={surface} context={baseContext} expanded={showHistory} toggle={() => setShowHistory(value => !value)} />
     {Platform.OS === "web" && <style href="iui-selection" precedence="iui">{`
       [data-testid="iui-light"] ::selection { background-color: rgba(0,0,0,.15) }
       [data-testid="iui-dark"] ::selection { background-color: rgba(255,255,255,.2) }

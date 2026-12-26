@@ -38,7 +38,7 @@ export type Context = {
   blockNumber?: number;
   ask?: (question: string, destination: Destination) => Promise<boolean>;
   dirtyIds?: ReadonlySet<string>;
-  navigate?: (direction: "undo" | "redo") => Promise<boolean>;
+  inPane?: boolean;
   ko?: boolean;
   dirty: (field: string, value: boolean) => void;
   anchor: (anchor: ViewAnchor) => void;

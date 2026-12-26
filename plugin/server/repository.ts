@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import { z } from "zod";
 import {
-  agentIdSchema, editInput, historyInput, renderInput, submitInput, surfaceIdSchema,
-  type EditInput, type HistoryInput, type RenderInput, type Result, type SubmitInput,
+  agentIdSchema, editInput, renderInput, submitInput, surfaceIdSchema,
+  type EditInput, type RenderInput, type Result, type SubmitInput,
   type SurfaceEvent, type SurfaceSummary, type SurfaceView,
 } from "../shared/surface.ts";
 import { promoteInput, type PromoteInput } from "../shared/inline.ts";
@@ -14,7 +14,7 @@ import { AgentQueue, readJson, writeJson } from "./storage.ts";
 import {
   archived, visibleNodes, checkSize, copySurface, createSurface, readSnapshot, recordSchema, summary, view, type SurfaceRecord,
 } from "./surface-record.ts";
-import { acknowledgeDelivery, applyAgentChange, editSurface, moveHistory, prepareDelivery } from "./surface-changes.ts";
+import { acknowledgeDelivery, applyAgentChange, editSurface, prepareDelivery } from "./surface-changes.ts";
 
 const operationSchema = z.object({
   operationId: z.string(), surfaceId: surfaceIdSchema, fingerprint: z.string(),
@@ -191,27 +191,18 @@ export class SurfaceRepository {
   }
 
   edit(input: EditInput, disabled?: readonly UsageComponent[]) {
-    return this.change("edit", input, disabled);
-  }
-
-  history(input: HistoryInput, disabled?: readonly UsageComponent[]) {
-    return this.change("history", input, disabled);
-  }
-
-  private change(action: "edit" | "history", input: EditInput | HistoryInput, disabled?: readonly UsageComponent[]): Promise<Result> {
     return this.queue.run(input.agentId, async () => {
       let current: SurfaceView | undefined;
       try {
-        const request = action === "edit" ? editInput.parse(input) : historyInput.parse(input);
+        const request = editInput.parse(input);
         const book = await this.load(request.agentId);
-        const signature = fingerprint(action, request);
+        const signature = fingerprint("edit", request);
         const prior = previousResult(book, request.operationId, signature);
         if (prior) return prior;
         const record = activeRecord(book, request.surfaceId);
         current = view(record);
         checkRevision(record, request.expectedRevision);
-        if ("direction" in request) moveHistory(record, request.direction);
-        else if (!editSurface(record, current, request)) return { ok: true, surface: current };
+        if (!editSurface(record, current, request)) return { ok: true, surface: current };
         return await this.commit(book, record, request.operationId, signature, disabled);
       } catch (error) { return fail(error, current); }
     });

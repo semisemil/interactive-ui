@@ -9,7 +9,7 @@ import {generatedLogSources,generatedLogs} from './generated-logs.mjs';
 // These tests operate the real host. There is no renderer stub, injected state,
 // synthetic plugin RPC, modified stylesheet or model/network dependency.
 const requested=process.argv.slice(2);
-const cases={Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs};
+const cases={Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs,Structured:structured,Themes:themes,AnswerStream:answerStream,SettingsAndSlash:settingsAndSlash};
 assert(requested.every(name=>Object.hasOwn(cases,name)), 'Cases: '+Object.keys(cases).join(', '));
 const selected=requested.length?requested:Object.keys(cases);
 if(selected.includes('Interference'))sources.Interference=fence('answer',readFileSync(new URL('../fixtures/first-interference.answer',import.meta.url),'utf8').trim());
@@ -363,6 +363,261 @@ async function persistence(t){
     assert.equal(await reopened.getByRole('button',{name:/^(Undo|Redo|History|실행 취소|다시 실행|변경 이력)(?: \(|$)/}).count(),0);
     assert.equal(await role(reopened,'textbox','Driver').inputValue(),'Pane driver');
   }
+}
+
+async function structured(t){
+  // 1. Top-level <details>: collapsed copy button >=32px, copy preserves collapse, toggle/blur/draft.
+  await open(t,'Details');
+  const detailsRoot=surface(t.page).first();
+  const toggle=role(detailsRoot,'button','추가 세부 설정 및 검토 항목');
+  await toggle.waitFor();
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  await absent(t.page,detailsRoot,'세부 내용 확인');
+  const copy=role(detailsRoot,'button',copyName);
+  assert.equal(await copy.count(),1,'collapsed top-level details must keep copy button');
+  const copyBox=await copy.boundingBox();
+  assert(copyBox&&copyBox.width>=32&&copyBox.height>=32,'details copy button hit target < 32px');
+  await copy.click();
+  await until(t.page,async()=>await surface(t.page).count()===2,'details copied to pane');
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false','clicking copy must not expand details');
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+  await shown(detailsRoot,'세부 내용 확인');
+  const memo=role(detailsRoot,'textbox','메모');
+  await memo.fill('초안-보존');
+  await memo.focus();
+  await toggle.click();
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+  await absent(t.page,detailsRoot,'세부 내용 확인');
+  assert.equal(await t.page.evaluate(()=>document.activeElement?.getAttribute('aria-label')??''),'추가 세부 설정 및 검토 항목','collapsing details must not leave hidden input focused');
+  await toggle.focus();
+  await toggle.press('Enter');
+  assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+  await shown(detailsRoot,'세부 내용 확인');
+  assert.equal(await role(detailsRoot,'textbox','메모').inputValue(),'초안-보존','details collapse lost inner input draft');
+  await toggle.focus();
+  await toggle.press('Space');
+  assert.equal(await toggle.getAttribute('aria-expanded'),'false','Space key must collapse details');
+  assert(await toggle.evaluate(node=>Number(getComputedStyle(node).opacity)>0.95),'Space left the collapsed toggle pressed');
+  await toggle.press('Space');
+  assert.equal(await toggle.getAttribute('aria-expanded'),'true','Space key must expand details');
+  assert(await toggle.evaluate(node=>Number(getComputedStyle(node).opacity)>0.95),'Space left the expanded toggle pressed');
+
+  await open(t,'DetailsChoice');
+  const choiceRoot=surface(t.page).first();
+  await shown(choiceRoot,'Feedback');
+  assert.equal(await choiceRoot.getByText('Compare modes',{exact:true}).count(),1,'attached follow-up must render once');
+
+  // 2. <steps>: static/readonly/controlled modes and no unrequested chrome.
+  await open(t,'Steps');
+  const stepsRoot=surface(t.page).first();
+  await shown(stepsRoot,'요청 검증');
+  await shown(stepsRoot,'배포 단계');
+  assert.equal(await role(stepsRoot,'slider',/.*/).count(),0,'steps added unrequested slider');
+  const stepButtons=await role(stepsRoot,'button',/.*/).evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')||n.textContent.trim()));
+  assert.equal(stepButtons.some(name=>/Previous|Next|이전|다음|Play|재생/i.test(name)),false,'steps invented Prev/Next/Play chrome');
+
+  // Readonly current: step rows are not buttons; clicking step 2 does not override; Set step 3 highlights step 3.
+  assert.equal(await role(stepsRoot,'button',/실행/).count(),0,'readonly steps must not render clickable step buttons');
+  const readonlyHighlighted=()=>stepsRoot.evaluate(el=>{
+    const labels=['준비','실행','검증'];
+    return labels.find(lbl=>{
+      const node=[...el.querySelectorAll('*')].find(n=>n.textContent===lbl);
+      return node&&Number(getComputedStyle(node).fontWeight)>=700;
+    });
+  });
+  assert.equal(await readonlyHighlighted(),'준비','readonly step 1 should start highlighted');
+  await text(stepsRoot,'실행').click();
+  assert.equal(await readonlyHighlighted(),'준비','clicking readonly step must not override current');
+  await role(stepsRoot,'button','Set step 3').click();
+  await until(t.page,async()=>(await readonlyHighlighted())==='검증','external state update highlights step 3');
+
+  // Controlled current + onChange: clicking step 3 immediately updates sibling metric & text.
+  await shown(stepsRoot,'현재 선택: 빌드');
+  await role(stepsRoot,'button','3. 전체 전환').click();
+  await shown(stepsRoot,'현재 선택: 전체 전환');
+  const metricUpdated=await stepsRoot.evaluate(el=>{
+    const heading=[...el.querySelectorAll('*')].find(n=>n.textContent==='선택 단계');
+    return heading?.parentElement?.innerText?.includes('3')??false;
+  });
+  assert.equal(metricUpdated,true,'sibling metric did not update to 3');
+
+  // Verify numbered step badge contrast on XP selected step (using Steps fixture's numbered readonly/controlled badge).
+  await role(stepsRoot,'button','1. 빌드').click();
+  await shown(stepsRoot,'현재 선택: 빌드');
+  await theme(t.page,'XP');
+  const badgeContrast=await stepsRoot.evaluate(el=>{
+    const lum=rgb=>{
+      const [r,g,b]=rgb.map(v=>{const c=v/255;return c<=0.03928?c/12.92:((c+0.055)/1.055)**2.4;});
+      return 0.2126*r+0.7152*g+0.0722*b;
+    };
+    const parse=s=>s.match(/\d+/g)?.slice(0,3).map(Number);
+    const btn=[...el.querySelectorAll('[role="button"]')].find(n=>n.getAttribute('aria-label')==='1. 빌드');
+    if(!btn)return 0;
+    const digit=[...btn.querySelectorAll('*')].find(n=>n.textContent==='1'&&n.children.length===0);
+    if(!digit)return 0;
+    const fg=parse(getComputedStyle(digit).color);
+    let bg;
+    for(let n=digit;n&&btn.contains(n);n=n.parentElement){
+      const c=getComputedStyle(n).backgroundColor;
+      if(c&&c!=='transparent'&&!/rgba\([^)]*,\s*0\)/.test(c)){bg=parse(c);break;}
+    }
+    if(!fg||!bg)return 0;
+    const l1=lum(fg),l2=lum(bg);
+    return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05);
+  });
+  assert.ok(badgeContrast>=4.5,`XP selected step badge contrast too low: ${badgeContrast.toFixed(2)}`);
+
+  // 3. Titleless <steps> in XP and w99 has no invented desktop caption and readable selected badge contrast (>=4.5).
+  await open(t,'TitlelessSteps');
+  const plainSteps=surface(t.page).first();
+  for(const style of ['XP','w99']){
+    await theme(t.page,style);
+    await shown(plainSteps,'1단계 확인');
+    const blueBands=await plainSteps.evaluate(el=>{
+      const rect=n=>n.getBoundingClientRect();
+      return [...el.querySelectorAll('div')].filter(n=>{
+        const b=rect(n),s=getComputedStyle(n),rgb=s.backgroundColor.match(/[\d.]+/g)?.map(Number);
+        const blue=rgb&&rgb[2]>rgb[0]*1.2&&rgb[2]>rgb[1]*1.1;
+        return b.width>rect(el).width*.6&&b.height>=18&&b.height<=72&&(blue||/gradient/.test(s.backgroundImage));
+      }).length;
+    });
+    assert.equal(blueBands,0,style+' invented a WindowCaption for titleless <steps>');
+  }
+}
+
+const allThemes=['Fieldwork','Ledger','Paseo','Editorial','Soft','Studio','Aurora','Glass','XP','w99'];
+
+
+async function themes(t){
+  await open(t,'ThemedStructured');
+  const root=visible(t.page.getByTestId(/^iui-(light|dark)$/)).first();
+  await shown(root,'인증 및 결제 서비스 장애 복구 절차 종합 점검');
+  for(const scheme of ['light','dark']){
+    await t.page.emulateMedia({colorScheme:scheme});
+    for(const style of allThemes){
+      await theme(t.page,style);
+      await shown(root,'단계별 장애 대응 점검 목록');
+      await shown(root,'세부 로그 및 장기 대응 참고 사항 (클릭해서 펼치기)');
+      if(style==='XP'||style==='w99'){
+        const bands=await root.evaluate(el=>{
+          const rect=n=>n.getBoundingClientRect();
+          const candidates=[...el.querySelectorAll('div')].filter(n=>{
+            const b=rect(n),s=getComputedStyle(n),rgb=s.backgroundColor.match(/[\d.]+/g)?.map(Number);
+            const blue=rgb&&rgb[2]>rgb[0]*1.2&&rgb[2]>rgb[1]*1.1;
+            return b.width>rect(el).width*.6&&b.height>=18&&b.height<=72&&(blue||/gradient/.test(s.backgroundImage));
+          });
+          return candidates.filter(n=>!candidates.some(other=>other!==n&&n.contains(other))).length;
+        });
+        assert.equal(bands,1,`${style} (${scheme}) must paint exactly 1 outer caption with no nested desktop caption`);
+      }
+      if(style==='Aurora'||style==='Glass'){
+        // Nested <steps> inside outer Card must not add a second nested material panel.
+        const nestedMaterial=await root.evaluate(el=>{
+          const isMaterial=n=>{
+            const s=getComputedStyle(n);
+            const hasBackdrop=Boolean((s.backdropFilter&&s.backdropFilter!=='none')||(s.webkitBackdropFilter&&s.webkitBackdropFilter!=='none'));
+            const hasGrad=/gradient/.test(s.backgroundImage);
+            return hasBackdrop||hasGrad;
+          };
+          const heading=[...el.querySelectorAll('*')].find(n=>n.textContent==='단계별 장애 대응 점검 목록');
+          if(!heading)return -1;
+          let count=0;
+          for(let n=heading.parentElement;n&&el.contains(n);n=n.parentElement){
+            if(isMaterial(n))count++;
+          }
+          return count;
+        });
+        assert.ok(nestedMaterial<=1,`${style} (${scheme}) painted ${nestedMaterial} stacked material panels around nested <steps>`);
+      }
+      // The settings sidebar is hidden on mobile. Resize after selecting each theme.
+      await t.page.setViewportSize({width:390,height:900});
+      await shown(root,'단계별 장애 대응 점검 목록');
+      const overflow=await root.evaluate(el=>el.scrollWidth-el.clientWidth);
+      assert.ok(overflow<=2,`390px ${style} (${scheme}) overflowed by ${overflow}px`);
+      await t.page.setViewportSize({width:1280,height:1000});
+    }
+  }
+  // Top-level <steps> in chat MUST receive a single Aurora/Glass material section background.
+  await t.page.emulateMedia({colorScheme:'light'});
+  await open(t,'TitlelessSteps');
+  const standaloneSteps=visible(t.page.getByTestId(/^iui-(light|dark)$/)).first();
+  for(const style of ['Aurora','Glass']){
+    await theme(t.page,style);
+    await shown(standaloneSteps,'1단계 확인');
+    const materialPanels=await standaloneSteps.evaluate(el=>{
+      const isMaterial=n=>{
+        const s=getComputedStyle(n);
+        return Boolean((s.backdropFilter&&s.backdropFilter!=='none')||(s.webkitBackdropFilter&&s.webkitBackdropFilter!=='none')||/gradient/.test(s.backgroundImage));
+      };
+      const item=[...el.querySelectorAll('*')].find(n=>n.textContent==='1단계 확인');
+      if(!item)return 0;
+      let count=0;
+      for(let n=item.parentElement;n&&el.contains(n);n=n.parentElement){if(isMaterial(n))count++;}
+      return count;
+    });
+    assert.equal(materialPanels,1,`Top-level <steps> in ${style} must have exactly 1 material section background (got ${materialPanels})`);
+  }
+}
+
+async function answerStream(t){
+  await open(t,'Seed');
+  const composer=visible(t.page.locator('textarea[aria-label]')).last();
+  await composer.fill('MultiLineStream');
+  await composer.press('Enter');
+  // Chunk 0 arrives at 250ms: inert preview appears with first completed children.
+  await until(t.page,async()=>await t.page.locator('[inert]').filter({hasText:'First ready'}).count()>=1,'inert streaming preview appears',4000);
+  assert.equal(await text(t.page,/could not be displayed|표시할 수 없습니다/).count(),0,'error flickered during chunk 0');
+  // Chunk 1 arrives at 2050ms with incomplete <details>: prior preview stays latched with no error flicker.
+  await t.page.waitForTimeout(1900);
+  assert.equal(await t.page.locator('[inert]').filter({hasText:'First ready'}).count()>=1,true,'streaming preview unmounted during incomplete chunk 1');
+  assert.equal(await text(t.page,/could not be displayed|표시할 수 없습니다/).count(),0,'error flickered during chunk 1');
+  // Chunk 2 closes the fence around 3850ms: inert clears and slider becomes interactive.
+  await shown(t.page,'All done.');
+  assert.equal(await t.page.locator('[inert]').count(),0,'inert remained after closing fence');
+  const slider=role(t.page,'slider','Level').last();
+  await slider.waitFor();
+  await slider.focus();
+  await slider.press('ArrowRight');
+  await value(slider,2);
+  await shown(surface(t.page).last(),'2');
+}
+
+async function settingsAndSlash(t){
+  await open(t,'Seed');
+  // 1. Verify simplified settings tabs and controls, plus save/reload persistence.
+  for(const id of ['sidebar-settings','settings-host-section-plugins','plugin-row-interactive-ui'])await t.page.getByTestId(id).click();
+  await t.page.getByTestId('plugin-settings-tab-general').waitFor();
+  assert.equal(await t.page.getByTestId('plugin-settings-tab-usage').count(),0,'retired usage tab must be gone');
+  await t.page.getByTestId('plugin-settings-tab-general').click();
+  await shown(t.page,'UI proactiveness');
+  await shown(t.page,'Automatic error repair');
+  assert.equal(await text(t.page,/Default UI runtime|기본 UI 실행 엔진/).count(),0,'retired defaultProtocol select must be gone');
+
+  // Change proactiveUi to Proactive and toggle autoRepair off, reload, verify persisted.
+  const proactiveButton=role(t.page,'button',/^UI proactiveness:/).first();
+  await proactiveButton.click();
+  await text(t.page,'Proactive (balanced)').first().click();
+  await until(t.page,async()=>/Proactive/.test((await proactiveButton.getAttribute('aria-label'))??''),'proactive selected');
+  const repairSwitch=role(t.page,'switch',/Automatic error repair/);
+  await repairSwitch.waitFor();
+  assert.equal(await repairSwitch.isChecked(),true,'autoRepair should default to true');
+  await repairSwitch.click();
+  await until(t.page,async()=>!(await repairSwitch.isChecked()),'autoRepair unchecked');
+  await t.page.waitForTimeout(400);
+
+  await t.page.reload({waitUntil:'domcontentloaded'});
+  await shown(t.page,'Proactive (balanced)');
+  assert.equal(await role(t.page,'switch',/Automatic error repair/).isChecked(),false,'autoRepair=false did not persist across reload');
+  await t.page.keyboard.press('Escape');
+  await visible(t.page.getByTestId('agent-chat-scroll')).waitFor();
+
+  // 2. Verify /iui slash command submits and renders returned UI.
+  const composer=visible(t.page.locator('textarea[aria-label]')).last();
+  await composer.fill('/iui compare A and B');
+  await composer.press('Enter');
+  await shown(t.page,'Slash UI');
+  await shown(t.page,'Built via /iui');
 }
 
 for(const name of selected)await withHost(name==='GeneratedLogs'?generatedLogSources():sources,async host=>{

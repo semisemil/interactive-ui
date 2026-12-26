@@ -26,8 +26,8 @@ function refresh(old: AnswerNode, current: AnswerNode, handler: unknown): unknow
 // Inline drafts and persisted surfaces both execute a data-only plan. The
 // enclosing owner controls storage, never rendering or event semantics.
 type Save = (patch: AnswerState, restore: () => void) => Promise<boolean>;
-export function useAnswerProjection(plan?: AnswerPlan, saved?: AnswerHistory, disabled?: readonly string[], persist?: Save,
-  saveCursor?: (id:string,value:Json,restore:()=>void)=>Promise<boolean>) {
+export function useAnswerProjection(plan?: AnswerPlan, saved?: AnswerHistory, persist?: Save,
+  saveCursor?: (id:string,value:Json,restore:()=>void)=>Promise<boolean>, streaming = false) {
   const sent = useRef<{ history:AnswerHistory; state:AnswerState } | undefined>(undefined);
   const [reset, setReset] = useState(0);
   const session = useMemo(() => {
@@ -37,11 +37,11 @@ export function useAnswerProjection(plan?: AnswerPlan, saved?: AnswerHistory, di
     const previous = sent.current;
     if (previous && JSON.stringify(plan) === JSON.stringify({...previous.history.program.plan, initial:previous.state}))
       return previous.history;
-    try { return saved ?? new AnswerHistory(hydrateAnswer(plan, disabled),"live"); }
+    try { return saved ?? new AnswerHistory(hydrateAnswer(plan),"live",streaming); }
     catch (error) { return errorText(error); }
-  }, [plan, saved, disabled, reset]);
+  }, [plan, saved, streaming, reset]);
   const history = session instanceof AnswerHistory ? session : undefined;
-  const active = history?.active;
+  const active = !streaming && history?.active;
   const storeCursor=useRef(saveCursor);
   storeCursor.current=saveCursor;
   function saveStopped(ids:string[]) {

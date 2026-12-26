@@ -2,7 +2,6 @@ import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin
 import { datasetPreferences, datasetRpc } from "../shared/dataset.ts";
 import { diagramRpc } from "../shared/diagram.ts";
 import { applyProgram, project } from "../shared/engine.ts";
-import { sessionDisabled } from "../shared/component-usage.ts";
 import { gallery } from "../shared/gallery.ts";
 import { inlineProjectRpc, promoteRpc } from "../shared/inline.ts";
 import { isInlineOnly, sessionProtocol } from "../shared/session-mode.ts";
@@ -36,7 +35,7 @@ export function registerClientRpc(server: PluginServerContext, repository: Surfa
     const metadata = agent.metadata ?? {};
     if (labels["interactive-ui.enabled"] === "false" || isInlineOnly(labels, metadata))
       throw Error("Work panes are disabled for this conversation");
-    const result = await repository.promote(input, sessionProtocol(labels, metadata),sessionDisabled(metadata));
+    const result = await repository.promote(input, sessionProtocol(labels, metadata));
     if (result.ok && result.surface && !result.surface.deleted) await projection.tryPublish(paseo, result.surface, null, input.operationId);
     return result;
   });
@@ -56,8 +55,8 @@ export function registerClientRpc(server: PluginServerContext, repository: Surfa
     return repository.get(agentId, surfaceId);
   });
   server.handle(editRpc, async (input, { paseo }) => {
-    const agent=await activeAgent(paseo, input.agentId);
-    return repository.edit(input,sessionDisabled(agent.metadata ?? {}));
+    await activeAgent(paseo, input.agentId);
+    return repository.edit(input);
   });
   server.handle(submitRpc, async (input, { paseo }) => {
     await activeAgent(paseo, input.agentId);

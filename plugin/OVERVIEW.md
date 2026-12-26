@@ -25,7 +25,7 @@ Edits in the pane leave the original reply unchanged.
 
 ## Settings
 
-- **Conversations:** Work panes, proactive UI and individual feature switches
+- **Conversations:** Work panes, UI proactiveness (maximal, proactive, conservative) and automatic error repair
 - **Appearance:** 10 themes, accent colors and per-component themes and sizes
 
 ## Data handling

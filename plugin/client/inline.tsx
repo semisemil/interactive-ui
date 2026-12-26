@@ -12,7 +12,6 @@ import { useAgent, useWorkspaceLayout, type PluginTimelineItemProps } from "@get
 import type { z } from "zod";
 import { openSurface } from "./auto-open";
 import { isInlineOnly, sessionProtocol } from "../shared/session-mode";
-import { disabledCall, disabledProjection, sessionDisabled, type UsageComponent } from "../shared/component-usage";
 import { inlineViewSchema } from "../shared/inline";
 import { AnswerRenderer, type SurfaceOverrides } from "./answer-renderer";
 import { useMessageBatch } from "./batch-submit";
@@ -30,7 +29,7 @@ const paneIcon = {
   svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M6 12h6m-3-3 3 3-3 3"/></svg>',
 };
 
-type TimelineAgent = {protocol: "openui" | "a2ui"; workspaceId?: string; disabled?:readonly UsageComponent[]; loading?:boolean};
+type TimelineAgent = {protocol: "openui" | "a2ui"; workspaceId?: string; loading?:boolean};
 const defaultTimelineAgent: TimelineAgent = {protocol: "openui"};
 const loadingAgent: TimelineAgent = {protocol:"openui",loading:true};
 
@@ -43,14 +42,12 @@ export function useTimelineAgent(agentId: string) {
       const protocol = sessionProtocol(agent.labels, agent.metadata);
       const workspaceId = agent.labels["interactive-ui.enabled"] !== "false" && !isInlineOnly(agent.labels, agent.metadata)
         ? agent.workspaceId : undefined;
-      const disabled=sessionDisabled(agent.metadata);
-      if (previous.protocol !== protocol || previous.workspaceId !== workspaceId ||
-        (previous.disabled?.length ?? 0)!==disabled.length || disabled.some((id,index)=>previous.disabled?.[index]!==id))
-        previous = {protocol, workspaceId, disabled};
+      if (previous.protocol !== protocol || previous.workspaceId !== workspaceId)
+        previous = {protocol, workspaceId};
       return previous;
     };
   }, []);
-  // Wait for the conversation’s protocol and component selection.
+  // Wait for the conversation's protocol and pane availability.
   return useAgent(agentId, select) ?? loadingAgent;
 }
 
@@ -66,8 +63,15 @@ export const InlineSegment = memo(function InlineSegment(props: InlineData & {
 } & TimelineAgent) {
   const {before, after, hostId, agentId, protocol, workspaceId, colors, segmentId, timestamp} = props;
   const delivery = useFormDelivery(agentId);
-  const source="source" in props ? props.source : props.streamingSource;
-  const blocked=useMemo(()=>source && props.disabled?.length ? disabledCall(source,props.disabled) : undefined,[source,props.disabled]);
+  // Latch the last valid streaming prefix for a pending segment so a transient
+  // undefined preview never unmounts the mounted preview back to InlineStatus.
+  const isPending = !("source" in props) && props.status === "pending";
+  const segmentKey = JSON.stringify([hostId, agentId, protocol, segmentId]);
+  const latchedRef = useRef<{ key: string; source: string } | undefined>(undefined);
+  if (!isPending || latchedRef.current?.key !== segmentKey) latchedRef.current = undefined;
+  if (isPending && props.streamingSource) latchedRef.current = { key: segmentKey, source: props.streamingSource };
+  const activeStreaming = isPending ? (props.streamingSource ?? latchedRef.current?.source) : undefined;
+
   // Streaming can change the timestamp without changing the mounted card.
   const key = JSON.stringify([hostId, agentId, protocol, segmentId, "source" in props && props.source]);
   // Paseo follows the end of a growing message. Reserve the first line using
@@ -81,22 +85,17 @@ export const InlineSegment = memo(function InlineSegment(props: InlineData & {
   } : undefined;
   return <HoldProse.Provider value={hold}><View style={{ gap: 10 }}>
     {before ? <Markdown>{before}</Markdown> : null}
-    {props.loading ? <InlineStatus colors={colors}/> : blocked ? <DisabledNotice name={blocked} colors={colors}/> : "source" in props
-      ? <ProgramWithPreferences key={key} timestamp={timestamp} cardKey={key} protocol={protocol} source={props.source} disabled={props.disabled}
+    {props.loading ? <InlineStatus colors={colors}/> : "source" in props
+      ? <ProgramWithPreferences key={key} timestamp={timestamp} cardKey={key} protocol={protocol} source={props.source}
           colors={colors} agentId={agentId} workspaceId={workspaceId} delivery={delivery} segmentId={segmentId} compact/>
-      : props.streamingSource ? <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      : activeStreaming ? <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           ref={node=>{if(Platform.OS==="web") (node as unknown as {setAttribute?:(name:string,value:string)=>void})?.setAttribute?.("inert","");}}>
-          <ProgramWithPreferences key={props.streamingSource} source={props.streamingSource} disabled={props.disabled} streaming colors={colors} protocol={protocol} compact/>
+          <ProgramWithPreferences key="streaming" source={activeStreaming} streaming colors={colors} protocol={protocol} compact/>
         </View> : <InlineStatus colors={colors} incomplete={props.status==="incomplete"}/>}
     {prose ? <Markdown>{prose}</Markdown> : props.continuing || pinned ?
       <View pointerEvents="none" aria-hidden style={{opacity:0}}><Markdown>…</Markdown></View> : null}
   </View></HoldProse.Provider>;
 });
-
-function DisabledNotice({name,colors}:{name:UsageComponent;colors:Colors}) {
-  const {copy,uiLang}=usePluginPreferences();
-  return <Text style={caption(colors)}>{uiLang==="ko" ? "이 대화에서 꺼진 컴포넌트: " : "Component turned off for this conversation: "}{copy.components[name]}</Text>;
-}
 
 function InlineStatus({ colors: host, incomplete }: { colors: Colors; incomplete?: boolean }) {
   const {ko, preferences} = useUiPreferences();
@@ -180,10 +179,6 @@ const TransientProgram = memo(function TransientProgram(props: ProgramProps) {
   const renderTrailingAction = useMemo(() => workspaceId && agentId && !preview
     ? (palette: Colors) => <PromoteAction workspaceId={workspaceId} agentId={agentId} colors={palette} pending={pending} blocked={blocked} sceneHint={context.sceneCopyHint} save={open=>copy.current(open)}/>
     : undefined, [workspaceId,agentId,preview,pending,blocked,context.sceneCopyHint]);
-  // Includes cached, restored and recovered projections, not just the calls
-  // we could classify while the reply was still streaming.
-  const disabled=surface && props.disabled && disabledProjection([...answerNodes(surface.root).values()],props.disabled);
-  if (disabled) return <DisabledNotice name={disabled} colors={colors}/>;
   return <View style={{ gap: 8 }}>
     {surface ? <AnswerRenderer surface={surface} context={{...context, blockNumber}} compact={compact} renderTrailingAction={renderTrailingAction}
       externalBatch={Boolean(messageBatch?.active && segmentId !== undefined)} onBatchReport={onBatchReport}

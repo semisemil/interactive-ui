@@ -56,16 +56,16 @@ export function readDeclarations(program:SavedProgram,names?:readonly string[]){
   return isA2ui(program.source)?readA2ui(restore(program),names):readCompact(restore(program),names);
 }
 
-export function compileProgram(saved:Snapshot,disabled:readonly string[]=[],inlineState?:State){
-  if(saved.plan)return hydrateAnswer({...saved.plan,initial:saved.dataModel},disabled);
+export function compileProgram(saved:Snapshot,inlineState?:State){
+  if(saved.plan)return hydrateAnswer({...saved.plan,initial:saved.dataModel});
   if("declaration" in saved)throw Error("Missing answer plan");
   const program=restore(saved);
-  if(isAnswerSource(program.source))return compileAnswer(program.source,disabled,program.dataModel);
+  if(isAnswerSource(program.source))return compileAnswer(program.source,program.dataModel);
   const fromDocument=program.runtime||isA2ui(program.source);
   const {items,initial}=fromDocument
     ? {items:documentOf(program).components,initial:structuredClone(program.dataModel)}
     : compactDefinitions(program);
-  return hydrateAnswer(definitionPlan(items,initial,program.inputLists,!!program.runtime||!fromDocument,inlineState),disabled);
+  return hydrateAnswer(definitionPlan(items,initial,program.inputLists,!!program.runtime||!fromDocument,inlineState));
 }
 
 export function evaluate(program:Snapshot){
@@ -233,7 +233,7 @@ function applyPatch(previous:SavedProgram|undefined,patch:string,a2uiId?:string,
     const native=previous?previous.runtime||isA2ui(previous.source):a2uiId||isA2ui(patch);
     if(!native && isA2ui(patch))throw Error("Cannot change a pane's protocol");
     program=native?applyDocument(prior,patch,a2uiId):mergeCompact(prior,patch);
-    const compiled=compileProgram(program,[],inlineState);
+    const compiled=compileProgram(program,inlineState);
     program.plan=compiled.plan;
     program.dataModel=compiled.initial;
   }

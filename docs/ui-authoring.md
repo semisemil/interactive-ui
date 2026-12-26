@@ -27,11 +27,18 @@ In a string inside an expression, escape each backslash.
 Use `Math` functions such as `Math.sqrt`, `Math.log10` and `Math.sin` for calculations. Trigonometric arguments are in radians.
 Use `map`, `filter`, `reduce` and conditionals to express relationships instead of writing one result per possible input.
 
-## Controls and choices
+## Controls, structure and choices
 
 Use `input` for ordinary state. The types are `text`, `textarea`, `number`, `date`, `checkbox`, `select` and `multiselect`.
-Supply a string array in `options` for a selection.
-A button with an `onClick` callback changes local state. An explicit submission button with `label` and `fields` refers to input IDs instead.
+Supply a string array in `options` for a selection. Use `lineLimit` on a `textarea` to set the maximum characters per line.
+A button with an `onClick` callback changes local state. An explicit submission button with `label` and `fields` refers to input IDs instead. Pass a string array to `label` (such as `<button label={["Rollback plan?","Metrics to watch?"]}/>`) to offer one-click follow-up prompt chips.
+Multiple choices, forms and follow-up chips inside one `answer` block can be gathered and submitted together.
+
+Use `<details title="...">` (with optional `open`) to keep secondary checklists, caveats or detailed notes collapsible until needed.
+Use `<steps title="..." items={[[title,detail,status]]}/>` for ordered flows, walkthroughs or progress (`pending`, `active`, `done`, `warn`, `bad`). Pass `current` to highlight an active step, and add `onChange={i=>({i})}` only when clicking a step should update shared state.
+`metric` supports optional `tone` (`neutral`, `info`, `good`, `warn`, `bad`) and `max` (progress meter).
+`diagram` supports `edges={[[from,to,open]]}` and `focus={{source}}`. The third edge element, `open`, is an optional boolean gate, not an edge label.
+`track` supports `spans` and `mark={{step,unit}}`; `table` supports `filter` and calendar mode `columns={{edit:["date"],month:"YYYY-MM"}}`; `kanban` supports `quick`; `grid` supports `transforms`.
 
 When the user wants to choose between alternatives, make the options selectable in the answer.
 Connect the selection to an action: apply it to the result or let the user submit it.
@@ -83,6 +90,8 @@ const tick=dt=>state.y>20?{y:Math.max(20,state.y-10*dt)}:{};
 </box>
 ```
 
+### State playback
+
 `tick` returns a patch every 1/30 second or an empty object to stop.
 It starts automatically and adds no controls.
 Use `const autoplay=false;` to begin paused.
@@ -90,6 +99,11 @@ Only add buttons or a position slider if they help the user.
 An event can return one command instead of a state patch: `{$play:!clock.running}`, `{$seek:0}`, `{$step:1}` or `{$step:-1}`.
 `clock.position` and `clock.last` count history entries. `clock.time` is elapsed time in seconds.
 Seeking pauses playback. A valid edit at an earlier position replaces later history.
+
+#### Editable array playback
+
+Keep the array in `state`. Return a new array from an edit or a tick instead of mutating the current frame.
+For example, `{values:state.values.map((v,i)=>i===0?v+1:v)}` increments only the first value.
 
 ## Work panes
 
@@ -134,7 +148,16 @@ Copying a reply to a pane carries its current entries and selections without lin
 
 ## More examples
 
+In chat, run `/iui` to turn the previous reply into an interactive UI, or `/iui <prompt>` to request an interactive UI directly.
+
+### Component samples
+
 Open **Interactive UI: Component gallery** in the Command Center.
 Select an example, change a value, and use **Source** to see the answer.
 The [gallery](../plugin/shared/gallery.ts) includes editable calendars, charts, linked diagrams and simulations.
 The [guided examples](../plugin/shared/experience-gallery.ts) include comparisons, short explanations and a knowledge check.
+
+### Custom previews
+
+Standalone HTML, CSS and JavaScript documents [no longer run](architecture/decisions/ADR-0008-remove-custom-preview.md).
+Use an `answer` block for interaction or `sample` for a static markup and style example.

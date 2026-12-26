@@ -139,7 +139,21 @@ export const schemas = {
   Button: z.object({label:z.union([label,optionList]),fields}).strict(),
   GuidedChoice: z.object({topic:nonempty,options:z.array(z.union([scoredOption,optionRow,scoreRow])).min(2).max(5),recommendedId:z.union([nonempty,z.strictObject({criteria,basis})]).nullish(),fields}).strict(),
 };
-const readerSchemas={...schemas,...savedCalls};
+const stepStatus=z.enum(["pending","active","done","warn","bad"]);
+const stepDetail=z.string().max(2000);
+const stepItem=z.union([
+  z.object({title:label,detail:stepDetail.optional(),status:stepStatus.optional()}).strict(),
+  z.tuple([label]),
+  z.tuple([label,stepDetail]),
+  z.tuple([label,stepDetail,stepStatus]),
+]);
+const detailsProps=z.object({title:label,open:z.boolean().default(false)}).strict();
+// Answer JSX-only leaf schemas kept out of exported `schemas` so legacy
+// `catalog.ts` (`leaves`/`parser`) and `engine.ts` (`isolateLeaves`) stay untouched.
+const answerSchemas={
+  Steps:z.object({title,items:z.array(stepItem).min(1).max(24),current:z.number().int().nonnegative().optional()}).strict(),
+};
+const readerSchemas={...schemas,...savedCalls,...answerSchemas};
 const renderedPlay=schemas.Play.omit({next:true});
 const tabLabels=z.array(z.string().min(1)).min(1).max(12);
 const sampledPlot=schemas.Plot.extend({labels:z.union([z.string(),z.number()])});
@@ -158,6 +172,7 @@ export function editableProp(type:string, props:Record<string,unknown>) {
   if(type==="Table" && props.columns && typeof props.columns==="object" && "edit" in props.columns)return "rows";
   if(type==="Calculator")return "quantity";
   if(type==="Track")return props.spans!==undefined ? "spans" : undefined;
+  if(type==="Steps")return "onChange" in props && props.onChange!==undefined ? "current" : undefined;
   return Object.hasOwn(editableProps,type) ? editableProps[type as SemanticName] : undefined;
 }
 
@@ -168,7 +183,7 @@ export function checkSceneRead(target:string,formPaths:string[]){
 
 // Resolve and validate semantic primitives on each answer snapshot. The wire
 // view is derived from these very nodes; it never provides an execution path.
-export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPaths:string[]|undefined,disabled:readonly string[],render:(state:Record<string,Json>)=>AnswerNode){
+export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPaths:string[]|undefined,render:(state:Record<string,Json>)=>AnswerNode){
   function visit(node:AnswerNode,path:string,scenePath?:string) {
     const {id:authorId,key,disabled:off,samples,visits,actions,...props}=node.props;
     const id=node.id??String(authorId??(key===undefined?path:path.slice(0,path.lastIndexOf(".")+1)+"key:"+key));
@@ -186,9 +201,6 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
       delete props.type;
     }
     node.tag=answerTag(name);
-    const feature=node.scope?"Scene":node.frames||node.playError?"Play":name;
-    if(disabled.includes(feature)||name==="Column"&&props.row&&disabled.includes("Row")||name==="Bar"&&disabled.includes("Chart"))
-      throw Error("Disabled: "+feature);
     function descendants(views?:Set<string>) {
       node.children=node.children.map((child,index)=>{
         if(typeof child==="string")return {tag:"text",id:id+"."+index,props:{text:child,literal:true},children:[child]};
@@ -222,9 +234,14 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
       descendants(node.scope?sceneViews:playViews);
       return;
     }
-    if(["Column","Card","Row","Tabs","Reveal"].includes(name)){
+    if(["Column","Card","Row","Tabs","Reveal","Details"].includes(name)){
       if(name==="Card")node.props.title=title.parse(props.title??"");
       if(name==="Reveal")condition.parse(props);
+      if(name==="Details"){
+        const parsed=detailsProps.parse(props);
+        if(!node.children.length)throw Error("Details requires at least one child");
+        node.props={...parsed,...(authorId!==undefined?{id:authorId}:{}),...(key!==undefined?{key}:{})};
+      }
       if(name==="Tabs"){
         node.props.title=title.parse(props.title??"");
         const labels=tabLabels.parse(props.labels);
@@ -325,6 +342,13 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
       }
       if(type==="Schedule" && (plain.items as {date:string}[]).some(item=>!isIsoDate(item.date)))
         throw Error("Invalid schedule date");
+    }
+    if(type==="Steps"){
+      plain.items=(plain.items as Json[]).map(row=>Array.isArray(row)
+        ? {title:row[0],...(row[1]!==undefined?{detail:row[1]}:{}),...(row[2]!==undefined?{status:row[2]}:{})}
+        : row);
+      const items=plain.items as Json[];
+      if(plain.current!==undefined && Number(plain.current)>=items.length)throw Error("Steps current index out of range");
     }
     if(type==="Plot")plain.series=(plain.series as Json[]).map(row=>Array.isArray(row)?{name:row[0],values:row[1]}:row);
     if(type==="QuickQuestions" || type==="Button" && Array.isArray(plain.label)){

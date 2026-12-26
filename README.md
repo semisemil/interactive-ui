@@ -69,8 +69,8 @@ Editing the copy leaves the original reply unchanged.
 
 ## Settings
 
-In **Interactive UI** settings, choose whether new conversations include work panes and how often the agent suggests interactive replies.
-You can turn off individual features such as quizzes.
+In **Interactive UI** settings, choose whether new conversations include work panes, set how proactively the agent uses interactive replies (Maximal, Proactive, or Conservative), and toggle automatic one-shot error repair.
+Run `/iui` in chat to turn the previous reply into an interactive UI or request one directly.
 
 Choose from 10 themes, adjust the accent color, or give tables and charts different themes and sizes.
 

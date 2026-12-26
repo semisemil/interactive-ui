@@ -8,7 +8,6 @@ import {compileProgram,createProgram,persist,editorTarget,restoreEdits,changeVal
 import {AnswerHistory} from "../shared/answer-history.ts";
 import type {AnswerNode} from "../shared/answer.ts";
 import {answerNodes} from "../shared/answer-tree.ts";
-import {disabledProjection} from "../shared/component-usage.ts";
 import * as theme from "../client/theme.ts";
 
 const root=dirname(fileURLToPath(new URL("../index.client.ts",import.meta.url)));
@@ -85,19 +84,6 @@ function rendered(program:typeof playback){
   const history=new AnswerHistory(compileProgram(savedPlan(program)));
   return [...answerNodes(history.view).values()];
 }
-
-test("disabling an authored slider leaves the implicit position control in a saved playback usable",()=>{
-  const authored=createProgram("const state={n:1};<box><slider min={0} max={2} label=\"Level\" value={state.n} onChange={n=>({n})}/></box>");
-  assert.equal(disabledProjection(rendered(authored),["Slider"]),"Slider");
-  const player=rendered(playback);
-  assert.equal(disabledProjection(player,["Play"]),"Play");
-  assert.equal(disabledProjection(player,["Slider"]),undefined);
-  assert.equal(disabledProjection(player,["Button","Select","Row"]),undefined);
-  const scene=rendered(placement);
-  assert.equal(disabledProjection(scene,["Scene"]),"Scene");
-  assert.equal(disabledProjection(scene,["Button","Row"]),undefined);
-  assert.equal(disabledProjection(scene,["Metric"]),"Metric");
-});
 
 for(const [name,program] of [["Play",playback],["Scene",placement]] as const)
   test(name+" retains the user's stored Chart theme and size after lowering to a box",()=>{

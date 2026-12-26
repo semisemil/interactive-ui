@@ -37,11 +37,13 @@ export default function contribute(server) {
           const answer = answers[text];
           if (Array.isArray(answer)) {
             const chunk=index=>emit({type:"timeline.item",sessionId,item:{type:"assistant_message",id:"answer:"+turnId+":"+index,messageId:turnId,text:answer[index]}});
-            setTimeout(()=>chunk(0),250);
-            setTimeout(()=>{
-              chunk(1);
-              emit({type:"session.turn",sessionId,turnId,state:"completed"});
-            },5200);
+            const delays = answer.length === 2 ? [250, 5200] : answer.map((_, index) => 250 + index * 1800);
+            answer.forEach((_, index) => {
+              setTimeout(() => {
+                chunk(index);
+                if (index === answer.length - 1) emit({type:"session.turn",sessionId,turnId,state:"completed"});
+              }, delays[index]);
+            });
             return;
           } else emit({type:"timeline.item", sessionId, item:{type:"assistant_message", id:"answer:"+turnId, text:answer}});
           emit({type:"session.turn", sessionId, turnId, state:"completed"});

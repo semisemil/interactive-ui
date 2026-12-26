@@ -185,12 +185,12 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
     return run(async () => { setFailure(await delivery.deliver(question, destination)); });
   }
 
-  const live = useAnswerProjection(surface?.plan, undefined, undefined,
+  const live = useAnswerProjection(surface?.plan, undefined,
     (patch,restore)=>change({patch}, undefined, restore),
     (componentId,value,restore)=>change({componentId,prop:"playback",value}, undefined, restore));
   const view = useMemo(() => surface && {...surface,root:live.root}, [surface, live.root]);
   function saveField(input: Edit, basis?: string) {
-    if (!("events" in input) && (input.prop==="value" || input.prop==="playback") && live.events && !input.resolve) {
+    if (!("events" in input) && (input.prop==="value" || input.prop==="playback" || input.prop==="current") && live.events && !input.resolve) {
       const node = live.nodes?.get(input.componentId);
       if (node?.props.onChange && live.input)
         return live.input(input.componentId,input.value,(_,restore)=>change(input,basis,restore));

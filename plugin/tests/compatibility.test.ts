@@ -43,8 +43,9 @@ test("consecutive pane saves isolate returned plans, rejected edits and another 
   const saved=surface(await repo.edit(edit));
   assert.equal(control(saved,"Text").props.text,"2");
   saved.plan!.root.view="null";
-  const rejected=await repo.edit({...edit,expectedRevision:2,operationId:"reject",patch:{n:3}},["Metric"]);
-  assert.match(rejected.error??"",/disabled/);
+  const rejected=await repo.edit({...edit,expectedRevision:2,operationId:"reject",patch:{unknown:3}});
+  assert.equal(rejected.ok,false);
+  assert.ok(rejected.error);
   assert.equal(control(surface(await repo.get("owner","b")),"Text").props.text,"2");
   surface(await repo.edit({...edit,surfaceId:"a",operationId:"other"}));
   const writer=new SurfaceRepository(root);
@@ -174,24 +175,26 @@ test("a private draft hidden by a native layout survives reopening without enter
 });
 
 test("real agent-open hooks teach only the new syntax in fresh, old and pane sessions",async()=>{
-  const hooks=new Map<string,Function>();
-  const server={registerSettings(){return {read:async()=>({status:"ready",values:{proactiveUi:true,defaultMode:"panels",defaultProtocol:"openui",disabledComponents:[]}})};},addHook(name:string,fn:Function){hooks.set(name,fn);return ()=>{};}};
-  const stop=registerAgentHooks(server as any,{} as any,{} as any);
-  try{
-    for(const mode of ["inline","panels"]){
-      for(const metadata of [{},{"interactive-ui.catalog":0},{"interactive-ui.catalog":4},{"interactive-ui.protocol":"a2ui"}]){
-        const result=await hooks.get("agent.open.before")!({request:{agentId:"agent",purpose:"interactive",background:false,labels:{"interactive-ui.mode":mode},metadata,tools:[],appendSystemPrompt:[]}});
-        const prompt=result.appendSystemPrompt.join("\n");
-        assert.match(prompt,/```answer\s*\n/);
-        assert.doesNotMatch(prompt,/```openui-lang|\b(?:Column|Slider|Table|Text|Scene|Play)\s*\(|\$[A-Za-z_]\w*\s*=/,"Old sessions must not continue teaching retired authoring grammar");
-        if(mode==="panels"){
-          assert.match(prompt,/openui-pane/);
-          for(const match of prompt.matchAll(/```openui-pane\s*\n([^]*?)```/g)){
-            const body=match[1].trim().split("\n").slice(1).join("\n").trim();
-            assert.match(body,/^(?:const\s|<)/,"Pane create examples must use the new answer language after the identity header");
+  for(const storedProactive of [true,false,"max","proactive","conservative"] as const){
+    const hooks=new Map<string,Function>();
+    const server={registerSettings(){return {read:async()=>({status:"ready",values:{proactiveUi:storedProactive,defaultMode:"panels",defaultProtocol:"openui",disabledComponents:[]}})};},addHook(name:string,fn:Function){hooks.set(name,fn);return ()=>{};}};
+    const stop=registerAgentHooks(server as any,{} as any,{} as any);
+    try{
+      for(const mode of ["inline","panels"]){
+        for(const metadata of [{},{"interactive-ui.catalog":0},{"interactive-ui.catalog":4},{"interactive-ui.protocol":"a2ui"}]){
+          const result=await hooks.get("agent.open.before")!({request:{agentId:"agent",purpose:"interactive",background:false,labels:{"interactive-ui.mode":mode},metadata,tools:[],appendSystemPrompt:[]}});
+          const prompt=result.appendSystemPrompt.join("\n");
+          assert.match(prompt,/```answer\s*\n/);
+          assert.doesNotMatch(prompt,/```openui-lang|\b(?:Column|Slider|Table|Text|Scene|Play)\s*\(|\$[A-Za-z_]\w*\s*=/,"Old sessions must not continue teaching retired authoring grammar");
+          if(mode==="panels"){
+            assert.match(prompt,/openui-pane/);
+            for(const match of prompt.matchAll(/```openui-pane\s*\n([^]*?)```/g)){
+              const body=match[1].trim().split("\n").slice(1).join("\n").trim();
+              assert.match(body,/^(?:const\s|<)/,"Pane create examples must use the new answer language after the identity header");
+            }
           }
         }
       }
-    }
-  }finally{if(typeof stop==="function")stop();}
+    }finally{if(typeof stop==="function")stop();}
+  }
 });

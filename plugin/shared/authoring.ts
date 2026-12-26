@@ -1,69 +1,96 @@
-import type { UsageComponent } from "./component-usage.ts";
 import { gallery } from "./gallery.ts";
+import { defaultProactiveUi, type ProactiveLevel } from "./session-mode.ts";
 
-const inputTypes = {
-  TextInput:"text", TextArea:"textarea", NumberInput:"number", Checkbox:"checkbox",
-  DatePicker:"date", Select:"select", MultiSelect:"multiselect",
+const calcExample=`\`\`\`answer
+const state={n:2};
+const cost=state.n*10;
+<box title="Cost"><slider label="Units" min={0} max={10} step={1} value={state.n} onChange={n=>({n})}/><metric title="Total" value={cost} note="USD"/><text>{state.n} units: \${cost}.</text></box>
+\`\`\``;
+
+const choiceExample=`\`\`\`answer
+<box>
+  <guidedchoice topic="Rollout" options={[["canary","Canary","10% traffic first."],["full","Full","Immediate switch."]]} recommendedId="canary"/>
+  <button label={["Rollback plan?","Metrics to watch?"]}/>
+</box>
+\`\`\``;
+
+const flowExample=`\`\`\`answer
+<box title="Login flow">
+  <diagram nodes={[["req","POST /login","Rate-limited"],["auth","Verify","bcrypt check"],["ok","Session","Set cookie"]]} edges={[["req","auth"],["auth","ok"]]}/>
+  <steps items={[["Rate limit","5 tries/min (login.ts:14)","done"],["Verify","401 on miss (login.ts:22)","active"],["Session","30-day cookie (session.ts:8)","pending"]]}/>
+  <details title="Edge cases"><text>Expired tokens redirect to sign-in.</text></details>
+</box>
+\`\`\``;
+
+const lines = {
+  rules: "Sync JS then one JSX root (or bare JSX). const state initializes once (read-only); calculations rerun; callbacks return patches to existing keys. No imports, hooks, randomness, system time or host access.",
+  display: "Display: box(gap,row,wrap,title); text(color,size,bold,italic; Markdown ok); math(tex); metric(title,value,note,tone,max; neutral/info/good/warn/bad); tabs(title,labels; 1 child/label); details(title,open); steps(title,items={[[title,detail,status]]},current,onChange; pending/active/done/warn/bad). Braces for non-strings.",
+  choiceRule: "When the user wants to choose between alternatives, make options selectable so the user can apply or submit (a static table cannot capture a choice; comparison alone needs no selection).",
+  controls: "input(id,label,type,value,onChange,options,lineLimit; text/textarea/number/checkbox/date/select/multiselect); slider(id,label,min,max,step,value,onChange); button(onClick+children local; label+fields submit; label={[\"Q1\",\"Q2\"]} follow-ups). Combine multiple decisions/forms/follow-ups in one block to submit together.",
+  form: 'inputform(id,title,fields={[[id,label,type,required,options]]},answers={state.a},onChange={a=>({a})}); a:{} private.',
+  guided: 'Selectable 2-5 alternatives: <guidedchoice id topic="..." options={[[id,title,detail]]} fields/> + optional recommendedId or weights recommendedId={{criteria:[[id,title,weight]],basis:"..."}} with scores appended.',
+  data: 'table(title,columns,rows,filter; editable fields="done" or "date status", calendar columns={{edit:["date"],month:"YYYY-MM"}}, rows={state.rows} onChange={rows=>({rows})}); kanban(title,columns,items,onChange,quick={{filter,order,axis,notes,sizes,limit,unit}}); dataview(title,path,x,series,kind,filter); bar(label,value,max); chart(title,labels,values,unit); plot(title,kind,labels,series={[[name,values]]},unit; line/stacked/scatter/heatmap)',
+  visual: 'diagram(title,nodes={[[id,text,detail]]},edges={[[from,to,open]]},focus={{source}}); open is an optional boolean gate, not a label; grid(label,rows,cols,value,onChange,transforms); track(title,min,max,mark={{at}|{from,to}|{step,unit}},spans,onChange); swatch(title,rgb); sample(markup,styles)',
+  drawing: "drawing(width,height,label,onClick={(x,y)=>...}; circle(key,label,cx,cy,r,fill,onDrag,onDrop={(x,y,vx,vy)=>...}), line(x1,y1,x2,y2,stroke), label(x,y)).",
+  motion: "const tick=dt=>({...}) patches per 1/30s or {} to stop; serial gives fresh ID; starts unless const autoplay=false; adds no controls. Commands: {$play:!clock.running}, {$seek:0}, {$step:1|-1}; clock.position/last/time.",
+  paneIntro: "For a persistent work pane use one closed openui-pane fence with [id,title] then answer source. Reuse the pane on follow-ups; keep questions and choices in chat.",
+  paneExample: '```openui-pane\n["plan","Tasks"]\nconst state={tasks:[["a","Draft",false]]};\n<table title="Tasks" fields="done" rows={state.tasks} onChange={tasks=>({tasks})}/>\n```',
+  paneEdit: 'In-place update: [id,expectedRevision,[stateName,value]]. Row edits: [stateName,rowId,field,value] (text/done/date/status), [stateName,"-",rowId] removes, [stateName,"+",row] appends only.',
+  paneReorder: 'To insert or reorder, set the full current list in order preserving IDs and values (prerequisites before dependents): ["plan",1,["tasks",[["b","Research",false],["a","Draft",false]]]]',
+  paneLayout: "Layout change: [id,expectedRevision] then full answer source (same keys retain values).",
 } as const;
 
-const groups = (disabled: readonly string[]) => {
-  const on = (name: UsageComponent) => !disabled.includes(name);
-  const types = (Object.keys(inputTypes) as (keyof typeof inputTypes)[]).filter(on).map(name=>inputTypes[name]);
-  const example = on("Column") && on("Slider") && on("Text")
-    ? 'const state={n:2};\nconst cost=state.n*10;\n<box><text>Cost: {cost}</text><slider label="Units" min={0} max={10} step={1} value={state.n} onChange={n=>({n})}/></box>'
-    : on("Text") ? '<text>{2*10}</text>' : on("Column") ? '<box>Total: {2*10}</box>' : '<math tex="E=mc^2"/>';
-  return {
-    basics:[
-      '```answer\n'+example+'\n```',
-      "Use synchronous JavaScript then one JSX root. const state initializes once and is read-only. Calculations rerun; use standard built-ins, functions, loops and local collections. Callbacks return patches to existing state keys. No imports, hooks, randomness, system time or host access.",
-      "JSX tags and props: "+[on("Column") && ("box: gap"+(on("Row")?",row,wrap":"")+(on("Card")?",title":"")), on("Text") && "text: color,size,bold",
-        "math: tex (LaTeX string)",on("Metric") && "metric: title,value,note",on("Tabs") && "tabs: title,labels; one child per label"].filter(Boolean).join("; ")+". Use braces for non-string props.",
-    ],
-    controls:[
-      "When the user wants to choose between alternatives, make the options selectable in the answer and let the user apply or submit the selection. A static table alone cannot capture a choice. For comparison only, no selection is needed.",
-      [types.length && "input: label,type,value,onChange,options; types "+types.join("/"),on("Slider") && "slider: label,min,max,step,value,onChange",
-        on("Button") && "button: onClick with label as children for local changes, or label and fields (input IDs) to submit"].filter(Boolean).join("; "),
-      on("InputForm") && 'inputform: id,title,fields={[[id,label,type,required,options]]} answers={state.a} onChange={a=>({a})}; initialize a:{}, keep it private to this form.',
-      on("GuidedChoice") && 'One way to select and submit among 2-5 alternatives: <guidedchoice topic="..." options={[[id,title,detail]]}/> with optional recommendedId. For weights append scores to each row and set recommendedId={{criteria:[[id,title,weight]],basis:"..."}}.',
-    ],
-    data:[
-      [on("Table") && 'table: title,columns,rows; editable: fields="done" or "date status" instead of columns, rows={state.rows} onChange={rows=>({rows})}',
-        on("Kanban") && "kanban: title,columns,items,onChange",on("DataView") && "dataview: title,path,x,series,kind,filter",
-        on("Chart") && "bar: label,value,max; chart: title,labels,values,unit",
-        on("Plot") && "plot: title,kind,labels,series={[[name,values]]},unit; line/stacked/scatter/heatmap"].filter(Boolean).join("; "),
-      [on("Diagram") && "diagram: title,nodes={[[id,text,detail]]},edges={[[from,to]]}",on("Grid") && "grid: label,rows,cols,value,onChange",
-        on("Track") && "track: title,min,max,mark={{at}} or mark={{from,to}}",on("Swatch") && "swatch: title,rgb",
-        on("Sample") && "sample: markup (provided HTML),styles"].filter(Boolean).join("; "),
-    ],
-    motion:[
-      on("Drawing") && "drawing: width,height,label,onClick={(x,y)=>...}; children circle: key,label,cx,cy,r,fill,onDrag,onDrop={(x,y,vx,vy)=>...}; line: x1,y1,x2,y2,stroke; label: x,y.",
-      on("Play") && "const tick=dt=>({...}) returns a patch per fixed step or {} to stop. serial supplies a fresh numeric ID. Starts automatically unless const autoplay=false. No controls added. For requested controls return one command {$play:!clock.running}, {$seek:0} or {$step:1} (or -1); clock.position and clock.last count history entries; clock.time is seconds.",
-    ],
-    pane:[
-      "For a persistent work pane use one closed openui-pane fence with [id,title] then answer source. Reuse the pane on follow-ups; keep questions and choices in chat.",
-      on("Table") && '```openui-pane\n["plan","Tasks"]\nconst state={tasks:[["a","Draft",false]]};\n<table title="Tasks" fields="done" rows={state.tasks} onChange={tasks=>({tasks})}/>\n```',
-      'Update in place with [id,expectedRevision,[stateName,value]]. For row edits: [stateName,rowId,field,value] (text/done/date/status), [stateName,"-",rowId] removes, [stateName,"+",row] appends only.',
-      'To insert or reorder, set the full current list in the required order, preserving existing IDs and field values. Put prerequisites before dependent tasks.'+
-        (on("Table")?' Example: ["plan",1,["tasks",[["b","Research",false],["a","Draft",false]]]]':''),
-      "For layout changes use [id,expectedRevision] then the full answer source. Same keys retain current values.",
-    ],
-  };
-};
+const groups = (proactive: ProactiveLevel = defaultProactiveUi) => ({
+  basics: [
+    calcExample,
+    proactive !== "conservative" && choiceExample,
+    proactive === "max" && flowExample,
+    lines.rules,
+    lines.display,
+  ],
+  controls: [lines.choiceRule, lines.controls, lines.form, lines.guided],
+  data: [lines.data, lines.visual],
+  motion: [lines.drawing, lines.motion],
+  pane: [lines.paneIntro, lines.paneExample, lines.paneEdit, lines.paneReorder, lines.paneLayout],
+});
 
-export function authoring(disabled: readonly string[], inline: boolean) {
-  const {basics,controls,data,motion,pane}=groups(disabled);
-  return [...basics,...controls,...data,...motion,...(inline?[]:pane)].filter(Boolean).join("\n");
+export function authoring(inline: boolean, proactive: ProactiveLevel = defaultProactiveUi) {
+  const { basics, controls, data, motion, pane } = groups(proactive);
+  return [...basics, ...controls, ...data, ...motion, ...(inline ? [] : pane)].filter(Boolean).join("\n");
 }
 
-export const catalogGroups=Object.keys(groups([])).join(",");
-export function catalogHelp(group?:string, fallback?:string, disabled:readonly string[]=[]) {
+export function compactAuthoringReminder(inline: boolean) {
+  return [
+    "Write a closed `answer` fence (sync JS + one JSX root, or bare JSX).",
+    lines.rules,
+    lines.display,
+    lines.controls,
+    lines.guided,
+    lines.data,
+    lines.visual,
+    ...(inline ? [] : [lines.paneIntro, lines.paneEdit]),
+  ].join("\n");
+}
+
+const catalogExampleIds: Record<string, readonly string[]> = {
+  basics: ["step", "exploration"],
+  controls: ["decision", "compare", "knowledge-check", "input-tabs"],
+  data: ["plots", "diagram", "network", "intervals", "packing"],
+  motion: ["case-width", "boss"],
+  pane: ["work", "planning"],
+};
+
+export const catalogGroups = Object.keys(groups("max")).join(",");
+export function catalogHelp(group?:string, fallback?:string) {
   const requested=group?.toLowerCase().split(",").map(name=>name.trim());
   const all=requested?.includes("full") ?? fallback===undefined;
-  const sections=Object.entries(groups(disabled)).filter(([name])=>all || requested?.includes(name));
+  const sections=Object.entries(groups("max")).filter(([name])=>all || requested?.includes(name));
   if(!sections.length)return fallback ?? catalogGroups;
-  const examples:Record<string,string>={controls:"guided",data:"plots",motion:"case-width"};
-  return sections.flatMap(([name,lines])=>{
-    const example=!disabled.length && gallery.find(item=>item.id===examples[name]);
-    return [...lines,example && '```answer\n'+example.source+'\n```'];
-  }).filter(Boolean).join("\n") || "No enabled elements in this group.";
+  return sections.flatMap(([name,sectionLines])=>{
+    const examples=(catalogExampleIds[name]??[]).map(id=>gallery.find(item=>item.id===id)).filter(Boolean).map(item=>
+      name==="pane"
+        ? '```openui-pane\n'+JSON.stringify([item!.id,item!.title])+'\n'+item!.source+'\n```'
+        : '```answer\n'+item!.source+'\n```');
+    return [...sectionLines,...examples];
+  }).filter(Boolean).join("\n");
 }

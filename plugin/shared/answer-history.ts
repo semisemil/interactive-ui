@@ -12,8 +12,8 @@ export class AnswerHistory {
   private nextId=1;
   private playing:boolean;
   private deadlines=new Map<string,number>();
-  constructor(readonly program:ReturnType<typeof compileAnswer>,private readonly mode:"live"|"replay"="replay"){
-    this.playing=program.autoplay;
+  constructor(readonly program:ReturnType<typeof compileAnswer>,private readonly mode:"live"|"replay"="replay",paused=false){
+    this.playing=!paused && program.autoplay;
     this.append(program.initial,0);
   }
   get current(){return this.frames[this.index-this.first];}

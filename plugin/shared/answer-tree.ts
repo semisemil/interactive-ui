@@ -2,7 +2,7 @@ import type {AnswerNode} from "./answer.ts";
 
 
 const names = new Map([
-  "Snapshot","Column","Row","Card","Tabs","Reveal","Text","Slider","TextInput","TextArea","Select","MultiSelect",
+  "Snapshot","Column","Row","Card","Tabs","Reveal","Details","Steps","Text","Slider","TextInput","TextArea","Select","MultiSelect",
   "NumberInput","Checkbox","DatePicker","Button","InputForm","GuidedChoice","Grid","Metric","Table","Kanban",
   "Chart","Plot","Diagram","DataView","Swatch","Track","Sample","Scene","Play","Drawing","Math","Bar",
   "RenderError","Unsupported","Todo","Plan","Schedule","QuickQuestions","Form","ChoiceForm","WeightedChoice",

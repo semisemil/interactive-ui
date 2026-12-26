@@ -12,8 +12,8 @@ import { InlineTimeline } from "./client/inline";
 import { GalleryScreen } from "./client/gallery";
 import { ComponentThemeSettings, ThemeSettings } from "./client/appearance-settings";
 import { GeneralSettings } from "./client/general-settings";
-import { ComponentUsageSettings } from "./client/component-usage-settings";
 import { SessionMode } from "./client/session-mode";
+import { buildSlashIuiMessage } from "./client/slash-command";
 import { pluginMessages } from "./client/i18n";
 
 export default function contribute(client: PluginClientContext) {
@@ -26,9 +26,18 @@ export default function contribute(client: PluginClientContext) {
 
   const cleanup = [
     client.addSettingsScreen({id:"general",title:pluginMessages.message("tabGeneral"),icon:"SlidersHorizontal",Component:GeneralSettings}),
-    client.addSettingsScreen({id:"usage",title:pluginMessages.message("tabUsage"),icon:"ListChecks",Component:ComponentUsageSettings}),
     client.addSettingsScreen({id:"appearance",title:pluginMessages.message("tabTheme"),icon:"Palette",Component:ThemeSettings}),
     client.addSettingsScreen({id:"components",title:pluginMessages.message("tabComponents"),icon:"LayoutGrid",Component:ComponentThemeSettings}),
+    client.addSlashCommand({
+      name:"iui",
+      description:pluginMessages.message("slashIuiDescription"),
+      argumentHint:pluginMessages.message("slashIuiHint"),
+      context:"agent",
+      async onSubmit({agent,args,paseo}) {
+        const message = buildSlashIuiMessage(agent, args);
+        if (message) await paseo.agents.ref(agent.id).send(message);
+      },
+    }),
     client.addTimelineTransformer({id:"inline-openui",query:{itemType:"assistant_message"},transform({item,phase}){
       if(/^ {0,3}```(?:openui-(?:lang|pane)|answer)(?:\s|$)/m.test(item.text))return {items:[{type:"plugin",kind:"protocol-message",version:1,data:{text:item.text,phase}}]};
     }}),

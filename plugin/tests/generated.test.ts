@@ -6,6 +6,7 @@ import {AnswerHistory} from "../shared/answer-history.ts";
 import type {AnswerNode} from "../shared/answer.ts";
 import {projectInline} from "../server/inline.ts";
 import {buildHint} from "../server/session.ts";
+import {proactiveLevels} from "../shared/session-mode.ts";
 
 type Fixture={repeat:number;source:string;rowsMode:"filtered"|"all";max:number};
 const fixtures:Fixture[]=JSON.parse(await readFile(new URL("./fixtures/generated-logs.json",import.meta.url),"utf8"));
@@ -107,7 +108,7 @@ function assertSelectableAlternatives(body:string,label:string){
 test("new authoring guidance preserves selectable-choice intent without requiring a fixed widget",async()=>{
   const guide=await readFile(new URL("../../docs/ui-authoring.md",import.meta.url),"utf8");
   assertSelectableAlternatives(guide,"Authoring guide");
-  for(const inline of [true,false])for(const disabled of [[],["GuidedChoice"]]){
-    assertSelectableAlternatives(buildHint(inline,true,disabled),`${inline?"Chat":"Pane"} hint${disabled.length?" with GuidedChoice disabled":""}`);
+  for(const inline of [true,false])for(const level of proactiveLevels){
+    assertSelectableAlternatives(buildHint(inline,level),`${inline?"Chat":"Pane"} hint (${level})`);
   }
 });

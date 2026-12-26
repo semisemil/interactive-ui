@@ -17,7 +17,7 @@ export function wireComponents(nodes:Iterable<RenderNode>):Component[] {
     if(editable)entry.editable=editable;
     if(readBindings)entry.readBindings=readBindings;
     if(sceneInputs)entry.sceneInputs=sceneInputs;
-    if(["Column","Row","Card","Tabs","Reveal","Play","Scene"].includes(type))
+    if(["Column","Row","Card","Tabs","Reveal","Details","Play","Scene"].includes(type))
       entry.children=viewsOf(node).map(child=>child.id);
     output.push(entry);
   }

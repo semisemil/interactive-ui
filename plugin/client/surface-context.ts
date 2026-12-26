@@ -17,7 +17,10 @@ export type AnswerSurface = Omit<SurfaceView, "components" | "plan"> & { root: R
 export type Context = {
   events?: ReturnType<typeof import("./answer").useAnswerProjection>["events"];
   inlineView?: {
-    tabs?: Map<string, string>; tables: Map<string, TableFilters>;
+    tabs?: Map<string, string>;
+    details?: Map<string, boolean>;
+    steps?: Map<string, number>;
+    tables: Map<string, TableFilters>;
     placements?: Map<string, { basis:string; selection?:unknown; undo?:{before:Json;after:Json;basis?:string} }>;
     scenes?: Map<string, SceneDraft>;
   };

@@ -13,10 +13,10 @@ import { bareControls, estimateTextWidth, groupSiblings } from "./responsive";
 import { SliderColumns } from "./field-controls";
 import type { Context } from "./surface-context";
 
-const windowTypes = new Set(["kanban", "box", "tabs", "card", "guidedchoice", "inputform", "table", "sample", "grid", "track"]);
+const windowTypes = new Set(["kanban", "box", "tabs", "card", "guidedchoice", "inputform", "table", "sample", "grid", "track", "steps"]);
 const footerTypes = new Set(["guidedchoice", "button", "inputform", "quickquestions"]);
-const headerTypes = new Set(["tabs", "table", "chart", "plot", "dataview", "diagram", "kanban", "sample", "grid", "track"]);
-const unframed = new Set(["box", "row", "text", "reveal", "swatch", "metric", "tabs"]);
+const headerTypes = new Set(["tabs", "table", "chart", "plot", "dataview", "diagram", "kanban", "sample", "grid", "track", "details", "steps"]);
+const unframed = new Set(["box", "row", "text", "reveal", "swatch", "metric", "tabs", "details"]);
 
 function titledCard(component: RenderNode) {
   return component.tag === "card" && !!titleText(component.props.title);
@@ -42,9 +42,14 @@ export function activeTab(component: RenderNode, choices: ReadonlyMap<string, st
   return selected && labels.includes(selected) ? selected : labels[0];
 }
 
-// Resolve an occurrence, not just an id. Inactive tabs stay mounted to retain their drafts.
+export function isDetailsOpen(component: RenderNode, details: ReadonlyMap<string, boolean>) {
+  return details.get(component.id) ?? Boolean(component.props.open);
+}
+
+// Resolve an occurrence, not just an id. Inactive tabs and collapsed details stay mounted to retain their drafts.
 export function actionPath(root: RenderNode, attached: ReadonlySet<string>,
-  tabs: ReadonlyMap<string, string>, suppressed: ReadonlySet<string>) {
+  tabs: ReadonlyMap<string, string>, suppressed: ReadonlySet<string>,
+  details: ReadonlyMap<string, boolean> = new Map()) {
   let fallback: string[] | undefined, footer: string[] | undefined;
   function visit(component: RenderNode, ancestors: string[]) {
     const { tag:type, id } = component;
@@ -61,6 +66,10 @@ export function actionPath(root: RenderNode, attached: ReadonlySet<string>,
       const index = (component.props.labels as string[]).indexOf(activeTab(component, tabs));
       const active = childrenOf(component)[index];
       if (active) visit(active, path);
+    } else if (type === "details") {
+      if (isDetailsOpen(component, details)) {
+        for (const child of childrenOf(component)) visit(child, path);
+      }
     } else if (type === "box" || type === "card" || type === "row") {
       for (const child of childrenOf(component)) visit(child,path);
     }
@@ -79,6 +88,7 @@ export function windowColors(component: RenderNode, palette: Colors, insideWindo
   if (insideWindow || !isDesktop(palette) || !windowTypes.has(component.tag)) return palette;
   if(component.tag==="kanban" && !component.props.quick)return palette;
   if (component.tag === "card" && !titledCard(component)) return palette;
+  if (component.tag === "steps" && !titleText(component.props.title)) return palette;
   if (component.tag === "box" && !component.props.title) {
     const children = childrenOf(component).filter(item=>!attached.has(item.id));
     const first = children[0];
@@ -88,12 +98,12 @@ export function windowColors(component: RenderNode, palette: Colors, insideWindo
   return { ...palette, windowCaption: true };
 }
 
-export function componentFrame(type: string, colors: Colors, contained: boolean) {
+export function componentFrame(type: string, colors: Colors, contained: boolean, compact = false) {
   const bare = unframed.has(type) || bareControls.has(type);
   if (isDesktop(colors)) return colors.windowCaption || (!bare && type !== "button") ? section(colors) : undefined;
-  if (hasMaterial(colors)) return materialSection(componentName(type)) ? section(colors, componentName(type)) : undefined;
+  if (hasMaterial(colors)) return !(contained && type === "steps") && materialSection(componentName(type)) ? section(colors, componentName(type)) : undefined;
   if (type === "card") return section(colors);
-  return contained || bare ? undefined : card(colors);
+  return contained || compact || bare ? undefined : card(colors);
 }
 
 export type Placement = { contained?: boolean; stretch?: boolean; hidden?: boolean; caption?: Colors; joined?:boolean };
@@ -181,7 +191,7 @@ export function renderContainer(component: RenderNode, context: Context, layout:
   const gap = explicitGap ?? (calculation ? sizeStep(colors, 7, 10, 14) :
     sizeStep(colors, isCard ? 12 : 14, ledger ? 14 : colors.narrow ? 12 : isCard ? 20 : mobile ? 18 : 24, isCard ? 26 : 30));
   const bundled = (item?: RenderNode) => !!item && isQuestionItem(item) && suppressed.has(item.id);
-  const framed = (item?: RenderNode) => item?.tag === "card" || item?.tag === "tabs";
+  const framed = (item?: RenderNode) => item?.tag === "card" || item?.tag === "tabs" || item?.tag === "details";
 
   return <View style={{ gap }}>
     {title ? colors.windowCaption

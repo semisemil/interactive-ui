@@ -279,7 +279,7 @@ function output(value:any,budget:Budget,missing?:()=>void):any {
 
 type Clock={running:boolean;position:number;last:number;time:number};
 const parser = Parser.extend(jsx());
-export function compileAnswer(source:string,disabled:readonly string[]=[],saved?:AnswerState) {
+export function compileAnswer(source:string,saved?:AnswerState) {
   if (source.length > 100000) throw new Error("Answer source limit exceeded");
   // Tokenization is iterative and excludes brackets in prose, strings and comments.
   let nesting = 0, tokens = 0, previous = "", previousEnd=0;
@@ -391,10 +391,10 @@ export function compileAnswer(source:string,disabled:readonly string[]=[],saved?
   if(saved && (Object.keys(initial).length!==Object.keys(saved).length || Object.keys(initial).some(name=>!Object.hasOwn(saved,name))))
     throw Error("State does not match the response");
   for(const {binding} of editors)if(!Object.hasOwn(initial,binding))throw Error("Unknown form state");
-  return hydrateAnswer({version:1,initial:saved??initial,bindings,root:{type:"Script",...script},editors,privateKeys:editors.map(item=>item.binding)},disabled);
+  return hydrateAnswer({version:1,initial:saved??initial,bindings,root:{type:"Script",...script},editors,privateKeys:editors.map(item=>item.binding)});
 }
 
-export function hydrateAnswer(data:unknown,disabled:readonly string[]=[]) {
+export function hydrateAnswer(data:unknown) {
   const plan=data as AnswerPlan;
   if(!plan || plan.version!==1 || !Array.isArray(plan.bindings) || !plan.root)throw Error("Invalid answer plan");
   const {bindings,initial}=plan;
@@ -414,7 +414,6 @@ export function hydrateAnswer(data:unknown,disabled:readonly string[]=[]) {
   }
   const tick=bindings.some(d=>d.id.name==="tick");
   const timed=tick || !!plan.root.playback || [...views.values()].some(view=>view.playback);
-  if(timed && disabled.includes("Play"))throw Error("Play disabled");
 
   const program={
     plan, initial, timed, autoplay:tick && autoplay,
@@ -445,7 +444,7 @@ export function hydrateAnswer(data:unknown,disabled:readonly string[]=[]) {
       }
       visit(root,0);
       const result={...root,props:{...root.props}};
-      normalizeAnswer(result,state,plan.formPaths,disabled,next=>program.render(next,serial,clock));
+      normalizeAnswer(result,state,plan.formPaths,next=>program.render(next,serial,clock));
       return result as RenderNode;
     },
     step(state:AnswerState, serial:number, dt:number, clock?:Clock,playerId?:string,currentView?:RenderNode):AnswerState {

@@ -18,6 +18,41 @@ const tick=dt=>state.other<200?({other:state.other+1}):({});
 <box title="Motion desk"><drawing width={300} height={160} label="Space"><circle label="Ball" cx={state.x} cy={60} r={8} onDrag={(x,y)=>({x:Math.round(x)})}/><circle label="Companion" cx={state.other} cy={110} r={6}/></drawing><text>Ball x {state.x}</text><text>Companion x {state.other}</text><text>Cursor {clock.position}</text><button onClick={()=>({$play:!clock.running})}>{clock.running?"Pause motion":"Start motion"}</button><button onClick={()=>({$seek:0})}>Return to origin</button><button onClick={()=>({$step:1})}>Next record</button><button onClick={()=>({$step:-1})}>Previous record</button></box>`;
 
 export const streamSource = `const state={n:3}; <box title="Live shipment"><slider label="Crates" value={state.n} min={1} max={9} step={1} onChange={n=>({n})}/><text>Capacity {state.n*7} liters</text></box>`;
+export const detailsSource = `const state={memo:""};
+<details title="추가 세부 설정 및 검토 항목">
+  <text>세부 내용 확인</text>
+  <input label="메모" value={state.memo} onChange={memo=>({memo})}/>
+</details>`;
+const detailsChoiceSource = `<details title="Feedback" open={true}>
+  <guidedchoice topic="Mode" options={[["a","A","Alpha"],["b","B","Beta"]]}/>
+  <button label={["Compare modes"]}/>
+</details>`;
+export const stepsSource = `const state={ro:0,step:0};
+<box>
+  <steps items={[["요청 검증","토큰 만료 여부를 먼저 확인합니다.","done"],["권한 확인","역할별 접근 정책을 조회합니다.","active"],["세션 발급","30일 쿠키를 설정합니다.","pending"]]}/>
+  <box title="Readonly flow">
+    <steps items={[["준비","환경 점검"],["실행","마이그레이션 적용"],["검증","헬스체크"]]} current={state.ro}/>
+    <button onClick={()=>({ro:2})}>Set step 3</button>
+  </box>
+  <box title="Controlled walkthrough">
+    <steps title="배포 단계" items={[["빌드","아티팩트 생성"],["카나리","10% 트래픽 검증"],["전체 전환","100% 라우팅"]]} current={state.step} onChange={step=>({step})}/>
+    <metric title="선택 단계" value={state.step+1}/>
+    <text>현재 선택: {["빌드","카나리","전체 전환"][state.step]}</text>
+  </box>
+</box>`;
+export const themedStructuredSource = `<box title="인증 및 결제 서비스 장애 복구 절차 종합 점검">
+  <steps title="단계별 장애 대응 점검 목록" items={[
+    ["인증 게이트웨이 지연 원인 분석 및 토큰 검증 서버 상태 확인","장시간 누적된 타임아웃 로그와 백엔드 연결 풀 점유율을 먼저 점검합니다.","done"],
+    ["결제 승인 재시도 정책 완화 및 서킷 브레이커 임계치 조정","중복 결제 방지를 위한 멱등성 키 검증 결과를 확인합니다.","active"],
+    ["정상 트래픽 단계적 복귀 및 오류율 안정화 모니터링","최근 15분 오류율이 0.1% 미만인지 확인합니다.","pending"]
+  ]}/>
+  <details title="세부 로그 및 장기 대응 참고 사항 (클릭해서 펼치기)" open={true}>
+    <text>긴 한글 상세 설명: 인증 서버와 결제 게이트웨이 간 타임아웃 임계치를 초과할 때 재시도 폭주를 막기 위한 서킷 브레이커 정책을 점검합니다.</text>
+  </details>
+</box>`;
+export const titlelessStepsSource = `<steps items={[["1단계 확인","제목 없는 단독 단계 목록입니다.","done"],["2단계 실행","임의 창 제목이 생기지 않아야 합니다.","active"]]}/>`;
+export const slashPromptText = 'Reply using a closed ```answer interactive UI block for this request:\ncompare A and B';
+
 export const sources = {
   RejectedEdit:fence('answer',`const state={n:1,data:""};
     <box title="Saved counter"><text>Count {state.n}</text>
@@ -30,7 +65,18 @@ export const sources = {
   Clock:fence('answer',clockOnly),
   Toggle:fence('answer',oneButton),
   Motion:fence('answer',motion),
+  DetailsChoice:fence('answer',detailsChoiceSource),
+  Details:fence('answer',detailsSource),
+  Steps:fence('answer',stepsSource),
+  TitlelessSteps:fence('answer',titlelessStepsSource),
+  ThemedStructured:fence('answer',themedStructuredSource),
   Seed:'Ready for a new observation.',
   ClosedStream:[fence('answer',streamSource),'\nShipment explanation finished.'],
   OpenStream:['```answer\n'+streamSource,'\n```\nShipment explanation finished.'],
+  MultiLineStream:[
+    '```answer\nconst state={v:1};\n<box title="Live report">\n  <metric title="Checks" value={state.v}/>\n  <text>First ready</text>\n  <text>still typing',
+    ' done</text>\n  <details title="Pending">\n    <text>half',
+    ' done</text>\n  </details>\n  <slider label="Level" min={1} max={5} step={1} value={state.v} onChange={v=>({v})}/>\n</box>\n```\nAll done.',
+  ],
+  [slashPromptText]:fence('answer','<box title="Slash UI"><text>Built via /iui</text></box>'),
 };

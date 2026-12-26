@@ -4,7 +4,6 @@ import {
   type SurfaceEvent, type SurfaceSummary, type SurfaceView,
 } from "../shared/surface.ts";
 import { promoteInput, type PromoteInput } from "../shared/inline.ts";
-import { checkEnabled, type UsageComponent } from "../shared/component-usage.ts";
 import type { Backend } from "../shared/program.ts";
 import { compileProgram, evaluate, normalizeStateName } from "../shared/engine.ts";
 import { fingerprint, sha256 } from "./identity.ts";
@@ -100,15 +99,9 @@ export class SurfaceRepository {
   }
 
   private async commit(book: PaneChange, record: SurfaceRecord, operationId: string, signature: string,
-    disabled: readonly UsageComponent[] = [], open = false, frame?: ReturnType<typeof evaluate>): Promise<Result> {
+    open = false, frame?: ReturnType<typeof evaluate>): Promise<Result> {
     checkSize(record);
-    if(disabled.length && !record.deleted)frame??=evaluate(visibleProgram(record));
     const surface = view(record, frame);
-    // Inspect the complete merged declaration and actual live projection
-    // inside the queue, before recording, saving or publishing this operation.
-    if(disabled.length && frame)checkEnabled([...frame.nodes.values()],disabled,record.source);
-    if (disabled.includes("Play") && surface.plan?.bindings.some(item => item.id.name === "tick"))
-      throw Error("Component disabled for this conversation: Play");
     book.ledger.record(operationId,record.surfaceId,signature,"applied");
     await book.save(record);
     this.publish(book.agentId, { type: "changed", surface });
@@ -116,7 +109,7 @@ export class SurfaceRepository {
     return { ok: true, surface };
   }
 
-  async promote(input: PromoteInput, protocol?: Backend, disabled?: readonly UsageComponent[]): Promise<Result> {
+  async promote(input: PromoteInput, protocol?: Backend): Promise<Result> {
     return writes.run(input.agentId, async () => {
       try {
         const parsed = promoteInput.parse(input);
@@ -128,12 +121,12 @@ export class SurfaceRepository {
         if (prior) return prior;
         const record = copySurface(parsed, surfaceId, protocol);
         if (book.record) throw Error("Surface ID already exists");
-        return await this.commit(book, record, operationId, signature, disabled);
+        return await this.commit(book, record, operationId, signature);
       } catch (error) { return fail(error); }
     });
   }
 
-  async mutate(agentId: string, input: RenderInput, protocol?: Backend, disabled?: readonly UsageComponent[]): Promise<Result> {
+  async mutate(agentId: string, input: RenderInput, protocol?: Backend): Promise<Result> {
     return writes.run(agentId, async () => {
       try {
         input = renderInput.parse(input);
@@ -145,18 +138,18 @@ export class SurfaceRepository {
         if (input.operation === "create") {
           if (book.record) throw Error("Surface ID already exists");
           const record = createSurface(agentId, input, protocol);
-          return await this.commit(book, record, input.operationId, signature, disabled, record.presentation === "pane");
+          return await this.commit(book, record, input.operationId, signature, record.presentation === "pane");
         }
         const record = activeRecord(book, input.surfaceId);
         if (record.revision !== input.expectedRevision)
           return { ...fail("Revision conflict; reapply intent to current state"), snapshot: readSnapshot(record) };
         applyAgentChange(record, input);
-        return await this.commit(book, record, input.operationId, signature, disabled);
+        return await this.commit(book, record, input.operationId, signature);
       } catch (error) { return fail(error); }
     });
   }
 
-  edit(input: EditInput, disabled?: readonly UsageComponent[]) {
+  edit(input: EditInput) {
     return writes.run(input.agentId, async () => {
       let current: SurfaceView | undefined;
       try {
@@ -171,7 +164,7 @@ export class SurfaceRepository {
         checkRevision(record, request.expectedRevision);
         const changed = editSurface(record, frame, request);
         if (!changed) return { ok: true, surface: current };
-        return await this.commit(book, record, request.operationId, signature, disabled, false, changed.frame);
+        return await this.commit(book, record, request.operationId, signature, false, changed.frame);
       } catch (error) { return fail(error, current); }
     });
   }

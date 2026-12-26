@@ -45,7 +45,7 @@ export const defaultComponentThemes: ComponentThemes = {
 function styleKey(type: string): string {
   switch (type) {
     case "Form": return "ChoiceForm";
-    case "Sample": return "Card";
+    case "Sample": case "Details": case "Steps": return "Card";
     case "Drawing": case "Swatch": case "Track": case "Scene": case "Play": case "Plot": return "Chart";
     case "DataView": return "Table";
     case "TextInput": case "TextArea": case "NumberInput": case "DatePicker":

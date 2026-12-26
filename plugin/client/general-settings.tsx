@@ -4,7 +4,7 @@ import { SettingsCard, SettingsSection, SettingsSelect, SettingsSwitch } from "@
 import { Text, View } from "react-native";
 import { languageIds, paneLocationIds, type LanguageId, type PaneLocation } from "./theme";
 import { body } from "./design";
-import { defaultProactiveUi, sessionPreferences } from "../shared/session-mode";
+import { defaultAutoRepair, defaultProactiveUi, proactiveLevels, sessionPreferences, type ProactiveLevel } from "../shared/session-mode";
 import { datasetPreferences, defaultFileMiB, maximumFileMiB } from "../shared/dataset";
 import { usePluginPreferences } from "./preferences";
 import { SettingsErrors } from "./settings-controls";
@@ -19,6 +19,7 @@ export function GeneralSettings({ theme }: PluginSurfaceProps) {
   const files = useSettings(datasetPreferences);
   const paneLocationOptions = useMemo(() => paneLocationIds.map(id => ({ label: copy.paneLocations[id], value: id })), [copy]);
   const languageOptions = useMemo(() => languageIds.map(id => ({ label: copy.languages[id], value: id })), [copy]);
+  const proactiveOptions = useMemo(() => proactiveLevels.map(level => ({ label: copy.proactiveLevels[level], value: level })), [copy]);
 
   return (
     <View style={{ gap: 24 }}>
@@ -42,21 +43,24 @@ export function GeneralSettings({ theme }: PluginSurfaceProps) {
             options={[{ label: copy.modeChat, value: "inline" }, { label: copy.modePanels, value: "panels" }]}
             disabled={sessions.status !== "ready" || sessions.saving}
             onValueChange={value => { if (sessions.status === "ready" && (value === "inline" || value === "panels")) void sessions.save({ ...sessions.values, defaultMode: value }, sessions.revision); }} />
-          <SettingsSelect label={copy.defaultProtocolLabel} hint={copy.defaultProtocolHint}
-            value={sessions.status === "ready" ? sessions.values.defaultProtocol : ""}
-            options={[{ label: "OpenUI", value: "openui" }, { label: "A2UI", value: "a2ui" }]}
-            disabled={sessions.status !== "ready" || sessions.saving}
-            onValueChange={value => { if (sessions.status === "ready" && (value === "openui" || value === "a2ui")) void sessions.save({ ...sessions.values, defaultProtocol: value }, sessions.revision); }} />
         </SettingsCard>
       </SettingsSection>
       <SettingsSection title={copy.proactiveSection}>
         <SettingsCard>
-          <SettingsSwitch label={copy.proactiveLabel} hint={copy.proactiveHint}
+          <SettingsSelect label={copy.proactiveLabel} hint={copy.proactiveHint}
             value={sessions.status === "ready" ? sessions.values.proactiveUi : defaultProactiveUi}
+            options={proactiveOptions}
+            disabled={sessions.status !== "ready" || sessions.saving}
+            onValueChange={value => {
+              if (sessions.status === "ready" && proactiveLevels.includes(value as ProactiveLevel))
+                void sessions.save({ ...sessions.values, proactiveUi: value as ProactiveLevel }, sessions.revision);
+            }} />
+          <SettingsSwitch label={copy.autoRepairLabel} hint={copy.autoRepairHint}
+            value={sessions.status === "ready" ? sessions.values.autoRepair : defaultAutoRepair}
             disabled={sessions.status !== "ready" || sessions.saving}
             onValueChange={checked => {
               if (sessions.status === "ready")
-                void sessions.save({ ...sessions.values, proactiveUi: checked }, sessions.revision);
+                void sessions.save({ ...sessions.values, autoRepair: checked }, sessions.revision);
             }} />
         </SettingsCard>
         <SettingsErrors settings={sessions} colors={theme.colors} />
@@ -99,7 +103,6 @@ export function GeneralSettings({ theme }: PluginSurfaceProps) {
           />
         </SettingsCard>
       </SettingsSection>
-
     </View>
   );
 }

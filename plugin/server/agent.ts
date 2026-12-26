@@ -1,14 +1,14 @@
 import { z } from "zod";
 import { defineAgentTool, type PluginHandlerContext, type PluginServerContext } from "@getpaseo/plugin/server";
 import { catalogGroups, catalogHelp } from "../shared/catalog.ts";
-import { catalogKey,catalogVersion,checkAuthoring } from "../shared/authoring-source.ts";
-import { disabledCall, disabledKey, sessionDisabled, type UsageComponent } from "../shared/component-usage.ts";
+import { catalogKey, catalogVersion, checkAuthoring } from "../shared/authoring-source.ts";
 import { paneFence } from "../shared/pane-fence.ts";
 import type { Backend } from "../shared/program.ts";
-import { defaultProactiveUi, isInlineOnly, sessionPreferences, sessionProtocol, withDefaultMode, withDefaultProtocol } from "../shared/session-mode.ts";
+import { defaultAutoRepair, defaultProactiveUi, isInlineOnly, sessionPreferences, sessionProtocol, withDefaultMode } from "../shared/session-mode.ts";
 import { renderInput, surfaceIdSchema, type Result } from "../shared/surface.ts";
 import { declarativeId, parsePaneBlock } from "./declarative.ts";
 import { projectionError, type TimelineProjection } from "./projection.ts";
+import { maybeRepairTurn, RepairTracker, type TurnHistory } from "./repair.ts";
 import type { SurfaceRepository } from "./repository.ts";
 import { sessionContribution } from "./session.ts";
 
@@ -31,23 +31,25 @@ const renderToolInput = renderInput.extend({
 }).pipe(renderInput);
 const readInput = z.object({ surfaceId: surfaceIdSchema, declarations: z.array(z.string().min(1).max(128)).min(1).max(16).optional() });
 
+const catalogTool = defineAgentTool({
+  name: "interactive_ui_catalog",
+  description: "Answer JSX examples and syntax; group=full for all.",
+  input: z.object({ group: z.string().optional() }),
+  execute({ group }) {
+    try {
+      return { text: catalogHelp(group, catalogGroups) };
+    } catch (error) {
+      return toolFailure(error);
+    }
+  },
+});
+
 export function registerAgentHooks(server: PluginServerContext, repository: SurfaceRepository, projection: TimelineProjection) {
   const preferences = server.registerSettings(sessionPreferences);
   const turns = new Map<string, string>();
-  const panels = new Map<string, {protocol: Backend; disabled: readonly UsageComponent[]}>();
+  const sessions = new Map<string, { inline: boolean; protocol: Backend } | null>();
+  const repairTracker = new RepairTracker();
 
-  const catalog = (disabled:readonly string[]) => defineAgentTool({
-    name: "interactive_ui_catalog",
-    description: "Answer JSX examples and syntax; group=full for all.",
-    input: z.object({ group: z.string().optional() }),
-    execute({ group }) {
-      try {
-        return { text: catalogHelp(group, catalogGroups, disabled) };
-      } catch (error) {
-        return toolFailure(error);
-      }
-    },
-  });
   const list = defineAgentTool({
     name: "interactive_ui_list",
     description: "ID/title/revision/presentation.",
@@ -80,8 +82,9 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
     input: renderToolInput,
     async execute(input, { agent, paseo }) {
       try {
-        if(input.source)checkAuthoring(input.source);
-        const result = await applyChanges(agent.id, input);
+        if (input.source) checkAuthoring(input.source);
+        const session = await resolveSession(paseo, agent.id);
+        const result = await applyChanges(agent.id, input, session);
         if (!result.ok || !result.surface) return concise(result);
         const posted = await projection.tryPublish(paseo, result.surface, turns.get(agent.id) ?? null, input.operationId);
         return concise(result, !posted);
@@ -95,39 +98,58 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
     if (request.config.internal) return;
     const settings = await preferences.read();
     if (settings.status !== "ready") throw Error("Interactive UI session settings: " + settings.error);
-    const next=withDefaultProtocol(withDefaultMode(request, settings.values.defaultMode), settings.values.defaultProtocol);
-    const disabled=sessionDisabled({[disabledKey]:settings.values.disabledComponents});
-    return {...next,metadata:{...next.metadata,[catalogKey]:catalogVersion,...(disabled?.length?{[disabledKey]:[...disabled]}:{})}};
+    const next = withDefaultMode(request, settings.values.defaultMode);
+    return { ...next, metadata: { ...next.metadata, [catalogKey]: catalogVersion } };
   });
   server.addHook("agent.open.before", async ({ request }) => {
     const settings = await preferences.read();
-    const proactive = settings.status === "ready" && typeof settings.values.proactiveUi === "boolean"
-      ? settings.values.proactiveUi : defaultProactiveUi;
-    const disabled=sessionDisabled(request.metadata);
-    const result = sessionContribution(request, [catalog(disabled), list, read, render], proactive);
+    const proactive = settings.status === "ready" ? settings.values.proactiveUi : defaultProactiveUi;
+    const result = sessionContribution(request, [catalogTool, list, read, render], proactive);
     // A pane fence is part of the assistant message. It needs no tool call.
-    if (result && !isInlineOnly(request.labels,request.metadata)) {
-      panels.set(request.agentId,{protocol:sessionProtocol(request.labels,request.metadata),disabled});
-    } else panels.delete(request.agentId);
+    if (result) {
+      sessions.set(request.agentId, {
+        inline: isInlineOnly(request.labels, request.metadata),
+        protocol: sessionProtocol(request.labels, request.metadata),
+      });
+    } else sessions.set(request.agentId, null);
     return result;
   });
 
-  function applyChanges(agentId:string, input:z.infer<typeof renderInput>) {
-    const session=panels.get(agentId);
-    if (input.operation==="create" && input.source && session?.disabled.length) {
-      const blocked=disabledCall(input.source,session.disabled);
-      if (blocked) throw Error("Component disabled for this conversation: "+blocked);
+  async function resolveSession(paseo: PluginHandlerContext["paseo"], agentId: string): Promise<{ inline: boolean; protocol: Backend } | undefined> {
+    if (sessions.has(agentId)) return sessions.get(agentId) ?? undefined;
+    try {
+      const latest = await paseo.agents.ref(agentId).refresh();
+      const info = latest?.agent;
+      if (!info || info.archivedAt || info.background) {
+        sessions.set(agentId, null);
+        return undefined;
+      }
+      const labels = info.labels ?? {};
+      const metadata = info.metadata ?? {};
+      if (labels["interactive-ui.enabled"] === "false") {
+        sessions.set(agentId, null);
+        return undefined;
+      }
+      const resolved = {
+        inline: isInlineOnly(labels, metadata),
+        protocol: sessionProtocol(labels, metadata),
+      };
+      sessions.set(agentId, resolved);
+      return resolved;
+    } catch {
+      return undefined;
     }
-    return repository.mutate(agentId,input,session?.protocol,session?.disabled);
   }
 
-  async function applyPane(paseo: PluginHandlerContext["paseo"], agentId: string, turnId: string) {
-    const timeline = paseo.agents.ref(agentId).timeline;
-    const history = await timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true });
+  function applyChanges(agentId: string, input: z.infer<typeof renderInput>, session = sessions.get(agentId) ?? undefined) {
+    if (!session || session.inline) throw Error("Work panes are disabled for this conversation");
+    return repository.mutate(agentId, input, session.protocol);
+  }
+
+  async function applyPane(paseo: PluginHandlerContext["paseo"], agentId: string, turnId: string, history: TurnHistory, session: { inline: boolean; protocol: Backend }) {
     const last = history.entries.findLast(entry => entry.turnId === turnId && entry.item.type === "assistant_message");
-    if (last?.item.type !== "assistant_message") return;
-    const protocol = panels.get(agentId)?.protocol;
-    const { count, block } = paneFence(last.item.text, protocol);
+    if (last?.item.type !== "assistant_message" || typeof last.item.text !== "string") return;
+    const { count, block } = paneFence(last.item.text, session.protocol);
     if (!count) return;
 
     // Only an attempted pane command gets a user-visible error. History failures are not commands.
@@ -135,7 +157,7 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
     try {
       if (!block) throw Error("Incomplete or multiple pane commands; no changes applied");
       const input = parsePaneBlock(block, turnId);
-      const result = await applyChanges(agentId, input);
+      const result = await applyChanges(agentId, input, session);
       if (!result.ok) {
         current = result.snapshot;
         throw Error(result.error);
@@ -146,7 +168,7 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
       console.error("Declarative pane failed:", message);
       const data = { message, ...(current ? { surfaceId: current.surfaceId, revision: current.revision } : {}) };
       try {
-        await timeline.append({ type: "plugin", id: declarativeId(turnId) + "-failure", kind: "pane-failure", version: 1, data });
+        await paseo.agents.ref(agentId).timeline.append({ type: "plugin", id: declarativeId(turnId) + "-failure", kind: "pane-failure", version: 1, data });
       } catch (failure) {
         console.error("Pane failure notice:", projectionError(failure));
       }
@@ -157,11 +179,30 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
     if (turnId) turns.set(agent.id, turnId);
   });
   server.addHook("agent.turn.after", async ({ agent, turnId, outcome }, { paseo }) => {
-    if (turnId && outcome.kind === "completed" && panels.has(agent.id)) {
-      try {
-        await applyPane(paseo, agent.id, turnId);
-      } catch (error) {
-        console.error("Declarative pane failed:", projectionError(error));
+    const session = turnId && outcome.kind === "completed" ? await resolveSession(paseo, agent.id) : undefined;
+    if (turnId && outcome.kind === "completed" && session) {
+      const settings = await preferences.read();
+      const autoRepair = settings.status === "ready" ? settings.values.autoRepair : defaultAutoRepair;
+      const shouldRepair = autoRepair && !agent.background && agent.parentAgentId === null;
+      if (!session.inline || shouldRepair) {
+        let history: TurnHistory | undefined;
+        try {
+          history = await paseo.agents.ref(agent.id).timeline.refetch({ direction: "tail", limit: 1, wholeTurns: true }) as TurnHistory;
+        } catch (error) {
+          console.error("Interactive UI turn history fetch failed:", projectionError(error));
+        }
+        if (history) {
+          if (!session.inline) {
+            try {
+              await applyPane(paseo, agent.id, turnId, history, session);
+            } catch (error) {
+              console.error("Declarative pane failed:", projectionError(error));
+            }
+          }
+          if (shouldRepair) {
+            await maybeRepairTurn(paseo, agent.id, turnId, history, session.protocol, repairTracker);
+          }
+        }
       }
     }
     if (turns.get(agent.id) === turnId) turns.delete(agent.id);
@@ -171,12 +212,16 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
       console.error("Interactive UI settle pending:", projectionError(error));
     }
   });
-  server.addHook("agent.archive.after", async ({ agent }) => {
-    turns.delete(agent.id);
-    panels.delete(agent.id);
-  });
+  const cleanupAgent = (agentId: string) => {
+    turns.delete(agentId);
+    sessions.delete(agentId);
+    repairTracker.clearAgent(agentId);
+  };
+  server.addHook("agent.close.after", async ({ agent }) => { cleanupAgent(agent.id); });
+  server.addHook("agent.archive.after", async ({ agent }) => { cleanupAgent(agent.id); });
   return () => {
     turns.clear();
-    panels.clear();
+    sessions.clear();
+    repairTracker.clear();
   };
 }

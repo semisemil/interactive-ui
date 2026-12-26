@@ -39,7 +39,8 @@ import { Analytics } from "./analytics";
 import { RenderDiagnostic } from "./feedback";
 import { EditableRecords, Kanban } from "./work-editors";
 import { BarChart } from "./bar-chart";
-import { actionPath, activeTab, componentFrame, controlledDisplay, hasActionSlot, renderContainer, sceneResult, windowColors, type Placement } from "./answer-layout";
+import { DetailsView, StepsView } from "./structured-views";
+import { actionPath, activeTab, componentFrame, controlledDisplay, hasActionSlot, isDetailsOpen, renderContainer, sceneResult, windowColors, type Placement } from "./answer-layout";
 
 export type SurfaceOverrides = {
   themeOverride?: ThemeId; accentOverride?: AccentSetting; secondaryAccentOverride?: SecondaryAccentSetting;
@@ -61,9 +62,15 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
   const mobile = useMobileLayout();
   const { preferences, ko } = useUiPreferences();
   const [tabs, setTabs] = useState<Map<string, string>>(() => context.inlineView?.tabs ?? new Map());
+  const [details, setDetails] = useState<Map<string, boolean>>(() => context.inlineView?.details ?? new Map());
+  const [steps, setSteps] = useState<Map<string, number>>(() => context.inlineView?.steps ?? new Map());
   useEffect(() => {
-    if (context.inlineView) context.inlineView.tabs = tabs;
-  }, [context.inlineView, tabs]);
+    if (context.inlineView) {
+      context.inlineView.tabs = tabs;
+      context.inlineView.details = details;
+      context.inlineView.steps = steps;
+    }
+  }, [context.inlineView, tabs, details, steps]);
   const { externalBatch = false } = batchOptions;
   const submissions = useSurfaceSubmissions(surface, context, ko, batchOptions);
   const { layout, suppressed, footer } = submissions;
@@ -109,7 +116,7 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
     agentId: context.preview ? undefined : surface.agentId, formDestination,
   };
   const batchFollowUps = useFollowUps(batch?.questions, baseContext, context.pending, () => { });
-  const path = renderTrailingAction && !footer ? actionPath(surface.root, attached, tabs, suppressed) : [];
+  const path = renderTrailingAction && !footer ? actionPath(surface.root, attached, tabs, suppressed, details) : [];
   // Even a repeated sibling reference must consume this slot only once.
   let remainingAction = renderTrailingAction;
   // Inactive tabs stay mounted so draft fields survive. Stop their active
@@ -218,6 +225,18 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
           ? <ReplayPlot component={node} context={compContext} cursor={cursor}/>
           : <Analytics component={node} context={compContext} />;
         break;
+      case "details": {
+        const expanded = isDetailsOpen(node, details);
+        content = <DetailsView node={node} colors={colors} expanded={expanded} trailingAction={trailing}
+          onToggle={() => setDetails(prev => new Map(prev).set(node.id, !expanded))}>
+          {childrenOf(node).filter(child => !attached.has(child.id)).map(child => render(child, { contained: true, hidden: !expanded }))}
+        </DetailsView>;
+        break;
+      }
+      case "steps":
+        content = <StepsView node={node} context={compContext} localFocus={steps.get(node.id)}
+          onLocalFocus={index => setSteps(prev => new Map(prev).set(node.id, index))}/>;
+        break;
       case "tabs": {
         const active = activeTab(node, tabs);
         const labels = values(node.props.labels) as string[];
@@ -261,7 +280,9 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
     if (trailing && !placement.caption && !hasActionSlot(node, suppressed)) {
       content = <HeaderRow trailing={trailing}><View style={{ flex: 1, minWidth: 0 }}>{content}</View></HeaderRow>;
     }
-    const frame = placement.joined?undefined:componentFrame(type, colors, !!placement.contained || compact);
+    // Titled boxes normalize to cards. Within a window their heading is the separator.
+    const nestedHeader = insideWindow && isDesktop(colors) && type==="card" && node.props.title;
+    const frame = placement.joined || nestedHeader ? undefined : componentFrame(type, colors, !!placement.contained, compact);
     return <View key={id} collapsable={onMeasure ? false : undefined}
       ref={onMeasure ? element => {
         if (element) componentRefs.current.set(id, element);

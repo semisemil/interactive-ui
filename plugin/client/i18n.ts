@@ -1,26 +1,28 @@
 import { defineTranslations } from "@getpaseo/plugin/client";
-import type { ComponentGroup, LanguageId, PaneLocation, ThemeId, UiLanguage } from "./theme";
+import type { ComponentGroup, LanguageId, PaneLocation, StyledComponent, ThemeId, UiLanguage } from "./theme";
 import type { ComponentSize } from "./design";
-import type { UsageComponent } from "../shared/component-usage";
+import type { ProactiveLevel } from "../shared/session-mode";
 
 export const pluginMessages = defineTranslations({
   resources: {
     en: {
       tabTheme: "Theme",
-      tabUsage: "Component usage",
       tabComponents: "Components",
       tabGeneral: "General",
       galleryTitle: "Interactive UI gallery",
       openGallery: "Interactive UI: Component gallery",
+      slashIuiDescription: "Ask the agent to reply with Interactive UI",
+      slashIuiHint: "[optional request]",
       modeLoading:"Loading UI mode…",modeChat:"UI: Chat only. Switch to chat and panels",modePanels:"UI: Chat and panels. Switch to chat only",
     },
     ko: {
       tabTheme: "테마",
-      tabUsage: "컴포넌트 사용",
       tabComponents: "세부 스타일",
       tabGeneral: "일반",
       galleryTitle: "Interactive UI 갤러리",
       openGallery: "Interactive UI: 컴포넌트 갤러리",
+      slashIuiDescription: "에이전트에게 Interactive UI로 답변하거나 재구성 요청",
+      slashIuiHint: "[선택 요청 내용]",
       modeLoading:"UI 모드 불러오는 중…",modeChat:"UI: 채팅만. 채팅 + 패널로 전환",modePanels:"UI: 채팅 + 패널. 채팅만으로 전환",
     },
   },
@@ -49,10 +51,12 @@ export type SettingsCopy = {
   colorPresets: string;
   presetColorLabel: (hex: string) => string;
   sessionSection:string;defaultModeLabel:string;defaultModeHint:string;modeChat:string;modePanels:string;
-  defaultProtocolLabel:string;defaultProtocolHint:string;
   proactiveSection: string;
   proactiveLabel: string;
   proactiveHint: string;
+  proactiveLevels: Record<ProactiveLevel, string>;
+  autoRepairLabel: string;
+  autoRepairHint: string;
   filesSection: string;
   fileLimitLabel: string;
   fileLimitHint: (defaultMiB: number) => string;
@@ -85,8 +89,7 @@ export type SettingsCopy = {
   languageHint: string;
   themes: Record<ThemeId, { label: string; summary: string }>;
   groups: Record<ComponentGroup, string>;
-  components: Record<UsageComponent, string>;
-  usage: { hint:string; search:string; empty:string; interaction:string; decisions:string; };
+  components: Record<StyledComponent, string>;
   paneLocations: Record<PaneLocation, string>;
   languages: Record<LanguageId, string>;
   preview: {
@@ -157,10 +160,12 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     colorPresets: "Color choices",
     presetColorLabel: hex => "Choose " + hex,
     sessionSection:"New conversations",defaultModeLabel:"Default UI mode",defaultModeHint:"Choose the default for new conversations. You can override it in the composer before starting. Existing conversations keep their mode.",modeChat:"Chat UI only",modePanels:"Chat UI + panels",
-    defaultProtocolLabel:"Default UI runtime",defaultProtocolHint:"Both runtimes use the same compact model syntax. Changes apply only to new conversations.",
     proactiveSection: "Interactive UI usage",
-    proactiveLabel: "Proactive UI",
-    proactiveHint: "Render structured or interactive replies as UI by default, even when skills specify markdown templates. Turn off to use UI only when needed. Applies the next time a session opens.",
+    proactiveLabel: "UI proactiveness",
+    proactiveHint: "Choose how often the agent prefers Interactive UI over Markdown. Applies the next time a session opens.",
+    proactiveLevels: { max: "Maximal (prefer UI)", proactive: "Proactive (balanced)", conservative: "Conservative (when requested)" },
+    autoRepairLabel: "Automatic error repair",
+    autoRepairHint: "Ask the agent once to fix a UI block if it fails to compile or validate.",
     filesSection: "Workspace files",
     fileLimitLabel: "CSV and JSON file size limit",
     fileLimitHint: size => `Default: ${size} MiB. Applies to the next load or refresh on this host. Up to 100,000 cells per file.`,
@@ -207,16 +212,7 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       layout: "Layout & navigation", information: "Information", visualization: "Visualization",
       exploration: "Data exploration", tasks: "Task management", input: "User input",
     },
-    usage: {
-      hint:"Choose which components the AI can use in new conversations. Existing chats and work panes keep their settings.",
-      search:"Search components", empty:"No matching components.", interaction:"Interactive answers", decisions:"Questions and choices",
-    },
     components: {
-      Play:"State playback", Scene:"Direct manipulation", Sample:"Component sample",
-      Plot:"Series plot", Drawing:"Interactive drawing", Track:"Position and range", Swatch:"Color swatch", Grid:"Editable grid", DataView:"File data",
-      TextInput:"Text input", TextArea:"Multiline text", NumberInput:"Number input", DatePicker:"Date picker", Checkbox:"Checkbox",
-      Select:"Single select", MultiSelect:"Multiple select", Slider:"Slider", Button:"Submit & follow-ups",
-      Text:"Text", Column:"Column", Row:"Row", Reveal:"Conditional content",
       Card: "Card", Tabs: "Tabs", Metric: "Metric",
       Chart: "Bar chart", Diagram: "Diagram", Table: "Table & editable records",
       Kanban: "Kanban", GuidedChoice: "Guided choice", InputForm: "Input form",
@@ -301,10 +297,12 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     colorPresets: "추천 색상",
     presetColorLabel: hex => hex + " 선택",
     sessionSection:"새 대화",defaultModeLabel:"기본 UI 모드",defaultModeHint:"새 대화에 적용할 기본값입니다. 시작 전 입력창에서 바꿀 수 있으며, 기존 대화의 모드는 유지됩니다.",modeChat:"채팅 UI만",modePanels:"채팅 UI + 패널",
-    defaultProtocolLabel:"기본 UI 실행 엔진",defaultProtocolHint:"두 엔진은 같은 문법을 사용합니다. 변경 사항은 새 대화에만 적용됩니다.",
     proactiveSection: "UI 사용 방식",
-    proactiveLabel: "적극적 UI 사용",
-    proactiveHint: "구조화된 답변이나 상호작용이 필요한 답변에는 UI를 우선합니다. 스킬이 마크다운 양식을 지정한 경우에도 적용됩니다. 끄면 다음 세션부터 필요할 때만 UI를 사용합니다.",
+    proactiveLabel: "UI 적극성",
+    proactiveHint: "에이전트가 마크다운 대신 Interactive UI를 우선하는 강도를 고릅니다. 다음 세션이 열릴 때부터 적용됩니다.",
+    proactiveLevels: { max: "최대 적극형", proactive: "적극형", conservative: "보수적" },
+    autoRepairLabel: "자동 오류 복구",
+    autoRepairHint: "UI 블록에 문법이나 스키마 오류가 있으면 에이전트에 1회 자동으로 수정을 요청합니다.",
     filesSection: "작업 폴더 파일",
     fileLimitLabel: "CSV 및 JSON 파일 크기 제한",
     fileLimitHint: size => `기본값은 ${size} MiB입니다. 이 호스트에서 다음에 파일을 불러오거나 새로고침할 때부터 적용됩니다. 파일당 최대 10만 셀까지 불러올 수 있습니다.`,
@@ -351,16 +349,7 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
       layout: "레이아웃 및 탐색", information: "정보 표시", visualization: "데이터 시각화",
       exploration: "데이터 탐색", tasks: "작업 관리", input: "사용자 입력",
     },
-    usage: {
-      hint:"새 대화에서 AI가 사용할 컴포넌트를 선택하세요. 기존 대화와 작업 패널은 바뀌지 않습니다.",
-      search:"컴포넌트 검색", empty:"검색 결과가 없습니다.", interaction:"미리보기와 탐색", decisions:"질문과 선택",
-    },
     components: {
-      Play:"상태 재생", Scene:"직접 조작", Sample:"컴포넌트 샘플",
-      Plot:"시리즈 차트", Drawing:"직접 조작 그림", Track:"위치와 구간", Swatch:"색상 견본", Grid:"격자 편집", DataView:"파일 데이터",
-      TextInput:"한 줄 입력", TextArea:"여러 줄 입력", NumberInput:"숫자 입력", DatePicker:"날짜 선택", Checkbox:"체크박스",
-      Select:"단일 선택", MultiSelect:"다중 선택", Slider:"슬라이더", Button:"제출 및 후속 질문",
-      Text:"텍스트", Column:"세로 배치", Row:"가로 배치", Reveal:"조건부 표시",
       Card: "카드", Tabs: "탭", Metric: "핵심 수치",
       Chart: "막대 차트", Diagram: "다이어그램", Table: "표 및 항목 편집",
       Kanban: "칸반", GuidedChoice: "추천 선택", InputForm: "입력 폼",

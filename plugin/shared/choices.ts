@@ -83,7 +83,7 @@ function collectReachable(children: RenderNode[], byId: ReadonlyMap<string, Rend
     seen.add(item.id);
     if (isQuestionItem(item) || (!crossedTabs && isFollowUp(item))) result.push(item);
     if (!item.children) return;
-    const nextCrossed = crossedTabs || item.tag === "tabs";
+    const nextCrossed = crossedTabs || item.tag === "tabs" || item.tag === "details";
     for(const child of childrenOf(item))visit(child,nextCrossed);
   }
   for (const child of children) visit(child, false);

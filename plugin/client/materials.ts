@@ -18,7 +18,7 @@ const placement = {
 } satisfies Record<StyledComponent, "section" | "items">;
 
 export function materialSection(type: string) {
-  return type==="Plot" || type==="Play" || type==="Scene" || type==="Sample" || type==="DataView" || placement[type as StyledComponent]==="section";
+  return type==="Plot" || type==="Play" || type==="Scene" || type==="Sample" || type==="DataView" || type==="Steps" || placement[type as StyledComponent]==="section";
 }
 
 // Glass tuner v1. Its sliders scale the original CSS alpha values, not the

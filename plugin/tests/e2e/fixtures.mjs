@@ -19,6 +19,10 @@ const tick=dt=>state.other<200?({other:state.other+1}):({});
 
 export const streamSource = `const state={n:3}; <box title="Live shipment"><slider label="Crates" value={state.n} min={1} max={9} step={1} onChange={n=>({n})}/><text>Capacity {state.n*7} liters</text></box>`;
 export const sources = {
+  RejectedEdit:fence('answer',`const state={n:1,data:""};
+    <box title="Saved counter"><text>Count {state.n}</text>
+      <button onClick={()=>({n:state.n+1,data:"가".repeat(22000)})}>Add large entry</button>
+      <button onClick={()=>({n:state.n+1})}>Add one</button></box>`),
   OpenTrip:fence('openui-lang',compact),
   ATrip:fence('openui-lang',compact),
   AnswerTrip:fence('answer',comparison),

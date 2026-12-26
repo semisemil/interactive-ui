@@ -25,10 +25,11 @@ function refresh(old: AnswerNode, current: AnswerNode, handler: unknown): unknow
 
 // Inline drafts and persisted surfaces both execute a data-only plan. The
 // enclosing owner controls storage, never rendering or event semantics.
-type Save = (patch: AnswerState) => Promise<boolean>;
+type Save = (patch: AnswerState, restore: () => void) => Promise<boolean>;
 export function useAnswerProjection(plan?: AnswerPlan, saved?: AnswerHistory, disabled?: readonly string[], persist?: Save,
-  saveCursor?: (id:string,value:Json)=>Promise<boolean>) {
+  saveCursor?: (id:string,value:Json,restore:()=>void)=>Promise<boolean>) {
   const sent = useRef<{ history:AnswerHistory; state:AnswerState } | undefined>(undefined);
+  const [reset, setReset] = useState(0);
   const session = useMemo(() => {
     if (!plan) return;
     // An acknowledgment of our own action must not rewind the running
@@ -36,9 +37,9 @@ export function useAnswerProjection(plan?: AnswerPlan, saved?: AnswerHistory, di
     const previous = sent.current;
     if (previous && JSON.stringify(plan) === JSON.stringify({...previous.history.program.plan, initial:previous.state}))
       return previous.history;
-    try { return saved ?? new AnswerHistory(hydrateAnswer(plan, disabled)); }
+    try { return saved ?? new AnswerHistory(hydrateAnswer(plan, disabled),"live"); }
     catch (error) { return errorText(error); }
-  }, [plan, saved, disabled]);
+  }, [plan, saved, disabled, reset]);
   const history = session instanceof AnswerHistory ? session : undefined;
   const active = history?.active;
   const storeCursor=useRef(saveCursor);
@@ -53,7 +54,7 @@ export function useAnswerProjection(plan?: AnswerPlan, saved?: AnswerHistory, di
       const prior=history.program.plan.initial;
       if(JSON.stringify(playback)===JSON.stringify(findTarget(prior,node.binding)))continue;
       sent.current={history,state:history.current.state};
-      void storeCursor.current(id,playback);
+      void storeCursor.current(id,playback,restore);
     }
   }
   const [error, fail] = useState("");
@@ -108,7 +109,7 @@ export function useAnswerProjection(plan?: AnswerPlan, saved?: AnswerHistory, di
           before[key] !== value && JSON.stringify(before[key]) !== JSON.stringify(value));
         if (changes.length) {
           sent.current = {history,state:after};
-          request = save(Object.fromEntries(changes));
+          request = save(Object.fromEntries(changes), restore);
         }
       }
     });
@@ -149,6 +150,13 @@ export function useAnswerProjection(plan?: AnswerPlan, saved?: AnswerHistory, di
     setPreview(undefined);
     notify(n => n + 1);
     fail("");
+  }
+  // A rejected edit may leave the authoritative plan and revision unchanged.
+  // Forget its optimistic history, including the expected acknowledgement.
+  function restore() {
+    sent.current = undefined;
+    setPreview(undefined);
+    setReset(n => n + 1);
   }
   return { history, events, root, nodes, input, commit, error };
 }

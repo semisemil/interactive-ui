@@ -1,3 +1,4 @@
+import type {useMetricGroups} from "./display-cache";
 import { DisplayText, reserveHeight } from "./display-text";
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
@@ -96,11 +97,13 @@ export function componentFrame(type: string, colors: Colors, contained: boolean)
 }
 
 export type Placement = { contained?: boolean; stretch?: boolean; hidden?: boolean; caption?: Colors; joined?:boolean };
+
 type Layout = {
   sizes: ReadonlyMap<string,SceneSize>;
   attached: ReadonlySet<string>;
   suppressed: ReadonlySet<string>;
   mobile: boolean;
+  metrics:ReturnType<typeof useMetricGroups>;
 };
 
 function BalancedGrid({cells, gap, widths}: {
@@ -129,13 +132,17 @@ export function sceneResult(display:RenderNode, samples:(string|number)[], rende
   return reserveHeight(render(display),others.map(sample=>render({...display,props:{...display.props,...(display.props.max!==undefined?{note:"100%"}:{}),[prop]:sample}})));
 }
 
-export function renderContainer(component: RenderNode, context: Context, { sizes, attached, suppressed, mobile }: Layout,
+export function renderContainer(component: RenderNode, context: Context, layout: Layout,
   render: (child: RenderNode, placement?: Placement) => ReactNode, takeAction?: (child: RenderNode) => ReactNode) {
+  const { sizes, attached, suppressed, mobile }=layout;
   const { colors, trailingAction } = context;
   const children = childrenOf(component).filter(item=>!attached.has(item.id));
   const explicitGap = typeof component.props.gap==="number" ? Math.max(0,Math.min(128,component.props.gap)) : undefined;
   const metricColors = context.colorsFor?.("metric") ?? colors;
   function renderMetrics(items: RenderNode[]) {
+    return layout.metrics(component,items,metricColors,context.hidden,()=>grid(items));
+  }
+  function grid(items:RenderNode[]){
     const gap = sizeStep(metricColors, 6, 8, 10);
     const widths = items.map(({id,props}) => {
       const {amount, detail, suffix} = metricText(props);

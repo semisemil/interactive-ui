@@ -12,9 +12,10 @@ export type BatchOptions = {
   onBatchReport?: (state: SegmentBatchState | null) => void;
 };
 
-function surfaceLayout(items: RenderNode[], disableBatch: boolean) {
-  const components = new Map(items.map(item => [item.id, item]));
-  const { groups, roots, ordered, attached, bundled, batch: implicit } = submissionLayout(components);
+function surfaceLayout(components: Map<string,RenderNode>, disableBatch: boolean) {
+  const layout=submissionLayout(components);
+  const { groups, roots, ordered, batch: implicit } = layout;
+  const attached=new Set(layout.attached), bundled=new Set(layout.bundled);
   const batch = disableBatch ? undefined : implicit;
   if (disableBatch && implicit) {
     for (const id of implicit.targets) bundled.delete(id);
@@ -22,7 +23,8 @@ function surfaceLayout(items: RenderNode[], disableBatch: boolean) {
   }
   // Trailing note controls belong above the submit action, not after it.
   const inputs = new Map<string, string[]>();
-  for (const parent of items) {
+  for (const parent of components.values()) {
+    if(!parent.children.length || !groups.size)continue;
     const children=childrenOf(parent).map(child=>child.id);
     children?.forEach((id, index) => {
       const group = groups.get(id);
@@ -135,9 +137,10 @@ export function useSurfaceSubmissions(surface: AnswerSurface, context: Context, 
     else savers.current.delete(id);
   }, []);
 
-  const items = useMemo(()=>[...answerNodes(surface.root).values()], [surface.root]);
+  const components=answerNodes(surface.root);
+  const items = useMemo(()=>[...components.values()], [components]);
   const dirtyIds = useMemo(() => pendingControls(items, context.dirtyIds), [items, context.dirtyIds]);
-  const layout = useMemo(() => surfaceLayout(items, disableBatch), [items, disableBatch]);
+  const layout = useMemo(() => surfaceLayout(components, disableBatch), [components, disableBatch]);
   const includeSingles = !disableBatch && (externalBatch || !!onBatchReport);
   const answers = useMemo(() => questionUnits(layout, includeSingles).map(unit => inspectUnit(unit, layout, selections, dirtyIds, ko)),
     [layout, includeSingles, selections, dirtyIds, ko]);

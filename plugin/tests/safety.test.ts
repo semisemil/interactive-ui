@@ -218,6 +218,32 @@ test("maximum playback stops at the last valid frame while rewind and reset rema
   healthy();
 });
 
+test("history copies nested rows and checks the complete state size before committing", () => {
+  const history=new AnswerHistory(compileAnswer('const state={a:[{x:""}]};<text>{state.a[0].x.length}</text>'));
+  const rows=[{x:"x".repeat(65513)}];
+  history.update({a:rows});
+  rows[0].x+="x";
+  assert.throws(()=>history.update({a:rows}),/State size limit/);
+  history.seek(0);
+  assert.equal(content(history.view),"0");
+  history.seek(1);
+  assert.equal(content(history.view),"65513");
+  assert.equal(history.last,1);
+});
+
+test("ordinary inputs keep working past the replay budget with an unchanged table",()=>{
+  const history=new AnswerHistory(compileAnswer(`
+    const state={n:0,rows:Array.from({length:200},(_,i)=>["Unit "+i,i,i+1,i+2,i+3,i+4,i+5,i+6,i+7])};
+    <box><slider label="Units" value={state.n} min={0} max={1000} step={1} onChange={n=>({n})}/>
+    <text>{state.n}:{clock.position}</text>
+    <table columns={["Unit","A","B","C","D","E","F","G","H"]} rows={state.rows}/></box>`),"live");
+  for(let n=1;n<=170;n++)history.update({n});
+  const slider=nodes(history.view).find(node=>node.tag==="slider")!;
+  history.update((slider.props.onChange as (n:number)=>unknown)(169));
+  assert.equal(content(history.view),"169:171");
+  assert.equal((history.current.state.rows as unknown[]).length,200);
+});
+
 test("storage and step limits are independent", () => {
   const history = new AnswerHistory(compileAnswer(`const state={n:0,pad:${JSON.stringify("x".repeat(60000))}};const tick=dt=>({n:state.n+1});<text>{state.n}</text>`));
   let steps = 0;

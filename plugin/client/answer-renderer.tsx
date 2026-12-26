@@ -1,3 +1,4 @@
+import {useMetricGroups} from "./display-cache";
 import { RichText, ValueBar } from "./answer-view";
 import { AnswerMath } from "./answer-math";
 import { DisplayText } from "./display-text";
@@ -117,7 +118,8 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
   useEffect(()=>{
     for(const id of hiddenPlayers)context.events?.play(id,false);
   });
-  const containers = { sizes, attached, suppressed, mobile };
+  const metrics=useMetricGroups(sizes,path.at(-1),!!onMeasure);
+  const containers={sizes,attached,suppressed,mobile,metrics};
   function renderNode(node: RenderNode, ancestors: string[], insideWindow: boolean, placement: Placement = {}, cursor?:Cursor, resolve?:ResolveControl): ReactNode {
     const binding=node.props.command ? resolve?.(node) : undefined;
     if(node.props.command && !binding)return null;

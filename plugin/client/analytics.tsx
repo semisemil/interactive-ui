@@ -1,6 +1,7 @@
 import { useEffect,useMemo,useRef,useState } from "react";
 import { plainText } from "../shared/markdown";
 import { DisplayText } from "./display-text";
+import {equalCells} from "./component-values";
 import { Text,View } from "react-native";
 import { useRpc } from "@getpaseo/plugin/client";
 import { datasetRpc } from "../shared/dataset";
@@ -27,10 +28,6 @@ export function Analytics({component,context}:{component:RenderNode;context:Cont
     return <Plot data={data} context={context} trailing={context.trailingAction}/>;
   }
   return <InlineTable component={component} context={context}/>;
-}
-
-function equalCells(left:Scalar[],right:Scalar[]) {
-  return left===right || left.length===right.length && left.every((cell,index)=>cell===right[index]);
 }
 
 function InlineTable({component,context}:{component:RenderNode;context:Context}) {

@@ -1,6 +1,7 @@
+import {samePresentation} from "./display-cache";
 import { plainText } from "../shared/markdown";
 import { DisplayText, reserveHeight } from "./display-text";
-import { useState, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import { Platform, Pressable, View, type TextStyle, type ViewStyle } from "react-native";
 import type { Context } from "./surface-context";
 import { values, titleText, numberValue } from "./component-values";
@@ -83,6 +84,8 @@ function Chart({ component, colors, marks, digits }: { component: RenderNode; co
   </View>;
 }
 
+const MemoChart=memo(Chart,samePresentation);
+
 export function BarChart({ component, context, digits }: { component: RenderNode; context: Context; digits?:number }) {
   const { colors } = context;
   const { props } = component;
@@ -95,6 +98,6 @@ export function BarChart({ component, context, digits }: { component: RenderNode
   </View>;
   return <View style={{gap:sizeStep(colors,4,6,8)}}>
     <DataQuestion context={context} title={titleText(props.title)} heading={heading} target="" values={marks} />
-    <Chart component={component} colors={colors} marks={marks} digits={digits}/>
+    <MemoChart component={component} colors={colors} marks={marks} digits={digits}/>
   </View>;
 }

@@ -33,6 +33,7 @@ function readField(surface: SurfaceView, edit: Edit): Json | undefined {
     ? [component.tag,component.binding,item[edit.field]] : undefined;
 }
 
+type OptimisticEdit = { restore: () => void; lostAt?: number };
 const recentSurfaces = new Map<string, SurfaceView>();
 export function useSurface(hostId: string, agentId: string, surfaceId: string, minimumRevision = 0) {
   const enqueue = useEditQueue();
@@ -47,6 +48,7 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
   const [failure, setFailure] = useState<string>();
   const [pending, setPending] = useState(false);
   const current = useRef<SurfaceView | undefined>(initial);
+  const optimistic = useRef<OptimisticEdit | undefined>(undefined);
   const [uncertain] = useState(() => new WeakMap<Edit | {patch:AnswerState}, { request: EditInput; rebased: boolean }>());
   const busy = useRef(false);
   const mounted = useRef(true);
@@ -68,9 +70,20 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
   }, [agentId, surfaceId, key]);
 
   const refresh = useCallback(async () => {
+    const edit = optimistic.current;
     try {
       const result = await get({ agentId, surfaceId });
-      if (result.ok && result.surface) { accept(result.surface); setFailure(undefined); }
+      if (result.ok && result.surface) {
+        if (!mounted.current || edit !== optimistic.current || result.surface.revision < (current.current?.revision ?? 0)) return;
+        accept(result.surface);
+        // A lost reply is not a rejection. Only an authoritative read at the
+        // original revision proves that this edit has not been applied.
+        if (edit?.lostAt !== undefined) {
+          if (edit.lostAt === result.surface.revision) edit.restore();
+          optimistic.current = undefined;
+        }
+        setFailure(undefined);
+      }
       else if (!current.current) setFailure(result.error ?? "Work surface not found");
     } catch (error) { if (mounted.current) setFailure(errorText(error)); }
   }, [get, agentId, surfaceId, accept]);
@@ -96,9 +109,11 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
     }
   }
 
-  function change(input: Edit | {patch: AnswerState}, basis?: string) {
+  function change(input: Edit | {patch: AnswerState}, basis?: string, restore?: () => void) {
     // Clear on intent, not on dequeue: a later successful edit must not hide a prior failure.
     setFailure(undefined);
+    const intent: OptimisticEdit | undefined = restore ? { restore } : undefined;
+    if (intent) optimistic.current = intent;
     return enqueue(() => run(async base => {
       const matches = (view: SurfaceView) => {
         const items=fields(view);
@@ -115,7 +130,11 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
         try { result = await edit(request); }
         catch {
           if ("events" in input) uncertain.set(input, { request, rebased });
-          result = await edit(request);
+          try { result = await edit(request); }
+          catch (error) {
+            if (intent) intent.lostAt = expectedRevision;
+            throw error;
+          }
         }
         uncertain.delete(input);
         accept(result.surface);
@@ -132,7 +151,14 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
           result = await save(latest.revision, true);
       }
       if (!result.ok) throw Error(result.error ?? "Could not save. Check current values and retry.");
-    }));
+    })).then(ok => {
+      // Never rewind an edit made while this request was queued or in flight.
+      if (intent && optimistic.current === intent && intent.lostAt === undefined) {
+        optimistic.current = undefined;
+        if (!ok && mounted.current) intent.restore();
+      }
+      return ok;
+    });
   }
 
   function send(componentId: string, selection: Submission | undefined, destination: Destination) {
@@ -159,14 +185,15 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
     return run(async () => { setFailure(await delivery.deliver(question, destination)); });
   }
 
-  const live = useAnswerProjection(surface?.plan, undefined, undefined, patch => change({patch}),
-    (componentId,value)=>change({componentId,prop:"playback",value}));
+  const live = useAnswerProjection(surface?.plan, undefined, undefined,
+    (patch,restore)=>change({patch}, undefined, restore),
+    (componentId,value,restore)=>change({componentId,prop:"playback",value}, undefined, restore));
   const view = useMemo(() => surface && {...surface,root:live.root}, [surface, live.root]);
   function saveField(input: Edit, basis?: string) {
     if (!("events" in input) && (input.prop==="value" || input.prop==="playback") && live.events && !input.resolve) {
       const node = live.nodes?.get(input.componentId);
       if (node?.props.onChange && live.input)
-        return live.input(input.componentId,input.value,()=>change(input,basis));
+        return live.input(input.componentId,input.value,(_,restore)=>change(input,basis,restore));
     }
     return change(input,basis);
   }

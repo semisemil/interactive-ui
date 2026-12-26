@@ -1,6 +1,10 @@
 import type { Json } from "../shared/surface";
 import { displayValue } from "../shared/markdown.ts";
 
+export function equalCells(left:Json[],right:Json[]) {
+  return left===right || left.length===right.length && left.every((cell,index)=>Object.is(cell,right[index]));
+}
+
 export function metricText(props: Record<string, Json>) {
   if(typeof props.max==="number" && typeof props.value==="number")return {amount:displayValue(props.value)+" / "+displayValue(props.max),detail:displayValue(props.note),suffix:false};
   const amount = displayValue(props.value), detail = props.note ? displayValue(props.note) : "";

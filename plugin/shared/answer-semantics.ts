@@ -140,6 +140,11 @@ export const schemas = {
   GuidedChoice: z.object({topic:nonempty,options:z.array(z.union([scoredOption,optionRow,scoreRow])).min(2).max(5),recommendedId:z.union([nonempty,z.strictObject({criteria,basis})]).nullish(),fields}).strict(),
 };
 const readerSchemas={...schemas,...savedCalls};
+const renderedPlay=schemas.Play.omit({next:true});
+const tabLabels=z.array(z.string().min(1)).min(1).max(12);
+const sampledPlot=schemas.Plot.extend({labels:z.union([z.string(),z.number()])});
+const visitedDiagram=schemas.Diagram.extend({focus:z.string().optional()});
+const renderedSample=schemas.Sample.extend({markup:z.string().max(16384)});
 type SemanticName = keyof typeof readerSchemas;
 const editableProps: Readonly<Partial<Record<SemanticName,string>>> = {
   ChoiceForm: "selected", Form: "selected", Todo: "items", Plan: "items",
@@ -209,7 +214,7 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
         if(!views.length)throw Error("Scene needs views");
         if(actions!==undefined && props.mode===undefined)throw Error("Scene rules need live or apply mode");
         node.props={...schemas.Scene.parse(props),...(actions?{actions}:{})};
-      }else node.props=schemas.Play.omit({next:true}).parse(props);
+      }else node.props=renderedPlay.parse(props);
       node.props.onChange=change;
       node.tag="box";
       node.binding=binding;
@@ -222,7 +227,7 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
       if(name==="Reveal")condition.parse(props);
       if(name==="Tabs"){
         node.props.title=title.parse(props.title??"");
-        const labels=z.array(z.string().min(1)).min(1).max(12).parse(props.labels);
+        const labels=tabLabels.parse(props.labels);
         if(labels.length!==node.children.length || new Set(labels).size!==labels.length)throw Error("Tabs require unique labels and one child per label");
       }
       descendants();
@@ -273,12 +278,12 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
     if(cells)delete props.transforms;
     const filterAll=props.filterAll;
     delete props.filterAll;
-    const checked=type==="Plot" && samples ? schemas.Plot.extend({labels:z.union([z.string(),z.number()])}).parse(props) :
-      type==="Diagram"&&visits?schemas.Diagram.extend({focus:z.string().optional()}).parse(props):
+    const checked=type==="Plot" && samples ? sampledPlot.parse(props) :
+      type==="Diagram"&&visits?visitedDiagram.parse(props):
       type==="Metric" && "max" in props ? props : type==="Sample"
-      ? schemas.Sample.extend({markup:z.string().max(16384)}).parse(props)
+      ? renderedSample.parse(props)
       : schema.parse(props);
-    const plain=z.record(z.string(),jsonValue).parse(checked);
+    const plain=stateFields.parse(checked);
     if(typeof filterAll==="string")plain.filterAll=filterAll;
     if(cells)plain.cells=cells as Json;
     if(samples)plain.samples=samples as Json;

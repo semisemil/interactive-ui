@@ -1,4 +1,4 @@
-import { useEffect,useMemo,useState,type ReactNode } from "react";
+import { useCallback,useEffect,useMemo,useState,type ReactNode } from "react";
 import { Platform,Text,TextInput,View } from "react-native";
 import type { RenderNode } from "../shared/answer-tree";
 import type { Dataset } from "../shared/dataset";
@@ -35,9 +35,9 @@ export function useExplore(data:Dataset, linkedFilter="", initial?: TableFilters
     });
     return result;
   },[data,linkedFilter,query,column,filter,sort]);
-  function toggleSort(index:number) {
+  const toggleSort=useCallback((index:number)=>{
     setSort(previous=>previous?.column===index?(previous.descending?undefined:{column:index,descending:true}):{column:index,descending:false});
-  }
+  },[]);
   return {columns:data.columns,rows,linkedFilter,query,setQuery,column,setColumn,filter,setFilter,sort,setSort,toggleSort};
 }
 
@@ -93,6 +93,15 @@ export function ExploreTable({component,data,explore,context,plot}:{
     const id=visible[index].index;
     setSelected(previous=>previous===id?undefined:id);
   },[visible]);
+  const inspectable=!!context.ask;
+  const selectedIndex=visible.findIndex(item=>item.index===selected);
+  // Keep the open question's delivery context live without rebuilding an idle table.
+  const activeQuestion=inspectable && !displayChart && selectedIndex>=0 ? question(selectedIndex) : undefined;
+  const {toggleSort}=explore;
+  const table=useMemo(()=><Table literal={component.tag==="dataview"} columns={headers} rows={rows} colors={colors} ko={ko}
+    sort={sort && {...sort,column:indices.indexOf(sort.column)}} onSort={column=>toggleSort(indices[column])}
+    inspect={inspectable?{selected:selectedIndex,toggle,question:activeQuestion}:undefined}/>,
+    [component.tag,headers,rows,colors,ko,sort,indices,toggleSort,inspectable,selectedIndex,toggle,activeQuestion]);
   const count=ko?explore.rows.length+" / "+data.rows.length+"행":explore.rows.length+" of "+data.rows.length+" rows";
   const title=String(component.props.title??"").trim();
   const gap=sizeSpace(colors,4);
@@ -167,13 +176,7 @@ export function ExploreTable({component,data,explore,context,plot}:{
       <Text selectable style={[caption(colors),numeric]}>{start+1}–{end} / {data.columns.length}{ko?"열":" columns"}</Text>
       <Action colors={colors} label={ko?"다음 열":"Next columns"} disabled={end===data.columns.length} onPress={()=>setColumnPage(currentColumnPage+1)}/>
     </View>:null}
-    {displayChart ? (visible.length ? plot : null) : <Table literal={component.tag==="dataview"} columns={headers} rows={rows} colors={colors} ko={ko}
-        sort={sort && { ...sort, column: indices.indexOf(sort.column) }} onSort={column => explore.toggleSort(indices[column])}
-        inspect={context.ask?{
-        selected:visible.findIndex(item=>item.index===selected),
-        toggle,
-        question,
-      }:undefined}/>}
+    {displayChart ? (visible.length ? plot : null) : table}
     {!visible.length && <Text selectable style={body(colors)}>
       {explore.query || explore.filter
         ? ko?"일치하는 행이 없습니다. 검색어나 필터를 바꿔 보세요.":"No matching rows. Change the search or filter."

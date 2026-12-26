@@ -1,28 +1,6 @@
-import type {AnswerState,compileAnswer} from "./answer.ts";
-import type {Json} from "./surface.ts";
+import type {compileAnswer} from "./answer.ts";
+import {snapshot,type AnswerState} from "./answer-state.ts";
 import {answerNodes,type RenderNode} from "./answer-tree.ts";
-
-// The evaluator uses null-prototype records internally; public history is
-// ordinary JSON and must not share mutable data with callers or callbacks.
-function snapshot(value: Json): Json {
-  if (!value || typeof value!=="object") return value;
-  if (Array.isArray(value)) return value.map(snapshot);
-  return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,snapshot(v)]));
-}
-
-function size(value:unknown,depth=0):number {
-  if(depth>32)throw Error("State depth limit");
-  if(typeof value==="number" && Number.isFinite(value)||typeof value==="boolean"||value===null)return 8;
-  if(typeof value==="string")return value.length+2;
-  if(typeof value!=="object")throw Error("Invalid state value");
-  let total=2;
-  for(const [key,child] of Object.entries(value)){
-    if(["__proto__","constructor","prototype"].includes(key))throw Error("Invalid state key");
-    total+=key.length+4+size(child,depth+1);
-    if(total>65536)throw Error("State size limit");
-  }
-  return total;
-}
 
 // Each position includes all changes up to that exact interaction, even within a tick.
 export class AnswerHistory {
@@ -30,16 +8,17 @@ export class AnswerHistory {
   private rendered!:RenderNode;
   get view(){return this.rendered;}
   private index=0;
+  private first=0;
   private nextId=1;
   private playing:boolean;
   private deadlines=new Map<string,number>();
-  constructor(readonly program:ReturnType<typeof compileAnswer>){
+  constructor(readonly program:ReturnType<typeof compileAnswer>,private readonly mode:"live"|"replay"="replay"){
     this.playing=program.autoplay;
     this.append(program.initial,0);
   }
-  get current(){return this.frames[this.index];}
+  get current(){return this.frames[this.index-this.first];}
   get position(){return this.index;}
-  get last(){return this.frames.length-1;}
+  get last(){return this.first+this.frames.length-1;}
   get serial(){return this.nextId;}
   get running(){return this.playing;}
   isPlaying(id:string){return this.deadlines.has(id);}
@@ -72,22 +51,28 @@ export class AnswerHistory {
   }
   pause(){this.seek(this.index,false);}
   seek(index:number,running=false){
-    if(!Number.isInteger(index)||index<0||index>this.last)throw Error("Invalid position");
-    const frame=this.frames[index];
+    if(!Number.isInteger(index)||index<this.first||index>this.last)throw Error("Invalid position");
+    const frame=this.frames[index-this.first];
     this.rendered=this.program.render(frame.state,this.serial,this.clock(index,this.last,frame.tick,running));
     this.deadlines.clear();
     this.playing=running;
     this.index=index;
   }
   private append(state:AnswerState,tick:number){
-    const bytes=size(state)+(this.current?.bytes??0);
-    if(this.index>=3600||bytes>4194304)throw Error("History limit");
+    const frame=snapshot(state);
+    const bytes=frame.bytes+(this.current?.bytes??0);
+    const full=this.index-this.first>=3600||bytes>4194304;
+    if(this.program.timed && full)throw Error("History limit");
     // Evaluate before changing the cursor or discarding the existing future.
     const next=this.current?this.index+1:0;
-    state=snapshot(state) as AnswerState;
+    state=frame.state;
     this.rendered=this.program.render(state,this.nextId+1,this.clock(next,next,tick));
-    this.frames.length=this.current ? this.index+1 : 0;
-    this.index=this.frames.push({state,tick,bytes})-1;
+    // Ordinary live controls have no playback commands. Preserve their logical
+    // position without letting a replay budget prevent the next valid edit.
+    if(!this.program.timed && (this.mode==="live" || full))this.first=next;
+    this.frames.length=next-this.first;
+    this.frames.push({state,tick,bytes:this.first===next?frame.bytes:bytes});
+    this.index=next;
     this.nextId++;
   }
   update(patch:unknown,now=0){
@@ -126,7 +111,7 @@ export class AnswerHistory {
     if(this.index<this.last){this.seek(this.index+1,this.playing);return true;}
     if(!this.program.timed)return false;
     const {state,tick}=this.current;
-    const next=this.program.step(state,this.serial,1/30,this.clock(),playerId);
+    const next=this.program.step(state,this.serial,1/30,this.clock(),playerId,this.view);
     if(next===state)return false;
     this.append(next,tick+1);
     return true;

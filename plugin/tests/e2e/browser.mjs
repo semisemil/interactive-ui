@@ -9,7 +9,7 @@ import {generatedLogSources,generatedLogs} from './generated-logs.mjs';
 // These tests operate the real host. There is no renderer stub, injected state,
 // synthetic plugin RPC, modified stylesheet or model/network dependency.
 const requested=process.argv.slice(2);
-const cases={Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,GeneratedLogs:generatedLogs};
+const cases={Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs};
 assert(requested.every(name=>Object.hasOwn(cases,name)), 'Cases: '+Object.keys(cases).join(', '));
 const selected=requested.length?requested:Object.keys(cases);
 if(selected.includes('Interference'))sources.Interference=fence('answer',readFileSync(new URL('../fixtures/first-interference.answer',import.meta.url),'utf8').trim());
@@ -310,6 +310,25 @@ async function streaming(t){
     await value(slider,4);
     assert(await slider.evaluate(node=>document.activeElement===node),'stream suffix replaced focused local editor');
   }
+}
+
+async function rejectedEdit(t){
+  await open(t,'RejectedEdit');
+  await role(surface(t.page).first(),'button',copyName).click();
+  await until(t.page,async()=>await role(t.page,'button','Add one').count()===2,'copied counter opens');
+  const pane=surface(t.page).last();
+  // Valid live state, but UTF-8 storage exceeds the server's 60 KiB limit.
+  await role(pane,'button','Add large entry').click();
+  await shown(t.page,/60 KiB persisted data limit/);
+  await shown(pane,'Count 1');
+  await role(t.page,'button','Refresh').click();
+  await absent(t.page,t.page,/60 KiB persisted data limit/);
+  await shown(pane,'Count 1');
+  await role(pane,'button','Add one').click();
+  await shown(pane,'Count 2');
+  await absent(t.page,t.page,'Saving');
+  await t.page.reload({waitUntil:'domcontentloaded'});
+  await shown(surface(t.page).last(),'Count 2');
 }
 
 async function persistence(t){

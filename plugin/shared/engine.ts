@@ -1,7 +1,6 @@
-import {z} from "zod";
-import {jsonValue,type Json,type StateEdit} from "./surface.ts";
+import type {Json,StateEdit} from "./surface.ts";
 import {findTarget,rebaseInputLists,writeTarget} from "./model-path.ts";
-import {type Backend,type Program,type SavedProgram,type State} from "./program.ts";
+import {programFields,type Backend,type Program,type SavedProgram,type State} from "./program.ts";
 import {readerState} from "./legacy.ts";
 import {itemColumns,parser,schemas} from "./catalog.ts";
 import {recordColumns,recordItems} from "./records.ts";
@@ -77,11 +76,17 @@ export function evaluate(program:Snapshot){
   for(const control of nodes.values()){
     if(control.binding && control.props.items && control.editable?.includes("items"))writeTarget(dataModel,control.binding,control.props.items);
   }
-  const snapshot=asState(dataModel);
+  const snapshot=programFields.dataModel.parse(dataModel);
   return {nodes,dataModel:snapshot,plan:{...compiled.plan,initial:snapshot}};
 }
-function asState(value:unknown): State {
-  return z.record(z.string(),jsonValue).parse(value);
+
+// Editable lists can turn compact rows into named records after rendering.
+// Callbacks and calculations must see the stored shape, not the compact rows.
+export function reusableView(view:ReturnType<typeof evaluate>){
+  for(const node of view.nodes.values()){
+    if(node.binding && node.editable?.includes("items"))return undefined;
+  }
+  return view;
 }
 function cleanSource(raw:string):string {
   const source=raw.trim();
@@ -190,8 +195,8 @@ function projectPatch(program:Snapshot,overlay?:readonly BoundEdit[]){
   try{return evaluate(program);}
   catch(error){
     if(!overlay?.length)throw error;
-    const {nodes}=evaluate(withBindings(program,overlay));
-    return {nodes,dataModel:program.dataModel};
+    const view=evaluate(withBindings(program,overlay));
+    return {...view,dataModel:program.dataModel};
   }
 }
 
@@ -205,10 +210,10 @@ function restoreForPatch(saved:SavedProgram,overlay?:readonly BoundEdit[]) {
 }
 
 export function applyProgram(previous:SavedProgram|undefined,raw:string,a2uiId?:string,overlay?:readonly BoundEdit[]):Program{
-  return applyPatch(previous,cleanSource(raw),a2uiId,overlay);
+  return applyPatch(previous,cleanSource(raw),a2uiId,overlay).program;
 }
 
-function applyPatch(previous:SavedProgram|undefined,patch:string,a2uiId?:string,overlay?:readonly BoundEdit[],inlineState?:State):Program{
+function applyPatch(previous:SavedProgram|undefined,patch:string,a2uiId?:string,overlay?:readonly BoundEdit[],inlineState?:State){
   let program:Program;
   if(isAnswerSource(patch)){
     // Historical standalone documents began with "<". Persist an explicit
@@ -232,19 +237,23 @@ function applyPatch(previous:SavedProgram|undefined,patch:string,a2uiId?:string,
     program.plan=compiled.plan;
     program.dataModel=compiled.initial;
   }
-  const {nodes,dataModel}=projectPatch(program,overlay);
-  program.dataModel=dataModel;
-  program.inputLists=inputLists(program,nodes.values());
-  return program;
+  const view=projectPatch(program,overlay);
+  program.dataModel=view.dataModel;
+  program.inputLists=inputLists(program,view.nodes.values());
+  return {program,view};
 }
 
 export function createProgram(source:string,backend:Backend="openui",surfaceId?:string,copy=false,inlineState?:State){
-  const program=applyDisplay(source,backend==="a2ui"?(surfaceId??"inline"):undefined,inlineState);
+  const {program}=prepareDisplay(source,backend==="a2ui"?(surfaceId??"inline"):undefined,inlineState);
   return surfaceId&&(program.runtime||isA2ui(program.source))?attachDocument(program,surfaceId,copy):program;
 }
 
 // Never recover an edit: a partial update would overwrite previously good work.
 export function applyDisplay(raw:string,a2uiId?:string,inlineState?:State):Program {
+  return prepareDisplay(raw,a2uiId,inlineState).program;
+}
+
+export function prepareDisplay(raw:string,a2uiId?:string,inlineState?:State) {
   const source=cleanSource(raw);
   if(isA2ui(source)||isAnswerSource(source))return applyPatch(undefined,source,a2uiId,undefined,inlineState);
   try { return applyPatch(undefined,source,a2uiId,undefined,inlineState); }
@@ -274,8 +283,11 @@ export function boundValue(program:SavedProgram,componentId:string,prop:string){
 }
 
 export function changeValue(saved:Snapshot,componentId:string,prop:string,value:Json){
+  return projectValue(saved,componentId,prop,value,evaluate(saved)).program;
+}
+
+export function projectValue(saved:Snapshot,componentId:string,prop:string,value:Json,evaluation:ReturnType<typeof evaluate>){
   const program=editable(saved);
-  const evaluation=evaluate(program);
   const field=writableBinding(evaluation,componentId,prop);
   if(prop==="values" && evaluation.nodes.get(componentId)?.props.actions)
     throw Error("A Scene with rules accepts only events");
@@ -289,14 +301,18 @@ export function changeValue(saved:Snapshot,componentId:string,prop:string,value:
   if(Object.keys(patch).some(name=>!Object.hasOwn(evaluation.dataModel,name)))throw Error("Unknown state key");
   const next={...program,dataModel:{...evaluation.dataModel,...patch}};
   next.inputLists=inputLists(next,evaluation.nodes.values());
-  return {...next,dataModel:projectEdit(next,saved.dataModel).dataModel};
+  const view=projectEdit(next,saved.dataModel);
+  return {program:{...next,dataModel:view.dataModel},view};
 }
 
 // Work only on private snapshots. Each projected step also checks native
 // readers of nested paths before the next event is allowed to see that state.
 export function changeEvents(saved:Snapshot,componentId:string,events:readonly SceneEvent[]){
+  return projectEvents(saved,componentId,events,evaluate(saved)).program;
+}
+
+export function projectEvents(saved:Snapshot,componentId:string,events:readonly SceneEvent[],frame:ReturnType<typeof evaluate>){
   let program=editable(saved);
-  let frame=evaluate(program);
   const target=frame.nodes.get(componentId);
   if (!target?.preview || !target.props.actions || !target.binding || !target.editable?.includes("values"))
     throw Error("Events require a writable Scene with rules");
@@ -315,7 +331,7 @@ export function changeEvents(saved:Snapshot,componentId:string,events:readonly S
       throw Error("Scene event "+(index+1)+": "+(error instanceof Error?error.message:String(error)));
     }
   }
-  return program;
+  return {program,view:frame};
 }
 
 export function normalizeStateName(name:string):string {

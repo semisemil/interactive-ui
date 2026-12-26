@@ -41,7 +41,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
   ko?: boolean;
   sort?: Sort;
   onSort: (column: number) => void;
-  inspect?: { selected: number; toggle: (index: number) => void; question: (index: number) => ReactNode };
+  inspect?: { selected: number; toggle: (index: number) => void; question: ReactNode };
 }) {
   const visible = literal ? displayValue : (value: unknown) => plainText(displayValue(value));
   const Cell = literal ? Text : DisplayText;
@@ -119,7 +119,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
     const active=inspect?.selected===index;
     return <TableRow key={index} content={content} index={index} colors={colors} active={active}
       label={(ko ? "행 선택: " : "Select row: ") + visible(rows[index][0])}
-      toggle={inspect?.toggle} question={active ? inspect.question(index) : undefined}
+      toggle={inspect?.toggle} question={active ? inspect.question : undefined}
       width={available ? available-frameWidth : undefined}/>;
   });
   const headers = reflow ? null : columns.map((label, index) => {

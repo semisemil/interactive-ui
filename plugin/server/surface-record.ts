@@ -1,6 +1,7 @@
 import type {RenderNode} from "../shared/answer-tree.ts";
 import { z } from "zod";
-import { createProgram, editorTarget, persist, evaluate, project, readDeclarations, restoreEdits, withBindings } from "../shared/engine.ts";
+import { createProgram, editorTarget, persist, evaluate, readDeclarations, restoreEdits, withBindings } from "../shared/engine.ts";
+import { wireComponents } from "../shared/answer-projection.ts";
 import { isAnswerSource } from "../shared/authoring-source.ts";
 import { readerState } from "../shared/legacy.ts";
 import { programFields, type Backend } from "../shared/program.ts";
@@ -60,7 +61,7 @@ export function copySurface(input: PromoteInput, surfaceId: string, protocol?: B
   return record;
 }
 
-export function summary(surface: SurfaceRecord): SurfaceSummary {
+export function summary(surface: SurfaceSummary): SurfaceSummary {
   const { agentId, surfaceId, title, revision, deleted, updatedAt, presentation } = surface;
   return { agentId, surfaceId, title, revision, deleted, updatedAt, presentation };
 }
@@ -101,12 +102,13 @@ export function visibleNodes(surface: SurfaceRecord) {
   return [...evaluate(visibleProgram(surface)).nodes.values()];
 }
 
-export function view(surface: SurfaceRecord): SurfaceView {
+export function view(surface: SurfaceRecord, frame?: ReturnType<typeof evaluate>): SurfaceView {
   if (surface.deleted) return { ...summary(surface), components: [], conflicts: [] };
   if (archived(surface)) return {
     ...summary(surface), components: [{ id: "root", type: "Unsupported", props: {} }], conflicts: [],
   };
-  const { components, plan } = project(visibleProgram(surface));
+  const { nodes, plan } = frame ?? evaluate(visibleProgram(surface));
+  const components=wireComponents(nodes.values());
   const conflicts = surface.drafts.filter(draft => draft.conflict).map(({ componentId, prop, value }) => {
     let serverValue: Json = null;
     try { serverValue = readTarget(surface.dataModel, editorTarget(surface, componentId, prop)); }

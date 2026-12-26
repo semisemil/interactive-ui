@@ -11,6 +11,49 @@ import type {Component,Result,SurfaceView} from "../shared/surface.ts";
 function surface(result:Result):SurfaceView {assert.equal(result.ok,true,result.error);assert.ok(result.surface);return result.surface;}
 function control(view:{components:Component[]},type:string):Component {const item=view.components.find(item=>item.type===type);assert.ok(item,`Missing ${type}`);return item;}
 async function workspace(t:any){const root=await mkdtemp(join(tmpdir(),"answer-contract-"));t.after(()=>rm(root,{recursive:true,force:true}));return {root,repo:new SurfaceRepository(root)};}
+test("inline calculations and handlers see the stored shape of compact table rows",()=>{
+  const source=`const state={rows:[["x","A",false]],n:0};
+    <box>
+      <text>{state.rows[0].text ?? "unnamed"}</text>
+      <table title="Tasks" fields="done" rows={state.rows} onChange={rows=>({rows})}/>
+      <slider label="Count" min={0} max={10} value={state.n} onChange={n=>({n:state.rows[0].id==="x"?n:0,rows:[["x","B",true]]})}/>
+    </box>`;
+  const initial=projectInline({source});
+  assert.equal(control(initial,"Text").props.text,"A");
+  const changed=projectInline({source,edit:{componentId:control(initial,"Slider").id,prop:"value",value:3}});
+  assert.equal(changed.dataModel.n,3);
+  assert.equal(control(changed,"Text").props.text,"B");
+});
+
+test("inline restoration preserves observable key order and edited values",()=>{
+  const source='const state={a:1,b:2};<text>{Object.keys(state).join("")+state.b}</text>';
+  for(const [dataModel,expected] of [[{a:1,b:2},"ab2"],[{b:2,a:1},"ba2"],[{a:1,b:4},"ab4"]] as const){
+    assert.equal(control(projectInline({source,dataModel}),"Text").props.text,expected);
+  }
+});
+
+test("consecutive pane saves isolate returned plans, rejected edits and another writer",async t=>{
+  const {root,repo}=await workspace(t);
+  const source='const state={n:1};<box><text>{state.n}</text>{state.n===3?<metric title="n" value={3}/>:null}</box>';
+  for(const id of ["a","b"]){
+    const created=surface(await repo.mutate("owner",{operation:"create",surfaceId:id,operationId:id,title:id,source}));
+    created.plan!.root.view="null";
+  }
+  const edit={agentId:"owner",surfaceId:"b",expectedRevision:1,operationId:"set",patch:{n:2}};
+  const saved=surface(await repo.edit(edit));
+  assert.equal(control(saved,"Text").props.text,"2");
+  saved.plan!.root.view="null";
+  const rejected=await repo.edit({...edit,expectedRevision:2,operationId:"reject",patch:{n:3}},["Metric"]);
+  assert.match(rejected.error??"",/disabled/);
+  assert.equal(control(surface(await repo.get("owner","b")),"Text").props.text,"2");
+  surface(await repo.edit({...edit,surfaceId:"a",operationId:"other"}));
+  const writer=new SurfaceRepository(root);
+  surface(await writer.edit({...edit,expectedRevision:2,operationId:"replace",patch:{n:4}}));
+  const fresh=surface(await repo.get("owner","b"));
+  assert.equal(fresh.revision,3);
+  assert.equal(control(fresh,"Text").props.text,"4");
+});
+
 test("a JS answer keeps unsent text private after reopening a work pane",async t=>{
   const {root,repo}=await workspace(t);
   const source=`const state={a:{},numbers:[5,7,3]};

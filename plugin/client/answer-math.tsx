@@ -1,4 +1,4 @@
-import { createElement, useMemo, useState } from "react";
+import { createElement, memo, useMemo, useState } from "react";
 import { Platform, Text, View } from "react-native";
 import { HtmlFrame } from "@getpaseo/plugin/client/ui";
 import katex from "katex";
@@ -29,7 +29,7 @@ function typeset(tex: string, inline: boolean): string | null {
   }
 }
 
-export function AnswerMath({ tex, colors, inline = false }: { tex: string; colors: Colors; inline?: boolean }) {
+function AnswerMath({ tex, colors, inline = false }: { tex: string; colors: Colors; inline?: boolean }) {
   const math = useMemo(() => typeset(tex, inline), [tex, inline]);
   const [failedDocument, setFailedDocument] = useState<string | null>(null);
   const source = tex.length > maxSourceLength ? tex.slice(0, maxSourceLength) + "…" : tex;
@@ -54,3 +54,6 @@ export function AnswerMath({ tex, colors, inline = false }: { tex: string; color
       csp={{ resourceDomains: [], connectDomains: [] }} onError={() => setFailedDocument(html)} />
   </View>;
 }
+
+const MemoAnswerMath=memo(AnswerMath);
+export {MemoAnswerMath as AnswerMath};

@@ -1,7 +1,7 @@
 # 컨테이너
 
 ## 클라이언트와 데몬 런타임
-<!-- am: {"id":"AM-7fb2bbf1-ffc3-48f5-898d-d511cbbae996","paths":["plugin/index.client.tsx","plugin/index.server.ts","plugin/client","plugin/server","plugin/shared","plugin/paseo-plugin.json","plugin/shared/answer.ts","plugin/shared/answer-script.ts","plugin/shared/answer-vm.ts","plugin/shared/answer-plan.ts","plugin/shared/answer-history.ts","plugin/scripts/build-answer-vm.mjs"]} -->
+<!-- am: {"id":"AM-7fb2bbf1-ffc3-48f5-898d-d511cbbae996","paths":["plugin/index.client.tsx","plugin/index.server.ts","plugin/client","plugin/server","plugin/shared","plugin/paseo-plugin.json","plugin/shared/answer.ts","plugin/shared/answer-script.ts","plugin/shared/answer-vm.ts","plugin/shared/answer-plan.ts","plugin/shared/answer-history.ts","plugin/scripts/build-answer-vm.mjs","plugin/shared/calculations.ts","plugin/shared/answer-state.ts","plugin/client/display-cache.ts"]} -->
 
 **confirmed/current**
 
@@ -9,7 +9,7 @@
 | --- | --- |
 | CNT-01 Paseo 클라이언트 | 채팅 카드와 작업 패널(Pane)을 같은 React Native 컴포넌트로 표시한다. 갤러리, 설정 화면과 새 대화의 모드 선택기를 등록하고, 원격 호출(RPC)과 구독으로 데몬과 통신한다. |
 | CNT-02 플러그인 데몬 | 세션 지침과 도구를 제공하고 UI 선언을 검증해 표시할 데이터를 만든다. 에이전트 도구와 대화 이벤트는 `server/agent.ts`에서, 클라이언트 호출과 구독은 `server/rpc.ts`에서 처리한다. |
-| CNT-03 로컬 저장소 | 에이전트별로 소스, 상태, 버전(revision), 요청 식별자을 보관한다. Pane을 닫거나 기본 엔진을 바꿔도 작업물은 유지된다. |
+| CNT-03 로컬 저장소 | 에이전트별로 소스, 상태, 버전(revision), 요청 식별자를 보관한다. Pane을 닫거나 기본 엔진을 바꿔도 작업물은 유지된다. |
 
 Paseo 0.20 이상이 필요하다.
 `shared/engine.ts`는 새 `answer`와 저장된 OpenUI 및 A2UI 입력을 공통 `AnswerPlan`으로 변환한다.
@@ -17,13 +17,22 @@ Paseo 0.20 이상이 필요하다.
 `answer-script.ts`는 JSX를 변환하고 `answer-vm.ts`는 동기 JavaScript를 실행마다 새 QuickJS 환경에서 평가한다. WebAssembly 사용이 불가능하면 같은 엔진의 JavaScript 빌드를 사용한다.
 계산에는 상태 사본과 논리 시간을 제공한다. 호스트 함수는 전달하지 않고 메모리, 스택, 실행량과 출력 크기를 제한한다. 결과와 이벤트 식별자는 JSON으로 전달한다.
 
+`shared/calculations.ts`는 최초 컴파일 때 원본 구문 트리에서 수식의 의존성과 콜백의 재사용 가능성을 분석한다.
+`shared/answer-script.ts`는 재사용할 수식의 범위와 의존성을 실행 계획에 기록한다. 콜백의 동작을 확인할 수 없거나 기존 계획에 수식 정보가 없으면 해당 코드를 다시 실행한다.
+실행 계획을 복원한 인스턴스마다 재사용할 수 있다고 판정한 수식의 결과와 콜백 실행 횟수를 보관한다.
+`shared/answer-script.ts`는 이 결과를 다음 실행에 넣고 재사용한 호출도 실행 한도에 포함한다.
+`shared/answer-state.ts`는 불변 상태 사본을 만들고 공유하는 필드의 크기와 검증 비용을 관리한다.
+`client/display-cache.ts`는 표시 요소와 지표 그룹의 재사용 여부를 판단한다.
+클라이언트의 `live` 모드는 재생이 없는 답변에서 현재 상태와 논리 위치만 유지한다.
+재생이 있는 답변은 되감기와 분기를 위해 제한된 이력을 유지한다.
+
 데몬은 DataView 파일을 읽고 Pele 다이어그램을 렌더링한다.
 파일은 에이전트 작업공간 안의 UTF-8 CSV 또는 JSON 일반 파일로 한정한다.
 호스트의 파일 크기 제한은 기본 2 MiB이며 1 MiB에서 10 MiB까지 설정할 수 있다.
 표는 최대 100,000셀이다.
 
 ## 인라인과 지속 작업물의 분리
-<!-- am: {"id":"AM-dd3800df-e595-4e4b-94e2-9cd99c7e0652","paths":["plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/surfaces.tsx","plugin/server/inline.ts","plugin/server/agent.ts","plugin/server/repository.ts","plugin/server/surface-record.ts","plugin/server/surface-changes.ts","plugin/server/projection.ts","plugin/server/storage.ts","plugin/shared/engine.ts","plugin/shared/compact.ts","plugin/shared/control-presets.ts","plugin/shared/openui.ts","plugin/shared/a2ui.ts","plugin/shared/links.ts","plugin/shared/decimal.ts","plugin/shared/inline.ts","plugin/shared/pane-fence.ts","plugin/client/answer-renderer.tsx"]} -->
+<!-- am: {"id":"AM-dd3800df-e595-4e4b-94e2-9cd99c7e0652","paths":["plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/surfaces.tsx","plugin/server/inline.ts","plugin/server/agent.ts","plugin/server/repository.ts","plugin/server/surface-record.ts","plugin/server/surface-changes.ts","plugin/server/projection.ts","plugin/server/storage.ts","plugin/shared/engine.ts","plugin/shared/compact.ts","plugin/shared/control-presets.ts","plugin/shared/openui.ts","plugin/shared/a2ui.ts","plugin/shared/links.ts","plugin/shared/decimal.ts","plugin/shared/inline.ts","plugin/shared/pane-fence.ts","plugin/client/answer-renderer.tsx","plugin/server/operation-ledger.ts","plugin/server/pane-store.ts"]} -->
 
 **confirmed/current**
 
@@ -62,7 +71,7 @@ A2UI 세션에서는 네이티브 메시지 블록도 지원한다.
 화면에서 분리된 네이티브 정의도 참조를 유지한다.
 목록 출처와 생성 정보는 저장하되 에이전트가 읽는 선언에는 포함하지 않는다.
 
-`SurfaceRepository`는 에이전트별 요청 순서를 지키고 중복 요청을 식별한다.
+`SurfaceRepository`는 에이전트별 요청 순서를 지키고 편집과 제출, 구독자 알림을 조정한다.
 `surface-changes.ts`는 편집과 제출 규칙을 적용한다.
 `surface-record.ts`는 같은 저장 데이터에서 사용자에게 보이는 초안과 에이전트가 읽을 수 있는 제출된 상태를 구분한다.
 메시지 전송 중에도 편집은 계속할 수 있다.
@@ -70,6 +79,14 @@ A2UI 세션에서는 네이티브 메시지 블록도 지원한다.
 초안을 하나씩 검증하면 유효한 선택도 순서에 따라 거부된다.
 모든 초안을 반영한 사용자 화면에서 입력을 검증하고, 에이전트가 읽는 상태에는 일반 입력과 제출된 답변만 저장한다.
 전송 성공 시 실제로 전달한 경로, 속성, 값이 일치하고 제출 때와 버전이 같은 초안만 한 번에 반영한다.
+
+`server/pane-store.ts`는 단일 패널을 에이전트 파일에 저장한다.
+패널이 여러 개이면 첫 저장 시 형식 3으로 전환한다. 패널 본문은 내용 해시로 구분한 파일에 저장하고 에이전트 파일은 요약과 본문 참조를 담은 색인으로 사용한다.
+`server/storage.ts`는 새 본문 쓰기가 끝난 뒤 색인을 원자적으로 교체한다. 읽을 때는 선택한 본문의 해시와 요약을 검사한다.
+`server/operation-ledger.ts`는 중복 요청과 제출 상태를 관리한다. 패널 목록과 본문 조회에는 요청 기록이 필요하지 않다.
+저장된 요청 기록을 검증할 수 없으면 변경과 전송을 거부한다.
+처리가 끝난 요청 기록은 512건 이상 모이면 별도 파일로 분리한다. 전송 대기 중인 요청은 확인 결과를 반영할 때까지 에이전트 파일에 남긴다.
+저장소를 복원하려면 색인과 참조된 패널 파일, 요청 기록 파일이 모두 필요하다.
 
 데몬은 저장에 성공한 뒤 변경을 구독자에게 알린다.
 타임라인은 명령 원문 대신 설명이나 실패를 표시한다.

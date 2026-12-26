@@ -15,6 +15,150 @@ function nodes(node:AnswerNode):AnswerNode[] {
   return [node,...node.children.flatMap(child=>typeof child==="string"?[]:nodes(child))];
 }
 
+test("direct bindings, closures and overwritten handlers preserve their distinct writes",()=>{
+  const h=restored(`
+    const state={n:1,count:0};
+    <box>
+      <slider value={state.n} onChange={value=>({n:value})}/>
+      <slider value={state.n} onChange={value=>({n:value+state.n})}/>
+      <slider value={state.n} onChange={n=>({n,count:state.count+1})}/>
+      <slider value={state.n} onChange={n=>({n})} {...{onChange:n=>({n:n*2})}}/>
+    </box>`);
+  function change(i:number){
+    const handler=nodes(h.view).filter(n=>n.tag==="slider")[i].props.onChange;
+    if(typeof handler!=="function")assert.fail("Missing slider handler");
+    h.update(handler(4));
+  }
+  change(0);assert.deepEqual(h.current.state,{n:4,count:0});
+  change(1);assert.deepEqual(h.current.state,{n:8,count:0});
+  change(2);assert.deepEqual(h.current.state,{n:4,count:1});
+  change(3);assert.deepEqual(h.current.state,{n:8,count:1});
+});
+
+test("indirect callbacks cannot skip mutations when rendering the next input",()=>{
+  for(const expression of ['[0].map(items.pop,items).join("")','[0].map(remove,items).join("")',
+    '[0].map(items["pop"],items).join("")','[0].map(choose(),items).join("")']){
+    const source=`const state={n:0};
+      const items=[1,2];
+      const remove=items.pop;
+      const choose=()=>remove;
+      const taken=${expression};
+      <box><slider value={state.n} onChange={n=>({n})}/><text>{state.n}:{taken}:{items.length}</text></box>`;
+    const h=restored(source);
+    const read=()=>nodes(h.view).find(n=>n.tag==="text")!.props.text;
+    assert.equal(read(),"0:2:1");
+    const change=nodes(h.view).find(n=>n.tag==="slider")!.props.onChange;
+    if(typeof change!=="function")assert.fail("Missing slider");
+    h.update(change(1));
+    assert.equal(read(),"1:2:1",expression);
+    h.seek(0);
+    assert.equal(read(),"0:2:1");
+  }
+});
+
+test("saved scripts without a calculation plan still execute all effects",()=>{
+  const source=`const state={n:1};
+    const items=[1,2];
+    const taken=[0].map(items.pop,items).join("");
+    <text>{state.n}:{taken}:{items.length}</text>`;
+  const plan=JSON.parse(JSON.stringify(compileProgram(createProgram(source)).plan));
+  delete plan.root.formulas;
+  const history=new AnswerHistory(hydrateAnswer(plan),"live");
+  history.update({n:2});
+  assert.equal(history.view.props.text,"2:2:1");
+});
+
+test("derived values follow their inputs, helper captures, clock, serial and rewind",()=>{
+  const h=restored(`
+    const state={n:2,scale:3,key:"a",values:{a:10,b:20}};
+    const offset=state.values[state.key];
+    function total(n){
+      let sum=0;
+      for(let i=0;i<n;i++)sum+=i*state.scale;
+      return sum+offset;
+    }
+    const amount=total(state.n);
+    const label=amount+":"+clock.position+":"+serial;
+    const tick=()=>({n:state.n+1});
+    <box><text>{label}</text><text>{total(2)}</text><button onClick={()=>({scale:amount})}>Use</button></box>`);
+  const check=(amount:number,second:number)=>{
+    assert.deepEqual(nodes(h.view).filter(n=>n.tag==="text").map(n=>n.props.text),
+      [amount+":"+h.position+":"+h.serial,String(second)]);
+  };
+  check(13,13);
+  h.advance();check(19,13);
+  h.update({key:"b"});check(29,23);
+  h.update({values:{a:2,b:30}});check(39,33);
+  h.seek(1);check(19,13);
+  const click=nodes(h.view).find(n=>n.tag==="button")!.props.onClick;
+  if(typeof click!=="function")assert.fail("Missing callback");
+  h.update(click());check(67,29);
+  assert.equal(h.last,2);
+});
+
+test("stateful closures, branch-local names, signed zero and non-finite values stay observable",()=>{
+  const h=restored(`
+    const state={x:3,flag:false};
+    const x=state.x;
+    const read=()=>{if(state.flag){const x=7;return x;}return x;};
+    const y=read();
+    const negative=-Math.abs(state.flag?x:0);
+    const missing=Math.sqrt(-x);
+    let count=0;
+    const first=++count;
+    const second=count+state.x;
+    <text>{[y,1/negative,Number.isNaN(missing),first,second].join(",")}</text>`);
+  h.update({x:4});
+  assert.equal(h.view.props.text,"4,-Infinity,true,1,5");
+  h.update({flag:true});
+  assert.equal(h.view.props.text,"7,-0.25,true,1,5");
+});
+
+test("derived arrays keep fresh identity, nested callbacks track captures and shadowed clock bindings",()=>{
+  const h=restored(`
+    const state={rows:[1,2,3],extra:4,k:2};
+    const clock={offset:state.extra};
+    const times=x=>state.rows.map(v=>x*v).reduce((sum,v)=>sum+v,0);
+    const scaled=state.rows.map(v=>v*state.k);
+    const total=times(state.k)+clock.offset;
+    const same=state.rows.slice(0,1)[0]===scaled[0];
+    <text>{[scaled.join(","),total,same,scaled===state.rows].join("/")}</text>`);
+  assert.equal(h.view.props.text,"2,4,6/16/false/false");
+  h.update({extra:5});
+  assert.equal(h.view.props.text,"2,4,6/17/false/false");
+  h.update({k:1});
+  assert.equal(h.view.props.text,"1,2,3/11/true/false");
+  h.update({rows:[9]});
+  assert.equal(h.view.props.text,"9/14/true/false");
+});
+
+test("reusing a formula does not reset the callback budget or commit a rejected update",()=>{
+  const history=restored(`
+    const state={n:1};
+    const size=n=>Array.from({length:n},()=>1).length;
+    const fixed=size(27000);
+    const variable=size(state.n);
+    <text>{fixed+variable}</text>`);
+  assert.equal(history.view.props.text,"27001");
+  assert.throws(()=>history.update({n:24000}),/limit/);
+  assert.equal(history.view.props.text,"27001");
+  history.update({n:2});
+  assert.equal(history.view.props.text,"27002");
+});
+
+test("JSX helpers and formulas remain available during initialization, ticks and callbacks",()=>{
+  const history=restored(`
+    const measure=n=>(<text>{Math.sqrt(n)}</text>).children[0];
+    const state={n:Number(measure(16))};
+    const tick=()=>({n:Number(measure(state.n))});
+    <button onClick={()=>({n:Math.pow(state.n,3)})}>{state.n}</button>`);
+  assert.equal(history.current.state.n,4);
+  history.advance();
+  assert.equal(history.current.state.n,2);
+  history.update(history.view.props.onClick());
+  assert.equal(history.current.state.n,8);
+});
+
 test("the first unedited lens renders every layer at alignment and separates after movement",()=>{
   const history=restored(readFileSync(new URL("./fixtures/first-lens.answer",import.meta.url),"utf8"));
   const drag=nodes(history.view).find(node=>node.props.label==="나를 끌어보세요")?.props.onDrag;

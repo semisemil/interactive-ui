@@ -1,9 +1,9 @@
 import type {RenderNode} from "../shared/answer-tree.ts";
 import {itemEdit} from "../shared/records.ts";
-import { applyProgram, changeEvents, changeValue, editorTarget, patchState, persist, evaluate, restoreEdits, withBindings } from "../shared/engine.ts";
+import { applyProgram, projectEvents, projectValue, editorTarget, patchState, persist, evaluate, restoreEdits, reusableView, withBindings } from "../shared/engine.ts";
 import { findTarget, pathsOverlap, readTarget } from "../shared/model-path.ts";
 import { isQuestionForm, prepareSubmission } from "../shared/choices.ts";
-import type { EditInput, RenderInput, SubmitInput, SurfaceView } from "../shared/surface.ts";
+import type { EditInput, RenderInput, SubmitInput } from "../shared/surface.ts";
 import { clearChangedSelections, visibleNodes, visibleProgram, type Draft, type SurfaceRecord } from "./surface-record.ts";
 import { equal } from "./identity.ts";
 
@@ -106,7 +106,9 @@ function validateDraft(record: SurfaceRecord, draft: Pick<Draft, "componentId" |
   return { target, baseValue: readTarget(record.dataModel, target) };
 }
 
-export function editSurface(record: SurfaceRecord, {plan}: SurfaceView, input: EditInput) {
+export function editSurface(record: SurfaceRecord, frame: ReturnType<typeof evaluate>, input: EditInput) {
+  const {plan}=frame;
+  let validated:ReturnType<typeof evaluate>|undefined;
   const hasState = plan?.bindings.some(binding => binding.id.name === "state");
   if ("patch" in input) {
     if (!hasState) throw Error("Expected a bound editor");
@@ -120,10 +122,10 @@ export function editSurface(record: SurfaceRecord, {plan}: SurfaceView, input: E
     Object.assign(record, persist({...next.program, dataModel:next.view.dataModel}));
     markConflicts(record);
     touch(record);
-    return true;
+    return {frame:record.drafts.length ? undefined : reusableView(next.view)};
   }
-  const components = visibleNodes(record);
-  const target = components.find(item => item.id === input.componentId);
+  const components = [...frame.nodes.values()];
+  const target = frame.nodes.get(input.componentId);
   const form = target?.binding ? components.find(c => c.binding === target.binding && isQuestionForm(c)) : undefined;
   if ("resolve" in input && input.resolve) {
     const draft = findDraft(record, input.componentId, input.prop);
@@ -151,8 +153,10 @@ export function editSurface(record: SurfaceRecord, {plan}: SurfaceView, input: E
     const path = edit?.target ?? target.binding;
     if (!form && record.drafts.some(d => pathsOverlap(path,d.target)))
       throw Error("Edit overlaps a private form draft");
-    const changed = "events" in input ? changeEvents(base, input.componentId, input.events)
-      : changeValue(base, input.componentId, input.prop, edit!.value);
+    // Never apply a draft-backed handler to a different committed state.
+    const basis = record.drafts.length ? evaluate(base) : frame;
+    const {program:changed,view} = "events" in input ? projectEvents(base, input.componentId, input.events,basis)
+      : projectValue(base, input.componentId, input.prop, edit!.value,basis);
     if (!form && plan?.privateKeys?.some(key => !equal(record.dataModel[key],changed.dataModel[key])))
       throw Error("Private answers require a form edit");
     const value = readTarget(changed.dataModel, target.binding);
@@ -178,11 +182,12 @@ export function editSurface(record: SurfaceRecord, {plan}: SurfaceView, input: E
       Object.assign(record, persist(withBindings(record, edits)));
     } else {
       Object.assign(record, persist(changed));
+      if(!record.drafts.length)validated=reusableView(view);
     }
     markConflicts(record);
   }
   touch(record);
-  return true;
+  return {frame:validated};
 }
 
 export function prepareDelivery(record: SurfaceRecord, components: RenderNode[], input: SubmitInput) {

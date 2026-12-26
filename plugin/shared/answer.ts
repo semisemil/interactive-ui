@@ -1,12 +1,13 @@
 import { Parser } from "acorn";
 import jsx from "acorn-jsx";
 import type { Json } from "./surface.ts";
-import {compileScript,initialize,javascript} from "./answer-script.ts";
+import {bindScript,compileScript,initialize,javascript} from "./answer-script.ts";
 import { Decimal } from "./decimal.ts";
 import {initialSample,runPlay,runArray,type OnCompare} from "./answer-play.ts";
 import type {PlayFrame} from "./play.ts";
 import {displayValue} from "./markdown.ts";
 import {answerNodes,type RenderNode} from "./answer-tree.ts";
+import {type AnswerState,StateBudget,blocked,json,key,stateValue} from "./answer-state.ts";
 import { normalizeAnswer } from "./answer-semantics.ts";
 import { readTarget, writeTarget } from "./model-path.ts";
 export {isAnswerSource} from "./authoring-source.ts";
@@ -28,7 +29,7 @@ export type AnswerNode = {
   targets?:Record<string,string>;
   cells?:Record<number,string>;
   tag: string; props: Record<string, unknown>; children: (AnswerNode | string)[] };
-export type AnswerState = Record<string, Json>;
+export type {AnswerState} from "./answer-state.ts";
 
 // Acorn's JSX extension does not expose its extended AST types.
 export type Ast = { type: string; [key: string]: any };
@@ -41,56 +42,15 @@ export type AnswerPlan = {
 type Env = Map<string, any>;
 const invalid = Symbol("undefined calculation");
 const nodeValue = Symbol("answer node");
-const blocked = new Set(["__proto__", "prototype", "constructor", "caller", "callee", "arguments"]);
 const forbidden = new Set(["globalThis", "window", "document", "process", "require", "module", "exports", "eval", "Function", "fetch", "XMLHttpRequest", "WebSocket", "Date", "Promise", "setTimeout", "setInterval"]);
 type Samples=WeakMap<Ast,{signature:string;frames:PlayFrame[]}>;
-class Budget {
+class Budget extends StateBudget {
   samples?:Samples;
   views = new Map<string,Ast>();
   formulas = new Map<string,Ast>();
   onCompare?:OnCompare;
   mounted = new Set<string>();
   depth = 0;
-  operations = 0;
-  allocation = 0;
-  constructor(readonly operationLimit=50000) {}
-  use(amount = 1) { if ((this.operations += amount) > this.operationLimit) throw new Error("Answer execution limit exceeded"); }
-  allocate(amount: number) { if ((this.allocation += amount) > 250000) throw new Error("Answer allocation limit exceeded"); }
-}
-
-function key(value: unknown): string {
-  if (typeof value !== "string" && typeof value !== "number") throw new Error("Invalid property name");
-  const result = String(value);
-  if (blocked.has(result)) throw new Error("Unsafe property access");
-  return result;
-}
-
-function json(value: any, budget: Budget, depth = 0, seen = new Set<object>()): Json {
-  budget.use();
-  if (depth > 80) throw new Error("Answer state nesting limit exceeded");
-  if (value === null || typeof value === "boolean") return value;
-  if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string") { budget.allocate(value.length); return value; }
-  if (!value || typeof value !== "object" || seen.has(value)) throw new Error("Answer state must be finite JSON");
-  const proto = Object.getPrototypeOf(value);
-  if (!Array.isArray(value) && proto !== null && proto !== Object.prototype) throw new Error("Invalid answer state object");
-  if (Array.isArray(value)) { budget.allocate(value.length); budget.use(value.length); }
-  seen.add(value);
-  const result: any = Array.isArray(value) ? [] : {};
-  for (const name of Object.keys(value)) {
-    budget.use(); budget.allocate(name.length + 1);
-    const descriptor = Object.getOwnPropertyDescriptor(value, name)!;
-    if (!Object.hasOwn(descriptor, "value")) throw new Error("State accessors are not allowed");
-    result[key(name)] = json(descriptor.value, budget, depth + 1, seen);
-  }
-  seen.delete(value);
-  return result;
-}
-
-function stateValue(value: any, budget: Budget): AnswerState {
-  const result = json(value, budget);
-  if (!result || Array.isArray(result) || typeof result !== "object") throw new Error("Answer state must be an object");
-  return result as AnswerState;
 }
 
 function finite(value: any): any { return typeof value === "number" && !Number.isFinite(value) ? invalid : value; }
@@ -261,12 +221,13 @@ function evaluate(ast: Ast, env: Env, budget: Budget): any {
         if(frames){
           const frame=frames[Math.min(cursor.position??0,frames.length-1)];
           childEnv=frameScope(env,{...frame.state,step:frame.step});
-          const samples=frames.map(value=>value===frame?childEnv:frameScope(env,{...value.state,step:value.step}));
-          childEnv.set("#frames",samples);
+          // Only views that show a trajectory need scopes for the other frames.
+          let samples:Env[]|undefined;
+          childEnv.set("#frames",()=>samples??=frames.map(value=>value===frame?childEnv:frameScope(env,{...value.state,step:value.step})));
         }
       }
       if(env.has("#frames")&&(node.tag==="track" || node.tag==="plot"&&!Array.isArray(props.labels) || node.tag==="diagram"&&typeof props.focus==="string")){
-        const frames:Env[]=env.get("#frames");
+        const frames:Env[]=env.get("#frames")();
         const samples=frames.map(fields=>{
           const row:AnswerState={};
           for(const attr of ast.openingElement.attributes){
@@ -317,10 +278,10 @@ function output(value:any,budget:Budget,missing?:()=>void):any {
 }
 
 type Clock={running:boolean;position:number;last:number;time:number};
+const parser = Parser.extend(jsx());
 export function compileAnswer(source:string,disabled:readonly string[]=[],saved?:AnswerState) {
   if (source.length > 100000) throw new Error("Answer source limit exceeded");
   // Tokenization is iterative and excludes brackets in prose, strings and comments.
-  const parser = Parser.extend(jsx());
   let nesting = 0, tokens = 0, previous = "", previousEnd=0;
   const tags: { closing: boolean }[] = [];
   const options={ecmaVersion:"latest",sourceType:"module"} as const;
@@ -425,12 +386,12 @@ export function compileAnswer(source:string,disabled:readonly string[]=[],saved?
        property.value.name!==change.params[0].name)throw Error("A form must update only its own answers");
     attrs.find((a:Ast)=>a.name.name==="answers").value.expression={type:"ObjectExpression",properties:[]};
   }
-  const {initializer,setup:body,view}=compileScript(setup,final.expression);
+  const {initializer,...script}=compileScript(setup,final.expression);
   const initial=stateValue(initialize(initializer),new Budget());
   if(saved && (Object.keys(initial).length!==Object.keys(saved).length || Object.keys(initial).some(name=>!Object.hasOwn(saved,name))))
     throw Error("State does not match the response");
   for(const {binding} of editors)if(!Object.hasOwn(initial,binding))throw Error("Unknown form state");
-  return hydrateAnswer({version:1,initial:saved??initial,bindings,root:{type:"Script",setup:body,view},editors,privateKeys:editors.map(item=>item.binding)},disabled);
+  return hydrateAnswer({version:1,initial:saved??initial,bindings,root:{type:"Script",...script},editors,privateKeys:editors.map(item=>item.binding)},disabled);
 }
 
 export function hydrateAnswer(data:unknown,disabled:readonly string[]=[]) {
@@ -441,8 +402,9 @@ export function hydrateAnswer(data:unknown,disabled:readonly string[]=[]) {
   const samples:Samples=new WeakMap();
   // Earlier saved JSX plans contain ESTree declarations. Compile those once
   // through the same backend, without needing to read their original source.
-  const script=plan.views?undefined:plan.root.type==="Script"?{setup:plan.root.setup,view:plan.root.view}:
+  const source=plan.views?undefined:plan.root.type==="Script"?{setup:plan.root.setup,view:plan.root.view,formulas:plan.root.formulas}:
     compileScript([{type:"VariableDeclaration",kind:"const",declarations:bindings}],plan.root);
+  const script=source && bindScript(source);
   const autoplay=bindings.find(d=>d.id.name==="autoplay")?.init.value!==false;
   function snapshot(state:AnswerState,serial:number,budget:Budget){
     if (!Number.isSafeInteger(serial) || serial < 0) throw new Error("Invalid answer serial");
@@ -486,10 +448,10 @@ export function hydrateAnswer(data:unknown,disabled:readonly string[]=[]) {
       normalizeAnswer(result,state,plan.formPaths,disabled,next=>program.render(next,serial,clock));
       return result as RenderNode;
     },
-    step(state:AnswerState, serial:number, dt:number, clock?:Clock,playerId?:string):AnswerState {
+    step(state:AnswerState, serial:number, dt:number, clock?:Clock,playerId?:string,currentView?:RenderNode):AnswerState {
       if (!Number.isFinite(dt) || dt < 0) throw new Error("Invalid answer time step");
       if(timed&&!tick){
-        const nodes=answerNodes(program.render(state,serial,clock));
+        const nodes=answerNodes(currentView??program.render(state,serial,clock));
         let next=state;
         for(const [id,node] of nodes){
           if(!node.frames||playerId!==undefined&&playerId!==id)continue;

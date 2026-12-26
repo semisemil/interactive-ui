@@ -1,7 +1,8 @@
+import {samePresentation} from "./display-cache";
 import { plainText } from "../shared/markdown";
 import { DisplayText, reserveHeight } from "./display-text";
 import type { SceneSize } from "./scene-size";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { View, type LayoutChangeEvent } from "react-native";
 import type { RenderNode } from "../shared/answer-tree";
 import {
@@ -14,7 +15,7 @@ import { metricText } from "./component-values";
 import { useMobileLayout } from "./presentation";
 import { estimateTextWidth } from "./responsive";
 
-export function Visual({ component, colors, size }: { component: RenderNode; colors: Colors; size?:SceneSize }) {
+function Visual({ component, colors, size }: { component: RenderNode; colors: Colors; size?:SceneSize }) {
   const digits=size?.characters;
   const mobile=useMobileLayout();
   const p=component.props;
@@ -105,3 +106,6 @@ export function Visual({ component, colors, size }: { component: RenderNode; col
     default:return null;
   }
 }
+
+const MemoVisual=memo(Visual,samePresentation);
+export {MemoVisual as Visual};

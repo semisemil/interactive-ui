@@ -103,14 +103,24 @@ export function displayOrder(roots: RenderNode[], byId: ReadonlyMap<string, Rend
   return ordered;
 }
 
-// The renderer and the delivery boundary must agree on which controls share a submit.
+// Validation and rendering use the same index for one immutable projection.
+const layouts=new WeakMap<ReadonlyMap<string,RenderNode>,ReturnType<typeof buildLayout>>();
 export function submissionLayout(byId: ReadonlyMap<string, RenderNode>) {
+  let layout=layouts.get(byId);
+  if(!layout){
+    layout=buildLayout(byId);
+    layouts.set(byId,layout);
+  }
+  return layout;
+}
+
+function buildLayout(byId: ReadonlyMap<string, RenderNode>) {
   const groups = new Map<string, SubmissionGroup>();
   const attached = new Set<string>();
   const bundled = new Set<string>();
   const batchQuestionCandidates: RenderNode[] = [];
   for (const parent of byId.values()) {
-    if (!parent.children || parent.tag === "tabs") continue;
+    if (!parent.children?.length || parent.tag === "tabs") continue;
     const children = childrenOf(parent);
     for (const button of children.filter(isSubmitButton)) {
       const ids = button.props.fields as string[];

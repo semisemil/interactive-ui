@@ -4,7 +4,8 @@ import type {Ranges, Values} from "./scene.ts";
 import {sliderGrid} from "./decimal.ts";
 import {sceneKey} from "./scene-wire.ts";
 
-const coord=z.union([z.number(),z.string().regex(/^@[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/),z.strictObject({$:z.string()}),z.array(z.json()).min(2).max(4)]);
+export const axisValue=z.strictObject({axis:sceneKey,value:z.number()});
+const coord=z.union([z.number(),axisValue,z.string().regex(/^@[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*$/),z.strictObject({$:z.string()}),z.array(z.json()).min(2).max(4)]);
 const point=z.tuple([coord,coord]);
 const ink=z.string().regex(drawingInk);
 const shape=z.union([
@@ -43,12 +44,13 @@ export function handles({parts,width,height}:Drawing,ranges:Ranges) {
     const part=entry[0]==="target"?entry[3]:entry;
     if(part[0]!=="handle")return;
     const [,x,y,axes,name]=part;
-    if(axes==="xy"&&x===y)throw Error("Use independent axes for "+name);
+    if(axes==="xy"&&typeof x==="object"&&"axis" in x&&typeof y==="object"&&"axis" in y&&x.axis===y.axis)
+      throw Error("Use independent axes for "+name);
     for(const axis of ["x","y"] as const){
       if(!axes.includes(axis))continue;
       const ref=axis==="x"?x:y,span=axis==="x"?width:height;
-      if(typeof ref!=="string"||!ref.startsWith("@")||!Object.hasOwn(ranges,ref.slice(1)))throw Error("Drag needs a direct @key: "+name);
-      const key=ref.slice(1),[min,max]=ranges[key];
+      if(typeof ref!=="object"||!("axis" in ref)||!Object.hasOwn(ranges,ref.axis))throw Error("Drag needs a direct axis: "+name);
+      const key=ref.axis,[min,max]=ranges[key];
       if(min<0||max>span)throw Error("Keep handle range inside drawing: "+name);
       targets.push({index,axis,key,span,name,...(entry[0]==="target"?{target:entry[1],name:entry[2]}:{})});
     }

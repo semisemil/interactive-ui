@@ -30,7 +30,7 @@ export default function contribute(client: PluginClientContext) {
     client.addSettingsScreen({id:"appearance",title:pluginMessages.message("tabTheme"),icon:"Palette",Component:ThemeSettings}),
     client.addSettingsScreen({id:"components",title:pluginMessages.message("tabComponents"),icon:"LayoutGrid",Component:ComponentThemeSettings}),
     client.addTimelineTransformer({id:"inline-openui",query:{itemType:"assistant_message"},transform({item,phase}){
-      if(/^ {0,3}```openui-(?:lang|pane)(?:\s|$)/m.test(item.text))return {items:[{type:"plugin",kind:"protocol-message",version:1,data:{text:item.text,phase}}]};
+      if(/^ {0,3}```(?:openui-(?:lang|pane)|answer)(?:\s|$)/m.test(item.text))return {items:[{type:"plugin",kind:"protocol-message",version:1,data:{text:item.text,phase}}]};
     }}),
     client.addTimelineRenderer({kind:"protocol-message",version:1,schema:protocolMessage,Component:withComposerLookup(ProtocolTimeline)}),
     client.addTimelineRenderer({kind:"pane-prose",version:1,schema:paneProseSchema,Component:PaneProse}),

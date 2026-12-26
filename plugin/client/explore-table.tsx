@@ -1,6 +1,6 @@
 import { useEffect,useMemo,useState,type ReactNode } from "react";
 import { Platform,Text,TextInput,View } from "react-native";
-import type { Component } from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
 import type { Dataset } from "../shared/dataset";
 import { DisplayText } from "./display-text";
 import { compareDecimalText } from "../shared/decimal";
@@ -42,7 +42,7 @@ export function useExplore(data:Dataset, linkedFilter="", initial?: TableFilters
 }
 
 export function ExploreTable({component,data,explore,context,plot}:{
-  component:Component;data:Dataset;explore:ReturnType<typeof useExplore>;context:Context;plot?:ReactNode;
+  component:RenderNode;data:Dataset;explore:ReturnType<typeof useExplore>;context:Context;plot?:ReactNode;
 }) {
   const {colors,ko}=context;
   const [open,setOpen]=useState(false);
@@ -128,9 +128,9 @@ export function ExploreTable({component,data,explore,context,plot}:{
     <View style={{gap}}>
       {windowTitle?<WindowCaption colors={colors} title={windowTitle} trailing={context.trailingAction}>{tools}</WindowCaption>:<View style={inline}>
         <View style={{flex:1,minWidth:0}}>{title?<DisplayText selectable style={heading(colors)}>{title}</DisplayText>:null}</View>
-        {plot?<Action colors={colors} label={displayChart?(ko?"표 보기":"Table"):(ko?"차트 보기":"Chart")} onPress={()=>setShowRows(displayChart)}/>:null}
+        {plot?<Action colors={colors} label={displayChart?(ko?"표 보기":"table"):(ko?"차트 보기":"chart")} onPress={()=>setShowRows(displayChart)}/>:null}
         {tools}
-        {component.type==="Table"?context.trailingAction:null}
+        {component.tag==="table"?context.trailingAction:null}
       </View>}
       {open?<View style={[inline,{flexWrap:hasColumn?"wrap":"nowrap"}]}>
         <View style={[inline,{flexGrow:1,flexShrink:1,flexBasis:hasColumn?196:0,minWidth:0}]}>
@@ -167,14 +167,18 @@ export function ExploreTable({component,data,explore,context,plot}:{
       <Text selectable style={[caption(colors),numeric]}>{start+1}–{end} / {data.columns.length}{ko?"열":" columns"}</Text>
       <Action colors={colors} label={ko?"다음 열":"Next columns"} disabled={end===data.columns.length} onPress={()=>setColumnPage(currentColumnPage+1)}/>
     </View>:null}
-    {!visible.length?<Text selectable style={body(colors)}>{ko?"일치하는 행이 없습니다. 검색어나 필터를 바꿔 보세요.":"No matching rows. Change the search or filter."}</Text>:
-      displayChart ? plot : <Table literal={component.type==="DataView"} columns={headers} rows={rows} colors={colors} ko={ko}
+    {displayChart ? (visible.length ? plot : null) : <Table literal={component.tag==="dataview"} columns={headers} rows={rows} colors={colors} ko={ko}
         sort={sort && { ...sort, column: indices.indexOf(sort.column) }} onSort={column => explore.toggleSort(indices[column])}
         inspect={context.ask?{
         selected:visible.findIndex(item=>item.index===selected),
         toggle,
         question,
       }:undefined}/>}
+    {!visible.length && <Text selectable style={body(colors)}>
+      {explore.query || explore.filter
+        ? ko?"일치하는 행이 없습니다. 검색어나 필터를 바꿔 보세요.":"No matching rows. Change the search or filter."
+        : ko?"표시할 행이 없습니다.":"No rows to display."}
+    </Text>}
     {!displayChart&&pages>1?<View style={[row,{justifyContent:"space-between"}]}>
       <Action colors={colors} label={ko?"이전 페이지":"Previous page"} disabled={currentPage===0} onPress={()=>{setSelected(undefined);setPage(currentPage-1);}}/>
       <Text selectable style={[caption(colors),numeric]}>{currentPage+1} / {pages}</Text>

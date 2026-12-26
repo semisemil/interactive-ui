@@ -1,0 +1,32 @@
+[
+  {
+    "repeat": 1,
+    "source": "const state={threshold:500};\nconst endpoints=[[\"/checkout\",1450],[\"/webhooks\",1200],[\"/billing\",630],[\"/search\",410],[\"/catalog\",220],[\"/auth\",140]];\nconst breaches=endpoints.filter(x=>x[1]>state.threshold);\n<box title=\"p95 latency SLO\"><slider label=\"Threshold (ms)\" min={0} max={1600} step={10} value={state.threshold} onChange={threshold=>({threshold})}/><metric title=\"Endpoints breaching\" value={breaches.length+\" of 6\"}/><table columns={[\"Endpoint\",\"p95 (ms)\"]} rows={breaches}/></box>",
+    "rowsMode": "filtered",
+    "max": 1600
+  },
+  {
+    "repeat": 2,
+    "source": "const state={threshold:500};\nconst endpoints=[[\"/checkout\",1450],[\"/webhooks\",1200],[\"/billing\",630],[\"/search\",410],[\"/catalog\",220],[\"/auth\",140]];\nconst breached=endpoints.filter(e=>e[1]>state.threshold);\n<box gap={12}>\n  <slider label=\"p95 SLO threshold (ms)\" min={0} max={1600} step={10} value={state.threshold} onChange={threshold=>({threshold})}/>\n  <metric title=\"Endpoints breaching\" value={breached.length+\" of 6\"} note={\"p95 strictly above \"+state.threshold+\" ms\"}/>\n  <table columns={[\"Endpoint\",\"p95 (ms)\",\"Result\"]} rows={endpoints.map(e=>[e[0],e[1],e[1]>state.threshold?\"Breach\":\"Within target\"])}/>\n</box>",
+    "rowsMode": "all",
+    "max": 1600
+  },
+  {
+    "repeat": 3,
+    "source": "const state={threshold:500};\nconst endpoints=[[\"/checkout\",1450],[\"/webhooks\",1200],[\"/billing\",630],[\"/search\",410],[\"/catalog\",220],[\"/auth\",140]];\nconst breaches=endpoints.filter(x=>x[1]>state.threshold);\n<box><slider label=\"p95 SLO threshold (ms)\" min={0} max={2000} step={10} value={state.threshold} onChange={threshold=>({threshold})}/><metric title=\"Endpoints above threshold\" value={breaches.length+\" of 6\"}/><table columns={[\"Endpoint\",\"p95 (ms)\"]} rows={breaches}/></box>",
+    "rowsMode": "filtered",
+    "max": 2000
+  },
+  {
+    "repeat": 4,
+    "source": "const state={threshold:500};\nconst endpoints=[[\"/checkout\",1450],[\"/webhooks\",1200],[\"/billing\",630],[\"/search\",410],[\"/catalog\",220],[\"/auth\",140]];\nconst breaches=endpoints.filter(x=>x[1]>state.threshold);\n<box title=\"p95 latency SLO\">\n  <slider label=\"Threshold (ms)\" min={0} max={1600} step={10} value={state.threshold} onChange={threshold=>({threshold})}/>\n  <metric title=\"Endpoints breaching\" value={breaches.length+\" of \"+endpoints.length} note={\"p95 greater than \"+state.threshold+\" ms\"}/>\n  <table columns={[\"Endpoint\",\"p95 (ms)\",\"Result\"]} rows={endpoints.map(x=>[x[0],x[1],x[1]>state.threshold?\"Breach\":\"Meets target\"])}/>\n</box>",
+    "rowsMode": "all",
+    "max": 1600
+  },
+  {
+    "repeat": 5,
+    "source": "const state={threshold:500};\nconst endpoints=[[\"/checkout\",1450],[\"/webhooks\",1200],[\"/billing\",630],[\"/search\",410],[\"/catalog\",220],[\"/auth\",140]];\nconst breached=endpoints.filter(e=>e[1]>state.threshold);\n<box title=\"Endpoint p95 SLO\">\n  <slider label=\"Threshold (ms)\" min={0} max={2000} step={10} value={state.threshold} onChange={threshold=>({threshold})}/>\n  <metric title=\"Endpoints breaching\" value={breached.length+\" of 6\"} note={\"p95 greater than \"+state.threshold+\" ms\"}/>\n  <table columns={[\"Endpoint\",\"p95 (ms)\",\"Result\"]} rows={endpoints.map(e=>[e[0],e[1],e[1]>state.threshold?\"Breach\":\"Within target\"])}/>\n</box>",
+    "rowsMode": "all",
+    "max": 2000
+  }
+]

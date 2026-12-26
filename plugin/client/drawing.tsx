@@ -1,7 +1,10 @@
+import type { AnswerNode } from "../shared/answer";
+import type { Context } from "./surface-context";
+import { answerColor } from "./answer-view";
 import {isValidElement,useContext,useMemo,useRef,useState,type ReactElement,type ReactNode} from "react";
-import {Platform,Pressable,Text,View} from "react-native";
+import {Platform,Pressable,Text,useWindowDimensions,View} from "react-native";
 import {HtmlFrame} from "@getpaseo/plugin/client/ui";
-import type {Component} from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
 import type {Layers} from "../shared/drawing";
 import {hitTargetsAtPoint,pointInPolygon,ringBorder,type GeometryLayer,type Point} from "../shared/geometry";
 import {caption,controlRadius,type Colors} from "./design";
@@ -81,9 +84,85 @@ function measureText(fontSize:number){
   return {script,boxes,onMessage};
 }
 
-export function Drawing({component,colors}:{component:Component;colors:Colors}){
+function coordinate(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= 1e6 ? value : null;
+}
+function content(node: AnswerNode): string {
+  return node.children.map(child => typeof child === "string" ? child : content(child)).join("");
+}
+
+function shapeLayers(children: AnswerNode["children"], colors: Colors) {
+  const layers: Layers = [];
+  for(const node of children) {
+    if(typeof node==="string") continue;
+    const p = node.props;
+    const x = coordinate(p.cx ?? p.x1 ?? p.x), y = coordinate(p.cy ?? p.y1 ?? p.y);
+    if(x===null || y===null) continue;
+    if(node.tag==="circle"){
+      const radius = coordinate(p.r);
+      if(radius!==null && radius>=0) layers.push({kind:"circle",x,y,radius,color:answerColor(p.fill,colors.accent)});
+    } else if(node.tag==="line"){
+      const a=coordinate(p.x2), b=coordinate(p.y2);
+      if(a!==null && b!==null) layers.push({kind:"line",x,y,a,b,color:answerColor(p.stroke,colors.foreground)});
+    } else if(node.tag==="label"){
+      layers.push({kind:"text",x,y,text:content(node),color:answerColor(p.color,colors.foreground)});
+    }
+  }
+  return layers;
+}
+
+type DrawingEvents = NonNullable<Context["events"]>;
+function CircleTarget({ node, events, scale, width, height }: {
+  node: AnswerNode; events: DrawingEvents; scale: number; width: number; height: number;
+}) {
+  const { dispatch, previewAction } = events;
+  const p = node.props, x = coordinate(p.cx), y = coordinate(p.cy), r = coordinate(p.r);
+  const sample = useRef({ x: 0, y: 0, t: 0, vx: 0, vy: 0 });
+  const origin = useRef({ x: 0, y: 0, scale: 1 });
+  if (x === null || y === null || r === null || r < 0) return null;
+  const target = Math.max(44, 2 * r * scale);
+  if (!p.onDrag && !p.onDrop && !p.onClick) return null;
+  function point(dx: number, dy: number) {
+    const start = origin.current;
+    return { x: Math.max(0, Math.min(width, start.x + dx / start.scale)), y: Math.max(0, Math.min(height, start.y + dy / start.scale)) };
+  }
+  function preview(dx: number, dy: number) {
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    const next = point(dx, dy), now = Date.now(), previous = sample.current, dt = (now - previous.t) / 1000;
+    sample.current = { ...next, t: now, vx: dt > 0 ? (next.x - previous.x) / dt : previous.vx, vy: dt > 0 ? (next.y - previous.y) / dt : previous.vy };
+    if (p.onDrag) previewAction(p.onDrag, next.x, next.y);
+  }
+  return <DragArea relative accessibilityRole={p.onDrag || p.onDrop ? "adjustable" : "button"}
+    accessibilityLabel={String(p.label ?? p.id ?? "Object")} accessibilityValue={{ text: `${x}, ${y}` }}
+    accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+    onAccessibilityAction={e => { if (p.onDrag) dispatch(p.onDrag, Math.max(0, Math.min(width, x + (e.nativeEvent.actionName === "increment" ? 1 : -1))), y); }}
+    onKeyDown={e => {
+      if ((e.key === "Enter" || e.key === " ") && p.onClick) { e.preventDefault(); dispatch(p.onClick); return; }
+      const dx = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0, dy = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+      if ((!dx && !dy) || !p.onDrag) return;
+      e.preventDefault(); dispatch(p.onDrag, Math.max(0, Math.min(width, x + dx)), Math.max(0, Math.min(height, y + dy)));
+    }} onTap={p.onClick ? () => dispatch(p.onClick) : undefined}
+    onStart={() => { origin.current = { x, y, scale }; sample.current = { x, y, t: Date.now(), vx: 0, vy: 0 }; }}
+    onCancel={() => previewAction()} onPreview={({ x: dx, y: dy }) => preview(dx, dy)}
+    onCommit={({ x: dx, y: dy }) => {
+      if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+      const next = point(dx, dy), last = sample.current, active = Date.now() - last.t < 100;
+      if (p.onDrag) dispatch(p.onDrag, next.x, next.y);
+      if (p.onDrop) dispatch(p.onDrop, next.x, next.y, active ? last.vx : 0, active ? last.vy : 0);
+    }} style={{ position: "absolute", left: x * scale - target / 2, top: y * scale - target / 2, width: target, height: target, alignItems: "center", justifyContent: "center" }}>
+    <View/>
+  </DragArea>;
+}
+
+export function Drawing({component,colors,events}:{component:RenderNode;colors:Colors;events?:DrawingEvents}){
   const scene=useContext(SceneContext);
-  const {width,height,layers}=component.props as {width:number;height:number;layers:Layers};
+  const viewport=useWindowDimensions();
+  const node=component;
+  const width=coordinate(component.props.width)??400, height=coordinate(component.props.height)??240;
+  const layers=useMemo<Layers>(()=>[
+    ...((component.props.layers as Layers | undefined) ?? []),
+    ...shapeLayers(node?.children ?? [],colors),
+  ],[component.props.layers,node,colors]);
   const [available,setAvailable]=useState(0);
   const canvas=useRef<Canvas>(null);
   const tap=useRef<{id:number;x:number;y:number}|null>(null);
@@ -192,8 +271,13 @@ export function Drawing({component,colors}:{component:Component;colors:Colors}){
   // Scope both the listener and its boxes to the rendered SVG (including
   // group matrices) and viewport scale. Old listeners retain only old boxes.
   const measurement=useMemo(()=>measureLabels?measureText(fontSize):undefined,[measureLabels,svg,scale,fontSize,component.id]);
+  if (width < 1 || height < 1 || width > 10000 || height > 10000 || width / height > 100 || height / width > 100)
+    return <Text style={caption(colors)}>Invalid drawing dimensions</Text>;
+  // Leave room for the surrounding controls in the timeline, without
+  // changing the ratio of the drawing's two coordinate axes.
+  const heightLimit = Math.min(460,Math.max(220,viewport.height*0.28));
   return <View testID="iui-drawing" onLayout={e=>setAvailable(e.nativeEvent.layout.width)}
-    style={{width:"100%",maxWidth:Math.min(760,460*width/height),aspectRatio:width/height,alignSelf:"center",
+    style={{width:"100%",maxWidth:Math.min(760,heightLimit*width/height),aspectRatio:width/height,alignSelf:"center",
       borderRadius:controlRadius(colors),backgroundColor:colors.surface0,overflow:"hidden"}}>
     {web && available>0 && <svg ref={canvas} width="100%" height="100%" viewBox={viewBox}
       style={{position:"absolute",inset:0,overflow:"hidden",userSelect:"none"}}
@@ -254,6 +338,13 @@ export function Drawing({component,colors}:{component:Component;colors:Colors}){
         accessibilityLabel={nativePicks.map(p=>p.label).join(", ")} accessibilityActions={nativePicks}
         onAccessibilityAction={e=>scene.events?.pick(e.nativeEvent.actionName)?.()}
         onPress={({nativeEvent:{locationX,locationY}})=>pick([locationX/scale,locationY/scale],scale)}/>}
+    {node && events && available>0 && <>
+      {node.props.onClick ? <DragArea accessibilityLabel={String(node.props.label ?? "drawing")} accessibilityRole="button" onPreview={() => {}}
+        onCommit={({ x, y }) => { if (Number.isFinite(x) && Number.isFinite(y)) events.dispatch(node.props.onClick, Math.max(0, Math.min(width, x * width)), Math.max(0, Math.min(height, y * height))); }}
+        style={{ position: "absolute", inset: 0 }}><View/></DragArea> : null}
+      {node.children.map((child,index)=>typeof child!=="string" && child.tag==="circle" ?
+        <CircleTarget key={String(child.props.key ?? child.props.id ?? index)} node={child} events={events} scale={scale} width={width} height={height}/> : null)}
+    </>}
     {scene&&available>0&&layers.map((layer,index)=>{
       if(layer.kind!=="handle")return null;
       const targets=scene.targets.filter(t=>t.track===component.id&&t.index===index);

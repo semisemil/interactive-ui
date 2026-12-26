@@ -1,0 +1,63 @@
+const state={x:197,y:171};
+const dx=state.x-180;
+const dy=state.y-180;
+const dist=Math.sqrt(dx*dx+dy*dy);
+const angles=Array.from({length:160},(_,i)=>i*Math.PI/80);
+const stars=Array.from({length:125},(_,i)=>i+1);
+const lens=r=>(r+Math.sqrt(r*r+25600))/2;
+const layers=[{r:23,c:"#172d59",k:1.25},{r:19,c:"#18569b",k:1.15},{r:16,c:"#168ed0",k:1.1},{r:13,c:"#38cdfb",k:1.05},{r:10,c:"#92edff",k:1},{r:7,c:"#e5fcff",k:1},{r:4,c:"#ffffff",k:1}];
+const rings=layers.map(l=>angles.map(a=>({a:a,p:dx*Math.cos(a)+dy*Math.sin(a),d:l.r*l.r-(dx*Math.sin(a)-dy*Math.cos(a))**2,c:l.c,k:l.k})).filter(v=>v.d>0).map(v=>({a:v.a,r:(lens(v.p+Math.sqrt(v.d))+lens(v.p-Math.sqrt(v.d)))/2,w:(lens(v.p+Math.sqrt(v.d))-lens(v.p-Math.sqrt(v.d)))/2*v.k,c:v.c})));
+const mag=dist<0.1?0:(dist*dist+12800)/(dist*Math.sqrt(dist*dist+25600));
+<box gap={12}>
+  <text size="xl" bold={true}>우주가 빛을 접는 순간</text>
+  <text color="secondary">노란 별을 손으로 잡고 검은 구멍 한가운데로 끌어보세요.</text>
+  <drawing width={360} height={360} label="중력렌즈 실험실">
+    <circle cx={180} cy={180} r={179} fill="#030612"/>
+    <circle cx={180} cy={180} r={161} fill="#060b1d"/>
+    <circle cx={180} cy={180} r={139} fill="#080f25"/>
+    <circle cx={180} cy={180} r={119} fill="#0b1530"/>
+    <circle cx={180} cy={180} r={103} fill="#101b38"/>
+    <circle cx={180} cy={180} r={95} fill="#111f40"/>
+    <circle cx={180} cy={180} r={87} fill="#152546"/>
+    <circle cx={180} cy={180} r={73} fill="#0a142b"/>
+    <circle cx={180} cy={180} r={61} fill="#070d20"/>
+    {stars.map(i=><circle key={i} cx={180+Math.sqrt((i*73%127)/127)*173*Math.cos(i*2.39996)} cy={180+Math.sqrt((i*73%127)/127)*173*Math.sin(i*2.39996)} r={i%17===0?1.35:i%7===0?0.95:0.5} fill={i%9===0?"#f7d6a1":i%3===0?"#a4c7f8":"#586e9b"}/>)}
+    {angles.filter((a,i)=>i%4===0).map((a,i)=><line key={i} x1={180+166*Math.cos(a)} y1={180+166*Math.sin(a)} x2={180+(i%5===0?174:170)*Math.cos(a)} y2={180+(i%5===0?174:170)*Math.sin(a)} stroke={i%5===0?"#7290ba":"#293c60"}/>)}
+    {rings.map((layer,j)=>layer.map((v,i)=><circle key={j*1000+i} cx={180+v.r*Math.cos(v.a)} cy={180+v.r*Math.sin(v.a)} r={Math.max(0.65,v.w)} fill={v.c}/>))}
+    <circle cx={180} cy={180} r={42} fill="#151129"/>
+    <circle cx={180} cy={180} r={38} fill="#392035"/>
+    <circle cx={180} cy={180} r={35} fill="#7e3d35"/>
+    <circle cx={180} cy={180} r={33} fill="#f79652"/>
+    <circle cx={180} cy={180} r={31.5} fill="#ffe0a4"/>
+    <circle cx={180} cy={180} r={30} fill="#09060e"/>
+    <circle cx={180} cy={180} r={28} fill="#010207"/>
+    {angles.filter((a,i)=>i%5===0).map((a,i)=><circle key={i} cx={180+33*Math.cos(a)} cy={180+33*Math.sin(a)} r={0.6+0.5*Math.sin(a)} fill="#fff0c6"/>)}
+    <line x1={174} y1={180} x2={186} y2={180} stroke="#596077"/>
+    <line x1={180} y1={174} x2={180} y2={186} stroke="#596077"/>
+    {angles.filter((a,i)=>i%8===0).map((a,i)=><circle key={i} cx={state.x+17*Math.cos(a)} cy={state.y+17*Math.sin(a)} r={0.85} fill="#ffcf67"/>)}
+    <line x1={state.x-21} y1={state.y} x2={state.x+21} y2={state.y} stroke="#ffc55a"/>
+    <line x1={state.x} y1={state.y-21} x2={state.x} y2={state.y+21} stroke="#ffc55a"/>
+    <circle cx={state.x} cy={state.y} r={12} fill="#b66a20"/>
+    <circle cx={state.x} cy={state.y} r={10} fill="#ffbc39"/>
+    <circle cx={state.x} cy={state.y} r={7.5} fill="#ffe287"/>
+    <circle key="source" label="나를 끌어보세요" cx={state.x} cy={state.y} r={6} fill="#fffce4" onDrag={(x,y)=>({x:180+(x-180)*Math.min(1,118/Math.max(1,Math.sqrt((x-180)**2+(y-180)**2))),y:180+(y-180)*Math.min(1,118/Math.max(1,Math.sqrt((x-180)**2+(y-180)**2)))})}/>
+  </drawing>
+  <box row={true} wrap={true}>
+    <text color="#e2a126" bold={true}>✦ 실제 별의 위치</text>
+    <text color="#299fd1" bold={true}>◯ 우리 눈에 보이는 빛</text>
+  </box>
+  <box>
+    <text size="lg" bold={true}>{dist<3?"완벽한 정렬! 아인슈타인 고리":dist<13?"하나의 별이 고리로 변하고 있어요":dist<35?"빛이 두 개의 초승달로 갈라집니다":"별은 하나인데, 두 곳에서 보입니다"}</text>
+    <text>{dist<3?"별이 블랙홀 바로 뒤에 숨었는데도 사라지지 않습니다. 모든 방향으로 휘어진 빛이 거대한 원을 만듭니다.":dist<13?"별을 조금만 더 중심으로 옮겨보세요. 서로 떨어져 있던 두 빛이 하나로 이어집니다.":dist<35?"노란 별을 중심 주변으로 천천히 돌려보세요. 반대편의 푸른 빛도 함께 움직입니다.":"별을 바깥으로 밀수록 반대편에 생긴 또 하나의 상은 작아지고 블랙홀에 가까워집니다."}</text>
+  </box>
+  <box row={true}>
+    <metric title="관측되는 상" value={dist<7?"고리":dist<19?"두 개의 호":"2개"} note="실제 광원은 단 하나"/>
+    <metric title="빛의 증폭률" value={dist<0.1?"∞":mag.toFixed(2)+"배"} note="이상적인 점광원 기준"/>
+  </box>
+  <box row={true} wrap={true}>
+    <button onClick={()=>({x:180,y:180})}>◎ 완벽하게 정렬</button>
+    <button onClick={()=>({x:265,y:125})}>✦ 멀리 보내기</button>
+    <button onClick={()=>({x:197,y:171})}>↺ 처음으로</button>
+  </box>
+  <text color="secondary" size="sm">중력렌즈 방정식을 이용한 시뮬레이션입니다. 노란 별은 직접 조작하기 위한 위치 표시이며, 푸른빛은 유한한 크기의 광원이 중력에 의해 왜곡된 모습입니다. 실제 크기와 색상은 이해를 위해 과장했습니다.</text>
+</box>

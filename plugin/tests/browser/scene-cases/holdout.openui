@@ -1,2 +1,0 @@
-$cuts={first:24,second:64}
-root=Scene("시럽 96mL 나누기",$cuts,{first:[8,40,4],second:[56,88,4]},[Track("두 경계를 끌어 배분하기",0,96,{unit:"mL",marks:[{label:"레몬",from:0,to:"@first",drag:"end"},{label:"자두",from:"@first",to:"@second"},{label:"생강",from:"@second",to:96,drag:"start"}]}),Metric("레몬 (mL)","@first"),Metric("자두 (mL)",["-","@second","@first"]),Metric("생강 (mL)",["-",96,"@second"]),Text(["if",[">=",["-","@second","@first"],40],"자두 40mL 이상 충족","자두 40mL 미만"])])

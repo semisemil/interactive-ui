@@ -1,3 +1,4 @@
+import type {RenderNode} from "./answer-tree.ts";
 import { z } from "zod";
 import { plainText, uniqueLabels } from "./markdown.ts";
 import type { Json } from "./surface.ts";
@@ -70,10 +71,10 @@ export function answerText(type: string, value: Json): string {
   return type === "Select" || type === "select" ? plainText(String(value)) : String(value);
 }
 
-export function formMessage(component: { id: string; type: string; props: Record<string, Json> }): string {
+export function formMessage(component: RenderNode): string {
   const { props } = component;
   const title = plainText(String(props.title ?? "")).trim();
-  if (component.type !== "InputForm" || props.selected!==undefined) {
+  if (component.tag !== "inputform" || props.selected!==undefined) {
     if (!props.selected) throw Error("Choose an option before submitting");
     const selected = plainText(String(props.selected));
     return title ? title + ": " + selected : selected;

@@ -67,7 +67,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
   const frameWidth = ledger || studio ? 2 : 0;
   const widths = useMemo(()=>tableColumnWidths(preferred, numericColumn, available - frameWidth, floors),
     [preferred, numericColumn, available, frameWidth, floors]);
-  const reflow = style.reflow && available > 0 && floors.reduce((a, b) => a + b, 0) > available - frameWidth;
+  const reflow = rows.length > 0 && style.reflow && available > 0 && floors.reduce((a, b) => a + b, 0) > available - frameWidth;
   const headerStyle = {
     flexDirection: "row" as const,
     backgroundColor: studio ? colors.surface1 : fieldwork ? colors.surface2 : soft ? colors.accentSoft ?? colors.surface2 : "transparent",
@@ -156,6 +156,5 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
         </View>
       </ScrollView>
     )}
-    {!rows.length ? <Text selectable style={caption(colors)}>No rows to display.</Text> : null}
   </View>;
 }

@@ -5,7 +5,7 @@ import { Text,View } from "react-native";
 import { useRpc } from "@getpaseo/plugin/client";
 import { datasetRpc } from "../shared/dataset";
 import { decimalNumber } from "../shared/decimal";
-import type { Component } from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
 import type { Context } from "./surface-context";
 import { Action, HeaderRow } from "./presentation";
 import { body,caption,heading,row,stack,sizedStyle } from "./design";
@@ -16,9 +16,9 @@ import { fitsPlotFrame, type PlotData, type PlotKind } from "./plot-document";
 
 const kinds:PlotKind[]=["line","bar","stacked","scatter","heatmap"];
 
-export function Analytics({component,context}:{component:Component;context:Context}) {
-  if(component.type==="DataView")return <FileData component={component} context={context}/>;
-  if(component.type==="Plot") {
+export function Analytics({component,context}:{component:RenderNode;context:Context}) {
+  if(component.tag==="dataview")return <FileData component={component} context={context}/>;
+  if(component.tag==="plot") {
     const props=component.props;
     const options=props.options as Pick<PlotData,"rule"|"focus">|undefined;
     const data:PlotData={title:String(props.title??""),kind:props.kind as PlotKind,labels:props.labels as (string|number)[],
@@ -33,7 +33,7 @@ function equalCells(left:Scalar[],right:Scalar[]) {
   return left===right || left.length===right.length && left.every((cell,index)=>cell===right[index]);
 }
 
-function InlineTable({component,context}:{component:Component;context:Context}) {
+function InlineTable({component,context}:{component:RenderNode;context:Context}) {
   const columns=component.props.columns as string[], rows=component.props.rows as Scalar[][];
   const previous=useRef<Dataset | undefined>(undefined);
   const data=useMemo(()=>{
@@ -55,7 +55,7 @@ function InlineTable({component,context}:{component:Component;context:Context}) 
   return <ExploreTable component={component} data={data} explore={explore} context={context}/>;
 }
 
-function FileData({component,context}:{component:Component;context:Context}) {
+function FileData({component,context}:{component:RenderNode;context:Context}) {
   const {ko}=context;
   const load=useRpc(datasetRpc);
   const [loaded,setLoaded]=useState<{data:Dataset;path:string;agentId:string}>();
@@ -92,7 +92,7 @@ function FileData({component,context}:{component:Component;context:Context}) {
   </View>;
 }
 
-function DatasetExplorer({component,data,context}:{component:Component;data:Dataset;context:Context}) {
+function DatasetExplorer({component,data,context}:{component:RenderNode;data:Dataset;context:Context}) {
   const {ko}=context;
   const linkedFilter=typeof component.props.filter==="string"?component.props.filter:"";
   const explore=useExplore(data,linkedFilter);

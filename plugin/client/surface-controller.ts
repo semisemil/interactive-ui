@@ -1,5 +1,8 @@
+import { answerNodes } from "../shared/answer-tree";
+import { useAnswerProjection } from "./answer";
+import { hydrateAnswer, type AnswerState } from "../shared/answer";
 import { useRpc, useSubscription } from "@getpaseo/plugin/client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { editRpc, getRpc, historyRpc, submitRpc, watchRpc, type EditInput, type Json, type Submission, type SurfaceView } from "../shared/surface";
 import { record } from "./component-values";
 import { errorText, operationId } from "./requests";
@@ -8,20 +11,26 @@ import { prepareSubmission } from "../shared/choices";
 import { useFormDelivery, type Destination } from "./form-delivery";
 import { editingBasis, rememberView, useEditQueue } from "./edit-state";
 
+function fields(surface:SurfaceView) {
+  if (!surface.plan) return [];
+  const program=hydrateAnswer(surface.plan);
+  return [...answerNodes(program.render(program.initial,1)).values()];
+}
+
 function readField(surface: SurfaceView, edit: Edit): Json | undefined {
-  const component=surface.components.find(item => item.id === edit.componentId);
+  const component=fields(surface).find(item => item.id === edit.componentId);
   const value=component?.props[edit.prop];
   // Equal empty answers do not identify a question. Include the complete
   // definition (also scalar choices) and the path the user actually saw.
-  if (component?.type === "InputForm")
-    return [component.type,component.binding ?? null,component.editable ?? [],component.props];
+  if (component?.tag === "inputform")
+    return [component.tag,component.binding ?? null,component.editable ?? [],component.props];
   if ("events" in edit || !edit.itemId) return value;
   if (!Array.isArray(value)) return undefined;
   const item = value.map(record).find(row => row.id === edit.itemId);
   // Reordering or editing a sibling field is safe; a different binding,
   // missing row or revoked editor is not the same cell.
   return component?.binding && component.editable?.includes(edit.prop) && item && edit.field && Object.hasOwn(item,edit.field)
-    ? [component.type,component.binding,item[edit.field]] : undefined;
+    ? [component.tag,component.binding,item[edit.field]] : undefined;
 }
 
 const recentSurfaces = new Map<string, SurfaceView>();
@@ -39,7 +48,7 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
   const [failure, setFailure] = useState<string>();
   const [pending, setPending] = useState(false);
   const current = useRef<SurfaceView | undefined>(initial);
-  const [uncertain] = useState(() => new WeakMap<Edit, { request: EditInput; rebased: boolean }>());
+  const [uncertain] = useState(() => new WeakMap<Edit | {patch:AnswerState}, { request: EditInput; rebased: boolean }>());
   const busy = useRef(false);
   const mounted = useRef(true);
 
@@ -88,11 +97,14 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
     }
   }
 
-  function change(input: Edit, basis?: string) {
+  function change(input: Edit | {patch: AnswerState}, basis?: string) {
     // Clear on intent, not on dequeue: a later successful edit must not hide a prior failure.
     setFailure(undefined);
     return enqueue(() => run(async base => {
-      const matches = (view: SurfaceView) => basis === editingBasis(view.components.find(c => c.id === input.componentId),view.components);
+      const matches = (view: SurfaceView) => {
+        const items=fields(view);
+        return "componentId" in input && basis === editingBasis(items.find(c => c.id === input.componentId),items);
+      };
       if (base.deleted || ("events" in input && !basis) || (basis && !matches(base)))
         throw Error("The placement changed. Review it before applying.");
       const retry = uncertain.get(input);
@@ -112,7 +124,7 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
       }
       const revision = retry?.request.expectedRevision ?? base.revision;
       let result = await save(revision, !!retry?.rebased);
-      if (!result.ok && !retry?.rebased && !("resolve" in input && input.resolve) && /revision conflict/i.test(result.error ?? "")) {
+      if (!result.ok && !("patch" in input) && !retry?.rebased && !("resolve" in input && input.resolve) && /revision conflict/i.test(result.error ?? "")) {
         if (!result.surface) accept((await get({ agentId, surfaceId })).surface);
         // The subscription can be newer still. Only rebase once, after a definite conflict.
         const latest = current.current;
@@ -130,8 +142,8 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
       const id = operationId();
       if (!delivery.ready) throw Error("Form delivery settings are not available yet.");
       // InputForm saves immediately before submit. Other actions must still target the view the user saw.
-      const targets = surface && prepareSubmission(surface.components, componentId, selection).targets;
-      if (surface !== latest && !targets?.some(item => item.type === "InputForm" && item.props.answers!==undefined))
+      const targets = surface && prepareSubmission(fields(surface), componentId, selection).targets;
+      if (surface !== latest && !targets?.some(item => item.tag === "inputform" && item.props.answers!==undefined))
         throw Error("The content changed. Review it before sending.");
       const result = await submit({ ...selection, agentId, surfaceId, componentId, operationId: id, expectedRevision: latest.revision, destination });
       accept(result.surface);
@@ -158,5 +170,17 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
     });
   }
 
-  return { surface, failure, pending, ready, subscription, refresh, change, send, ask, navigate };
+  const live = useAnswerProjection(surface?.plan, undefined, undefined, patch => change({patch}),
+    (componentId,value)=>change({componentId,prop:"playback",value}));
+  const view = useMemo(() => surface && {...surface,root:live.root}, [surface, live.root]);
+  function saveField(input: Edit, basis?: string) {
+    if (!("events" in input) && (input.prop==="value" || input.prop==="playback") && live.events && !input.resolve) {
+      const node = live.nodes?.get(input.componentId);
+      if (node?.props.onChange && live.input)
+        return live.input(input.componentId,input.value,()=>change(input,basis));
+    }
+    return change(input,basis);
+  }
+  return { surface:view, events:live.events, failure:live.error || failure, pending, ready, subscription, refresh,
+    change:saveField, send, ask, navigate };
 }

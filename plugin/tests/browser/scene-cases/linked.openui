@@ -1,2 +1,0 @@
-$level={k:2}
-root=Scene("조명",$level,{k:[0,10]},[Track("밝기",0,10,{marks:[{label:"단계",at:"@k",drag:"move"},{label:"상한",at:8}]}),Track("출력",0,100,{marks:[{label:"설정",at:["*",10,"@k"]}]}),Track("누적",0,10,{from:0,to:"@k"}),Swatch("색",[[ "*",25,"@k"],0,0]),Metric("단계","@k"),Chart("비율",["현재","남은 양"],["@k",["-",10,"@k"]]),Metric("완료","@k","/ 10"),Text(["if",[">","@k",8],"초과","범위 안"])])

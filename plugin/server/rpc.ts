@@ -44,10 +44,10 @@ export function registerClientRpc(server: PluginServerContext, repository: Surfa
   server.handle(galleryRpc, ({ id }) => {
     const sample = gallery.find(item => item.id === id);
     if (!sample) throw Error("Unknown gallery sample");
-    const { components } = project(applyProgram(undefined, sample.source));
+    const { components, plan } = project(applyProgram(undefined, sample.source));
     return {
       agentId: "gallery-preview", surfaceId: id, title: sample.title, revision: 1, presentation: "pane" as const,
-      deleted: false, components, conflicts: [], updatedAt: new Date().toISOString(),
+      deleted: false, components, plan, conflicts: [], updatedAt: new Date().toISOString(),
     };
   });
 

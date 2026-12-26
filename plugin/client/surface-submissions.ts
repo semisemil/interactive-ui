@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { displayOrder, isQuestionItem, submissionLayout, submissionMessage, type BatchGroup } from "../shared/choices";
 import { pendingControls } from "../shared/controls";
-import type { Component, Submission, SurfaceView } from "../shared/surface";
+import { type RenderNode, answerNodes, childrenOf } from "../shared/answer-tree";
+import type { Submission, SurfaceView } from "../shared/surface";
 import { batchNotice, batchSelection, decisionFields, evaluateBatch, type BatchAction, type BatchSummaryItem, type SegmentBatchState } from "./batch-state";
-import type { Context } from "./surface-context";
+import type { Context, AnswerSurface } from "./surface-context";
 
 export type BatchOptions = {
   disableBatch?: boolean;
@@ -11,7 +12,7 @@ export type BatchOptions = {
   onBatchReport?: (state: SegmentBatchState | null) => void;
 };
 
-function surfaceLayout(items: Component[], disableBatch: boolean) {
+function surfaceLayout(items: RenderNode[], disableBatch: boolean) {
   const components = new Map(items.map(item => [item.id, item]));
   const { groups, roots, ordered, attached, bundled, batch: implicit } = submissionLayout(components);
   const batch = disableBatch ? undefined : implicit;
@@ -21,7 +22,8 @@ function surfaceLayout(items: Component[], disableBatch: boolean) {
   }
   // Trailing note controls belong above the submit action, not after it.
   const inputs = new Map<string, string[]>();
-  for (const { children } of items) {
+  for (const parent of items) {
+    const children=childrenOf(parent).map(child=>child.id);
     children?.forEach((id, index) => {
       const group = groups.get(id);
       if (!group?.fields.length) return;
@@ -45,7 +47,7 @@ function questionUnits(layout: Layout, includeSingles: boolean) {
     const { id } = item;
     if (attached.has(id)) continue;
     const group = groups.get(id);
-    if (item.type === "Button" && group?.targets?.length) {
+    if (item.tag === "button" && group?.targets?.length) {
       units.push({ id, targets: group.targets, fields: group.fields, questions: group.questions });
     } else if (includeSingles && !batch && isQuestionItem(item) && !bundled.has(id)) {
       units.push({ id, single: true, targets: [id], fields: decisionFields(item, group), questions: group?.questions });
@@ -66,7 +68,7 @@ function inspectUnit(unit: Unit, layout: Layout, selections: SurfaceView["select
   });
   const fields = unit.fields.map(id => components.get(id));
   const { included, answers, promptIndices, total, answeredCount, summary, followUpCount, blocked } = ready;
-  const signature = JSON.stringify([included, answers, promptIndices, targetValues, fields.map(f => f ? [f.id, f.type, f.props] : null)]);
+  const signature = JSON.stringify([included, answers, promptIndices, targetValues, fields.map(f => f ? [f.id, f.tag, f.props] : null)]);
   const segmentKey = [unit.id, included, answers, promptIndices, fields.map(f => f ? [f.id, f.props.value] : null), targetValues];
   const status = { total, answeredCount, summary, followUpCount, blocked, signature, notice: batchNotice(ready, ko) };
   return { unit, ready, status, segmentKey };
@@ -74,7 +76,7 @@ function inspectUnit(unit: Unit, layout: Layout, selections: SurfaceView["select
 
 type Answer = ReturnType<typeof inspectUnit>;
 
-function messages(components: Component[], answers: Answer[]) {
+function messages(components: RenderNode[], answers: Answer[]) {
   const messages: string[] = [];
   for (const { unit, ready } of answers) {
     if (!ready.answeredCount) continue;
@@ -89,7 +91,7 @@ function messages(components: Component[], answers: Answer[]) {
   return messages;
 }
 
-function useSegmentReport(components: Component[], answers: Answer[], report: BatchOptions["onBatchReport"]) {
+function useSegmentReport(components: RenderNode[], answers: Answer[], report: BatchOptions["onBatchReport"]) {
   const latest = useRef({ components, answers });
   latest.current = { components, answers };
   const state = useMemo<SegmentBatchState | null>(() => {
@@ -117,7 +119,7 @@ function useSegmentReport(components: Component[], answers: Answer[], report: Ba
   useEffect(() => () => report?.(null), [report]);
 }
 
-export function useSurfaceSubmissions(surface: SurfaceView, context: Context, ko: boolean, options: BatchOptions) {
+export function useSurfaceSubmissions(surface: AnswerSurface, context: Context, ko: boolean, options: BatchOptions) {
   const { disableBatch = false, externalBatch = false, onBatchReport } = options;
   const [picked, setPicked] = useState<Record<string, Submission>>(() => surface.selections ?? {});
   const selections = useMemo(() => surface.selections ? { ...surface.selections, ...picked } : picked, [surface.selections, picked]);
@@ -133,12 +135,13 @@ export function useSurfaceSubmissions(surface: SurfaceView, context: Context, ko
     else savers.current.delete(id);
   }, []);
 
-  const dirtyIds = useMemo(() => pendingControls(surface.components, context.dirtyIds), [surface.components, context.dirtyIds]);
-  const layout = useMemo(() => surfaceLayout(surface.components, disableBatch), [surface.components, disableBatch]);
+  const items = useMemo(()=>[...answerNodes(surface.root).values()], [surface.root]);
+  const dirtyIds = useMemo(() => pendingControls(items, context.dirtyIds), [items, context.dirtyIds]);
+  const layout = useMemo(() => surfaceLayout(items, disableBatch), [items, disableBatch]);
   const includeSingles = !disableBatch && (externalBatch || !!onBatchReport);
   const answers = useMemo(() => questionUnits(layout, includeSingles).map(unit => inspectUnit(unit, layout, selections, dirtyIds, ko)),
     [layout, includeSingles, selections, dirtyIds, ko]);
-  useSegmentReport(surface.components, disableBatch ? [] : answers, onBatchReport);
+  useSegmentReport(items, disableBatch ? [] : answers, onBatchReport);
 
   const answeredIds = new Set<string>(), incompleteFormIds = new Set<string>();
   const buttons = new Map<string, BatchAction>();
@@ -166,16 +169,14 @@ export function useSurfaceSubmissions(surface: SurfaceView, context: Context, ko
   }
   const suppressed = new Set(layout.bundled);
   if (externalBatch) {
-    for (const item of surface.components) {
-      if (isQuestionItem(item) || (item.type === "Button" && layout.groups.get(item.id)?.targets?.length)) suppressed.add(item.id);
+    for (const item of items) {
+      if (isQuestionItem(item) || (item.tag === "button" && layout.groups.get(item.id)?.targets?.length)) suppressed.add(item.id);
     }
   }
-  function completedTabs(component: Component, labels: string[]) {
+  function completedTabs(component: RenderNode, labels: string[]) {
     if (!answeredIds.size) return;
     const completed = new Set<string>();
-    component.children?.forEach((id, index) => {
-      const child = layout.components.get(id);
-      if (!child) return;
+    childrenOf(component).forEach((child, index) => {
       const questions = displayOrder([child], layout.components, layout.attached).filter(isQuestionItem);
       if (questions.length && questions.every(item => answeredIds.has(item.id))) completed.add(labels[index]);
     });

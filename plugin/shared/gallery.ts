@@ -1,172 +1,357 @@
 import { experienceGallery } from "./experience-gallery.ts";
 
 export const gallery = [
-  {id:"decision",title:"Choose a scope",description:"Priorities, trade-offs and follow-up questions",source:`$note = ""
-note = TextInput("Constraint",$note)
-scope = GuidedChoice("Release checks",[{id:"quick",title:"Smoke test",detail:"Ready in one hour. Checks sign-in only.",scores:{time:5,coverage:1}},{id:"core",title:"Core flows",detail:"Covers sign-in and payments in half a day.",scores:{time:4,coverage:4}},{id:"all",title:"Full regression",detail:"Covers edge cases. Takes two days.",scores:{time:1,coverage:5}}],{criteria:[{id:"time",title:"Finish quickly",weight:2},{id:"coverage",title:"Find defects",weight:3}],basis:"Sample estimates based on duration and coverage. Higher scores are better."},["note"])
-questions = Button(["What is missing from the smoke test?","Which payments should we test?","What could we run in parallel?","How do we decide to roll back?"])
-root = Column([note,scope,questions])`},
-  {id:"boss",title:"Boss damage",description:"See how attack, defense and hit rate change the time to defeat a boss",source:`$attack=50
-$defense=10
-$rate=2
-hit=["max",1,["-",$attack,$defense]]
-dps=["*",hit,$rate]
-damage=Metric("Damage per second",dps)
-duration=["round",["/",400,dps],2]
-time=Metric("Time to defeat",duration,"s")
-battle=Play("Boss HP",{hp:400},{hp:["max",0,["-","@hp",dps]]},[Metric("Remaining","@hp","/ 400"),Metric("Elapsed",["min","@step",duration],"s"),Metric("Damage dealt",["-",400,"@hp"])])
-Column([Text("400 HP. At least 1 damage per hit. Continuous DPS."),Slider("Attack",$attack,0,100),Slider("Defense",$defense,0,100),Slider("Hits per second",$rate,1,5),Row([damage,time]),battle])`},
-  {id:"sample",title:"Size a component",description:"Adjust padding on the supplied button and review the values before sending",source:`$x=16
-$y=8
-sample=Sample("<button style='background:#2453ac;color:white;padding:8px 16px'>Add to bag</button>",{paddingInline:$x,paddingBlock:$y})
-Column([sample,Slider("Horizontal (px)",$x,0,32),Slider("Vertical (px)",$y,0,24),Button("Use these values",[$x,$y])])`},
-  {id:"shipments",title:"Cargo route",description:"Choose a chart point or stop to move along the route",source:`Play("Coastal route",{port:"A",km:0,load:4},[{port:"B",km:8,load:7},{port:"C",km:12,load:3},{port:"D",km:20,load:0}],[Track("Distance (km)",0,20,{at:"@km"}),Plot("Crates","line","@port",[["On board","@load"]],"",{rule:6}),Diagram("Ports",[["A","Port A"],["B","Port B"],["C","Port C"],["D","Port D"]],[["A","B"],["B","C"],["C","D"]],"@port")])`},
-  {id:"audit-times",title:"Overlapping checks",description:"Change the inspection period and spot overlapping maintenance events",source:`$period=6
-checks=Play("Machine checks",{h:0},[["<","@h",24],{h:["+","@h",1]}],[Plot("Hour","events","@h",[["Oil",["==",["mod","@h",4],0]],["Filter",["==",["mod","@h",$period],0]]])])
-Column([Slider("Filter interval",$period,3,8),checks])`},
-  {id:"packing",title:"Shelf space",description:"Move or swap items to compare the fit before applying",source:`$kits=[["d","Drill","Top"],["j","Jig","Top"],["w","Wire","Base"],["p","Pins","Base"]]
-Kanban("Tool cabinet",["Top","Base"],$kits,{axis:true,sizes:{d:44,j:36,w:25,p:28},limit:72,unit:"cm"})`},
-  {id:"horizon",title:"Sunset bearing",description:"Move the sun and its reflection across an illustrative horizon",source:`$s={x:200}
-Scene("수평선에서 해를 좌우로 옮겨보세요",$s,{x:[48,312,4]},[Drawing(360,176,[["box",0,0,360,7,"#314477"],["box",0,6,360,7,"#434d80"],["box",0,12,360,7,"#555389"],["box",0,18,360,7,"#67598e"],["box",0,24,360,7,"#795e91"],["box",0,30,360,7,"#906490"],["box",0,36,360,7,"#a6698f"],["box",0,42,360,7,"#bb6e8a"],["box",0,48,360,7,"#ce7884"],["box",0,54,360,7,"#df817e"],["box",0,60,360,7,"#eb8c79"],["box",0,66,360,7,"#f59774"],["box",0,72,360,7,"#faa472"],["box",0,78,360,7,"#ffb276"],["box",0,84,360,7,"#ffbc7c"],["box",0,90,360,7,"#ffc886"],["box",0,96,360,7,"#ffce8a"],["box",0,102,360,7,"#ffd28b"],["circle",302,27,1,"#fff3cb"],["circle",80,14,1,"#fff3cb"],["circle",56,34,1,"#fff3cb"],["line",87,49,133,49,"#eea39b"],["line",61,54,104,54,"#eea39b"],["line",242,62,297,62,"#ffc097"],["circle","@x",92,26,"#ffe183"],["circle","@x",92,21,"#fff3bc"],["box",0,108,360,68,"#34517b"],["box",0,108,360,8,"#726794"],["box",0,116,360,8,"#545f88"],["box",["-","@x",23],109,46,3,"#ffcc85"],["box",["-","@x",15],116,34,2,"#ffb376"],["box",["-","@x",21],122,35,2,"#f6b683"],["box",["-","@x",12],129,28,2,"#ef9586"],["box",["-","@x",17],137,23,2,"#de8386"],["box",0,106,360,2,"#ffcd7c"],["line",180,31,180,54,"#f7e6db"],["text",180,17,"서쪽 270°","#ffffff"],["text",48,155,"237°","#ffffff"],["text",312,155,"303°","#ffffff"],["handle","@x",92,"x","해"]]),Metric("방위각",["+",225,["/","@x",4]],"°"),Text(["if",["==","@x",180],"정서쪽입니다.",["if",["<","@x",180],"정서보다 남쪽입니다.","정서보다 북쪽입니다."]])])`},
-  {id:"case-width",title:"Watch dimensions",description:"Move one edge and keep the dial centered",source:`$dial={right:252}
-Scene("시계 케이스 지름",$dial,{right:[228,280,2]},[Drawing(360,244,[["box",142,0,76,244,"#91624f"],["box",149,0,62,244,"#aa7962"],["box",137,46,86,152,"#b9c4d0"],["box","@right",115,8,14,"#c4cbd4"],["circle",180,122,["-","@right",180],"#b9c4d0"],["circle",180,122,["-","@right",185],"#152c44"],["ring",180,122,["-","@right",190],"#49627a"],["line",142,14,218,14,"#91624f"],["line",142,230,218,230,"#91624f"],["line",["+",180,["*",0,["-","@right",194]]],["-",122,["*",1,["-","@right",194]]],["+",180,["*",0,["-","@right",198]]],["-",122,["*",1,["-","@right",198]]],"#e6d6b0"],["line",["+",180,["*",0.5,["-","@right",194]]],["-",122,["*",0.866,["-","@right",194]]],["+",180,["*",0.5,["-","@right",198]]],["-",122,["*",0.866,["-","@right",198]]],"#e6d6b0"],["line",["+",180,["*",0.866,["-","@right",194]]],["-",122,["*",0.5,["-","@right",194]]],["+",180,["*",0.866,["-","@right",198]]],["-",122,["*",0.5,["-","@right",198]]],"#e6d6b0"],["line",["+",180,["*",1,["-","@right",194]]],["-",122,["*",0,["-","@right",194]]],["+",180,["*",1,["-","@right",198]]],["-",122,["*",0,["-","@right",198]]],"#e6d6b0"],["line",["+",180,["*",0.866,["-","@right",194]]],["-",122,["*",-0.5,["-","@right",194]]],["+",180,["*",0.866,["-","@right",198]]],["-",122,["*",-0.5,["-","@right",198]]],"#e6d6b0"],["line",["+",180,["*",0.5,["-","@right",194]]],["-",122,["*",-0.866,["-","@right",194]]],["+",180,["*",0.5,["-","@right",198]]],["-",122,["*",-0.866,["-","@right",198]]],"#e6d6b0"],["line",["+",180,["*",0,["-","@right",194]]],["-",122,["*",-1,["-","@right",194]]],["+",180,["*",0,["-","@right",198]]],["-",122,["*",-1,["-","@right",198]]],"#e6d6b0"],["line",["+",180,["*",-0.5,["-","@right",194]]],["-",122,["*",-0.866,["-","@right",194]]],["+",180,["*",-0.5,["-","@right",198]]],["-",122,["*",-0.866,["-","@right",198]]],"#e6d6b0"],["line",["+",180,["*",-0.866,["-","@right",194]]],["-",122,["*",-0.5,["-","@right",194]]],["+",180,["*",-0.866,["-","@right",198]]],["-",122,["*",-0.5,["-","@right",198]]],"#e6d6b0"],["line",["+",180,["*",-1,["-","@right",194]]],["-",122,["*",0,["-","@right",194]]],["+",180,["*",-1,["-","@right",198]]],["-",122,["*",0,["-","@right",198]]],"#e6d6b0"],["line",["+",180,["*",-0.866,["-","@right",194]]],["-",122,["*",0.5,["-","@right",194]]],["+",180,["*",-0.866,["-","@right",198]]],["-",122,["*",0.5,["-","@right",198]]],"#e6d6b0"],["line",["+",180,["*",-0.5,["-","@right",194]]],["-",122,["*",0.866,["-","@right",194]]],["+",180,["*",-0.5,["-","@right",198]]],["-",122,["*",0.866,["-","@right",198]]],"#e6d6b0"],["line",180,122,154,102,"#f8f4da"],["line",180,122,204,91,"#f8f4da"],["circle",180,122,4,"#ffbd54"],["line",["-",360,"@right"],122,"@right",122,"#ffa336"],["line",["-",360,"@right"],116,["-",360,"@right"],128,"#ffa336"],["handle","@right",122,"x","오른쪽 테두리"]]),Metric("지름",["/",["-","@right",180],2],"mm")])`},
-  {id:"spread",title:"Two fixed centers",description:"Drag either edge to change a radius and compare the shared boundary",source:`$s={a:25,b:25}
-Scene("Paint spread",$s,{a:[20,40,5],b:[20,40,5]},[Track("",-10,130,{unit:"cm",inside:[0,120],compare:[1,2],marks:[{label:"Red",color:"red",center:30,radius:"@a",drag:"resize"},{label:"Blue",color:"blue",center:90,radius:"@b",drag:"resize"}]})])`},
-  {id:"trim",title:"Move and trim",description:"Keep the voice fixed, move the effect or trim an end, then apply once",source:`$fx={a:5,b:9}
-Scene("Recording",$fx,{a:[0,11],b:[1,12]},[Track("",0,12,{unit:"s",compare:[1,2],marks:[{label:"Voice",from:2,to:6},{label:"Effect",from:"@a",to:"@b",drag:"both"}]}),Metric("Duration",["-","@b","@a"],"s")],"apply")`},
-  {id:"intervals",title:"Shared room",description:"Drag a booking or either end to find gaps and overlaps",source:`$slots=[["a","Workshop",9,13],["b","Setup",12,14],["c","Interview",15,17]]
-Track("Bookings",8,18,{step:0.5,unit:"h"},$slots)`},
-  {id:"window",title:"Move the frame",description:"Drag the frame over a grid without moving the landmarks",source:`$corner=[2,2]
-Grid("Frame",$corner,6,8,{window:[3,4],marks:[[1,4],[3,2],[4,5],[5,7]]})`},
-  {id:"network",title:"Alternate routes",description:"Switch connections to trace which routes stay active",source:`$north=true
-$south=false
-map=Diagram("Routes",[["h","Hub"],["n","North"],["s","South"],["o","Office"]],[["h","n",$north],["h","s",$south],["s","o"],["n","o"]],{source:"h"})
-Column([map,Checkbox("North line",$north),Checkbox("South line",$south)])`},
-  {id:"swatch",title:"Choose a color",description:"Check the actual color and its hex code while adjusting the three channels",source:`$r=70
-$g=154
-$b=185
-Column([Swatch("Color",[$r,$g,$b]),Slider("Red",$r,0,255),Slider("Green",$g,0,255),Slider("Blue",$b,0,255)])`},
-  {id:"pins",title:"Place paired pins",description:"Toggle one pin and its reflection together. The center changes once.",source:`$pins=[]
-Grid("Pin board",$pins,5,9,[["@r",["-",10,"@c"]]])`},
-  {id:"index-cards",title:"Index cards",description:"Filter, reorder and move individual cards, then check the note for each one",source:`$cards=[["r","River","Draft"],["v","Valley","Draft"],["b","Bay","Print"]]
-Kanban("Postcards",["Draft","Print"],$cards,{filter:true,order:true,notes:{r:"Crop left",v:"Needs title",b:"Approved"}})`},
-  {id:"text-width",title:"Edit a sign",description:"Check each line against a character limit while typing",source:`$sign="Next train\\nDue in 4 minutes"
-TextArea("Sign",$sign,12)`},
-  {id:"balance",title:"Transfer stock",description:"Change the batch size. Both locations and their total update together.",source:`$n=3
-moved=["min","@left",$n]
-stock=Play("Move stock",{left:10,right:0},[[">","@left",0],{left:["-","@left",moved],right:["+","@right",moved]}],[Plot("Move","units","@step",[["Left","@left"],["Right","@right"]])])
-Column([Slider("Units per move",$n,1,10),stock])`},
-  {id:"stages",title:"Review process",description:"Follow one set of state changes in two displays",source:'Play("Review",{form:{done:0},stage:"Draft"},[{form:{done:2},stage:"Checking"},{form:{done:3},stage:"Approved"}],[Text("@stage"),Metric("Checks","@form.done","/ 3")])'},
-  {id:"inputs",title:"Independent inputs",description:"Shared values across tabs, with an optional action",source:`$name = ""
-$note = ""
-$count = 2
-$date = ""
-$plan = ""
-$features = []
-$ready = false
-$priority = 2
-name = TextInput("Project",$name)
-note = TextArea("Notes",$note)
-count = NumberInput("Seats",$count)
-date = DatePicker("Launch date",$date)
-plan = Select("Tier",["Basic","Pro"],$plan)
-features = MultiSelect("Features",["CSV","SSO","Audit log"],$features)
-ready = Checkbox("Ready for launch",$ready)
-priority = Slider("Priority",$priority,0,5)
-details = Card("Project details",[name,note,count,date])
-options = Card("Configuration",[plan,features,priority,ready])
-review = Card("Review",[TextInput("Project name",$name),Button("Use this configuration",["name","note","count","date","plan","features","ready","priority"])])
-root = Tabs("Launch setup",["Details","Options","Review"],[details,options,review])`},
-  {id:"guided",title:"Guided choice",description:"A recommendation without preselecting an answer",source:`root = GuidedChoice("Delivery format",[{id:"summary",title:"Short summary",detail:"Fast to read. Leaves out implementation details."},{id:"table",title:"Side-by-side table",detail:"Shows the trade-offs side by side. Needs reliable criteria."}],"table")`},
-  {id:"input-tabs",title:"Forms and tabs",description:"Multi-field answers and tab switching; preview sends nothing",source:`$answers = {}
-form = InputForm("Release decisions",[{id:"name",label:"Your name",type:"text",required:true},{id:"notes",label:"Release notes",type:"textarea"},{id:"features",label:"Features",type:"multiselect",options:["Dark mode","CSV export","SSO"]},{id:"tier",label:"Tier",type:"select",options:["Standard","Pro"]},{id:"seats",label:"Seats",type:"number"},{id:"date",label:"Target date",type:"date"},{id:"approved",label:"Ready to proceed",type:"checkbox",required:true}],$answers)
-summary = Card("Overview",[Text("Review the release and then share your decisions in the Answers tab."),Metric("Planned features",3)])
-root = Tabs("Release review",["Answers","Overview"],[form,summary])`},
-  {id:"work",title:"Project workspace",description:"Editable checklist and milestones",source:`$tasks = [{id:"t1",text:"Confirm requirements",done:true},{id:"t2",text:"Build components",done:false},{id:"t3",text:"Verify in Paseo",done:false}]
-$milestones = [{id:"m1",text:"Design review",date:"2026-12-10",status:"done"},{id:"m2",text:"Release candidate",date:"2026-12-18",status:"in-progress"}]
-root = Column([Table("Tasks",{edit:["done"]},$tasks),Table("Milestones",{edit:["date","status"]},$milestones)])`},
-  {id:"plots",title:"Explore charts",description:"Line, stacked, scatter and heatmap with exact values",source:`daily = Plot("Daily volume","line",["Mon","Tue","Wed","Thu","Fri"],[{name:"Orders",values:[10,8,14,13,18]},{name:"Shipments",values:[9,8,12,14,16]}],"units")
-totals = Plot("Net changes","stacked",["Mon","Tue","Wed","Thu","Fri"],[{name:"New",values:[8,13,6,9,12]},{name:"Returning",values:[2,3,4,5,2]},{name:"Cancelled",values:[-2,-4,-1,-3,-3]}])
-latency = Plot("Response time by load","scatter",[1,2,5,10,25,50],[{name:"P95",values:[41,39,44,62,87,166]},{name:"P50",values:[33,32,33,37,45,56]}],"ms")
-changes = Plot("Changes","heatmap",["Q1","Q2","Q3","Q4"],[{name:"North",values:[-5,2,3,7]},{name:"South",values:[4,-2,0,-1]},{name:"West",values:[6,5,-4,2]}],"%")
-root = Tabs("Data explorer",["Line","Stacked","Scatter","Heatmap"],[daily,totals,latency,changes])`},
-  {id:"file",title:"Workspace data",description:"Explicit load and a linked search field, no reads in previews",source:`$filter = ""
-team = TextInput("Team filter",$filter)
-report = DataView("Team totals","data/teams.csv","day",["actual","target"],"line",$filter)
-root = Column([team,report])`},
-  {id:"dashboard",title:"Dashboard",description:"Metrics, status, progress and comparison",source:`root = Column([Row([Metric("Active projects",12,"Across 3 teams"),Metric("Sprint progress","7 / 10","70%")]),Text("On track"),Chart("Weekly throughput",["Mon","Tue","Wed","Thu","Fri"],[3,8,5,12,9]),Chart("Response time (ms)",["Baseline","Candidate"],[320,190]),Card("Review complete",[Text("No blocking issues remain.")])])`},
-  {id:"data",title:"Data and activity",description:"A responsive table and event timeline",source:`root = Column([Table("Release checklist",["Task","Owner","Effort","Target","Status"],[["Design","Mina","2d","Dec 10","Done"],["Build","Jin","5d","Dec 15","In progress"],["QA","Alex","3d","Dec 18","Pending"]]),Table("Recent activity",["Time","Event","Details"],[["09:00","Design approved","Ready for development"],["11:30","Build started","Component library updated"]])])`},
-  {id:"organize",title:"Planning overview",description:"A board and calendar for project planning",source:`$date="2026-12-10"
-Column([Row([Card("To do (2)",[Text("QA review"),Text("Write docs")]),Card("In progress (1)",[Text("Build components")]),Card("Done (1)",[Text("Design")])]),Select("December milestones",["2026-12-10","2026-12-18"],$date),Table("Milestones",["Date","Event"],[["2026-12-10","Review"],["2026-12-18","Release"]],[$date,"Date"])])`},
-  {id:"planning",title:"Editable planning",description:"Move cards and reschedule events without an agent turn",source:`$cards = [{id:"c1",text:"QA review",status:"To do"},{id:"c2",text:"Build UI",status:"In progress"},{id:"c3",text:"Design",status:"Done"}]
-$events = [{id:"e1",text:"Design review",date:"2026-12-10"},{id:"e2",text:"Release",date:"2026-12-18"}]
-root = Column([Kanban("Release board",["To do","In progress","Done"],$cards),Table("Milestones",{edit:["date"],month:"2026-12"},$events)])`},
-  {id:"diagram",title:"Flow diagram",description:"Explore a directed graph and inspect incoming and outgoing connections",source:`root = Diagram("Build flow",[{id:"a",text:"Requirements",detail:"Define a measurable acceptance condition."},{id:"b",text:"Design",detail:"Choose the interface and split build and verification work."},{id:"c",text:"Implementation",detail:"Connect the data, UI and interactions."},{id:"d",text:"Tests",detail:"Verify the acceptance condition independently."},{id:"e",text:"Release",detail:"Publish after both branches are complete."}],[{from:"a",to:"b"},{from:"b",to:"c"},{from:"b",to:"d"},{from:"c",to:"e"},{from:"d",to:"e"}])`},
-  {id:"diagram-ko",title:"Multilingual diagram",description:"Korean and English labels in a flowchart",source:`root = Diagram("배포 흐름",[{id:"a",text:"사용자 요구사항 분석"},{id:"b",text:"설계 및 구현"},{id:"c",text:"품질 검증 및 사용자 리뷰"},{id:"d",text:"Release"}],[{from:"a",to:"b"},{from:"b",to:"c"},{from:"c",to:"d"}])`},
-  {id:"forms",title:"Interactive controls",description:"Choice and calculator previews; nothing is sent",source:`$selected = {}
-$quantity = 4
-root = Column([InputForm("Choose a tier",[["tier","Tier","select",true,["Standard","Pro","Team"]]],$selected),NumberInput("Quantity",$quantity),Metric("Estimate",["*",$quantity,25])])`},
-  {id:"report",title:"Benchmark report",description:"Benchmark metrics, chart and compact responsive table",source:`root = Column([Card("토큰 사용량",[Metric("일회성 UI","70.2%","","good"),Metric("지속 작업물","23.1%","","good"),Chart("전체 토큰 비교",["GenUI","A2UI","기존 Interactive UI","개선 인라인","개선 작업물"],[92296,189489,262477,78243,201911],"토큰")]),Table("모델 호출 횟수",["방식","모델 호출","UI 툴 호출"],[["기존",10,6],["개선 인라인",3,0],["개선 작업물",7.67,3.33]])])`},
-  {id:"layout",title:"Layout",description:"Titled groups and status notes",source:`root = Column([Card("Release summary",[Text("One shared design system for chat and work panes."),Text("**Ready**")]),Card("Next step",[Text("Review the component gallery.")])])`},
-  {id:"combined",title:"One reply",description:"A decision, optional questions and a note with one shared button",source:`$note = ""
-scope = GuidedChoice("검증 범위",[{id:"core",title:"핵심 경로",detail:"결제까지 빠르게 확인하지만 예외 상황은 제외합니다."},{id:"all",title:"전체 회귀 검증",detail:"예외 상황도 확인하지만 이틀이 걸립니다."}],"core")
-questions = Button(["예상 소요 시간은?","빠지는 검증 항목은?","실패하면 어떻게 대응하나요?"])
-note = TextArea("추가 의견",$note)
-send = Button("한 번에 전달",["scope","questions","note"])
-root = Column([scope,questions,note,send])`},
-  {id:"unit-price",title:"Estimate an order",description:"Edit quantity and unit price to update the total",source:'$qty=3\n$price=12\nColumn([NumberInput("Quantity",$qty),NumberInput("Unit price",$price),Metric("Order total",["*",$qty,$price],"USD")])'},
-  {id:"threshold",title:"When is shipping free?",description:"Move one slider across the free delivery threshold",source:`$n=2
-count=Slider("Items",$n,1,10)
-goods=["*",$n,4]
-shipping=["if",[">=",goods,20],0,3]
-fee=Metric("Delivery",shipping,"USD")
-total=Metric("Total",["+",goods,shipping],"USD")
-Column([Text("4 USD each. Delivery is free from 20 USD."),count,Row([fee,total])])`},
-  {id:"card-preview",title:"Tune a web card",description:"Preview typography, spacing and elevation before sending the settings",source:`$p=16
-$r=12
-$g=8
-$f=14
-$w=320
-$s="Soft"
-p=Slider("Padding (px)",$p,0,48,2)
-r=Slider("Corner radius (px)",$r,0,32,2)
-g=Slider("Gap (px)",$g,0,32,2)
-f=Slider("Body font (px)",$f,10,24)
-w=Slider("Width (px)",$w,200,500,10)
-s=Select("Shadow",["None","Soft","Medium","Strong"],$s)
-sample=Sample("<article style='display:flex;flex-direction:column;box-sizing:border-box;max-width:100%;border:1px solid currentColor'><strong>Release notes</strong><div>See what changed in this week’s update.</div></article>",{padding:$p,borderRadius:$r,gap:$g,fontSize:$f,width:$w,boxShadow:["if",["==",$s,"None"],"none",["if",["==",$s,"Soft"],"0 2px 6px #0002",["if",["==",$s,"Medium"],"0 4px 12px #0004","0 6px 18px #0006"]]]})
-send=Button("Use these styles",["p","r","g","f","w","s"])
-root=Column([sample,Row([p,r]),Row([g,f]),w,s,send])`},
-  {id:"cache-cost",title:"Explore cache costs",description:"Compare estimated cost to uncached requests using example rates",source:`$n=10000
-$h=60
-n=Slider("Requests",$n,0,100000,1000)
-h=Slider("Hit rate (%)",$h,0,100,5)
-base=["*",$n,0.002]
-saved=["*",["/",["*",$n,$h],100],0.0015]
-cost=Metric("Estimated cost",["-",base,saved],"USD")
-send=Button("Use this scenario",["n","h"])
-root=Column([cost,Metric("Without cache",base,"USD"),Metric("Estimated savings",saved,"USD"),n,h,send])`},
-  {id:"selection-sort",title:"Selection sort",description:"Compare each candidate and swap with the smallest remaining value",
-    source:'Play("Selection sort",{a:[100,71,10,50,34]},["each","@a",{a:["swap","@a","@i",["argmin","@a","@i"]]}])'},
-  {id:"bubble-sort",title:"Bubble sort",description:"Follow comparisons and swaps, including a pass that keeps the list unchanged",
-    source:'Play("Bubble sort",{a:[16,8,12]},["pairs","@a",{a:["if",[">","@x","@y"],["swap","@a","@i","@j"],"@a"]},"repeat"])'},
-  {id:"running-maximum",title:"Find the maximum",description:"Follow the largest value during a scan",
-    source:'Play("Running maximum",{a:[4,1,3,2],best:"-"},[{best:["at","@a",["argmax","@a"]]}])'},
-  {id:"prefix-sums",title:"Accumulate a sum",description:"See each running total replace the current number",
-    source:'Play("Prefix sums",{a:[4,1,3,2]},["pairs","@a",{a:["set","@a","@j",["+","@x","@y"]]}])'},
+  {id:"decision",title:"Choose a scope",description:"Priorities, trade-offs and follow-up questions",source:`const state={note:""};
+<box>
+  <input id="note" label="Constraint" value={state.note} onChange={note=>({note})}/>
+  <guidedchoice topic="Release checks" fields={["note"]}
+    options={[["quick","Smoke test","One hour. Checks sign-in only.",[5,1]],["core","Core flows","Half a day. Covers sign-in and payments.",[4,4]],["all","Full regression","Two days. Includes edge cases.",[1,5]]]}
+    recommendedId={{criteria:[["time","Finish quickly",2],["coverage","Find defects",3]],basis:"Example estimates based on duration and coverage. Higher scores are better."}}/>
+  <button label={["What does the smoke test miss?","Which payments should we test?","What could we run in parallel?","When should we roll back?"]}/>
+</box>`},
+  {id:"boss",title:"Boss damage",description:"See how attack, defense and hit rate change the time to defeat a boss",source:`const state={attack:50,defense:10,rate:2,elapsed:0};
+const damage=Math.max(1,state.attack-state.defense)*state.rate;
+const hp=Math.max(0,400-Math.round(damage*state.elapsed));
+const autoplay=false;
+const tick=dt=>hp===0?{}:{elapsed:state.elapsed+dt};
+<box title="Boss damage">
+  <slider label="Attack" min={0} max={100} value={state.attack} onChange={attack=>({attack})}/>
+  <slider label="Defense" min={0} max={100} value={state.defense} onChange={defense=>({defense})}/>
+  <slider label="Hits per second" min={1} max={5} value={state.rate} onChange={rate=>({rate})}/>
+  <text>{damage} damage per second. Time to defeat: {Math.round(40000/damage)/100} s.</text>
+  <bar label="Remaining HP" value={hp} max={400}/>
+  <button onClick={()=>({$play:!clock.running})}>{clock.running?"Pause":"Play"}</button>
+  <button onClick={()=>({elapsed:0})}>Reset HP</button>
+</box>`},
+  {id:"sample",title:"Size a component",description:"Adjust padding on the supplied button and review the values before sending",source:`const state={x:16,y:8};
+<box>
+  <sample markup="<button style='background:#2453ac;color:white'>Add to bag</button>" styles={{paddingInline:state.x,paddingBlock:state.y}}/>
+  <slider id="x" label="Horizontal (px)" min={0} max={32} value={state.x} onChange={x=>({x})}/>
+  <slider id="y" label="Vertical (px)" min={0} max={24} value={state.y} onChange={y=>({y})}/>
+  <button label="Use these values" fields={["x","y"]}/>
+</box>`},
+  {id:"shipments",title:"Cargo route",description:"Choose a chart point or stop to move along the route",source:`const state={port:0};
+const names=["A","B","C","D"];
+const km=[0,8,12,20];
+const load=[4,8,3,0];
+<box title="Cargo route">
+  <drawing width={300} height={100}>
+    {names.map((name,i)=><circle key={name} label={name} cx={30+km[i]*12} cy={70-load[i]*6} r={state.port===i?11:7} fill={state.port===i?"#e7993e":"#568ead"} onClick={()=>({port:i})}/>)}
+    {names.map((name,i)=><label x={30+km[i]*12} y={92}>{name}</label>)}
+  </drawing>
+  <slider label="Stop" value={state.port} min={0} max={3} onChange={port=>({port})}/>
+  <text>Port {names[state.port]}: {km[state.port]} km, {load[state.port]} crates on board.</text>
+</box>`},
+  {id:"audit-times",title:"Overlapping checks",description:"Change the inspection period and spot overlapping maintenance events",source:`const state={period:6};
+const hours=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24];
+<box>
+  <slider label="Filter interval (hours)" value={state.period} min={3} max={8} onChange={period=>({period})}/>
+  <plot title="Machine checks by hour" kind="heatmap" labels={hours} series={[["Oil",hours.map(h=>h%4===0?1:0)],["Filter",hours.map(h=>h%state.period===0?1:0)]]}/>
+  <text>Both due at hours {hours.filter(h=>h%4===0 && h%state.period===0).join(", ")}.</text>
+</box>`},
+  {id:"packing",title:"Shelf space",description:"Move or swap items to compare the fit before applying",source:`const state={kits:[{id:"d",text:"Drill",status:"Top"},{id:"j",text:"Jig",status:"Top"},{id:"w",text:"Wire",status:"Base"},{id:"p",text:"Pins",status:"Base"}]};
+<kanban title="Tool cabinet" columns={["Top","Base"]} items={state.kits} onChange={kits=>({kits})} quick={{axis:true,sizes:{d:44,j:36,w:25,p:28},limit:72,unit:"cm"}}/>`},
+  {id:"horizon",title:"Sunset bearing",description:"Move the sun and its reflection across an illustrative horizon",source:`const state={x:200};
+const bearing=225+state.x/4;
+<box title="Sunset bearing">
+  <drawing width={360} height={176}>
+    {[0,1,2,3,4,5,6,7,8].map(i=>[0,1,2,3,4,5].map(j=><line x1={0} y1={i*12+j*2+1} x2={360} y2={i*12+j*2+1} stroke={i<3?"#52658e":i<6?"#ac7e87":"#f09a71"}/>))}
+    <circle label="Sun" cx={state.x} cy={86} r={21} fill="#fff2ad" onDrag={x=>({x:Math.min(312,Math.max(48,Math.round(x)))})}/>
+    {[1,2,3,4].map(i=><line x1={state.x-24+i*3} y1={108+i*6} x2={state.x+24-i*3} y2={108+i*6} stroke="#e9ab65"/>)}
+    <label x={180} y={161}>West 270°</label>
+  </drawing>
+  <text>{bearing}°: {bearing===270?"due west":bearing>270?"north of west":"south of west"}</text>
+</box>`},
+  {id:"case-width",title:"Watch dimensions",description:"Move one edge and keep the dial centered",source:`const state={r:72};
+const angle=i=>i*Math.PI/6;
+<box title="Watch dimensions">
+  <drawing width={360} height={244}>
+    <circle cx={180} cy={122} r={state.r} fill="#b9c4d0"/>
+    <circle cx={180} cy={122} r={state.r-5} fill="#152c44"/>
+    {[0,1,2,3,4,5,6,7,8,9,10,11].map(i=><circle cx={180+(state.r-13)*Math.cos(angle(i))} cy={122+(state.r-13)*Math.sin(angle(i))} r={2} fill="#e6d6b0"/>)}
+    <line x1={154} y1={102} x2={180} y2={122} stroke="#f8f4da"/>
+    <line x1={180} y1={122} x2={204} y2={91} stroke="#f8f4da"/>
+    <circle label="Right edge" cx={180+state.r} cy={122} r={7} fill="#ffa336" onDrag={x=>({r:Math.max(48,Math.min(100,Math.round(x-180)))})}/>
+  </drawing>
+  <text>Diameter: {state.r/2} mm</text>
+</box>`},
+  {id:"spread",title:"Two fixed centers",description:"Drag either edge to change a radius and compare the shared boundary",source:`const state={a:25,b:25};
+const radius=x=>Math.max(20,Math.min(40,Math.round(x)));
+<box title="Paint spread">
+  <drawing width={320} height={180}>
+    <circle cx={100} cy={90} r={2*state.a} fill="#c04b5366"/>
+    <circle cx={220} cy={90} r={2*state.b} fill="#477add66"/>
+    <circle label="Red radius" cx={100-state.a*2} cy={90} r={7} onDrag={x=>({a:radius((100-x)/2)})}/>
+    <circle label="Blue radius" cx={220+state.b*2} cy={90} r={7} onDrag={x=>({b:radius((x-220)/2)})}/>
+  </drawing>
+  <text>{state.a+state.b>60?"Overlap":"Gap"}: {Math.abs(state.a+state.b-60)} cm</text>
+</box>`},
+  {id:"trim",title:"Move and trim",description:"Keep the voice fixed, move the effect or trim an end, then apply once",source:`const state={a:5,b:9,start:5,end:9};
+const clamp=(x,min,max)=>Math.min(max,Math.max(min,Math.round((x-20)/24)));
+<box title="Recording">
+  <drawing width={328} height={120}>
+    <line x1={68} y1={24} x2={164} y2={24} stroke="#4d9a77"/>
+    <label x={116} y={42}>Voice (2–6 s)</label>
+    <line x1={20+24*state.a} y1={76} x2={20+24*state.b} y2={76} stroke="#4380b2"/>
+    <circle label="Start" cx={20+24*state.a} cy={76} r={7} onDrag={x=>({a:clamp(x,0,state.b-1)})}/>
+    <circle label="End" cx={20+24*state.b} cy={76} r={7} onDrag={x=>({b:clamp(x,state.a+1,12)})}/>
+    <circle label="Move" cx={20+12*(state.a+state.b)} cy={76} r={6} onDrag={x=>{const d=state.b-state.a;const a=clamp(x-12*d,0,12-d);return {a,b:a+d}}}/>
+    <label x={164} y={107}>Effect: {state.a}–{state.b} s</label>
+  </drawing>
+  <text>Applied: {state.start}–{state.end} s</text>
+  <button onClick={()=>({start:state.a,end:state.b})}>Apply</button>
+  <button onClick={()=>({a:state.start,b:state.end})}>Cancel</button>
+</box>`},
+  {id:"intervals",title:"Shared room",description:"Drag a booking or either end to find gaps and overlaps",source:`const state={slots:[["a","Workshop",9,13],["b","Setup",12,14],["c","Interview",15,17]]};
+<track title="Bookings" min={8} max={18} mark={{step:0.5,unit:"h"}} spans={state.slots} onChange={slots=>({slots})}/>`},
+  {id:"window",title:"Move the frame",description:"Drag the frame over a grid without moving the landmarks",source:`const state={corner:[2,2]};
+<grid label="Frame" rows={6} cols={8} transforms={{"window":[3,4],marks:[[1,4],[3,2],[4,5],[5,7]]}} value={state.corner} onChange={corner=>({corner})}/>`},
+  {id:"network",title:"Alternate routes",description:"Switch connections to trace which routes stay active",source:`const state={north:true,south:false};
+<box>
+  <diagram title="Routes" nodes={[["h","Hub"],["n","North"],["s","South"],["o","Office"]]} edges={[["h","n",state.north],["h","s",state.south],["s","o"],["n","o"]]} focus={{source:"h"}}/>
+  <input type="checkbox" label="North line" value={state.north} onChange={north=>({north})}/>
+  <input type="checkbox" label="South line" value={state.south} onChange={south=>({south})}/>
+</box>`},
+  {id:"swatch",title:"Choose a color",description:"Check the actual color and its hex code while adjusting the three channels",source:`const state={r:70,g:154,b:185};
+<box>
+  <swatch title="Color" rgb={[state.r,state.g,state.b]}/>
+  <slider label="Red" value={state.r} min={0} max={255} onChange={r=>({r})}/>
+  <slider label="Green" value={state.g} min={0} max={255} onChange={g=>({g})}/>
+  <slider label="Blue" value={state.b} min={0} max={255} onChange={b=>({b})}/>
+</box>`},
+  {id:"pins",title:"Place paired pins",description:"Toggle one pin and its reflection together. The center changes once.",source:`const state={pins:[]};
+const mirror=p=>[p[0],10-p[1]];
+const has=(pins,p)=>pins.some(v=>v[0]===p[0] && v[1]===p[1]);
+const toggle=pins=>pins.length>state.pins.length?{pins:pins.concat(pins.map(mirror).filter(p=>!has(pins,p)))}:{pins:pins.filter(p=>has(pins,mirror(p)))};
+<grid label="Pin board" value={state.pins} rows={5} cols={9} onChange={toggle}/>`},
+  {id:"index-cards",title:"Index cards",description:"Filter, reorder and move individual cards, then check the note for each one",source:`const state={cards:[{id:"r",text:"River",status:"Draft"},{id:"v",text:"Valley",status:"Draft"},{id:"b",text:"Bay",status:"Print"}]};
+<kanban title="Postcards" columns={["Draft","Print"]} items={state.cards} onChange={cards=>({cards})} quick={{filter:true,order:true,notes:{r:"Crop left",v:"Needs title",b:"Approved"}}}/>`},
+  {id:"text-width",title:"Edit a sign",description:"Check each line against a character limit while typing",source:`const state={sign:"Next train\\nDue in 4 minutes"};
+<input type="textarea" label="Sign" lineLimit={12} value={state.sign} onChange={sign=>({sign})}/>`},
+  {id:"balance",title:"Transfer stock",description:"Change the batch size. Both locations and their total update together.",source:`const state={left:10,n:3};
+<box title="Move stock">
+  <slider label="Units per move" min={1} max={10} value={state.n} onChange={n=>({n})}/>
+  <chart title="Stock" labels={["Left","Right","Total"]} values={[state.left,10-state.left,10]}/>
+  <button onClick={()=>({left:Math.max(0,state.left-state.n)})}>Move batch</button>
+  <button onClick={()=>({left:10})}>Reset</button>
+</box>`},
+  {id:"stages",title:"Review process",description:"Follow one set of state changes in two displays",source:`const state={stage:0};
+<box title="Review">
+  <text>{["Draft","Checking","Approved"][state.stage]}</text>
+  <metric title="Checks" value={[0,2,3][state.stage]} note="/ 3"/>
+  <button onClick={()=>({stage:(state.stage+1)%3})}>{state.stage===2?"Restart":"Next"}</button>
+</box>`},
+  {id:"inputs",title:"Independent inputs",description:"Shared values across tabs, with an optional action",source:`const state={name:"",note:"",count:2,date:"",plan:"",features:[],ready:false,priority:2};
+<tabs title="Launch setup" labels={["Details","Options","Review"]}>
+  <box title="Project details">
+    <input id="name" type="text" label="Project" value={state.name} onChange={name=>({name})}/>
+    <input id="note" type="textarea" label="Notes" value={state.note} onChange={note=>({note})}/>
+    <input id="count" type="number" label="Seats" value={state.count} onChange={count=>({count})}/>
+    <input id="date" type="date" label="Launch date" value={state.date} onChange={date=>({date})}/>
+  </box>
+  <box title="Configuration">
+    <input id="plan" type="select" label="Tier" options={["Basic","Pro"]} value={state.plan} onChange={plan=>({plan})}/>
+    <input id="features" type="multiselect" label="Features" options={["CSV","SSO","Audit log"]} value={state.features} onChange={features=>({features})}/>
+    <slider id="priority" label="Priority" value={state.priority} min={0} max={5} onChange={priority=>({priority})}/>
+    <input id="ready" type="checkbox" label="Ready for launch" value={state.ready} onChange={ready=>({ready})}/>
+  </box>
+  <box title="Review">
+    <input label="Project name" value={state.name} onChange={name=>({name})}/>
+    <button label="Use this configuration" fields={["name","note","count","date","plan","features","ready","priority"]}/>
+  </box>
+</tabs>`},
+  {id:"guided",title:"Guided choice",description:"A recommendation without preselecting an answer",source:`<guidedchoice topic="Delivery format" options={[["summary","Short summary","Fast to read. Leaves out implementation details."],["table","Side-by-side table","Highlights trade-offs. Needs reliable criteria."]]} recommendedId="table"/>`},
+  {id:"input-tabs",title:"Forms and tabs",description:"Multi-field answers and tab switching; preview sends nothing",source:`const state={answers:{}};
+const questions=[["name","Your name","text",true],["notes","Release notes","textarea"],["features","Features","multiselect",false,["Dark mode","CSV export","SSO"]],["tier","Tier","select",false,["Standard","Pro"]],["seats","Seats","number"],["date","Target date","date"],["approved","Ready to proceed","checkbox",true]];
+<tabs title="Release review" labels={["Answers","Overview"]}>
+  <inputform id="release" title="Release decisions" answers={state.answers} fields={questions} onChange={answers=>({answers})}/>
+  <box title="Overview"><text>Review the release before sharing your decisions.</text><metric title="Planned features" value={3}/></box>
+</tabs>`},
+  {id:"work",title:"Project workspace",description:"Editable checklist and milestones",source:`const state={tasks:[["t1","Confirm requirements",true],["t2","Build components",false],["t3","Verify in Paseo",false]],milestones:[["m1","Design review","2026-12-10","done"],["m2","Release candidate","2026-12-18","in-progress"]]};
+<box>
+  <table title="Tasks" fields="done" rows={state.tasks} onChange={tasks=>({tasks})}/>
+  <table title="Milestones" fields="date status" rows={state.milestones} onChange={milestones=>({milestones})}/>
+</box>`},
+  {id:"plots",title:"Explore charts",description:"Line, stacked, scatter and heatmap with exact values",source:`const days=["Mon","Tue","Wed","Thu","Fri"];
+<tabs title="Data explorer" labels={["Line","Stacked","Scatter","Heatmap"]}>
+  <plot title="Daily volume" kind="line" labels={days} series={[["Orders",[10,8,14,13,18]],["Shipments",[9,8,12,14,16]]]} unit="units"/>
+  <plot title="Net changes" kind="stacked" labels={days} series={[["New",[8,13,6,9,12]],["Returning",[2,3,4,5,2]],["Cancelled",[-2,-4,-1,-3,-3]]]}/>
+  <plot title="Response time by load" kind="scatter" labels={[1,2,5,10,25,50]} series={[["P95",[41,39,44,62,87,166]],["P50",[33,32,33,37,45,56]]]} unit="ms"/>
+  <plot title="Changes" kind="heatmap" labels={["Q1","Q2","Q3","Q4"]} series={[["North",[-5,2,3,7]],["South",[4,-2,0,-1]],["West",[6,5,-4,2]]]} unit="%"/>
+</tabs>`},
+  {id:"file",title:"Workspace data",description:"Explicit load and a linked search field, no reads in previews",source:`const state={filter:""};
+<box>
+  <input id="filter" type="text" label="Team filter" value={state.filter} onChange={filter=>({filter})}/>
+  <dataview title="Team totals" path="data/teams.csv" x="day" series={["actual","target"]} kind="line" filter={state.filter}/>
+</box>`},
+  {id:"dashboard",title:"Dashboard",description:"Metrics, status, progress and comparison",source:`<box>
+  <box row><metric title="Active projects" value={12} note="Across 3 teams"/><metric title="Sprint progress" value="7 / 10" note="70%"/></box>
+  <text>On track</text>
+  <chart title="Weekly throughput" labels={["Mon","Tue","Wed","Thu","Fri"]} values={[3,8,5,12,9]}/>
+  <chart title="Response time (ms)" labels={["Baseline","Candidate"]} values={[320,190]}/>
+  <box title="Review complete"><text>No blocking issues remain.</text></box>
+</box>`},
+  {id:"data",title:"Data and activity",description:"A responsive table and event timeline",source:`<box>
+  <table title="Release checklist" columns={["Task","Owner","Effort","Target","Status"]} rows={[["Design","Mina","2d","Dec 10","Done"],["Build","Jin","5d","Dec 15","In progress"],["QA","Alex","3d","Dec 18","Pending"]]}/>
+  <table title="Recent activity" columns={["Time","Event","Details"]} rows={[["09:00","Design approved","Ready for development"],["11:30","Build started","Component library updated"]]}/>
+</box>`},
+  {id:"organize",title:"Planning overview",description:"A board and calendar for project planning",source:`const state={date:"2026-12-10"};
+const rows=[["2026-12-10","Review"],["2026-12-18","Release"]];
+<box>
+  <box row>
+    <box title="To do (2)"><text>QA review</text><text>Write docs</text></box>
+    <box title="In progress (1)"><text>Build components</text></box>
+    <box title="Done (1)"><text>Design</text></box>
+  </box>
+  <input id="date" type="select" label="December milestones" options={["2026-12-10","2026-12-18"]} value={state.date} onChange={date=>({date})}/>
+  <table title="Milestones" columns={["Date","Event"]} rows={rows.filter(row=>row[0]===state.date)}/>
+</box>`},
+  {id:"planning",title:"Editable planning",description:"Move cards and reschedule events without an agent turn",source:`const state={cards:[{id:"c1",text:"QA review",status:"To do"},{id:"c2",text:"Build UI",status:"In progress"},{id:"c3",text:"Design",status:"Done"}],events:[["e1","Design review","2026-12-10"],["e2","Release","2026-12-18"]]};
+<box>
+  <kanban title="Release board" columns={["To do","In progress","Done"]} items={state.cards} onChange={cards=>({cards})}/>
+  <table title="Milestones" columns={{edit:["date"],month:"2026-12"}} rows={state.events} onChange={events=>({events})}/>
+</box>`},
+  {id:"diagram",title:"Flow diagram",description:"Explore a directed graph and inspect incoming and outgoing connections",source:`<diagram title="Build flow" nodes={[["a","Requirements","Define a measurable acceptance condition."],["b","Design","Choose an interface."],["c","Implementation","Connect data, UI and interactions."],["d","Tests","Verify the result independently."],["e","Release","Publish after both branches finish."]]} edges={[["a","b"],["b","c"],["b","d"],["c","e"],["d","e"]]}/>`},
+  {id:"diagram-ko",title:"Multilingual diagram",description:"Korean and English labels in a flowchart",source:`<diagram title="배포 흐름" nodes={[["a","사용자 요구사항 분석"],["b","설계 및 구현"],["c","품질 검증 및 사용자 리뷰"],["d","Release"]]} edges={[["a","b"],["b","c"],["c","d"]]}/>`},
+  {id:"forms",title:"Interactive controls",description:"Choice and calculator previews; nothing is sent",source:`const state={selected:{},quantity:4};
+<box>
+  <inputform id="tier" title="Choose a tier" fields={[["tier","Tier","select",true,["Standard","Pro","Team"]]]} answers={state.selected} onChange={selected=>({selected})}/>
+  <input id="quantity" type="number" label="Quantity" value={state.quantity} onChange={quantity=>({quantity})}/>
+  <metric title="Estimate" value={state.quantity*25}/>
+</box>`},
+  {id:"report",title:"Benchmark report",description:"Benchmark metrics, chart and compact responsive table",source:`<box>
+  <box title="토큰 사용량">
+    <metric title="일회성 UI" value="70.2%" tone="good"/>
+    <metric title="지속 작업물" value="23.1%" tone="good"/>
+    <chart title="전체 토큰 비교" labels={["GenUI","A2UI","기존 Interactive UI","개선 인라인","개선 작업물"]} values={[92296,189489,262477,78243,201911]} unit="토큰"/>
+  </box>
+  <table title="모델 호출 횟수" columns={["방식","모델 호출","UI 툴 호출"]} rows={[["기존",10,6],["개선 인라인",3,0],["개선 작업물",7.67,3.33]]}/>
+</box>`},
+  {id:"layout",title:"Layout",description:"Titled groups and status notes",source:`<box>
+  <box title="Release summary"><text>One shared design system for chat and work panes.</text><text bold>Ready</text></box>
+  <box title="Next step"><text>Review the component gallery.</text></box>
+</box>`},
+  {id:"combined",title:"One reply",description:"A decision, optional questions and a note with one shared button",source:`const state={note:""};
+<box>
+  <guidedchoice id="scope" topic="검증 범위" options={[["core","핵심 경로","결제까지 빠르게 확인하지만 예외 상황은 제외합니다."],["all","전체 회귀 검증","예외 상황도 확인하지만 이틀이 걸립니다."]]} recommendedId="core"/>
+  <button id="questions" label={["예상 소요 시간은?","빠지는 검증 항목은?","실패하면 어떻게 대응하나요?"]}/>
+  <input id="note" type="textarea" label="추가 의견" value={state.note} onChange={note=>({note})}/>
+  <button label="한 번에 전달" fields={["scope","questions","note"]}/>
+</box>`},
+  {id:"unit-price",title:"Estimate an order",description:"Edit quantity and unit price to update the total",source:`const state={qty:3,price:12};
+<box>
+  <input id="qty" type="number" label="Quantity" value={state.qty} onChange={qty=>({qty})}/>
+  <input id="price" type="number" label="Unit price" value={state.price} onChange={price=>({price})}/>
+  <metric title="Order total" value={state.qty*state.price} note="USD"/>
+</box>`},
+  {id:"threshold",title:"When is shipping free?",description:"Move one slider across the free delivery threshold",source:`const state={n:2};
+const goods=state.n*4;
+const fee=goods>=20?0:3;
+<box>
+  <text>4 USD each. Delivery is free from 20 USD.</text>
+  <slider label="Items" min={1} max={10} value={state.n} onChange={n=>({n})}/>
+  <box row><metric title="Delivery" value={fee} note="USD"/><metric title="Total" value={goods+fee} note="USD"/></box>
+</box>`},
+  {id:"card-preview",title:"Tune a web card",description:"Preview typography, spacing and elevation before sending the settings",source:`const state={padding:16,radius:12,gap:8,font:14,width:320,shadow:"Soft"};
+const shadow={None:"none",Soft:"0 2px 6px #0002",Medium:"0 4px 12px #0004",Strong:"0 6px 18px #0006"};
+<box>
+  <sample markup="<article style='display:flex;flex-direction:column;box-sizing:border-box;max-width:100%;border:1px solid currentColor'><strong>Release notes</strong><div>See what changed in this week’s update.</div></article>" styles={{padding:state.padding,borderRadius:state.radius,gap:state.gap,fontSize:state.font,width:state.width,boxShadow:shadow[state.shadow]}}/>
+  <slider id="padding" label="Padding (px)" min={0} max={48} step={2} value={state.padding} onChange={padding=>({padding})}/>
+  <slider id="radius" label="Corner radius (px)" min={0} max={32} step={2} value={state.radius} onChange={radius=>({radius})}/>
+  <slider id="gap" label="Gap (px)" min={0} max={32} step={2} value={state.gap} onChange={gap=>({gap})}/>
+  <slider id="font" label="Body font (px)" min={10} max={24} step={1} value={state.font} onChange={font=>({font})}/>
+  <slider id="width" label="Width (px)" min={200} max={500} step={10} value={state.width} onChange={width=>({width})}/>
+  <input id="shadow" type="select" label="Shadow" options={["None","Soft","Medium","Strong"]} value={state.shadow} onChange={shadow=>({shadow})}/>
+  <button label="Use these styles" fields={["padding","radius","gap","font","width","shadow"]}/>
+</box>`},
+  {id:"cache-cost",title:"Explore cache costs",description:"Compare estimated cost to uncached requests using example rates",source:`const state={n:10000,h:60};
+const base=state.n*0.002;
+const saved=state.n*state.h/100*0.0015;
+<box>
+  <metric title="Estimated cost" value={base-saved} note="USD"/>
+  <metric title="Without cache" value={base} note="USD"/>
+  <metric title="Estimated savings" value={saved} note="USD"/>
+  <slider id="n" label="Requests" min={0} max={100000} step={1000} value={state.n} onChange={n=>({n})}/>
+  <slider id="h" label="Hit rate (%)" min={0} max={100} step={5} value={state.h} onChange={h=>({h})}/>
+  <button label="Use this scenario" fields={["n","h"]}/>
+</box>`},
+  {id:"selection-sort",title:"Selection sort",description:"Compare each candidate and swap with the smallest remaining value",source:`const state={a:[100,71,10,50,34],i:0,j:1,best:0};
+const a=state.a;
+const i=state.i;
+const autoplay=false;
+const tick=dt=>{
+  const j=state.j;
+  const best=a[j]<a[state.best]?j:state.best;
+  return i>=a.length-1?{}:j<a.length?{best,j:j+1}:{i:i+1,j:i+2,best:i+1,a:a.map((x,k)=>k===i?a[best]:k===best?a[i]:x)};
+};
+<box>
+  <text>{a.join(", ")}</text>
+  <text>{i>=a.length-1?"Sorted":state.j<a.length?"Compare "+a[state.j]+" with "+a[state.best]:"Place "+a[state.best]+" at index "+i}</text>
+  <box row>
+    <button onClick={()=>({$step:-1})}>Back</button>
+    <button disabled={i>=a.length-1} onClick={()=>clock.position<clock.last?{$step:1}:tick(1/30)}>Next</button>
+    <button onClick={()=>({$seek:0})}>Start over</button>
+  </box>
+</box>`},
+  {id:"bubble-sort",title:"Bubble sort",description:"Follow comparisons and swaps, including a pass that keeps the list unchanged",source:`const state={a:[16,8,12],i:0,changed:false,sorted:false};
+const a=state.a;
+const i=state.i;
+const autoplay=false;
+const tick=dt=>{
+  const swap=a[i]>a[i+1];
+  const end=i===a.length-2;
+  return state.sorted?{}:{i:end?0:i+1,changed:end?false:state.changed||swap,sorted:end&&!state.changed&&!swap,a:swap?a.map((x,k)=>k===i?a[i+1]:k===i+1?a[i]:x):a};
+};
+<box>
+  <text>{a.join(", ")}</text>
+  <text>{state.sorted?"Sorted: unchanged pass":"Compare "+a[i]+" and "+a[i+1]}</text>
+  <box row>
+    <button onClick={()=>({$step:-1})}>Back</button>
+    <button disabled={state.sorted} onClick={()=>clock.position<clock.last?{$step:1}:tick(1/30)}>Next</button>
+    <button onClick={()=>({$seek:0})}>Start over</button>
+  </box>
+</box>`},
+  {id:"running-maximum",title:"Find the maximum",description:"Follow the largest value during a scan",source:`const state={a:[4,1,3,2],i:0,best:null};
+const a=state.a;
+const i=state.i;
+const autoplay=false;
+const tick=dt=>i>=a.length?{}:{i:i+1,best:i===0?a[i]:Math.max(state.best,a[i])};
+<box>
+  <text>{a.join(", ")}</text>
+  <text>Scanned: {i} / {a.length}. Maximum: {i?state.best:"—"}</text>
+  <box row>
+    <button onClick={()=>({$step:-1})}>Back</button>
+    <button disabled={i>=a.length} onClick={()=>clock.position<clock.last?{$step:1}:tick(1/30)}>Next</button>
+    <button onClick={()=>({$seek:0})}>Start over</button>
+  </box>
+</box>`},
+  {id:"prefix-sums",title:"Accumulate a sum",description:"See each running total replace the current number",source:`const state={a:[4,1,3,2],i:1};
+const a=state.a;
+const i=state.i;
+const autoplay=false;
+const tick=dt=>i>=a.length?{}:{i:i+1,a:a.map((x,k)=>k===i?x+a[k-1]:x)};
+<box>
+  <text>{a.join(", ")}</text>
+  <text>Sum of first {i} terms: {a[i-1]}</text>
+  <box row>
+    <button onClick={()=>({$step:-1})}>Back</button>
+    <button disabled={i>=a.length} onClick={()=>clock.position<clock.last?{$step:1}:tick(1/30)}>Next</button>
+    <button onClick={()=>({$seek:0})}>Start over</button>
+  </box>
+</box>`},
   ...experienceGallery,
-  {id:"links",title:"What if sales change?",description:"One slider updates a total and two bars. Show the math or filter the channel list.",source:`$qty=10
-$price=15
-$more=false
-$channel="Online"
-n=Slider("Orders",$qty,0,50)
-p=NumberInput("Price (USD)",$price)
-total=Metric("Revenue (USD)",["*","n","p"])
-bars=Chart("Revenue by scenario",["Current","+5 orders"],[["*","n","p"],["*",["+","n",5],"p"]],"USD")
-more=Checkbox("Show formula",$more)
-detail=Reveal("more",true,[Text("**Revenue** = orders × price")])
-channel=Select("Channel",["Online","Store"],$channel)
-items=Table("Sales channels",["Channel","Location"],[["Online","Website"],["Store","Downtown"]],["channel","Channel"])
-send=Button("Send scenario",["n","p","channel"])
-root=Column([n,p,total,bars,more,detail,channel,items,send])`},
+  {id:"links",title:"What if sales change?",description:"One slider updates a total and two bars. Show the math or filter the channel list.",source:`const state={qty:10,price:15,more:false,channel:"Online"};
+const total=state.qty*state.price;
+const rows=[["Online","Website"],["Store","Downtown"]];
+<box>
+  <slider id="qty" label="Orders" min={0} max={50} value={state.qty} onChange={qty=>({qty})}/>
+  <input id="price" type="number" label="Price (USD)" value={state.price} onChange={price=>({price})}/>
+  <metric title="Revenue (USD)" value={total}/>
+  <chart title="Revenue by scenario" labels={["Current","+5 orders"]} values={[total,(state.qty+5)*state.price]} unit="USD"/>
+  <input id="more" type="checkbox" label="Show formula" value={state.more} onChange={more=>({more})}/>
+  {state.more?<math tex={"R="+state.qty+"\\\\times "+state.price+"="+total}/>:null}
+  <input id="channel" type="select" label="Channel" options={["Online","Store"]} value={state.channel} onChange={channel=>({channel})}/>
+  <table title="Sales channels" columns={["Channel","Location"]} rows={rows.filter(row=>row[0]===state.channel)}/>
+  <button label="Send scenario" fields={["qty","price","channel"]}/>
+</box>`},
 ] as const;

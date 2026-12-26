@@ -3,7 +3,8 @@ import { DisplayText } from "./display-text";
 import { Icon } from "@getpaseo/plugin/client/ui";
 import { createContext, useContext, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { TextInput, View } from "react-native";
-import type { Component, Json } from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
+import type { Json } from "../shared/surface";
 import type { FormField } from "../shared/forms";
 import { isIsoDate } from "../shared/date";
 import { numberDraft } from "../shared/controls";
@@ -110,7 +111,7 @@ function sliderSpace(label:string,min:number,max:number,step:number) {
 
 const SliderColumnContext=createContext<ReturnType<typeof sliderSpace>|null>(null);
 
-export function SliderColumns({sliders,children}:{sliders:Component[];children:ReactNode}) {
+export function SliderColumns({sliders,children}:{sliders:RenderNode[];children:ReactNode}) {
   const sizes=sliders.map(({props})=>sliderSpace(String(props.label),Number(props.min),Number(props.max),Number(props.step??1)));
   const label=Math.max(...sizes.map(size=>size.label));
   const digits=Math.max(...sizes.map(size=>size.digits));
@@ -162,7 +163,7 @@ function SliderControl({ field, value, disabled, colors, onChange, onEditing, on
     </DragArea>
     <DisplayText selectable style={[caption(colors),{width:Math.min(bound,width/4),fontVariant:["tabular-nums"]}]}>{max}</DisplayText>
   </View>;
-  return <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={[row,{columnGap:8,rowGap:0,flexWrap:inline?"nowrap":"wrap"}]}>
+  return <View onLayout={event => setWidth(event.nativeEvent.layout.width)} style={[row,{columnGap:8,rowGap:5,flexWrap:inline?"nowrap":"wrap"}]}>
     <DisplayText selectable style={[formStyle(colors).label,inline ? {width:labelWidth} : {flex:1,minWidth:"30%"}]}>{field.label}</DisplayText>
     {inline && rail}
     <View style={[row,{flexWrap:"nowrap",gap:4,maxWidth:"100%"}]}>

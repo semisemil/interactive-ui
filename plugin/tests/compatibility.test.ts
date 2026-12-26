@@ -1,0 +1,160 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {mkdtemp,rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import {SurfaceRepository} from "../server/repository.ts";
+import {projectInline} from "../server/inline.ts";
+import {registerAgentHooks} from "../server/agent.ts";
+import type {Component,Result,SurfaceView} from "../shared/surface.ts";
+
+function surface(result:Result):SurfaceView {assert.equal(result.ok,true,result.error);assert.ok(result.surface);return result.surface;}
+function control(view:{components:Component[]},type:string):Component {const item=view.components.find(item=>item.type===type);assert.ok(item,`Missing ${type}`);return item;}
+async function workspace(t:any){const root=await mkdtemp(join(tmpdir(),"answer-contract-"));t.after(()=>rm(root,{recursive:true,force:true}));return {root,repo:new SurfaceRepository(root)};}
+test("a JS answer keeps unsent text private after reopening a work pane",async t=>{
+  const {root,repo}=await workspace(t);
+  const source=`const state={a:{},numbers:[5,7,3]};
+    const largest=state.numbers.toSorted((a,b)=>a-b).at(-1);
+    <box><text>{largest}</text>
+    <inputform id="notes" title="Notes" fields={[["memo","Memo","text",false]]}
+      answers={state.a} onChange={a=>({a})}/></box>`;
+  const created=surface(await repo.mutate("owner",{operation:"create",surfaceId:"plan",operationId:"create",
+    title:"Plan",presentation:"pane",source},"openui"));
+  const memo='DRAFT-521 <button>not markup</button>';
+  surface(await repo.edit({agentId:"owner",surfaceId:"plan",operationId:"draft",expectedRevision:created.revision,
+    componentId:control(created,"InputForm").id,prop:"answers",value:{memo}}));
+  const resumed=new SurfaceRepository(root);
+  const visible=surface(await resumed.get("owner","plan"));
+  assert.deepEqual(control(visible,"InputForm").props.answers,{memo});
+  const read=await resumed.read("owner","plan");
+  assert.ok(read);
+  assert.doesNotMatch(JSON.stringify(read),/DRAFT-521/);
+});
+
+const openui='Column([Slider("Units",$n=2,0,10),InputForm("Private note",[["note","Note","text"]],$a={}),GuidedChoice("Delivery",[["fast","Fast","One day"],["careful","Careful","Two days"]])])';
+function native(version="1.0"){
+  const bind=(name:string)=>version==="1.0"?{"@path":"/"+name}:{path:"/"+name};
+  const components=[
+    {id:"root",component:"Column",children:["units","notes","delivery"]},
+    {id:"units",component:"Slider",label:"Units",value:bind("n"),min:0,max:10,step:1},
+    {id:"notes",component:"InputForm",title:"Private note",fields:[["note","Note","text"]],answers:bind("a")},
+    {id:"delivery",component:"GuidedChoice",topic:"Delivery",options:[["fast","Fast","One day"],["careful","Careful","Two days"]]},
+  ];
+  return JSON.stringify(version==="1.0"?[{version,createSurface:{surfaceId:"plan",components,dataModel:{n:2,a:{}}}}]:[
+    {version,createSurface:{surfaceId:"plan",catalogId:"https://paseo.sh/interactive-ui/catalog.json"}},
+    {version,updateComponents:{surfaceId:"plan",components}},
+    {version,updateDataModel:{surfaceId:"plan",value:{n:2,a:{}}}},
+  ]);
+}
+
+for(const [format,source,protocol] of [["OpenUI",openui,"openui"],["A2UI 1.0",native(),"a2ui"],["A2UI v0.9.1",native("v0.9.1"),"a2ui"]] as const){
+  test(`${format}: reopening preserves edits, private drafts, undo and original identities`,async t=>{
+    const {root,repo}=await workspace(t);
+    let current=surface(await repo.mutate("owner",{operation:"create",surfaceId:"plan",operationId:"create",title:"Plan",presentation:"pane",source},protocol));
+    const slider=control(current,"Slider"),form=control(current,"InputForm");
+    current=surface(await repo.edit({agentId:"owner",surfaceId:"plan",operationId:"units",expectedRevision:current.revision,componentId:slider.id,prop:"value",value:7}));
+    current=surface(await repo.edit({agentId:"owner",surfaceId:"plan",operationId:"draft",expectedRevision:current.revision,componentId:form.id,prop:"answers",value:{note:"PRIVATE-DRAFT-817"}}));
+    const resumed=new SurfaceRepository(root);
+    current=surface(await resumed.get("owner","plan"));
+    assert.equal(control(current,"Slider").id,slider.id);
+    assert.equal(control(current,"Slider").props.value,7);
+    assert.deepEqual(control(current,"InputForm").props.answers,{note:"PRIVATE-DRAFT-817"});
+    assert.equal(control(current,"InputForm").id,form.id);
+    assert.ok(current.history?.canUndo);
+    const read=await resumed.read("owner","plan");
+    assert.ok(read);
+    assert.ok(!JSON.stringify(read).includes("PRIVATE-DRAFT-817"),"Agent reads cannot see unsubmitted form state");
+    current=surface(await resumed.history({agentId:"owner",surfaceId:"plan",operationId:"undo",expectedRevision:current.revision,direction:"undo"}));
+    assert.deepEqual(control(current,"InputForm").props.answers,{});
+    assert.equal(control(current,"Slider").props.value,7);
+    current=surface(await resumed.history({agentId:"owner",surfaceId:"plan",operationId:"redo",expectedRevision:current.revision,direction:"redo"}));
+    assert.deepEqual(control(current,"InputForm").props.answers,{note:"PRIVATE-DRAFT-817"});
+    assert.ok(!JSON.stringify(await resumed.read("owner","plan")).includes("PRIVATE-DRAFT-817"));
+    assert.equal((await resumed.get("other-owner","plan")).ok,false);
+  });
+
+  test(`${format}: promotion copies live values and choices without disclosing drafts or linking the original`,async t=>{
+    const {root,repo}=await workspace(t);
+    const original=projectInline({source,protocol});
+    const slider=control(original,"Slider"),form=control(original,"InputForm"),choice=control(original,"GuidedChoice");
+    const changed=projectInline({source,protocol,dataModel:original.dataModel,edit:{componentId:slider.id,prop:"value",value:6}});
+    const draft=projectInline({source,protocol,dataModel:changed.dataModel,edit:{componentId:form.id,prop:"answers",value:{note:"PRIVATE-COPY-819"}}});
+    const selection={optionId:"careful"};
+    let copy=surface(await repo.promote({agentId:"owner",operationId:"copy",source,dataModel:draft.dataModel,selections:{[choice.id]:selection}},protocol));
+    const copyId=copy.surfaceId;
+    assert.equal(copy.presentation,"pane");
+    assert.equal(control(copy,"Slider").props.value,6);
+    assert.deepEqual(control(copy,"InputForm").props.answers,{note:"PRIVATE-COPY-819"});
+    assert.deepEqual(copy.selections?.[choice.id],selection);
+    const fresh=new SurfaceRepository(root);
+    copy=surface(await fresh.get("owner",copyId));
+    assert.deepEqual(copy.selections?.[choice.id],selection);
+    assert.ok(!JSON.stringify(await fresh.read("owner",copyId)).includes("PRIVATE-COPY-819"));
+    copy=surface(await fresh.edit({agentId:"owner",surfaceId:copyId,operationId:"copy-edit",expectedRevision:copy.revision,componentId:slider.id,prop:"value",value:9}));
+    assert.equal(control(copy,"Slider").props.value,9);
+    assert.equal(control(projectInline({source,protocol,dataModel:draft.dataModel}),"Slider").props.value,6);
+    assert.equal(control(original,"Slider").props.value,2);
+    const invalid=await fresh.promote({agentId:"owner",operationId:"bad-copy",source,dataModel:draft.dataModel,selections:{[choice.id]:{optionId:"missing"}}},protocol);
+    assert.equal(invalid.ok,false);
+    assert.equal((await fresh.list("owner")).length,1,"A failed conversion cannot create a partially initialized pane");
+  });
+
+  test(`${format}: rejected edits and stale agent requests cannot replace valid state or history`,async t=>{
+    const {repo}=await workspace(t);
+    let current=surface(await repo.mutate("owner",{operation:"create",surfaceId:"plan",operationId:"create",title:"Plan",source},protocol));
+    const slider=control(current,"Slider");
+    const before=current;
+    const invalid=await repo.edit({agentId:"owner",surfaceId:"plan",operationId:"range",expectedRevision:current.revision,componentId:slider.id,prop:"value",value:99});
+    assert.equal(invalid.ok,false);
+    assert.deepEqual(surface(await repo.get("owner","plan")),before);
+    current=surface(await repo.edit({agentId:"owner",surfaceId:"plan",operationId:"valid",expectedRevision:current.revision,componentId:slider.id,prop:"value",value:5}));
+    const stale=await repo.mutate("owner",{operation:"update",surfaceId:"plan",operationId:"stale",expectedRevision:1,stateEdits:[{state:"n",value:3}]});
+    assert.equal(stale.ok,false);
+    assert.deepEqual(surface(await repo.get("owner","plan")),current);
+    const broken=await repo.mutate("owner",{operation:"update",surfaceId:"plan",operationId:"broken",expectedRevision:current.revision,source:"not a closed valid program ("});
+    assert.equal(broken.ok,false);
+    assert.deepEqual(surface(await repo.get("owner","plan")),current);
+  });
+}
+
+test("a private draft hidden by a native layout survives reopening without entering agent reads",async t=>{
+  const {root,repo}=await workspace(t);
+  const source=JSON.stringify([{version:"1.0",createSurface:{surfaceId:"notes",dataModel:{shown:["notes"],a:{}},components:[
+    {id:"root",component:"Column",children:{"@path":"/shown"}},
+    {id:"notes",component:"InputForm",title:"Notes",fields:[["note","Note","text"]],answers:{"@path":"/a"}},
+    {id:"placeholder",component:"Text",text:"The private form is hidden"},
+  ]}}]);
+  let current=surface(await repo.mutate("owner",{operation:"create",surfaceId:"notes",operationId:"create",title:"Notes",source},"a2ui"));
+  current=surface(await repo.edit({agentId:"owner",surfaceId:"notes",operationId:"draft",expectedRevision:current.revision,componentId:"notes",prop:"answers",value:{note:"HIDDEN-PRIVATE-823"}}));
+  const patch=(shown:string[])=>JSON.stringify([{version:"1.0",updateDataModel:{surfaceId:"notes",path:"/shown",value:shown}}]);
+  current=surface(await repo.mutate("owner",{operation:"update",surfaceId:"notes",operationId:"hide",expectedRevision:current.revision,source:patch(["placeholder"])}));
+  assert.equal(current.components.some(item=>item.id==="notes"),false);
+  const reopened=new SurfaceRepository(root);
+  assert.ok(!JSON.stringify(await reopened.read("owner","notes")).includes("HIDDEN-PRIVATE-823"));
+  current=surface(await reopened.mutate("owner",{operation:"update",surfaceId:"notes",operationId:"show",expectedRevision:current.revision,source:patch(["notes"])}));
+  assert.deepEqual(control(current,"InputForm").props.answers,{note:"HIDDEN-PRIVATE-823"});
+  assert.ok(!JSON.stringify(await reopened.read("owner","notes")).includes("HIDDEN-PRIVATE-823"));
+});
+
+test("real agent-open hooks teach only the new syntax in fresh, old and pane sessions",async()=>{
+  const hooks=new Map<string,Function>();
+  const server={registerSettings(){return {read:async()=>({status:"ready",values:{proactiveUi:true,defaultMode:"panels",defaultProtocol:"openui",disabledComponents:[]}})};},addHook(name:string,fn:Function){hooks.set(name,fn);return ()=>{};}};
+  const stop=registerAgentHooks(server as any,{} as any,{} as any);
+  try{
+    for(const mode of ["inline","panels"]){
+      for(const metadata of [{},{"interactive-ui.catalog":0},{"interactive-ui.catalog":4},{"interactive-ui.protocol":"a2ui"}]){
+        const result=await hooks.get("agent.open.before")!({request:{agentId:"agent",purpose:"interactive",background:false,labels:{"interactive-ui.mode":mode},metadata,tools:[],appendSystemPrompt:[]}});
+        const prompt=result.appendSystemPrompt.join("\n");
+        assert.match(prompt,/```answer\s*\n/);
+        assert.doesNotMatch(prompt,/```openui-lang|\b(?:Column|Slider|Table|Text|Scene|Play)\s*\(|\$[A-Za-z_]\w*\s*=/,"Old sessions must not continue teaching retired authoring grammar");
+        if(mode==="panels"){
+          assert.match(prompt,/openui-pane/);
+          for(const match of prompt.matchAll(/```openui-pane\s*\n([^]*?)```/g)){
+            const body=match[1].trim().split("\n").slice(1).join("\n").trim();
+            assert.match(body,/^(?:const\s|<)/,"Pane create examples must use the new answer language after the identity header");
+          }
+        }
+      }
+    }
+  }finally{if(typeof stop==="function")stop();}
+});

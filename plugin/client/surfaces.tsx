@@ -7,7 +7,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { timelineSchema, watchRpc } from "../shared/surface";
 import type { z } from "zod";
-import { SurfaceContent } from "./surface-content";
+import { AnswerRenderer } from "./answer-renderer";
 import type { Context, ViewAnchor } from "./surface-context";
 import { errorText } from "./requests";
 import { useDirtyFields } from "./edit-state";
@@ -71,12 +71,12 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
   useLayoutEffect(() => { live.current = controller; });
   const hasTab = Boolean(tab);
   const contentContext = useMemo<Context>(() => ({
-    colors:theme.colors, pending:pending||!ready||disconnected,
+    colors:theme.colors, pending:pending||!ready||disconnected, events:controller.events,
     change:(...args)=>live.current.change(...args), submit:(...args)=>live.current.send(...args),
     ask:(...args)=>live.current.ask(...args), navigate:hasTab?direction=>live.current.navigate(direction):undefined,
     dirty:setDirty, dirtyIds:dirtyFields, focusField:initialAnchor?.field,
     anchor:anchor=>{ lastAnchor.current = anchor; },
-  }), [theme.colors,pending,ready,disconnected,hasTab,setDirty,dirtyFields,initialAnchor?.field]);
+  }), [theme.colors,pending,ready,disconnected,hasTab,setDirty,dirtyFields,initialAnchor?.field,controller.events]);
   if (!surface) return <View style={{gap:8,padding:12}}>
     {failure ? <><Notice text={failure} colors={colors}/><Action colors={colors} label="Retry" onPress={reconnect}/></> :
       <Text style={caption(colors)}>Loading work surface…</Text>}
@@ -110,7 +110,7 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
         </View>
       </View>)}
     </View> : null}
-    {!isReference ? <SurfaceContent surface={surface} onMeasure={onMeasure}
+    {!isReference && surface.root ? <AnswerRenderer surface={{...surface,root:surface.root}} onMeasure={onMeasure}
       secondaryAccentOverride={preferences.status==="ready"?preferences.values.secondaryAccent:undefined} context={contentContext}/> : null}
   </View>;
 }

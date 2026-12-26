@@ -76,7 +76,7 @@ export function GalleryScreen({theme,layout}:PluginScreenProps) {
                 </Pressable>;
               })}
             </View>
-            {showSource?<ScrollView horizontal><Text selectable style={{...body(colors),...border(colors),backgroundColor:colors.surface0,padding:space.md}}>{["```openui-lang",sample.source,"```"].join("\n")}</Text></ScrollView>:null}
+            {showSource?<ScrollView horizontal><Text selectable style={{...body(colors),...border(colors),backgroundColor:colors.surface0,padding:space.md}}>{["```answer",sample.source,"```"].join("\n")}</Text></ScrollView>:null}
           </View>
           <View style={{...border(colors),padding:12,backgroundColor:colors.surface0,width:"100%",maxWidth:narrow?360:undefined,alignSelf:"center",gap:12}}>
             <View style={[row,{justifyContent:"space-between"}]}><Text style={caption(colors)}>LIVE PREVIEW</Text><StatusPill colors={colors} label={narrow?"Narrow":"Responsive"}/></View>

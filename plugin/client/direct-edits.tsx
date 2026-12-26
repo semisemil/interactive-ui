@@ -2,13 +2,13 @@ import {ScrollView} from "@getpaseo/plugin/client/ui";
 import {useState} from "react";
 import {Platform,Pressable,Text,View} from "react-native";
 import {gridTargets,toggleCells,type Cell} from "../shared/coordinates";
-import type {Component} from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
 import {caption,controlRadius,desktopPanel,hasMaterial,isDesktop,materialInset,numeric,row,sizeStep,type Colors} from "./design";
 import {Action,HeaderRow,Title} from "./presentation";
 import type {Context} from "./surface-context";
 
 export function GridControl({component,context,cells,onChange,disabled}:{
-  component:Component;context:Context;cells:Cell[];onChange:(cells:Cell[])=>void;disabled:boolean;
+  component:RenderNode;context:Context;cells:Cell[];onChange:(cells:Cell[])=>void;disabled:boolean;
 }) {
   const {colors,ko}=context;
   const {props}=component, rows=Number(props.rows),cols=Number(props.cols);

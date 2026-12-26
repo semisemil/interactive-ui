@@ -1,6 +1,0 @@
-$a=25
-$b=25
-x=Slider("왼쪽 (cm)",$a,20,40,5)
-y=Slider("오른쪽 (cm)",$b,20,40,5)
-paper=Track("물감 번짐",-10,130,{unit:"cm",inside:[0,120],compare:[1,2],marks:[{label:"빨강",color:"red",center:30,radius:$a},{label:"파랑",color:"blue",center:90,radius:$b}]})
-root=Column([x,y,paper])

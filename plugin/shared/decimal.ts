@@ -80,11 +80,19 @@ function fraction(value: Calculation): [bigint, bigint] {
     const n = BigInt(sign) * BigInt(digits), scale = digits.length - point;
     return scale > 0 ? [n, 10n ** BigInt(scale)] : [n * 10n ** BigInt(-scale), 1n];
   }
-  const [a,b] = fraction(value[1]);
-  if(value.length===2) {
+  if(value.length===4){
+    const [a,b]=fraction(value[1]);
+    return b?fraction(a?value[2]:value[3]):[0n,0n];
+  }
+  return operate(String(value[0]),fraction(value[1]),value.length===3?fraction(value[2]):undefined);
+}
+
+type Pair=[bigint,bigint];
+function operate(op:string,[a,b]:Pair,right?:Pair):Pair{
+  if(!right) {
     if(!b)return [0n,0n];
     const negative=(a<0n)!==(b<0n),part=a%b!==0n;
-    switch(value[0]){
+    switch(op){
       case "abs":return [negative?-a:a,b];
       case "floor":return [a/b-(negative&&part?1n:0n),1n];
       case "ceil":return [a/b+(!negative&&part?1n:0n),1n];
@@ -92,14 +100,8 @@ function fraction(value: Calculation): [bigint, bigint] {
       default:throw Error("Unsupported arithmetic operator");
     }
   }
-  if (value.length === 4) {
-    // Validate both arms, but an undefined number in the unused arm (e.g.
-    // division by zero) must not hide the result of a guard.
-    const yes = fraction(value[2]), no = fraction(value[3]);
-    return !b ? [0n,0n] : a ? yes : no;
-  }
-  const [c,d] = fraction(value[2]);
-  switch (value[0]) {
+  const [c,d]=right;
+  switch (op) {
     case "+": return b === d ? [a+c, b] : [a*d + b*c, b*d];
     case "-": return b === d ? [a-c, b] : [a*d - b*c, b*d];
     case "*": return [a*c, b*d];
@@ -119,15 +121,15 @@ function fraction(value: Calculation): [bigint, bigint] {
     }
     case "and": case "or":
       if(!b||!d)return [0n,0n];
-      return [(value[0]==="and" ? a&&c : a||c) ? 1n : 0n,1n];
+      return [(op==="and" ? a&&c : a||c) ? 1n : 0n,1n];
     case "min": case "max": case "<": case ">": case "<=": case ">=": case "==": case "!=": {
       if (!b || !d) return [0n, 0n];
       // Division can leave a negative denominator. Compare before rounding either fraction.
       const delta = (b < 0n) === (d < 0n) ? a*d - b*c : b*c - a*d;
-      if (value[0] === "min") return delta <= 0n ? [a,b] : [c,d];
-      if (value[0] === "max") return delta >= 0n ? [a,b] : [c,d];
-      const match = value[0] === "<" ? delta < 0n : value[0] === ">" ? delta > 0n :
-        value[0] === "<=" ? delta <= 0n : value[0] === ">=" ? delta >= 0n : value[0] === "!=" ? delta !== 0n : delta === 0n;
+      if (op === "min") return delta <= 0n ? [a,b] : [c,d];
+      if (op === "max") return delta >= 0n ? [a,b] : [c,d];
+      const match = op === "<" ? delta < 0n : op === ">" ? delta > 0n :
+        op === "<=" ? delta <= 0n : op === ">=" ? delta >= 0n : op === "!=" ? delta !== 0n : delta === 0n;
       return [match ? 1n : 0n, 1n];
     }
     default: throw Error("Unsupported arithmetic operator");
@@ -136,7 +138,21 @@ function fraction(value: Calculation): [bigint, bigint] {
 
 export function decimalResult(expression: Calculation): number {
   if (typeof expression === "number") return expression;
-  const [n,d] = fraction(expression);
+  return approximate(fraction(expression));
+}
+
+// An intermediate decimal never crosses the wire. Keep it exact until an
+// expression meets a label, array operation, state field or other output.
+export class Decimal {
+  readonly pair:Pair;
+  constructor(op:string,left:number|Decimal,right?:number|Decimal){
+    this.pair=operate(op,left instanceof Decimal?left.pair:fraction(left),
+      right instanceof Decimal?right.pair:right===undefined?undefined:fraction(right));
+  }
+  number(){return approximate(this.pair);}
+  exact(){return operate("==",this.pair,fraction(this.number()))[0]===1n;}
+}
+function approximate([n,d]:Pair){
   if (!d) return NaN;
   if (!n || d === 1n) return Number(n);
   const numerator = Number(n), denominator = Number(d);

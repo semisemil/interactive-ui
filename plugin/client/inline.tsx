@@ -1,3 +1,4 @@
+import { answerNodes } from "../shared/answer-tree";
 import type { PluginAgentSnapshot } from "@getpaseo/plugin";
 import { memo, useMemo, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Platform, Text, View } from "react-native";
@@ -11,10 +12,9 @@ import { useAgent, useWorkspaceLayout, type PluginTimelineItemProps } from "@get
 import type { z } from "zod";
 import { openSurface } from "./auto-open";
 import { isInlineOnly, sessionProtocol } from "../shared/session-mode";
-import { catalogKey,retiredCall } from "../shared/authoring-source";
 import { disabledCall, disabledProjection, sessionDisabled, type UsageComponent } from "../shared/component-usage";
 import { inlineViewSchema } from "../shared/inline";
-import { SurfaceContent, type SurfaceOverrides } from "./surface-content";
+import { AnswerRenderer, type SurfaceOverrides } from "./answer-renderer";
 import { useMessageBatch } from "./batch-submit";
 import type { SegmentBatchState } from "./batch-state";
 import { body, caption, inset, isDesktop, type Colors } from "./design";
@@ -30,7 +30,7 @@ const paneIcon = {
   svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16M6 12h6m-3-3 3 3-3 3"/></svg>',
 };
 
-type TimelineAgent = {catalogVersion?:number; protocol: "openui" | "a2ui"; workspaceId?: string; disabled?:readonly UsageComponent[]; loading?:boolean};
+type TimelineAgent = {protocol: "openui" | "a2ui"; workspaceId?: string; disabled?:readonly UsageComponent[]; loading?:boolean};
 const defaultTimelineAgent: TimelineAgent = {protocol: "openui"};
 const loadingAgent: TimelineAgent = {protocol:"openui",loading:true};
 
@@ -44,10 +44,9 @@ export function useTimelineAgent(agentId: string) {
       const workspaceId = agent.labels["interactive-ui.enabled"] !== "false" && !isInlineOnly(agent.labels, agent.metadata)
         ? agent.workspaceId : undefined;
       const disabled=sessionDisabled(agent.metadata);
-      const catalogVersion=Number(agent.metadata[catalogKey]) || undefined;
-      if (previous.catalogVersion!==catalogVersion || previous.protocol !== protocol || previous.workspaceId !== workspaceId ||
+      if (previous.protocol !== protocol || previous.workspaceId !== workspaceId ||
         (previous.disabled?.length ?? 0)!==disabled.length || disabled.some((id,index)=>previous.disabled?.[index]!==id))
-        previous = {protocol, workspaceId, disabled,catalogVersion};
+        previous = {protocol, workspaceId, disabled};
       return previous;
     };
   }, []);
@@ -68,7 +67,6 @@ export const InlineSegment = memo(function InlineSegment(props: InlineData & {
   const {before, after, hostId, agentId, protocol, workspaceId, colors, segmentId, timestamp} = props;
   const delivery = useFormDelivery(agentId);
   const source="source" in props ? props.source : props.streamingSource;
-  const retired=useMemo(()=>source && props.catalogVersion && retiredCall(source,props.catalogVersion),[source,props.catalogVersion]);
   const blocked=useMemo(()=>source && props.disabled?.length ? disabledCall(source,props.disabled) : undefined,[source,props.disabled]);
   // Streaming can change the timestamp without changing the mounted card.
   const key = JSON.stringify([hostId, agentId, protocol, segmentId, "source" in props && props.source]);
@@ -83,7 +81,7 @@ export const InlineSegment = memo(function InlineSegment(props: InlineData & {
   } : undefined;
   return <HoldProse.Provider value={hold}><View style={{ gap: 10 }}>
     {before ? <Markdown>{before}</Markdown> : null}
-    {props.loading ? <InlineStatus colors={colors}/> : retired ? <InlineStatus colors={colors} incomplete/> : blocked ? <DisabledNotice name={blocked} colors={colors}/> : "source" in props
+    {props.loading ? <InlineStatus colors={colors}/> : blocked ? <DisabledNotice name={blocked} colors={colors}/> : "source" in props
       ? <ProgramWithPreferences key={key} timestamp={timestamp} cardKey={key} protocol={protocol} source={props.source} disabled={props.disabled}
           colors={colors} agentId={agentId} workspaceId={workspaceId} delivery={delivery} segmentId={segmentId} compact/>
       : props.streamingSource ? <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
@@ -184,16 +182,16 @@ const TransientProgram = memo(function TransientProgram(props: ProgramProps) {
     : undefined, [workspaceId,agentId,preview,pending,blocked,context.sceneCopyHint]);
   // Includes cached, restored and recovered projections, not just the calls
   // we could classify while the reply was still streaming.
-  const disabled=surface && props.disabled && disabledProjection(surface.components,props.disabled);
+  const disabled=surface && props.disabled && disabledProjection([...answerNodes(surface.root).values()],props.disabled);
   if (disabled) return <DisabledNotice name={disabled} colors={colors}/>;
   return <View style={{ gap: 8 }}>
-    {surface ? <SurfaceContent surface={surface} context={{...context, blockNumber}} compact={compact} renderTrailingAction={renderTrailingAction}
+    {surface ? <AnswerRenderer surface={surface} context={{...context, blockNumber}} compact={compact} renderTrailingAction={renderTrailingAction}
       externalBatch={Boolean(messageBatch?.active && segmentId !== undefined)} onBatchReport={onBatchReport}
       themeOverride={themeOverride} secondaryAccentOverride={activeSecondary}
       componentThemesOverride={componentThemesOverride} componentSizesOverride={componentSizesOverride}/>
       : loadError && !props.streaming ? <RenderDiagnostic source={source} error={loadError} retry={retry}
         context={{ colors, ko, pending, ask, preview, blockNumber, formDestination: delivery?.destination }}/>
-      : <InlineStatus colors={colors}/>}
+      : failure ? null : <InlineStatus colors={colors}/>}
     {surface && props.streaming ? <InlineStatus colors={colors}/> : null}
     {failure ? <Text selectable accessibilityRole="alert" style={{color:colors.statusDanger}}>{failure}</Text> : null}
     {preview && message ? <View style={{ ...inset(colors), gap: 4 }}>

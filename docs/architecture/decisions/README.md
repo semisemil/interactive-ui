@@ -54,3 +54,8 @@
 <!-- am: {"id":"AM-index-67ec18033b88786620b3b4dd"} -->
 
 [ADR-0011: 조작과 표현의 제품 품질을 생성 능력보다 먼저 검증한다](ADR-0011-interaction-quality-before-generation.md) — accepted
+
+## ADR-0012: 수학 표기에는 공통 표현식의 결과를 대입한다
+<!-- am: {"id":"AM-index-d1cd8d987ad6206c58ed6bb6"} -->
+
+[ADR-0012: 수학 표기에는 공통 표현식의 결과를 대입한다](ADR-0012-math-presentation.md) — accepted

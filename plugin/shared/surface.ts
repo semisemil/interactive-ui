@@ -3,6 +3,7 @@ import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { historySchema } from "./history.ts";
 import { sceneEventEdit, wireData } from "./scene-wire.ts";
 import { recordId, recordText } from "./records.ts";
+import type { AnswerPlan } from "./answer.ts";
 
 export const agentIdSchema = z.string().min(1);
 export const surfaceIdSchema = z.string().min(1).max(128);
@@ -30,10 +31,12 @@ const selection = z.object({
 }).strict();
 export type ChoiceSubmission = z.infer<typeof choiceSelection>;
 export const selectionsSchema=z.record(z.string(),selection);
+// Plans are server outputs only. Hydration validates the executable representation.
+export const answerPlanSchema=z.custom<AnswerPlan>(value=>!!value && typeof value==="object" && !Array.isArray(value));
 export const surfaceSchema = z.object({
   agentId: agentIdSchema, surfaceId: surfaceIdSchema, title: z.string(),
   revision: z.number().int().positive(), presentation: z.enum(["inline","pane"]),
-  deleted: z.boolean(), components: z.array(componentSchema),
+  deleted: z.boolean(), components: z.array(componentSchema), plan: answerPlanSchema.optional(),
   conflicts: z.array(z.object({componentId:z.string(),prop:z.string(),value:jsonValue,serverValue:jsonValue})),
   history: historySchema.optional(),selections:selectionsSchema.optional(),
   updatedAt: z.string(),
@@ -48,7 +51,7 @@ export const stateEditSchema=z.object({
   op:z.enum(["set","add","remove"]).optional(),
   itemId:z.string().min(1).max(128).optional(),
   field:z.enum(["text","done","date","status"]).optional(),
-  value:jsonValue.optional(),
+  value:wireData.pipe(jsonValue).optional(),
   item:wireData.pipe(z.union([z.record(z.string(),jsonValue),itemRow])).optional(),
 });
 export type StateEdit=z.infer<typeof stateEditSchema>;
@@ -64,7 +67,8 @@ const valueEditInput = editEnvelope.extend({
   componentId:z.string(),prop:z.string(),value:jsonValue,itemId:z.string().optional(),field:z.string().optional(),
   resolve:z.enum(["user","server"]).optional(),
 });
-export const editInput = z.union([valueEditInput,editEnvelope.extend(sceneEventEdit.shape)]);
+const patchEditInput = editEnvelope.extend({patch:wireData.pipe(z.record(z.string(),jsonValue))});
+export const editInput = z.union([valueEditInput,editEnvelope.extend(sceneEventEdit.shape),patchEditInput]);
 export type ValueEditInput=z.infer<typeof valueEditInput>;
 export type Submission = z.infer<typeof selection>;
 export const submitInput = surfaceKey.extend({

@@ -3,7 +3,7 @@ import { DisplayText, reserveHeight } from "./display-text";
 import type { SceneSize } from "./scene-size";
 import { useState } from "react";
 import { View, type LayoutChangeEvent } from "react-native";
-import type { Component } from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
 import {
   isDesktop, desktopPanel, hasMaterial, metricFinish, body, border, caption,
   cardRadius, displayNumber, displayValue, heading, inset, numeric, row,
@@ -14,7 +14,7 @@ import { metricText } from "./component-values";
 import { useMobileLayout } from "./presentation";
 import { estimateTextWidth } from "./responsive";
 
-export function Visual({ component, colors, size }: { component: Component; colors: Colors; size?:SceneSize }) {
+export function Visual({ component, colors, size }: { component: RenderNode; colors: Colors; size?:SceneSize }) {
   const digits=size?.characters;
   const mobile=useMobileLayout();
   const p=component.props;
@@ -22,8 +22,8 @@ export function Visual({ component, colors, size }: { component: Component; colo
   const pad=(n:number)=>sizeSpace(colors,n);
   const [available,setAvailable]=useState(0);
   const title=<DisplayText selectable style={heading(colors)}>{displayValue(p.title)}</DisplayText>;
-  switch(component.type) {
-    case "Swatch": {
+  switch(component.tag) {
+    case "swatch": {
       const [r,g,b]=p.rgb as number[];
       const hex=rgbToHex({r,g,b});
       const rgb=<DisplayText selectable style={[caption(colors),numeric]}>RGB {r}, {g}, {b}</DisplayText>;
@@ -37,7 +37,7 @@ export function Visual({ component, colors, size }: { component: Component; colo
         </View>
       </View>;
     }
-    case "Metric": {
+    case "metric": {
       const measure = (event: LayoutChangeEvent) => setAvailable(event.nativeEvent.layout.width);
       const ledger=colors.styleId==="ledger", soft=colors.styleId==="soft", editorial=colors.styleId==="editorial";
       const field=colors.styleId==="fieldwork";

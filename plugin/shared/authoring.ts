@@ -1,63 +1,69 @@
 import type { UsageComponent } from "./component-usage.ts";
+import { gallery } from "./gallery.ts";
 
-export const sceneViewNames = ["Drawing","Track","Text","Metric","Swatch","Chart"] as const;
-export const paneCreate = '```openui-pane\n["plan","Tasks"]\nTable("Tasks","done",$tasks=[["a","Draft"]])\n```';
+const inputTypes = {
+  TextInput:"text", TextArea:"textarea", NumberInput:"number", Checkbox:"checkbox",
+  DatePicker:"date", Select:"select", MultiSelect:"multiselect",
+} as const;
 
-const inputControls = {
-  TextInput:"text", NumberInput:"number", Checkbox:"checkbox", DatePicker:"date",
-  TextArea:"textarea", Select:"select", MultiSelect:"multiselect",
-} as const satisfies Partial<Record<UsageComponent,string>>;
-const inputs = Object.keys(inputControls) as (keyof typeof inputControls)[];
-
-export function authoring(disabled: readonly string[]) {
+const groups = (disabled: readonly string[]) => {
   const on = (name: UsageComponent) => !disabled.includes(name);
-  const names = (...ids: UsageComponent[]) => ids.filter(on).join("/");
-  const call = (ids: UsageComponent[], args: string) => {
-    const available = names(...ids);
-    return available && available + args;
+  const types = (Object.keys(inputTypes) as (keyof typeof inputTypes)[]).filter(on).map(name=>inputTypes[name]);
+  const example = on("Column") && on("Slider") && on("Text")
+    ? 'const state={n:2};\nconst cost=state.n*10;\n<box><text>Cost: {cost}</text><slider label="Units" min={0} max={10} step={1} value={state.n} onChange={n=>({n})}/></box>'
+    : on("Text") ? '<text>{2*10}</text>' : on("Column") ? '<box>Total: {2*10}</box>' : '<math tex="E=mc^2"/>';
+  return {
+    basics:[
+      '```answer\n'+example+'\n```',
+      "Use synchronous JavaScript then one JSX root. const state initializes once and is read-only. Calculations rerun; use standard built-ins, functions, loops and local collections. Callbacks return patches to existing state keys. No imports, hooks, randomness, system time or host access.",
+      "JSX tags and props: "+[on("Column") && ("box: gap"+(on("Row")?",row,wrap":"")+(on("Card")?",title":"")), on("Text") && "text: color,size,bold",
+        "math: tex (LaTeX string)",on("Metric") && "metric: title,value,note",on("Tabs") && "tabs: title,labels; one child per label"].filter(Boolean).join("; ")+". Use braces for non-string props.",
+    ],
+    controls:[
+      "When the user wants to choose between alternatives, make the options selectable in the answer and let the user apply or submit the selection. A static table alone cannot capture a choice. For comparison only, no selection is needed.",
+      [types.length && "input: label,type,value,onChange,options; types "+types.join("/"),on("Slider") && "slider: label,min,max,step,value,onChange",
+        on("Button") && "button: onClick with label as children for local changes, or label and fields (input IDs) to submit"].filter(Boolean).join("; "),
+      on("InputForm") && 'inputform: id,title,fields={[[id,label,type,required,options]]} answers={state.a} onChange={a=>({a})}; initialize a:{}, keep it private to this form.',
+      on("GuidedChoice") && 'One way to select and submit among 2-5 alternatives: <guidedchoice topic="..." options={[[id,title,detail]]}/> with optional recommendedId. For weights append scores to each row and set recommendedId={{criteria:[[id,title,weight]],basis:"..."}}.',
+    ],
+    data:[
+      [on("Table") && 'table: title,columns,rows; editable: fields="done" or "date status" instead of columns, rows={state.rows} onChange={rows=>({rows})}',
+        on("Kanban") && "kanban: title,columns,items,onChange",on("DataView") && "dataview: title,path,x,series,kind,filter",
+        on("Chart") && "bar: label,value,max; chart: title,labels,values,unit",
+        on("Plot") && "plot: title,kind,labels,series={[[name,values]]},unit; line/stacked/scatter/heatmap"].filter(Boolean).join("; "),
+      [on("Diagram") && "diagram: title,nodes={[[id,text,detail]]},edges={[[from,to]]}",on("Grid") && "grid: label,rows,cols,value,onChange",
+        on("Track") && "track: title,min,max,mark={{at}} or mark={{from,to}}",on("Swatch") && "swatch: title,rgb",
+        on("Sample") && "sample: markup (provided HTML),styles"].filter(Boolean).join("; "),
+    ],
+    motion:[
+      on("Drawing") && "drawing: width,height,label,onClick={(x,y)=>...}; children circle: key,label,cx,cy,r,fill,onDrag,onDrop={(x,y,vx,vy)=>...}; line: x1,y1,x2,y2,stroke; label: x,y.",
+      on("Play") && "const tick=dt=>({...}) returns a patch per fixed step or {} to stop. serial supplies a fresh numeric ID. Starts automatically unless const autoplay=false. No controls added. For requested controls return one command {$play:!clock.running}, {$seek:0} or {$step:1} (or -1); clock.position and clock.last count history entries; clock.time is seconds.",
+    ],
+    pane:[
+      "For a persistent work pane use one closed openui-pane fence with [id,title] then answer source. Reuse the pane on follow-ups; keep questions and choices in chat.",
+      on("Table") && '```openui-pane\n["plan","Tasks"]\nconst state={tasks:[["a","Draft",false]]};\n<table title="Tasks" fields="done" rows={state.tasks} onChange={tasks=>({tasks})}/>\n```',
+      'Update in place with [id,expectedRevision,[stateName,value]]. For row edits: [stateName,rowId,field,value] (text/done/date/status), [stateName,"-",rowId] removes, [stateName,"+",row] appends only.',
+      'To insert or reorder, set the full current list in the required order, preserving existing IDs and field values. Put prerequisites before dependent tasks.'+
+        (on("Table")?' Example: ["plan",1,["tasks",[["b","Research",false],["a","Draft",false]]]]':''),
+      "For layout changes use [id,expectedRevision] then the full answer source. Same keys retain current values.",
+    ],
   };
+};
 
-  // Input is an alias for seven switches. Form fields belong to the form,
-  // not those switches. Share their vocabulary only when the sets coincide.
-  const types = inputs.filter(on).map(id=>inputControls[id]);
-  const allInputs = types.length===inputs.length;
-  const form = on("InputForm") && "InputForm(t,[[id,t,type,required,options]],$a={}) "+
-    (allInputs?"":"form fields: ")+Object.values(inputControls).join(" ");
-  const input = types.length ? "Input(t,$v,type/options)"+
-    (form && allInputs ? "" : " only: "+types.join(" ")) : "";
-  const table = on("Table") && 'Table(t,cols,rows'+(on("Select")?',[$filter,col]':'')+') or Table(t,"done"|"date status",$rows=[[id,text,...]])';
-  const kanban = on("Kanban") && 'Kanban(t,cols,$items=[[id,text,status]],"order filter axis",sizes,limit,unit,notes)';
-  const plot = on("Plot") && "Plot(t,kind,labels,values/[[name,values]],unit,opts) "+
-    (on("Chart")?"bar ":"")+"line stacked scatter heatmap"+(on("Play")?"; Play @step line events units":"");
-  const focus = [on("Checkbox") && "{source:id}",on("Play") && "@node",on("Select") && "$focus"].filter(Boolean);
-  const diagram = on("Diagram") && "Diagram(t,[[id,t,detail]],[[from,to"+(on("Checkbox")?",$gate":"")+"]]"+
-    (focus.length ? ","+focus.join("/") : "")+")";
-  const grid = on("Grid") && "Grid(t,$v,R,C,[[@c,@r]]/[h,w,marks],empty/selected) toggle mirror window";
+export function authoring(disabled: readonly string[], inline: boolean) {
+  const {basics,controls,data,motion,pane}=groups(disabled);
+  return [...basics,...controls,...data,...motion,...(inline?[]:pane)].filter(Boolean).join("\n");
+}
 
-  // Only marks have endpoint events. Handles support move, not start/end.
-  const scene = on("Scene") && names(...sceneViewNames) &&
-    "Scene(t,$s={x:[init,min,max,step]},views,live/apply,rules) "+
-    (on("Drawing") || on("Track")
-      ? "action(id,t,...)/pick/"+(on("Track")?"move/start/end":"move")+"(id,{x:expr},when,reason) @x prior @next.x proposal"
-      : "action(id,t,{x:expr},when,reason) @x prior");
-  const track = on("Track") && "Track(t,min,max,{at,dir,via}/{from,to}/[[t,start,end"+(scene?",drag,id":"")+
-    ']],compare,inside) center,"±",radius; '+(scene?"move resize both start end; ":"")+"[step,unit],$rows start,end";
-  const drawing = on("Drawing") && "Drawing(w,h,parts) circle/ring(x,y,r) box(x,y,w,h) line/arrow(x,y,X,Y) "+
-    "text(x,y,t) polygon(points) curve(p,c,q) +color; group(p,deg,scale,parts)"+
-    (scene?" target(id,t,part) x/y/xy(@x,@y,t)":"");
-  const play = on("Play") && 'Play(t,initial,patch/[while,patch]/[patches]/each/pairs(@a,patch,"repeat"),views) @i @x @j @y len at set swap argmin argmax';
-  const sample = on("Sample") && "Sample(givenHTML,CSS)";
-  const reveal = on("Reveal") && names("Checkbox","Select","NumberInput","Slider") && "Reveal($v,is,views)";
-  const swatch = on("Swatch") && "Swatch(t,rgb)";
-  const grammar = [
-    [call(["Column","Row"],"([views])"),on("Card") && "Card(t,views)",on("Tabs") && "Tabs(t,labels,views)",
-      on("Text") && "Text(md)",on("Metric") && "Metric(t,value,note)",reveal,swatch],
-    [input,on("Slider") && "Slider(t,$v,min,max,step)",on("Button") && "Button(t,[$v])/Button([prompts])"],
-    form,
-    on("GuidedChoice") && "GuidedChoice(t,[[id,t,detail]],recommendedId?,inputs?) for 2-5 trade-offs; weighted: append scores[] per row, replace recommendedId with {criteria:[[id,t,weight]],basis}",
-    table,kanban,
-    [on("DataView") && "DataView(t,path,x,series,kind,filter)",plot || on("Chart") && "Chart(t,labels,values,unit)"],
-    diagram,grid,track,scene,drawing,play,sample,
-  ].map(line=>Array.isArray(line)?line.filter(Boolean).join(" "):line).filter(Boolean).join("\n");
-  return {on,names,call,grammar,types,table,kanban,plot,diagram,grid,track,scene,drawing,play,sample,reveal,swatch};
+export const catalogGroups=Object.keys(groups([])).join(",");
+export function catalogHelp(group?:string, fallback?:string, disabled:readonly string[]=[]) {
+  const requested=group?.toLowerCase().split(",").map(name=>name.trim());
+  const all=requested?.includes("full") ?? fallback===undefined;
+  const sections=Object.entries(groups(disabled)).filter(([name])=>all || requested?.includes(name));
+  if(!sections.length)return fallback ?? catalogGroups;
+  const examples:Record<string,string>={controls:"guided",data:"plots",motion:"case-width"};
+  return sections.flatMap(([name,lines])=>{
+    const example=!disabled.length && gallery.find(item=>item.id===examples[name]);
+    return [...lines,example && '```answer\n'+example.source+'\n```'];
+  }).filter(Boolean).join("\n") || "No enabled elements in this group.";
 }

@@ -1,14 +1,14 @@
 import {Fragment,useState} from "react";
 import {Text,View} from "react-native";
-import {frameFields,trackMark} from "../shared/coordinates";
+import {trackMark} from "../shared/coordinates";
 import {decimalResult} from "../shared/decimal";
-import type {Component,Json} from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
 import {body,caption,controlRadius,numeric,row,seriesColor,sizeStep} from "./design";
 import {HeaderRow,Title} from "./presentation";
 import type {Context} from "./surface-context";
 import type {Cursor} from "./play";
 
-export function Track({component,context,state,cursor,digits}:{component:Component;context:Context;state?:Record<string,Json>;cursor?:Cursor;digits?:number}) {
+export function Track({component,context,cursor,digits}:{component:RenderNode;context:Context;cursor?:Cursor;digits?:number}) {
   const {colors,ko}=context, {props}=component;
   const min=Number(props.min), max=Number(props.max);
   const [width,setWidth]=useState(0);
@@ -19,8 +19,8 @@ export function Track({component,context,state,cursor,digits}:{component:Compone
   const labelFont=sizeStep(colors,11,12,14);
   let now,before;
   try{
-    now=trackMark(props,state);
-    if(cursor && cursor.at>0)before=trackMark(props,frameFields(cursor.frames[cursor.at-1]));
+    now=trackMark(props,{},cursor?.at);
+    if(cursor && cursor.at>0)before=trackMark(props,{},cursor.at-1);
   }catch{
     return <Text accessibilityRole="alert" style={{color:colors.statusDanger}}>
       {ko?"범위와 좌표, 양 끝의 순서를 확인하세요.":"Check the range, coordinates and interval order."}

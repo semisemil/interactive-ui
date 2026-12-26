@@ -10,6 +10,10 @@ export function paneCommand(text: string, turnId: string, protocol?: "openui" | 
 }
 
 function parsePaneEdit(row: unknown) {
+  if (Array.isArray(row) && row.length === 2) {
+    const [state, value] = row;
+    return { state, op: "set", value };
+  }
   if (Array.isArray(row) && row.length === 4) {
     const [state, itemId, field, value] = row;
     return { state, itemId, field, value };
@@ -28,7 +32,7 @@ function parsePaneEdit(row: unknown) {
       return { state, op: "remove", itemId: payload };
     }
   }
-  throw Error('Expected [state,itemId,field,value], [state,"+",item] or [state,"-",itemId]');
+  throw Error('Expected [state,value], [state,itemId,field,value], [state,"+",item] or [state,"-",itemId]');
 }
 
 function splitPaneHeader(body: string) {

@@ -1,16 +1,15 @@
+import {type RenderNode} from "./answer-tree.ts";
 import {z} from "zod";
-import {drawingSources,handles,type Drawing} from "./drawing.ts";
+import {drawingSources,handles,axisValue,type Drawing} from "./drawing.ts";
 import {validControl} from "./controls.ts";
-import {decimalDistance, decimalResult, sliderGrid, type Calculation} from "./decimal.ts";
-import {formulaMapper} from "./formula.ts";
-import {writeTarget} from "./model-path.ts";
-import type {Component, Json} from "./surface.ts";
+import {decimalDistance, decimalResult, sliderGrid} from "./decimal.ts";
+import type {Json} from "./surface.ts";
 import {separation, type SpanPart} from "./placement.ts";
 import {sceneKey as key} from "./scene-wire.ts";
 
 export const sceneValues = z.record(key, z.number());
 export const sceneRanges = z.record(key, z.tuple([z.number(), z.number(), z.number().positive().optional()]));
-const coordinate = z.union([z.number(), z.string().min(1),
+const coordinate = z.union([z.number(),axisValue, z.string().min(1),
   z.strictObject({$:z.string()}), z.array(z.json()).min(2).max(4)]);
 const common = {
   id:key.optional(),
@@ -36,20 +35,9 @@ type Mark = MarkGroup["marks"][number];
 export type MarkTrack = {min:number; max:number; mark:MarkGroup};
 export type Grip = {part:SpanPart; keys:string[]; sign:number};
 
-export function isMarkTrack(props:Component["props"]):props is Component["props"] & MarkTrack {
+export function isMarkTrack(props:Record<string,Json>):props is Record<string,Json> & MarkTrack {
   const mark = props.mark;
   return !!mark && typeof mark==="object" && "marks" in mark;
-}
-
-// Paint and motion must resolve the same paths. Copy only the affected
-// branches: the native projection is still the basis for Apply and Undo.
-export function sceneView(component:Component,state:Record<string,Json>) {
-  if(!component.readBindings)return component;
-  const props={...component.props};
-  for(const [key,target] of Object.entries(component.readBindings)){
-    if(target.startsWith("@") && Object.hasOwn(state,target.slice(1)))writeTarget(props,key,state[target.slice(1)]);
-  }
-  return {...component,props};
 }
 
 const add = (x:number,y:number) => decimalResult(["+",x,y]);
@@ -59,19 +47,16 @@ const sub = (x:number,y:number) => decimalResult(["-",x,y]);
 export function grips(mark:Mark):Grip[] {
   if (!mark.drag) return [];
   function target(v:Json) {
-    if (typeof v!=="string" || !v.startsWith("@")) throw Error("Drag needs a direct @key: "+mark.label);
-    return v.slice(1);
+    if (!v || typeof v!=="object" || Array.isArray(v) || typeof v.axis!=="string")throw Error("Drag needs a direct axis: "+mark.label);
+    return v.axis;
   }
   const out:Grip[] = [];
   if ("at" in mark) return [{part:"move",keys:[target(mark.at)],sign:1}];
   const symmetric = "center" in mark;
   const left = symmetric ? mark.center : mark.from;
   const right = symmetric ? mark.radius : mark.to;
-  // The other coordinate may be computed, but not from the value being dragged.
-  function reads(expr:Json,field:Json):boolean {
-    return typeof field==="string" && (expr===field || Array.isArray(expr) && expr.some(part=>reads(part,field)));
-  }
-  if (reads(left,right) || reads(right,left)) throw Error("Use independent coordinates on an editable mark: "+mark.label);
+  if(typeof left==="object"&&"axis" in left&&typeof right==="object"&&"axis" in right&&left.axis===right.axis)
+    throw Error("Use independent coordinates on an editable mark: "+mark.label);
   if (mark.drag==="move" || mark.drag==="both")
     out.push({part:"move",keys:symmetric?[target(left)]:[target(left),target(right)],sign:1});
   if (mark.drag==="resize" || mark.drag==="both" || mark.drag==="start")
@@ -81,30 +66,17 @@ export function grips(mark:Mark):Grip[] {
   return out;
 }
 
-type External=(id:Json,allowed:string[])=>Json;
-function markCalculation(values?:Record<string,Json>,external?:External,remaining=512) {
-  const map = formulaMapper(atom => {
-    if (typeof atom==="number") return atom;
-    if (typeof atom==="string" && atom.startsWith("@") && values && Object.hasOwn(values,atom.slice(1)) && typeof values[atom.slice(1)]==="number")
-      return values[atom.slice(1)];
-    const id=typeof atom==="string"&&!atom.startsWith("@")?atom:
-      atom && typeof atom==="object" && !Array.isArray(atom) && Object.keys(atom).length===1?atom.$:undefined;
-    if (external && typeof id==="string") {
-      const result = external(id,["Slider","NumberInput"]);
-      if (typeof result==="number") return result;
-    }
-    throw Error("Invalid mark coordinate reference");
-  },remaining);
-  return (v:Json) => map(v) as Calculation;
+function coordinateValue(atom:Json){
+  if(typeof atom==="number")return atom;
+  if(atom&&typeof atom==="object"&&!Array.isArray(atom)&&typeof atom.value==="number")return atom.value;
+  throw Error("Expected a measured coordinate");
 }
 
 // Resolve each layer once. The viewport is a hard limit; inside is a reference
 // interval, so visible material beyond it is measured, not clamped away.
-export function measureMarks({min,max,mark:{marks,inside,compare}}:MarkTrack, values?:Record<string,Json>,
-  external?:External,remaining=512) {
+export function measureMarks({min,max,mark:{marks,inside,compare}}:MarkTrack){
   if (inside && (inside[0]<min || inside[0]>=inside[1] || inside[1]>max)) throw Error("Invalid inside interval");
-  const calculation=markCalculation(values,external,remaining);
-  const num=(v:Json)=>decimalResult(calculation(v));
+  const num=coordinateValue;
   const rows = marks.map(m => {
     const at = "at" in m ? num(m.at) : "center" in m ? num(m.center) : null;
     const radius = "radius" in m ? num(m.radius) : 0;
@@ -140,7 +112,7 @@ export function checkSceneValues(values:Values,ranges:Ranges,ruled:boolean) {
 }
 
 type Source={track:MarkTrack;index:number;grips:Grip[]}|{axes:ReturnType<typeof handles>};
-export function sceneSources(views:Component[],ranges:Ranges,ruled:boolean) {
+export function sceneSources(views:RenderNode[],ranges:Ranges,ruled:boolean) {
   const writable = new Set<string>();
   const locked = new Map<string,string>();
   const targets:Grip[]=[];
@@ -158,7 +130,7 @@ export function sceneSources(views:Component[],ranges:Ranges,ruled:boolean) {
     }
   }
   for (const view of views) {
-    if (view.type==="Drawing") {
+    if (view.tag==="drawing") {
       const drawing=view.props as Drawing;
       const axes=handles(drawing,ranges);
       for(const {part,index} of drawingSources(drawing))
@@ -166,7 +138,7 @@ export function sceneSources(views:Component[],ranges:Ranges,ruled:boolean) {
       for(const {key} of axes) targets.push({part:"move",keys:[key],sign:1});
       continue;
     }
-    if (view.type!=="Track" || !isMarkTrack(view.props)) continue;
+    if (view.tag!=="track" || !isMarkTrack(view.props)) continue;
     const track = view.props;
     for (const [index,mark] of track.mark.marks.entries()) {
       const moves=grips(mark);
@@ -189,26 +161,22 @@ export function sceneSources(views:Component[],ranges:Ranges,ruled:boolean) {
   return {sources,writable};
 }
 
-export function checkTranslation(views:Component[], previous:Values, values:Values, external?:External) {
+export function checkTranslation(views:RenderNode[], previous:Values, values:Values, ruled=false, priorViews?:RenderNode[]) {
   for (const view of views) {
-    if (view.type!=="Track" || !isMarkTrack(view.props)) continue;
+    if (view.tag!=="track" || !isMarkTrack(view.props)) continue;
     for (const [index,mark] of view.props.mark.marks.entries()) {
       if ("from" in mark && mark.drag==="move") {
         const [a,b] = grips(mark)[0].keys;
         // Rule-free scenes retain the original rounded comparison.
-        const distance=external ? decimalDistance : sub;
+        const distance=ruled ? decimalDistance : sub;
         if (!Number.isFinite(previous[a]) || !Number.isFinite(previous[b]) || distance(values[b],values[a])!==distance(previous[b],previous[a]))
           throw Error("Move must preserve length: "+mark.label);
       }
-      if (external && "radius" in mark && mark.drag==="move") {
-        function radius(state:Values) {
-          const {mark}=sceneView(view,state).props as MarkTrack;
-          const span=mark.marks[index];
-          if(!("radius" in span))throw Error("Expected a radius");
-          return markCalculation(state,external)(span.radius);
-        }
-        const before=radius(previous),after=radius(values);
-        if (!decimalResult(["==",before,after])) throw Error("Move must preserve length: "+mark.label);
+      if(ruled && priorViews && "radius" in mark && mark.drag==="move"){
+        const prior=priorViews.find(v=>v.id===view.id);
+        const span=prior&&isMarkTrack(prior.props)&&prior.props.mark.marks[index];
+        if(!span || !("radius" in span) || coordinateValue(span.radius)!==coordinateValue(mark.radius))
+          throw Error("Move must preserve length: "+mark.label);
       }
     }
   }

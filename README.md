@@ -78,26 +78,28 @@ Choose from 10 themes, adjust the accent color, or give tables and charts differ
 
 ## Benchmark
 
-- **Environment:** Paseo 0.22.1 / Interactive UI 0.5.0
-- **Model:** GPT-6.1 Terra (medium reasoning)
-- **Measurement:** Median of five runs per setup, percentage change from baseline
+**Environment:** Windows, Paseo 0.22.4, Codex CLI 0.179.0, Node 22.17.1, Interactive UI 0.6.0<br>
+**Model:** GPT-6.1 Terra / medium / auto-review<br>
+**Measurement:** December 24, 2026, five paired runs per scenario, medians per session. Code review includes all three turns. Estimates use fixed token rates and observed cache hits, not actual billing.
 
-| Scenario | Reply after installation | Setup | Time (s) | Total tokens | Estimated API cost (USD) |
-| --- | --- | --- | ---: | ---: | ---: |
-| General question | Plain text | Before | 5.732 | 12,408 | $0.00266880 |
-|  |  | After | 5.433 | 13,260 | $0.00119380 |
-|  |  | Change | -5.216% | +6.867% | -55.268% |
-| Cost comparison | Seat cost calculator | Before | 13.322 | 25,093 | $0.00343380 |
-|  |  | After | 7.279 | 13,394 | $0.00171880 |
-|  |  | Change | -45.361% | -46.623% | -49.945% |
-| Log analysis | Latency threshold slider | Before | 33.225 | 50,850 | $0.01427990 |
-|  |  | After | 27.612 | 47,521 | $0.01276380 |
-|  |  | Change | -16.894% | -6.547% | -10.617% |
-| Code review and rollout | Rollout checklist | Before | 48.711 | 111,434 | $0.02984810 |
-|  |  | After | 45.764 | 108,098 | $0.02468575 |
-|  |  | Change | -6.050% | -2.994% | -17.295% |
+| Scenario | Installed response | Condition | Time (s) | Total tokens | Estimated API cost (USD) |
+|---|---|---|---:|---:|---:|
+| Plain question | Text | Before | 5.424 | 12,407 | 0.00275180 |
+|  |  | After | 4.887 | 13,392 | 0.00118320 |
+|  |  | Change | -9.898% | +7.939% | -57.003% |
+| Cost comparison | Seat calculator | Before | 6.335 | 12,541 | 0.00294180 |
+|  |  | After | 7.162 | 13,581 | 0.00217320 |
+|  |  | Change | +13.050% | +8.293% | -26.127% |
+| Log analysis | p95 threshold slider | Before | 27.893 | 48,673 | 0.01338010 |
+|  |  | After | 29.468 | 53,889 | 0.01596335 |
+|  |  | Change | +5.646% | +10.716% | +19.307% |
+| Code review and rollout | Choice and checklist | Before | 48.599 | 111,189 | 0.03137335 |
+|  |  | After | 53.713 | 160,004 | 0.02987030 |
+|  |  | Change | +10.522% | +43.903% | -4.791% |
 
-[Data and cost assumptions](benchmark/results/paseo-tokens-20261222/runs.json)
+In the installed sessions, the seat calculator passed 15/15 checks and the log threshold slider passed 85/85. Three of five cost replies included a chart. All five code reviews offered selectable alternatives. Four checklists updated; one pane read was blocked by automatic approval review. Two updates also reworded an existing step; the other two inserted an extra activation step. The table includes incomplete outcomes.
+
+[Measurements and checks](benchmark/results/paseo-tokens-20261224-quickjs/README.md) | [Cost calculation](benchmark/PROTOCOL.md#집계)
 
 ## Developer resources
 

@@ -1,3 +1,4 @@
+import type { RenderNode } from "../shared/answer-tree";
 import type { ReactNode } from "react";
 import type { ValueEditInput, Json, Submission, SurfaceView } from "../shared/surface";
 import type { SceneEventEdit } from "../shared/scene-wire";
@@ -11,9 +12,10 @@ export type ViewAnchor = { componentId: string; field?: string };
 export type TableFilters = { query: string; column?: number; filter: string; sort?: Sort };
 export type SceneDraft = { basis: string; edit: SceneEventEdit; values: Values; failed?: boolean };
 
+export type AnswerSurface = Omit<SurfaceView, "components" | "plan"> & { root: RenderNode };
+
 export type Context = {
-  /** The validated projection before inline inputs overlay individual bindings. */
-  declarations?: SurfaceView["components"];
+  events?: ReturnType<typeof import("./answer").useAnswerProjection>["events"];
   inlineView?: {
     tabs?: Map<string, string>; tables: Map<string, TableFilters>;
     placements?: Map<string, { basis:string; selection?:unknown; undo?:{before:Json;after:Json;basis?:string} }>;
@@ -29,7 +31,7 @@ export type Context = {
   pending: boolean;
   selections?: SurfaceView["selections"];
   select?: (id: string, selection: Submission) => void;
-  input?: (binding: string, value: Json, valid: boolean) => void;
+  input?: (component: RenderNode, value: Json, valid: boolean) => void;
   change: (edit: Edit, basis?: string) => Promise<boolean>;
   submit: (componentId: string, selection: Submission | undefined, destination: Destination) => Promise<boolean>;
   agentId?: string;
@@ -43,4 +45,13 @@ export type Context = {
   focusField?: string;
   formDestination?: Destination;
   preview?: boolean;
+};
+
+// UI-local effects are bound at render time, never deserialized from model input.
+export type ControlBinding = {
+  props: Record<string, unknown>;
+  press?: () => void;
+  change?: (value: Json) => void;
+  drag?: (value?: number) => void;
+  editing?: (active: boolean) => void;
 };

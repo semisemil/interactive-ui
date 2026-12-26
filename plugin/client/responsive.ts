@@ -1,3 +1,4 @@
+import { answerTag, childrenOf, type RenderNode } from "../shared/answer-tree";
 import { controlNames } from "../shared/controls.ts";
 
 export function spreadWidths(minimums:readonly number[],available:number,gap=0):number[] {
@@ -51,18 +52,16 @@ export function tableColumnWidths(preferred:readonly number[],numericColumns:rea
 }
 
 // Standalone fields and buttons already draw their own surfaces in a work pane.
-export const bareControls: ReadonlySet<string> = new Set([...controlNames, "Button"]);
+export const bareControls: ReadonlySet<string> = new Set([...controlNames.map(answerTag), "button"]);
 
-export function groupSiblings(ids:readonly string[],components:ReadonlyMap<string,{type:string;children?:readonly string[]}>):string[][] {
-  const groups:string[][]=[];
+export function groupSiblings(children: RenderNode[]): RenderNode[][] {
+  const groups:RenderNode[][]=[];
   let previous: "metrics" | "controls" | undefined;
-  for(const id of ids){
-    const item=components.get(id),type=item?.type;
-    const kind = type === "Metric" ? "metrics" : type && bareControls.has(type) ? "controls" : undefined;
-    if (kind && kind === previous) groups[groups.length-1].push(id);
-    else groups.push([id]);
-    // An explicit row starts a new group. A trailing metric can still share its remaining space.
-    previous = item?.type==="Row" && item.children?.length && item.children.every(key=>components.get(key)?.type==="Metric") ? "metrics" : kind;
+  for(const item of children){
+    const kind = item.tag === "metric" ? "metrics" : bareControls.has(item.tag) ? "controls" : undefined;
+    if (kind && kind === previous) groups[groups.length-1].push(item);
+    else groups.push([item]);
+    previous = item.tag==="row" && item.children.length && childrenOf(item).every(child=>child.tag==="metric") ? "metrics" : kind;
   }
   return groups;
 }

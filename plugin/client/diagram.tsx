@@ -1,3 +1,4 @@
+import type { RenderNode } from "../shared/answer-tree";
 import { useEffect,useMemo,useState } from "react";
 import { Pressable,Text,View } from "react-native";
 import { useRpc } from "@getpaseo/plugin/client";
@@ -8,23 +9,20 @@ import type { Context } from "./surface-context";
 import { DataQuestion } from "./data-question";
 import { Action, HeaderRow, StatusPill } from "./presentation";
 import { errorText } from "./requests";
-import { diagramVisits,nearestVisit } from "../shared/coordinates";
+import { nearestVisit } from "../shared/coordinates";
 import type { Cursor } from "./play";
 import { DataFrame } from "./data-frame";
 import { DisplayText } from "./display-text";
 
-export function Diagram({component,context,cursor}:{component:SurfaceView["components"][number];context:Context;cursor?:Cursor}) {
+export function Diagram({component,context,cursor}:{component:RenderNode;context:Context;cursor?:Cursor}) {
   const {colors,ko,hidden}=context;
   const nodes=component.props.nodes as DiagramNode[],edges=component.props.edges as DiagramEdge[];
   const [manual,setSelected]=useState<string>();
   const {focus}=component.props;
   const network=component.props.network as {source:number;reached:boolean[];links:("live"|"idle"|"closed")[]}|undefined;
-  const linked=focus!==undefined&&!network;
+  const linked=(focus!==undefined || component.props.visits!==undefined)&&!network;
   const graph=JSON.stringify([nodes,edges]);
-  const visits=useMemo(()=>{
-    if(!cursor||typeof focus!=="string")return;
-    try{return diagramVisits(cursor.frames,focus,nodes.map(node=>node.id));}catch{return null;}
-  },[cursor?.frames,focus,graph]);
+  const visits=cursor ? component.props.visits as string[] | undefined : undefined;
   const selected=visits?visits[cursor!.at]:linked?component.props.selected:manual;
   const prior=visits && cursor!.at>0?visits[cursor!.at-1]:undefined;
   const destinations=visits?new Set(visits):undefined;

@@ -1,3 +1,4 @@
+import { componentName, type RenderNode } from "../shared/answer-tree.ts";
 import { defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 import type { Colors } from "./design.ts";
@@ -52,6 +53,10 @@ function styleKey(type: string): string {
       return "InputForm";
     default: return type;
   }
+}
+
+export function nodeStyleKey(node: RenderNode): string {
+  return node.styleRole ?? componentName(node.tag);
 }
 
 export function componentSizeSetting(type: string, sizes?: ComponentSizes): ComponentSize {

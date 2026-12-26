@@ -1,7 +1,8 @@
+import {type RenderNode} from "./answer-tree.ts";
 import { isIsoDate } from "./date.ts";
 import { decimalNumber, sliderGrid } from "./decimal.ts";
 import { uniqueLabels } from "./markdown.ts";
-import type { Json, SurfaceView } from "./surface.ts";
+import type { Json } from "./surface.ts";
 
 export const controlNames = ["TextInput", "TextArea", "NumberInput", "DatePicker", "Checkbox", "Select", "MultiSelect", "Slider", "Grid"] as const;
 
@@ -13,7 +14,7 @@ export function numberDraft(text: string): string | number {
 }
 
 // A button may name a different editor of the very same state, even on a hidden tab.
-export function pendingControls(components: SurfaceView["components"], dirty?: ReadonlySet<string>) {
+export function pendingControls(components: readonly RenderNode[], dirty?: ReadonlySet<string>) {
   if (!dirty?.size) return dirty;
   const bindings = new Set<string>();
   for (const { id, binding } of components) if (binding && dirty.has(id)) bindings.add(binding);

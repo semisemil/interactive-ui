@@ -1,6 +1,5 @@
 import {z} from "zod";
 import type {ASTNode} from "./vendor/lang-core/index.mjs";
-import {reactive} from "./vendor/lang-core/runtime.mjs";
 import {stateReference} from "./play.ts";
 import {uniqueLabels} from "./markdown.ts";
 import {decimalStep} from "./decimal.ts";
@@ -144,7 +143,7 @@ export const historical={
   Timeline: z.object({title,items:z.array(displayRow({time:z.string(),title,text:text.max(3000)}))}).strict(),
   Board: z.object({title,columns:z.array(displayRow({title,items:z.array(z.string())})).min(1).max(12)}).strict(),
   Calendar: z.object({title,month:z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),events:z.array(displayRow({date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),title}))}).strict(),
-  Calculator:z.strictObject({title,quantity:reactive(z.number()),unitPrice:z.number()}),
+  Calculator:z.strictObject({title,quantity:z.number(),unitPrice:z.number()}),
   CacheCost:z.strictObject({title,requestsId:id,hitPctId:id,regularPerRequest:z.number().nonnegative(),
     cachedPerRequest:z.number().nonnegative(),unit:title}),
   CardPreview:z.strictObject({title,body:z.string().max(3000),inputs:z.array(id).length(6)}),
@@ -153,8 +152,6 @@ export const historical={
   InlineExploration:z.strictObject({title,items:z.array(z.tuple([title,text,text])).min(1).max(40)}),
   AnnotatedVisual:z.object({title:z.unknown(),path:z.unknown(),points:z.unknown(),alt:z.unknown().optional()}),
 };
-
-export const historicalViews=new Set(["Badge","Callout","Progress"]);
 
 // Compact state declarations cannot contain a hyphen. These keys belong
 // to projected controls, not to the author or the preset index.
@@ -196,7 +193,7 @@ export function historicalReader(root:UiNode,model:State,set:(key:string,value:J
       const target="$iui_"+slot+"-"+readerId(id)+suffix;
       const value=Object.hasOwn(model,target)?model[target]:initial;
       if(!Object.hasOwn(model,target))set(target,initial);
-      const binding={target,field:{value,setValue:(next:Json)=>set(target,next)}};
+      const binding={target};
       return part(type,{...props,[prop]:value},key,new Map([[prop,binding]]));
     }
     function tables(columns:string[],rows:string[][],filter?:string[]){

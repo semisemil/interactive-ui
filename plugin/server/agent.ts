@@ -38,7 +38,7 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
 
   const catalog = (disabled:readonly string[]) => defineAgentTool({
     name: "interactive_ui_catalog",
-    description: "OpenUI groups; full=all.",
+    description: "Answer JSX examples and syntax; group=full for all.",
     input: z.object({ group: z.string().optional() }),
     execute({ group }) {
       try {
@@ -63,7 +63,7 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
   });
   const read = defineAgentTool({
     name: "interactive_ui_read",
-    description: "Source/revision by component/state.",
+    description: "Committed source or state and revision. Optional declaration names.",
     input: z.object({surfaceId:z.string(), declarations:z.array(z.string()).optional()}).pipe(readInput),
     async execute({ surfaceId, declarations }, { agent }) {
       try {
@@ -76,7 +76,7 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
   });
   const render = defineAgentTool({
     name: "interactive_ui_render",
-    description: "Fallback. Unique operationId; create:title,source; else expectedRevision. Edits:set/add/remove.",
+    description: "Fallback. Unique operationId; create:title,source (answer JSX); else expectedRevision. Edits:{state,value} or item set/add/remove.",
     input: renderToolInput,
     async execute(input, { agent, paseo }) {
       try {

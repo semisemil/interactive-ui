@@ -159,14 +159,15 @@ function TrackGaps({background}:{background:string}) {
     style={{position:"absolute",inset:0,...trackGaps(width,background)}}/>;
 }
 
-export function ProgressTrack({colors,value,max,tone="info"}:{colors:Colors;value:number;max:number;tone?:unknown}) {
+export function ProgressTrack({colors,value,max,tone="info",label,ink}:{colors:Colors;value:number;max:number;tone?:unknown;label?:string;ink?:string}) {
   const pct=max>0?Math.min(100,Math.max(0,value/max*100)):0;
   const ledger=colors.styleId==="ledger", field=colors.styleId==="fieldwork";
   const {height:base, borderRadius, fill}=progressStyle(colors,tone);
   const height = base + sizeStep(colors,-1,0,2);
-  return <View accessibilityRole="progressbar" accessibilityValue={{min:0,max:100,now:Math.round(pct)}}
+  return <View accessibilityRole="progressbar" accessibilityLabel={label}
+    accessibilityValue={{min:0,max,now:value}} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value}
     style={{height,borderRadius,backgroundColor:colors.border,overflow:"hidden",...(isDesktop(colors)?desktopPanel(colors,"well"):{})}}>
-    <MotionFill percent={pct} style={{height,backgroundColor:fill,borderRadius,...materialFill(colors,"track")}}/>
+    <MotionFill percent={pct} style={{height,backgroundColor:ink??fill,borderRadius,...materialFill(colors,"track")}}/>
     {isDesktop(colors)&&!colors.webMaterial?<TrackGaps background={colors.surface0}/>:null}
     {field||ledger?<View style={{position:"absolute",inset:0,flexDirection:"row"}}>
       {Array.from({length:field?10:20},(_,i)=><View key={i} style={{flex:1,borderLeftWidth:i?(field?3:1):0,borderLeftColor:colors.surface1}}/>)}

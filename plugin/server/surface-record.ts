@@ -1,5 +1,8 @@
+import type {RenderNode} from "../shared/answer-tree.ts";
 import { z } from "zod";
-import { createProgram, editorTarget, persist, project, readDeclarations, restoreEdits, withBindings } from "../shared/engine.ts";
+import { createProgram, editorTarget, persist, evaluate, project, readDeclarations, restoreEdits, withBindings } from "../shared/engine.ts";
+import { isAnswerSource } from "../shared/authoring-source.ts";
+import { readerState } from "../shared/legacy.ts";
 import { programFields, type Backend } from "../shared/program.ts";
 import { isFollowUp, isDecision, isQuestionForm, submissionLayout } from "../shared/choices.ts";
 import { changeSchema, historyView } from "../shared/history.ts";
@@ -7,7 +10,7 @@ import { readTarget, writeTarget } from "../shared/model-path.ts";
 import type { PromoteInput } from "../shared/inline.ts";
 import {
   agentIdSchema, jsonValue, selectionsSchema, surfaceIdSchema,
-  type Component, type Json, type RenderInput, type SurfaceSummary, type SurfaceView,
+  type Json, type RenderInput, type SurfaceSummary, type SurfaceView,
 } from "../shared/surface.ts";
 import { equal } from "./identity.ts";
 
@@ -48,18 +51,19 @@ export function createSurface(agentId: string, input: RenderInput, protocol?: Ba
 
 export function copySurface(input: PromoteInput, surfaceId: string, protocol?: Backend): SurfaceRecord {
   const { agentId, source, dataModel, selections } = input;
-  const program = createProgram(source, protocol, surfaceId, true);
-  const original = project(program).components;
+  const program = createProgram(source, protocol, surfaceId, true, dataModel);
+  const original = [...evaluate(program).nodes.values()];
   const { program: current, edits, view:live } = restoreEdits(program, dataModel);
-  validateSelections(live.components, selections);
-  const title = original.map(c => c.props.title || c.props.topic || c.props.label).find(value => typeof value === "string" && value.trim());
+  validateSelections([...live.nodes.values()], selections);
+  const title = original.map(c => c.props.title || c.props.topic || (c.tag==="text" && c.props.bold ? c.props.text : undefined))
+    .find(value => typeof value === "string" && value.trim()) ?? original.find(c=>c.props.label)?.props.label;
   const record: SurfaceRecord = {
     agentId, surfaceId, title: typeof title === "string" ? title.slice(0, 160) : "Interactive UI",
     presentation: "pane", revision: 1, deleted: false, updatedAt: new Date().toISOString(),
     ...persist({ ...current, dataModel: live.dataModel }), selections, drafts: [], past: [], future: [], undone: false,
   };
   // Restore the published value on every shared binding. Only the user's view overlays drafts.
-  const forms = live.components.filter(isQuestionForm).map(c => ({ id: c.id, prop: c.editable![0], binding: c.binding! }));
+  const forms = [...live.nodes.values()].filter(isQuestionForm).map(c => ({ id: c.id, prop: c.editable![0], binding: c.binding! }));
   for (const { id, prop, binding: target } of [...forms, ...edits.filter(isQuestionForm)]) {
     const baseValue = readTarget(program.dataModel, target), value = readTarget(record.dataModel, target);
     if (equal(baseValue, value)) continue;
@@ -74,16 +78,31 @@ export function summary(surface: SurfaceRecord): SurfaceSummary {
   return { agentId, surfaceId, title, revision, deleted, updatedAt, presentation };
 }
 
-// Legacy documents and their history can contain private field values.
-// Keep the stored record intact, outside the component and submission paths.
+// New JSX records always start with a declaration, even if the original
+// answer was a bare tag. Stored markup predates JSX and may contain drafts.
 export function archived(surface: SurfaceRecord) {
-  return surface.source.trimStart().startsWith("<");
+  return !surface.plan && surface.source.trimStart().startsWith("<");
 }
 
 // Agent reads must never use the draft overlay.
 export function readSnapshot(record: SurfaceRecord, declarations?: readonly string[]) {
   const { surfaceId, title, presentation, revision } = record;
-  return { surfaceId, title, presentation, revision, ...readDeclarations(record, declarations) };
+  if (archived(record)) throw Error("This document format is no longer supported.");
+  const metadata = { surfaceId, title, presentation, revision };
+  if (isAnswerSource(record.source)) return { ...metadata, ...readDeclarations(record, declarations) };
+
+  // The agent can edit existing keys and row IDs without seeing or regenerating
+  // the old declaration syntax. Never derive this snapshot from visibleProgram.
+  const names = new Set(declarations?.map(name => name.replace(/^[$/]/, "")));
+  if (declarations) {
+    for (const {id,binding} of evaluate(record).nodes.values()) {
+      if (names.has(id) && binding) names.add(binding.split("/")[0].replace(/^\$/, ""));
+    }
+  }
+  const state = Object.fromEntries(Object.entries(record.dataModel)
+    .filter(([key]) => !readerState.test(key) && (!declarations || names.has(key.replace(/^\$/, ""))))
+    .map(([key,value]) => [key.replace(/^\$/, ""),value]));
+  return { ...metadata, source: "const state="+JSON.stringify(state)+";" };
 }
 
 export function visibleProgram(surface: SurfaceRecord) {
@@ -91,8 +110,8 @@ export function visibleProgram(surface: SurfaceRecord) {
   return drafts.length ? withBindings(surface, drafts) : surface;
 }
 
-export function visibleComponents(surface: SurfaceRecord) {
-  return project(visibleProgram(surface)).components;
+export function visibleNodes(surface: SurfaceRecord) {
+  return [...evaluate(visibleProgram(surface)).nodes.values()];
 }
 
 export function view(surface: SurfaceRecord): SurfaceView {
@@ -100,7 +119,7 @@ export function view(surface: SurfaceRecord): SurfaceView {
   if (archived(surface)) return {
     ...summary(surface), components: [{ id: "root", type: "Unsupported", props: {} }], conflicts: [],
   };
-  const components = visibleComponents(surface);
+  const { components, plan } = project(visibleProgram(surface));
   const conflicts = surface.drafts.filter(draft => draft.conflict).map(({ componentId, prop, value }) => {
     let serverValue: Json = null;
     try { serverValue = readTarget(surface.dataModel, editorTarget(surface, componentId, prop)); }
@@ -108,7 +127,7 @@ export function view(surface: SurfaceRecord): SurfaceView {
     return { componentId, prop, value, serverValue };
   });
   return {
-    ...summary(surface), components, conflicts, ...(surface.selections ? { selections: surface.selections } : {}),
+    ...summary(surface), components, plan, conflicts, ...(surface.selections ? { selections: surface.selections } : {}),
     history: historyView(surface.past, surface.future, surface.undone),
   };
 }
@@ -118,7 +137,7 @@ export function checkSize({ source, runtime, dataModel, inputLists, generated, d
   if (bytes > 60 * 1024) throw Error("Surface exceeds the 60 KiB persisted data limit");
 }
 
-function validateSelections(components: Component[], selections: PromoteInput["selections"]) {
+function validateSelections(components: RenderNode[], selections: PromoteInput["selections"]) {
   if (!selections) return;
   const byId = new Map(components.map(c => [c.id, c]));
   const { attached } = submissionLayout(byId);
@@ -142,19 +161,19 @@ function validateSelections(components: Component[], selections: PromoteInput["s
   }
 }
 
-function selectionDefinitions(components: Component[]) {
+function selectionDefinitions(components: RenderNode[]) {
   const { groups, batch } = submissionLayout(new Map(components.map(component => [component.id, component])));
   const result = new Map<string, unknown>();
   for (const component of components) {
-    if (isDecision(component)) result.set(component.id, [component.type, component.props]);
+    if (isDecision(component)) result.set(component.id, [component.tag, component.props]);
     const questions = groups.get(component.id)?.questions;
-    if (questions) result.set(questions.id, [component.id, component.type, questions.props.prompts]);
+    if (questions) result.set(questions.id, [component.id, component.tag, questions.props.prompts]);
   }
   if (batch?.questions) result.set(batch.questions.id, [batch.id, "batch", batch.questions.props.prompts]);
   return result;
 }
 
-export function clearChangedSelections(record: SurfaceRecord, before: Component[], after: Component[]) {
+export function clearChangedSelections(record: SurfaceRecord, before: RenderNode[], after: RenderNode[]) {
   if (!record.selections) return;
   const previous = selectionDefinitions(before), next = selectionDefinitions(after);
   for (const id of Object.keys(record.selections)) {

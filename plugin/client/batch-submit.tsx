@@ -45,7 +45,7 @@ export function BatchActionFooter({
 }) {
   const ko = context.ko === true;
   const t = (en: string, korean: string) => ko ? korean : en;
-  const actionColors = context.colorsFor ? context.colorsFor("Button") : context.colors;
+  const actionColors = context.colorsFor ? context.colorsFor("button") : context.colors;
   const { sending, sent, error, deliver } = useDeliveryStatus(ko, "batch");
   const { destination: delivery, picker, doneLabel, measureRow, actionStyle } = useDeliveryPicker({ ...context, colors: actionColors }, sending, context.trailingAction);
   const disabled = context.pending || sending;
@@ -171,7 +171,7 @@ export function MessageBatchCoordinator({
   const delivery = useFormDelivery(agentId);
   const { ko, preferences } = useUiPreferences();
   const saved = preferences.status === "ready" ? preferences.values : undefined;
-  // Cross-block delivery has no SurfaceContent parent to resolve Button overrides.
+  // Cross-block delivery has no AnswerRenderer parent to resolve Button overrides.
   const theme = resolveComponentTheme("Button", saved?.theme ?? "fieldwork", saved?.componentThemes);
   const palette = chromeColors(hostColors, saved, theme);
   const colors = withComponentSize(

@@ -1,7 +1,7 @@
 # 컨테이너
 
 ## 클라이언트와 데몬 런타임
-<!-- am: {"id":"AM-7fb2bbf1-ffc3-48f5-898d-d511cbbae996","paths":["plugin/index.client.tsx","plugin/index.server.ts","plugin/client","plugin/server","plugin/shared","plugin/paseo-plugin.json"]} -->
+<!-- am: {"id":"AM-7fb2bbf1-ffc3-48f5-898d-d511cbbae996","paths":["plugin/index.client.tsx","plugin/index.server.ts","plugin/client","plugin/server","plugin/shared","plugin/paseo-plugin.json","plugin/shared/answer.ts","plugin/shared/answer-script.ts","plugin/shared/answer-vm.ts","plugin/shared/answer-plan.ts","plugin/shared/answer-history.ts","plugin/scripts/build-answer-vm.mjs"]} -->
 
 **confirmed/current**
 
@@ -12,9 +12,10 @@
 | CNT-03 로컬 저장소 | 에이전트별로 소스, 상태, 버전(revision), 요청 식별자와 실행 취소 및 다시 실행 이력을 보관한다. Pane을 닫거나 기본 엔진을 바꿔도 작업물은 유지된다. |
 
 Paseo 0.20 이상이 필요하다.
-기본 엔진은 원격 측정을 사용하지 않는 OpenUI 코어이며 MIT 라이선스와 함께 패키지에 포함된다.
-선택형 A2UI 엔진은 같은 선언을 자체 카탈로그의 A2UI 1.0 그래프로 변환하고 네이티브 메시지도 처리한다.
-두 엔진은 `shared`의 선언과 편집 규칙, 클라이언트 렌더러와 Pane 저장소를 공유한다.
+`shared/engine.ts`는 새 `answer`와 저장된 OpenUI 및 A2UI 입력을 공통 `AnswerPlan`으로 변환한다.
+데몬과 클라이언트는 계획에서 상태와 조작을 복원한다. 원문은 기존 선언 수정과 호환 입력에 필요하지만 화면을 그리거나 변환된 값을 편집할 때 다시 해석하지 않는다.
+`answer-script.ts`는 JSX를 변환하고 `answer-vm.ts`는 동기 JavaScript를 실행마다 새 QuickJS 환경에서 평가한다. WebAssembly 사용이 불가능하면 같은 엔진의 JavaScript 빌드를 사용한다.
+계산에는 상태 사본과 논리 시간을 제공한다. 호스트 함수는 전달하지 않고 메모리, 스택, 실행량과 출력 크기를 제한한다. 결과와 이벤트 식별자는 JSON으로 전달한다.
 
 데몬은 DataView 파일을 읽고 Pele 다이어그램을 렌더링한다.
 파일은 에이전트 작업공간 안의 UTF-8 CSV 또는 JSON 일반 파일로 한정한다.
@@ -22,11 +23,11 @@ Paseo 0.20 이상이 필요하다.
 표는 최대 100,000셀이다.
 
 ## 인라인과 지속 작업물의 분리
-<!-- am: {"id":"AM-dd3800df-e595-4e4b-94e2-9cd99c7e0652","paths":["plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/surfaces.tsx","plugin/server/inline.ts","plugin/server/agent.ts","plugin/server/repository.ts","plugin/server/surface-record.ts","plugin/server/surface-changes.ts","plugin/server/projection.ts","plugin/server/storage.ts","plugin/shared/engine.ts","plugin/shared/compact.ts","plugin/shared/control-presets.ts","plugin/shared/openui.ts","plugin/shared/a2ui.ts","plugin/shared/links.ts","plugin/shared/decimal.ts","plugin/shared/inline.ts","plugin/shared/pane-fence.ts","plugin/client/surface-content.tsx"]} -->
+<!-- am: {"id":"AM-dd3800df-e595-4e4b-94e2-9cd99c7e0652","paths":["plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/surfaces.tsx","plugin/server/inline.ts","plugin/server/agent.ts","plugin/server/repository.ts","plugin/server/surface-record.ts","plugin/server/surface-changes.ts","plugin/server/projection.ts","plugin/server/storage.ts","plugin/shared/engine.ts","plugin/shared/compact.ts","plugin/shared/control-presets.ts","plugin/shared/openui.ts","plugin/shared/a2ui.ts","plugin/shared/links.ts","plugin/shared/decimal.ts","plugin/shared/inline.ts","plugin/shared/pane-fence.ts","plugin/client/answer-renderer.tsx"]} -->
 
 **confirmed/current**
 
-클라이언트는 완결된 `openui-lang` 블록을 임시 RPC로 표시한다.
+클라이언트는 `answer` 블록과 호환용 `openui-lang` 블록을 인라인 RPC로 열고 공통 실행 계획을 받는다.
 같은 소스라도 카드마다 입력 상태를 따로 유지한다.
 인라인 호출은 원본 선언과 현재 데이터를 전달하지만 편집 순서는 남기지 않는다.
 네이티브 화면에서 선택지를 바꿨다가 되돌리면 그 사이에 편집한 폼이 숨겨질 수 있다.
@@ -51,8 +52,7 @@ A2UI 세션에서는 네이티브 메시지 블록도 지원한다.
 `repository.ts`는 편집, 이력 이동과 제출을 허용하지 않는다. 에이전트는 목록에서 제목과 버전을 볼 수 있지만 내용을 읽을 수 없다.
 같은 대화의 다른 컴포넌트 패널은 계속 읽고 수정할 수 있다.
 
-두 엔진은 `shared/control-presets.ts`에서 계산기, 캐시 비용과 웹 카드의 축약 선언을 기존 입력과 표시 컴포넌트로 변환한다.
-`shared/compact.ts`는 갱신한 화면에서 수식과 전송 대상이 참조할 편집기를 찾는다.
+호환 입력은 진입점에서 기존 선언과 저장값을 공통 계획의 편집 대상에 연결한다.
 같은 상태를 편집하는 입력이 여럿이면 컴포넌트 ID로 구분한다.
 `Chart`가 상태에서 숫자를 직접 읽을 때는 편집기를 지정할 필요가 없다.
 

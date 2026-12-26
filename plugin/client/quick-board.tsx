@@ -1,7 +1,7 @@
 import {Fragment,useState} from "react";
 import {Pressable,Text,TextInput,View} from "react-native";
 import {displayValue,plainText} from "../shared/markdown";
-import type {Component} from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
 import {body,border,caption,numeric,controlRadius,desktopPanel,heading,input,isDesktop,materialInset,hasMaterial,row,sizeStep} from "./design";
 import {DisplayText,reserveHeight} from "./display-text";
 import {MotionPressable} from "./motion";
@@ -12,7 +12,7 @@ type Item={id:string;text:string;status:string};
 
 // A direct-action view of the same Kanban records. Filtering and selection
 // never replace the backing list or open a detached title editor.
-export function QuickBoard({component,context}:{component:Component;context:Context}) {
+export function QuickBoard({component,context}:{component:RenderNode;context:Context}) {
   const {colors,ko}=context;
   const {props}=component;
   const items=props.items as Item[], columns=props.columns as string[];

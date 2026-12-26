@@ -1,6 +1,7 @@
+import {childrenOf,componentName,type RenderNode} from "./answer-tree.ts";
 import { z } from "zod";
 import type { Span } from "./placement.ts";
-import type { Json, Component } from "./surface.ts";
+import type { Json } from "./surface.ts";
 
 export const historyLimit = 20;
 export const changeSchema = z.object({
@@ -25,11 +26,11 @@ function brief(value: Json | undefined) {
 
 // A historical scalar choice and a structured answer form share a renderer,
 // not a field schema. A migration replaces the editor.
-function historyType(item:Component) {
-  return item.type==="InputForm" && item.props.selected!==undefined ? "ChoiceForm" : item.type;
+function historyType(item:RenderNode) {
+  return item.tag==="inputform" && item.props.selected!==undefined ? "ChoiceForm" : componentName(item.tag);
 }
 
-export function describeChange(previous: Component[], next: Component[], by: ChangeSet["by"], oldTitle?: string, newTitle?: string): ChangeSet {
+export function describeChange(previous: RenderNode[], next: RenderNode[], by: ChangeSet["by"], oldTitle?: string, newTitle?: string): ChangeSet {
   const result: ChangeSet = { by, time: new Date().toISOString(), count: 0, diffs: [] };
   const add = (componentId: string, label: string, a?: Json, b?: Json) => {
     if (JSON.stringify(a) === JSON.stringify(b)) return;
@@ -50,7 +51,8 @@ export function describeChange(previous: Component[], next: Component[], by: Cha
   add("root", "Title", oldTitle, newTitle);
   const old = new Map(previous.map(c => [c.id, c]));
   for (const component of next) {
-    const { id, type, props } = component;
+    const {id,props}=component;
+    const type=historyType(component);
     const before = old.get(id);
     old.delete(id);
     const label = String(props.label || props.title || props.topic || type);
@@ -59,7 +61,7 @@ export function describeChange(previous: Component[], next: Component[], by: Cha
       const a = before.props[key], b = props[key];
       if (JSON.stringify(a) === JSON.stringify(b)) continue;
       if (type==="Kanban" && (key==="totals" || key==="ranges")) continue; // computed from the actual edit
-      if (type==="Scene" && key==="values" && a && b && typeof a==="object" && typeof b==="object" && !Array.isArray(a) && !Array.isArray(b)) {
+      if (component.preview && key==="values" && a && b && typeof a==="object" && typeof b==="object" && !Array.isArray(a) && !Array.isArray(b)) {
         for (const field of new Set([...Object.keys(a),...Object.keys(b)])) add(id,label+" / "+field,a[field],b[field]);
       } else if (type==="Track" && key==="spans" && Array.isArray(a) && Array.isArray(b)) {
         const spans=new Map((a as Span[]).map(span=>[span[0],span]));
@@ -101,9 +103,9 @@ export function describeChange(previous: Component[], next: Component[], by: Cha
           add(id, field.label, (a as Record<string,Json>)[field.id], (b as Record<string,Json>)[field.id]);
       } else add(id, label, a, b);
     }
-    add(id, label, before.children, component.children);
+    add(id,label,childrenOf(before).map(c=>c.id),childrenOf(component).map(c=>c.id));
   }
-  for (const { id, type, props } of old.values()) add(id, String(props.label || props.title || type), type);
+  for(const node of old.values())add(node.id,String(node.props.label||node.props.title||historyType(node)),historyType(node));
   return result;
 }
 

@@ -7,7 +7,7 @@ import { Action } from "./presentation";
 import { body, caption, divider, heading, inset, numeric, row } from "./design";
 
 export function HistoryBar({ surface, context, expanded, toggle }: {
-  surface: SurfaceView; context: Context; expanded: boolean; toggle: () => void;
+  surface: Pick<SurfaceView,"history"|"conflicts">; context: Context; expanded: boolean; toggle: () => void;
 }) {
   const [all, setAll] = useState(false);
   const history = surface.history;

@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Platform, Pressable, View, type TextStyle, type ViewStyle } from "react-native";
 import type { Context } from "./surface-context";
 import { values, titleText, numberValue } from "./component-values";
-import type { Component } from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
 import {
   materialFill, body, displayValue, divider, numeric, row, seriesColor, sizeStep,
   type Colors,
@@ -29,7 +29,7 @@ function BarValue({ text, colors, style, children }: { text: string; colors: Col
   </Pressable>;
 }
 
-function Chart({ component, colors, marks, digits }: { component: Component; colors: Colors; marks: string[]; digits?:number }) {
+function Chart({ component, colors, marks, digits }: { component: RenderNode; colors: Colors; marks: string[]; digits?:number }) {
   const labels = values(component.props.labels), numbers = values(component.props.values).map(numberValue);
   const domain = barDomain(numbers);
   const [available, setAvailable] = useState(0);
@@ -83,7 +83,7 @@ function Chart({ component, colors, marks, digits }: { component: Component; col
   </View>;
 }
 
-export function BarChart({ component, context, digits }: { component: Component; context: Context; digits?:number }) {
+export function BarChart({ component, context, digits }: { component: RenderNode; context: Context; digits?:number }) {
   const { colors } = context;
   const { props } = component;
   const marks = values(props.labels).map((label, index) => titleText(label) + ": " + displayValue(values(props.values)[index]) + (props.unit ? " " + props.unit : ""));

@@ -8,11 +8,11 @@ import {
 import { promoteInput, type PromoteInput } from "../shared/inline.ts";
 import { checkEnabled, type UsageComponent } from "../shared/component-usage.ts";
 import type { Backend } from "../shared/program.ts";
-import { normalizeStateName } from "../shared/engine.ts";
+import { compileProgram, normalizeStateName } from "../shared/engine.ts";
 import { fingerprint, sha256 } from "./identity.ts";
 import { AgentQueue, readJson, writeJson } from "./storage.ts";
 import {
-  archived, checkSize, copySurface, createSurface, readSnapshot, recordSchema, summary, view, type SurfaceRecord,
+  archived, visibleNodes, checkSize, copySurface, createSurface, readSnapshot, recordSchema, summary, view, type SurfaceRecord,
 } from "./surface-record.ts";
 import { acknowledgeDelivery, applyAgentChange, editSurface, moveHistory, prepareDelivery } from "./surface-changes.ts";
 
@@ -38,6 +38,12 @@ function fail(error: unknown, surface?: SurfaceView): Result {
 function getRecord(book: Book, surfaceId: string) {
   const record = book.surfaces.find(surface => surface.surfaceId === surfaceId);
   if (!record) throw Error("Surface not found: " + surfaceId);
+  // Adapt one selected old record, without rewriting storage on a read.
+  if(!record.deleted && !record.plan && !archived(record)){
+    const {plan,initial}=compileProgram(record);
+    record.plan={...plan,initial:{}};
+    record.dataModel=initial;
+  }
   return record;
 }
 
@@ -132,7 +138,9 @@ export class SurfaceRepository {
     const surface = view(record);
     // Inspect the complete merged declaration and actual live projection
     // inside the queue, before recording, saving or publishing this operation.
-    checkEnabled(surface.components,disabled,record.source);
+    if(disabled.length && !record.deleted)checkEnabled(visibleNodes(record),disabled,record.source);
+    if (disabled.includes("Play") && surface.plan?.bindings.some(item => item.id.name === "tick"))
+      throw Error("Component disabled for this conversation: Play");
     book.operations.push({ operationId, surfaceId: record.surfaceId, fingerprint: signature, status: "applied" });
     await this.save(book);
     this.publish(book.agentId, { type: "changed", surface });
@@ -203,7 +211,7 @@ export class SurfaceRepository {
         current = view(record);
         checkRevision(record, request.expectedRevision);
         if ("direction" in request) moveHistory(record, request.direction);
-        else if (!editSurface(record, current.components, request)) return { ok: true, surface: current };
+        else if (!editSurface(record, current, request)) return { ok: true, surface: current };
         return await this.commit(book, record, request.operationId, signature, disabled);
       } catch (error) { return fail(error, current); }
     });
@@ -225,7 +233,7 @@ export class SurfaceRepository {
         const record = activeRecord(book, surfaceId);
         current = view(record);
         checkRevision(record, input.expectedRevision);
-        const delivery = prepareDelivery(record, current.components, input);
+        const delivery = prepareDelivery(record, visibleNodes(record), input);
         if (input.destination === "composer") return { ok: true, surface: current, message: delivery.message };
         book.operations.push({ operationId, surfaceId, fingerprint: signature, status: "pending" });
         await this.save(book);

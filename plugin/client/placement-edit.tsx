@@ -1,16 +1,16 @@
 import {useLayoutEffect, useMemo, useRef, useState, type ReactNode} from "react";
 import {Text, View} from "react-native";
-import type {Component, Json} from "../shared/surface";
-import type {DrawingProjections} from "../shared/links";
+import type { RenderNode } from "../shared/answer-tree";
+import type { Json } from "../shared/surface";
 import type {Values} from "../shared/scene";
 import type {SceneEvent, SceneEventEdit} from "../shared/scene-wire";
-import {previewSceneEvent} from "../shared/scene-events";
+import {readTarget} from "../shared/model-path";
 import {editingBasis} from "./edit-state";
 import {body, caption, row} from "./design";
 import {Action} from "./presentation";
 import type {Context, SceneDraft} from "./surface-context";
 
-export type EditorProps = { component:Component; context:Context };
+export type EditorProps = { component:RenderNode; context:Context };
 
 type Move = Extract<SceneEvent, {proposal:Values}>;
 type Gesture = {
@@ -20,10 +20,9 @@ type Gesture = {
 
 // A gesture is temporary even in Apply mode. Only its final, accepted event
 // enters the ordered work copy. The controller receives no preview values.
-export function useEventPlacement({component,context}:EditorProps, controls:ReadonlyMap<string,Component>, drafts:ReadonlyMap<string,Json>,
-  drawings?:DrawingProjections) {
+export function useEventPlacement({component,context}:EditorProps, controls:ReadonlyMap<string,RenderNode>) {
   const {id,props}=component, {inlineView,dirty,ko,sceneUndo}=context;
-  const basis=useMemo(()=>editingBasis(component,[...controls.values()],drafts)!,[component,controls,drafts]);
+  const basis=useMemo(()=>editingBasis(component,[...controls.values()])!,[component,controls]);
   const [local,setLocal]=useState(()=>inlineView?.scenes?.get(id));
   const work=inlineView?inlineView.scenes?.get(id):local;
   const [gesture,setGesture]=useState<Gesture>();
@@ -60,8 +59,13 @@ export function useEventPlacement({component,context}:EditorProps, controls:Read
       setWork(ok ? undefined : {...batch,failed:true});
     } finally { writing.current=false; }
   }
-  function propose(event:SceneEvent,start:Values) {
-    try { return {preview:previewSceneEvent(component,controls,start,event,drafts,drawings)}; }
+  function propose(event:SceneEvent,start:Values,action?:(prior:Values)=>Record<string,Json>) {
+    try {
+      const handler=component.props.onEvent;
+      if(typeof handler!=="function" || !component.binding)throw Error("Missing scene event");
+      const patch=action ? action(start) : handler(event,start);
+      return {preview:readTarget(patch,component.binding) as Values};
+    }
     catch (error) { return {rejection:error instanceof Error?error.message:String(error)}; }
   }
   function move(id:string,event:Move,source:"keyboard"|"grab"|"drag") {
@@ -73,10 +77,10 @@ export function useEventPlacement({component,context}:EditorProps, controls:Read
     const result=source==="grab"?{preview:moving?.preview}:propose(event,start);
     setGesture({basis,id,keyboard:source==="keyboard",start,event,...result});
   }
-  function complete(event:SceneEvent) {
+  function complete(event:SceneEvent,action?:(prior:Values)=>Record<string,Json>) {
     if (disabled || writing.current || work?.failed) return;
     setGesture(undefined);
-    const {preview,rejection}=propose(event,moving?.start??state);
+    const {preview,rejection}=propose(event,moving?.start??state,action);
     if (!preview) return setNotice(rejection);
     const events=props.mode==="live"?[event]:[...(work?.edit.events??[]),event];
     const edit:SceneEventEdit={componentId:id,prop:"values",events};
@@ -109,7 +113,7 @@ export function useEventPlacement({component,context}:EditorProps, controls:Read
     apply:()=>work && !gesture && save(work), notice:moving?.rejection??notice};
 }
 
-export function usePlacement<T>({component,context}:EditorProps, views?:Component[]) {
+export function usePlacement<T>({component,context}:EditorProps, views?:RenderNode[]) {
   const {id,props}=component, {inlineView,dirty,ko}=context;
   const basis=editingBasis(component,views)!;
   const prop=component.editable?.[0];
@@ -147,13 +151,14 @@ export function usePlacement<T>({component,context}:EditorProps, views?:Componen
     writing.current=true;
     try {
       if(!await context.change({componentId:id,prop,value:next},basis)){
-        if(component.type==="Scene" && props.mode==="live")setChoice(undefined);
+        if(component.preview && props.mode==="live")setChoice(undefined);
         return;
       }
       // Persistent panes have full server history. Chat keeps just the last
       // inverse for this field, not a snapshot of the other inputs.
       if(!context.navigate){
-        const afterBasis=views && editingBasis({...component,props:{...props,[prop]:next}},views);
+        const afterBasis=views && editingBasis({...component,props:{...props,[prop]:next}},
+          component.preview?.(next as Values)??views);
         setUndo(reverse?undefined:{before:value,after:next,basis:afterBasis});
       }
       setChoice(undefined);

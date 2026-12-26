@@ -1,16 +1,18 @@
 import { useCallback, useRef, useState } from "react";
-import { sceneDependencies } from "../shared/links.ts";
-import type { Component, Json } from "../shared/surface";
+import { type RenderNode, childrenOf } from "../shared/answer-tree";
 
 // A queued placement is valid only for the same objects, binding and scale.
 // A window may have lifted the title into its caption.
-export function editingBasis(component: Component | undefined, components?: readonly Component[], drafts?: ReadonlyMap<string, Json>) {
+export function editingBasis(component: RenderNode | undefined, components?: readonly RenderNode[]) {
   if (!component) return;
   const {title, ...props} = component.props;
-  const views=component.type==="Scene" ? component.children?.map(id=>components?.find(c=>c.id===id)) : undefined;
-  const basis:unknown[] = [component.type, component.binding, component.editable, props, views];
-  if (component.type === "Scene" && props.rules && components && views?.every(Boolean)) {
-    basis.push(sceneDependencies(component,components,drafts));
+  const views=component.preview ? childrenOf(component).map(child=>components?.find(c=>c.id===child.id)??child) : undefined;
+  const basis:unknown[] = [component.tag, component.binding, component.editable, props, views];
+  if (component.sceneInputs && components) {
+    for (const id of component.sceneInputs) {
+      const input=components.find(c=>c.id===id);
+      basis.push([id,input?.tag,input?.binding,input?.props.value]);
+    }
   }
   return JSON.stringify(basis);
 }

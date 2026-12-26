@@ -26,7 +26,7 @@ function useTimelineMessage(text:string, phase:"streaming"|"complete") {
     if (!last || !("source" in last.data)) return {message, closed:false};
     const lines = prefix.split(/\r?\n/);
     const block = openUiFences(lines).at(-1);
-    const closed = block?.kind === "inline" && block.end === lines.length-1;
+    const closed = (block?.kind === "inline" || block?.kind === "answer") && block.end === lines.length-1;
     return {message, closed};
   }, [prefix, phase]);
   if (prefix === text) return {message:parsed.message, trailing:""};

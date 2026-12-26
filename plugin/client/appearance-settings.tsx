@@ -9,7 +9,7 @@ import {
 } from "./theme";
 import type { SettingsCopy } from "./i18n";
 import { body, caption, cardRadius, componentSizeIds, numeric, type Colors } from "./design";
-import { SurfaceContent, type SurfaceOverrides } from "./surface-content";
+import { AnswerRenderer, type SurfaceOverrides } from "./answer-renderer";
 import { buildPreview, editPreview, type PreviewState } from "./appearance-preview";
 import type { Edit } from "./surface-context";
 import { usePluginPreferences } from "./preferences";
@@ -31,7 +31,7 @@ function AppearancePreview({ copy, colors, type, ...overrides }: SurfaceOverride
   }
 
   return <PreviewViewport key={type}>
-    <SurfaceContent surface={preview} {...overrides} compact disableBatch={!type}
+    <AnswerRenderer surface={preview} {...overrides} compact disableBatch={!type}
       context={{ colors, change, pending: false, preview: true, dirty: () => { }, anchor: () => { }, async submit() { return true; } }} />
   </PreviewViewport>;
 }

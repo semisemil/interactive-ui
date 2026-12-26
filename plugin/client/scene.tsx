@@ -1,19 +1,13 @@
-import {Select} from "@getpaseo/plugin/client/ui";
-import {createContext, useState, type ComponentProps, type ReactNode} from "react";
-import {Text, View} from "react-native";
+import type {ControlBinding} from "./surface-context";
+import {createContext, useContext, useState, type ComponentProps, type ReactNode} from "react";
 import {decimalResult} from "../shared/decimal";
 import {handles,axisMotion,type Drawing} from "../shared/drawing";
-import {checkSceneViews, linkedDisplay, type DrawingProjections} from "../shared/links";
 import {plainText} from "../shared/markdown";
-import {checkTranslation, grips, isMarkTrack, markMotion, sceneView, type Grip, type Measurements, type Ranges, type Values} from "../shared/scene";
-import type {Component, Json} from "../shared/surface";
-import type {SceneRule} from "../shared/scene-wire";
+import {grips, isMarkTrack, markMotion, type Grip, type Measurements, type Ranges, type Values} from "../shared/scene";
+import { type RenderNode, viewsOf } from "../shared/answer-tree";
 import {amount} from "./axis";
-import {body, caption, numeric, row, sizeStep} from "./design";
-import {reserveHeight} from "./display-text";
 import type {DragArea} from "./drag-area";
 import {useEventPlacement, usePlacement, type EditorProps} from "./placement-edit";
-import {Action, Title} from "./presentation";
 
 type Target = {
   id:string; track:string; index:number; axis?:"x"|"y"; grip:Grip; name:string;
@@ -30,27 +24,44 @@ export const SceneContext=createContext<{
   };
 } | undefined>(undefined);
 
-type SceneProps=EditorProps & {
-  drawings?:DrawingProjections;
-  components:ReadonlyMap<string,Component>; drafts:ReadonlyMap<string,Json>; renderViews:(values:Values)=>ReactNode;
-};
+type GestureScope = EditorProps & { components:ReadonlyMap<string,RenderNode>; children:ReactNode };
+const PlacementContext=createContext<{views:RenderNode[];action:(node:RenderNode)=>ControlBinding|undefined}|undefined>(undefined);
 
-function sceneTargets(views:Component[],ranges:Ranges,values:Values,components:SceneProps["components"],drafts:SceneProps["drafts"],ko?:boolean) {
+export function usePlacementBindings() {
+  const scope=useContext(PlacementContext);
+  if(!scope)return;
+  const action=(node:RenderNode):ControlBinding|undefined=>{
+    const binding=scope.action(node);
+    if(!binding || node.props.event)return binding;
+    const {owner,command,onClick,onChange}=node.props;
+    function intent(value?:unknown){
+      const result=onClick?onClick():onChange(value);
+      if(result.target!==owner || result.command!==command)throw Error("Invalid gesture command");
+      return result;
+    }
+    const {press,change}=binding;
+    return {
+      props:binding.props,
+      press:press ? ()=>{intent();press();} : undefined,
+      change:change ? value=>change(intent(value).value) : undefined,
+    };
+  };
+  return {views:scope.views,action};
+}
+
+function sceneTargets(views:RenderNode[],ranges:Ranges,values:Values,ko?:boolean) {
   const targets:Target[]=[];
   for (const view of views) {
-    const {type,id,props}=view;
-    if(type==="Drawing"){
-      for(const {key,axis,index,span,name,target} of handles(sceneView(view,values).props as Drawing,ranges)){
+    const {tag:type,id,props}=view;
+    if(type==="drawing"){
+      for(const {key,axis,index,span,name,target} of handles(props as Drawing,ranges)){
         targets.push({track:id,id:id+":"+index+":"+axis,index,axis,name:name+" "+axis.toUpperCase(),source:target,
           grip:{part:"move",keys:[key],sign:1},motion:axisMotion(key,span,values,ranges),step:String(ranges[key][2]??1)});
       }
       continue;
     }
-    if (type!=="Track" || !isMarkTrack(props)) continue;
-    // A temporary external input can leave a scale without a valid result.
-    const track=linkedDisplay(view,components,drafts,values);
-    if (!track || !isMarkTrack(track.props)) continue;
-    const scale=track.props;
+    if (type!=="track" || !isMarkTrack(props)) continue;
+    const scale=props;
     const {rows}=scale.measured as Measurements;
     const {marks,unit=""}=scale.mark;
     marks.forEach((mark,index)=>{
@@ -68,23 +79,26 @@ function sceneTargets(views:Component[],ranges:Ranges,values:Values,components:S
   return targets;
 }
 
-export function Scene(props:SceneProps) {
-  return props.component.props.rules ? <EventScene {...props}/> : <DirectScene {...props}/>;
+export function GestureBindings(props:GestureScope) {
+  return props.component.props.actions ? <EventBindings {...props}/> : <DirectBindings {...props}/>;
 }
 
-function EventScene({component,context,components,drafts,drawings,renderViews}:SceneProps) {
-  const {colors,ko}=context;
-  const {ranges,rules,mode}=component.props as {ranges:Ranges; rules:SceneRule[]; mode:string};
-  const views=component.children!.map(id=>components.get(id)!);
-  const editor=useEventPlacement({component,context},components,drafts,drawings);
+function EventBindings({component,context,components,children}:GestureScope) {
+  const {ko}=context;
+  const {ranges,mode,actions:controls}=component.props as {
+    ranges:Ranges; mode:string; actions:{on:string;target:string;label:string;reason?:string}[];
+  };
+  const preview=component.preview!;
+  const editor=useEventPlacement({component,context},components);
   const {state,moving,work,notice,stale,cancel,complete}=editor;
   const [focus,setFocus]=useState("");
   const disabled=editor.disabled || !!work?.failed;
   const keyboard=!!moving?.keyboard;
   // Compute limits from the working state, not the snapped preview on screen.
-  const targets=sceneTargets(views,ranges,state,components,drafts,ko);
+  const views=work && !stale ? preview(state) : viewsOf(component);
+  const targets=sceneTargets(views,ranges,state,ko);
   const active=targets.find(t=>t.id===(moving?.id??focus))??targets[0];
-  const pick=(target?:string)=>target && rules.some(r=>r.on==="pick" && r.target===target)
+  const pick=(target?:string)=>target && controls.some(r=>r.on==="pick" && r.target===target)
     ? ()=>complete({on:"pick",target}) : undefined;
   const axes=(t:Target)=>t.axis ? targets.filter(a=>a.source===t.source) : [t];
   function movement(t:Target,point:Values) {
@@ -170,52 +184,42 @@ function EventScene({component,context,components,drafts,drawings,renderViews}:S
   }
   const start=(id:string)=>begin(targets.find(t=>t.id===id)!,false);
   const staged=mode==="apply" && !!work;
-  const actions=rules.filter(rule=>rule.on==="action");
   const undo=!context.navigate && editor.undo;
   const discardLabel=mode==="apply" ? ko?"취소":"Cancel" : ko?"변경 버리기":"Discard changes";
   const status=work?.failed ? ko?"저장되지 않았습니다.":"Changes not saved." : notice;
-  const reasons=[...new Set(rules.map(rule=>rule.reason).filter(Boolean))];
-  const message=(text?:string)=><Text style={[body(colors),{color:colors.statusDanger}]}>{text}</Text>;
-  return <View testID="iui-scene" style={{gap:sizeStep(colors,6,9,12)}}>
-    <Title value={component.props.title} colors={colors} trailing={context.trailingAction}/>
-    <SceneContext.Provider value={{targets,active,disabled,focus:focusTarget,start,update,cancel,reset:cancel,events:{pick,handle}}}>
-      {renderViews(moving?.preview??state)}
-    </SceneContext.Provider>
-    {stale ? <View style={[row,{gap:6}]}>
-      <Text accessibilityRole="alert" style={[body(colors),{flex:1}]}>{ko?"내용이 바뀌었습니다. 저장본을 확인하세요.":"The content changed. Review the saved values."}</Text>
-      <Action colors={colors} label={discardLabel} disabled={context.pending} onPress={editor.discard}/>
-    </View> : <View testID="iui-scene-actions" style={{gap:6}}>
-      {!!(actions.length || staged || work?.failed || undo) && <View style={[row,{gap:5}]}>
-        {actions.map(rule=>
-          <Action key={rule.target} colors={colors} literal label={rule.label} disabled={held}
-            onPress={()=>complete({on:"action",target:rule.target})}/>)}
-        {staged && <Text accessibilityLiveRegion="polite" style={{position:"absolute",width:1,height:1,overflow:"hidden",opacity:0}}>
-          {ko?"미적용 "+work.edit.events.length+"건":work.edit.events.length+" staged"}
-        </Text>}
-        {staged || work?.failed ? <>
-          <Action colors={colors} label={discardLabel} disabled={!!moving || context.pending} onPress={editor.discard}/>
-          <Action colors={colors} label={work.failed?ko?"다시 시도":"Retry":ko?"적용":"Apply"} primary
-            disabled={!!moving || editor.disabled} onPress={()=>void editor.apply()}/>
-        </> : undo && <Action colors={colors} label={ko?"되돌리기":"Undo"} disabled={held} onPress={()=>void undo()}/>}
-      </View>}
-      {!!(reasons.length || status) && <View accessibilityRole="alert">
-        {reserveHeight(message(status),reasons.map(message))}
-      </View>}
-      {context.sceneCopyHint && (staged || work?.failed) && <Text style={caption(colors)}>{context.sceneCopyHint}</Text>}
-    </View>}
-  </View>;
+  function action({props:{command,label,event,onClick}}:RenderNode):ControlBinding|undefined {
+    if(command==="message"){
+      const text=stale ? (ko?"내용이 바뀌었습니다. 저장본을 확인하세요.":"The content changed. Review the saved values.") :
+        [status,staged && (ko?"누적된 "+work.edit.events.length+"건":work.edit.events.length+" staged"),
+          (staged || work?.failed) && context.sceneCopyHint].filter(Boolean).join(" ");
+      return text ? {props:{text,literal:true}} : undefined;
+    }
+    if(command==="cancel" && (stale || staged || work?.failed))
+      return {props:{label:discardLabel,disabled:!!moving || context.pending},press:editor.discard};
+    if(stale)return;
+    if(command==="command")return {props:{label,disabled:held},press:()=>complete(event,onClick)};
+    if(command==="apply" && (staged || work?.failed))return {
+      props:{label:work.failed?ko?"다시 시도":"Retry":ko?"적용":"Apply",primary:true,disabled:!!moving || editor.disabled},
+      press:()=>void editor.apply()};
+    if(command==="undo" && undo && !staged && !work?.failed)return {props:{label:ko?"되돌리기":"Undo",disabled:held},press:()=>void undo()};
+  }
+  return <SceneContext.Provider value={{targets,active,disabled,focus:focusTarget,start,update,cancel,reset:cancel,events:{pick,handle}}}>
+    <PlacementContext.Provider value={{views:moving?.preview ? preview(moving.preview) : views,action}}>{children}</PlacementContext.Provider>
+  </SceneContext.Provider>;
 }
 
-function DirectScene({component,context,components,drafts,drawings,renderViews}:SceneProps) {
-  const {colors,ko}=context;
-  const views=component.children!.map(id=>components.get(id)!);
+function DirectBindings({component,context,components,children}:GestureScope) {
+  const {ko}=context;
+  const views=viewsOf(component);
   const editor=usePlacement<Values>({component,context},views);
   const {selection,stale,choose}=editor;
   const [focus,setFocus]=useState("");
   const {values:original,ranges,mode}=component.props as {values:Values;ranges:Ranges;mode:string};
   const values=selection??original;
   const disabled=editor.disabled || stale || !!context.hidden;
-  const targets=sceneTargets(views,ranges,values,components,drafts,ko);
+  const preview=component.preview!;
+  const visible=selection ? preview(selection) : views;
+  const targets=sceneTargets(visible,ranges,values,ko);
   const active=targets.find(t=>t.id===focus)??targets[0];
   const axes=targets.filter(t=>t.axis);
   const singlePoint=axes.every(t=>t.track===active.track&&t.index===active.index);
@@ -223,8 +227,7 @@ function DirectScene({component,context,components,drafts,drawings,renderViews}:
   // Use the same limits for drag previews, keyboard steps and persisted edits.
   function valid(next:Values) {
     try {
-      checkTranslation(views,original,next);
-      checkSceneViews(views,next,ranges,components,drafts,undefined,drawings);
+      preview(next);
       return true;
     } catch { return false; }
   }
@@ -240,42 +243,32 @@ function DirectScene({component,context,components,drafts,drawings,renderViews}:
   const reset=()=>choose();
   const changed=!!selection && Object.keys(values).some(key=>values[key]!==original[key]);
   const undoLabel=ko?"되돌리기":"Undo";
-  const stepper=(direction:number)=>{
-    const next=active.motion.adjust(direction*active.grip.sign);
-    const label=direction<0?"−":"+";
-    return <Action colors={colors} label={label} accessibilityLabel={active.name+" "+label+active.step}
-      disabled={disabled || next===values || !valid(next)} onPress={()=>update(next,true)}
-      textStyle={{fontSize:sizeStep(colors,15,17,19)}}/>;
-  };
-
-  return <View testID="iui-scene" style={{gap:sizeStep(colors,6,9,12)}}>
-    <Title value={component.props.title} colors={colors} trailing={context.trailingAction}/>
-    <SceneContext.Provider value={{targets,active,disabled,focus:setFocus,start,update,cancel,reset}}>
-      {renderViews(values)}
-    </SceneContext.Provider>
-    {stale ? <View style={[row,{gap:6}]}>
-      <Text accessibilityRole="alert" style={[body(colors),{flex:1}]}>{ko?"내용이 바뀌었습니다. 다시 선택하세요.":"The content changed. Select again."}</Text>
-      <Action colors={colors} label={ko?"취소":"Cancel"} disabled={context.pending} onPress={reset}/>
-    </View> :
-      <View testID="iui-scene-actions" style={[row,{gap:5,justifyContent:"space-between"}]}>
-        <View style={[row,{flex:1,minWidth:148,maxWidth:210,flexWrap:"nowrap",gap:5}]}>
-          {stepper(-1)}
-          {active.axis&&axes.length>1?<View style={{flex:1,minWidth:0}}>
-            <Select title={ko?"조절할 축":"Adjust axis"} icon="Move" value={active.id} disabled={disabled}
-              options={axes.map(t=>({value:t.id,label:singlePoint?t.axis!.toUpperCase():t.name,description:singlePoint?t.name:undefined}))} onValueChange={({value})=>setFocus(value)}/>
-          </View>:<View style={{flex:1,minWidth:0,alignItems:"center"}}>
-            <Text style={[caption(colors),{maxWidth:"100%",color:colors.foreground,fontWeight:"600"}]} numberOfLines={1}>{active.name}</Text>
-            <Text style={[caption(colors),numeric]} numberOfLines={1}>{active.axis?(active.axis==="x"?ko?"좌우 이동":"Horizontal":ko?"상하 이동":"Vertical"):ko?active.step+"씩":"Step "+active.step}</Text>
-          </View>}
-          {stepper(1)}
-        </View>
-        {mode==="apply" ? <View style={[row,{gap:5}]}>
-          <Action colors={colors} label={!changed && editor.undo ? undoLabel : ko?"취소":"Cancel"}
-            style={{minWidth:sizeStep(colors,60,68,76),paddingHorizontal:4}}
-            disabled={disabled || (!changed && !editor.undo)} onPress={changed ? reset : ()=>editor.undo?.()}/>
-          <Action colors={colors} label={ko?"적용":"Apply"} primary disabled={disabled || !changed} onPress={()=>void editor.apply(values)}/>
-        </View> : !context.navigate &&
-          <Action colors={colors} label={undoLabel} disabled={disabled || !editor.undo} onPress={()=>editor.undo?.()}/>}
-      </View>}
-  </View>;
+  function action({props:{command}}:RenderNode):ControlBinding|undefined {
+    if(stale){
+      if(command==="message")return {props:{text:ko?"내용이 바뀌었습니다. 다시 선택하세요.":"The content changed. Select again."}};
+      if(command==="cancel")return {props:{label:ko?"취소":"Cancel",disabled:context.pending},press:reset};
+      return;
+    }
+    switch(command){
+      case "stepDown": case "stepUp": {
+        const direction=command==="stepDown"?-1:1;
+        const next=active.motion.adjust(direction*active.grip.sign);
+        const label=direction<0?"−":"+";
+        return {props:{label,accessibilityLabel:active.name+" "+label+active.step, disabled:disabled || next===values || !valid(next)},
+          press:()=>update(next,true)};
+      }
+      case "axis": {
+        const choices=active.axis ? axes : [active];
+        const title=(t:Target)=>singlePoint&&t.axis?t.axis.toUpperCase():t.name;
+        return {props:{label:ko?"조절할 축":"Adjust axis",value:title(active),options:choices.map(title),disabled:disabled||choices.length===1},
+          change:value=>setFocus(choices.find(t=>title(t)===value)?.id??active.id)};
+      }
+      case "cancel": if(mode==="apply" && changed)return {props:{label:ko?"취소":"Cancel",disabled},press:reset};return;
+      case "apply": return {props:{label:ko?"적용":"Apply",primary:true,disabled:disabled||!changed},press:()=>void editor.apply(values)};
+      case "undo": if(!context.navigate && !changed && editor.undo)return {props:{label:undoLabel,disabled},press:()=>editor.undo?.()};
+    }
+  }
+  return <SceneContext.Provider value={{targets,active,disabled,focus:setFocus,start,update,cancel,reset}}>
+    <PlacementContext.Provider value={{views:visible,action}}>{children}</PlacementContext.Provider>
+  </SceneContext.Provider>;
 }

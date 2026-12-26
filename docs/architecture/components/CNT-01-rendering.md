@@ -50,19 +50,20 @@ Todo는 저장 대기 중인 항목만 잠그고 다른 행의 연속 입력은 
 취소하면 이력에 남지 않는다. 적용하면 목록 한 필드를 한 번 쓴다. 격자 창은 화살표를 누를 때마다 원점을 한 번 쓴다.
 인라인은 마지막으로 바뀐 필드의 이전 값으로, Pane은 서버 이력으로 되돌린다.
 비교 중인 값은 저장하거나 전송하지 않는다. 적용하거나 취소한 뒤에만 채팅에서 Pane으로 복사할 수 있다.
-여러 표시가 한 상태를 편집할 때는 [공유 값과 직접 조작](../../ui-authoring.md#direct-manipulation-with-shared-values)의 확정 단위를 따른다.
+여러 표시가 한 상태를 편집할 때는 [공유 값과 직접 조작](../../ui-authoring.md#direct-manipulation-and-time)의 확정 단위를 따른다.
 `editingBasis`는 편집할 대상과 바인딩, 눈금과 현재 값을 기록한다. 창 제목으로 옮겨질 수 있는 부모 제목은 제외한다.
 `Scene`은 순서가 있는 자식 정의도 기준에 포함한다. 같은 숫자라도 눈금이나 조작 방법이 바뀌면 같은 편집이 아니기 때문이다.
 앞선 요청을 처리한 뒤나 버전 충돌로 다시 시도할 때 이 기준이 바뀌었으면 이전 후보로 덮어쓰지 않는다.
 
 ## 테마 렌더링과 데이터 탐색
-<!-- am: {"id":"AM-6befcd3c-4cb9-4173-afa7-a7d63c97a835","paths":["plugin/client/surface-content.tsx","plugin/client/surface-layout.tsx","plugin/client/inline.tsx","plugin/client/presentation.tsx","plugin/client/form-styles.ts","plugin/client/form-controls.tsx","plugin/client/surface-context.ts","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/palette.ts","plugin/client/motion.tsx","plugin/client/data-frame.tsx","plugin/client/plot.tsx","plugin/client/diagram.tsx","plugin/server/diagram-renderer.ts","plugin/client/explore-table.tsx","plugin/client/table.tsx","plugin/client/decisions.tsx","plugin/client/finish.ts","plugin/client/materials.ts","plugin/client/desktop.ts","plugin/client/field-controls.tsx","plugin/client/axis.tsx","plugin/client/scaled-board.tsx","plugin/client/intervals.tsx","plugin/client/grid-window.tsx","plugin/client/visuals.tsx","plugin/shared/placement.ts","plugin/shared/coordinates.ts","plugin/shared/links.ts"],"terms":["Kanban","Track","Grid","Diagram","Swatch","축척","직접 편집","도달 가능성","간격","구간"]} -->
+<!-- am: {"id":"AM-6befcd3c-4cb9-4173-afa7-a7d63c97a835","paths":["plugin/client/answer-renderer.tsx","plugin/client/answer-layout.tsx","plugin/client/inline.tsx","plugin/client/presentation.tsx","plugin/client/form-styles.ts","plugin/client/form-controls.tsx","plugin/client/surface-context.ts","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/palette.ts","plugin/client/motion.tsx","plugin/client/data-frame.tsx","plugin/client/plot.tsx","plugin/client/diagram.tsx","plugin/server/diagram-renderer.ts","plugin/client/explore-table.tsx","plugin/client/table.tsx","plugin/client/decisions.tsx","plugin/client/finish.ts","plugin/client/materials.ts","plugin/client/desktop.ts","plugin/client/field-controls.tsx","plugin/client/axis.tsx","plugin/client/scaled-board.tsx","plugin/client/intervals.tsx","plugin/client/grid-window.tsx","plugin/client/visuals.tsx","plugin/shared/placement.ts","plugin/shared/coordinates.ts","plugin/shared/links.ts"],"terms":["Kanban","Track","Grid","Diagram","Swatch","축척","직접 편집","도달 가능성","간격","구간"]} -->
 
 **confirmed/current**
 
-채팅 카드, Pane과 설정 미리보기는 같은 `SurfaceContent`로 컴포넌트를 표시한다.
+채팅 카드와 Pane은 `answer-renderer.tsx`에서 `AnswerNode`의 자식과 조작을 직접 렌더링한다. 호환 RPC의 컴포넌트 목록은 렌더링 입력이 아니다.
+구형 재생과 배치 선언도 개별 버튼과 입력 노드로 변환한다. 테마는 변환된 요소의 표시 역할에 따라 적용한다.
 `theme.ts`는 저장된 테마와 컴포넌트별 설정을 해석하고 `palette.ts`는 색상을 계산한다.
-`surface-layout.tsx`는 컨테이너 배치와 복사 버튼 위치를 결정한다.
+`answer-layout.tsx`는 컨테이너 배치와 복사 버튼 위치를 결정한다.
 
 입력 초안과 선택한 데이터를 보존하기 위해 비활성 탭의 패널도 유지한다.
 모바일에서는 패널을 숨길 때도 내부 스크롤 영역의 부모 뷰를 바꾸지 않는다.
@@ -77,7 +78,7 @@ XP 탭의 위쪽 테두리는 선택한 탭에서 3dp이고 선택이 풀려 그
 선택한 탭과 입력값을 가진 패널은 교체하지 않는다.
 
 작업 패널을 사용할 수 있는 대화에서는 답변의 각 UI 블록에 `작업 패널에 복사` 버튼을 하나만 표시한다.
-`SurfaceContent`는 현재 보이는 제목이나 제출 영역에 적용한 테마를 복사 버튼에도 전달한다.
+공통 렌더러는 현재 보이는 제목이나 제출 영역에 적용한 테마를 복사 버튼에도 전달한다.
 컴포넌트에 별도 설정이 없으면 기본 테마를 따른다.
 선택지에 `Button`을 연결하면 제출 버튼, 전송 방식 선택기와 복사 버튼이 `Button`의 테마를 함께 사용한다.
 여러 블록을 한 번에 제출해서 해당 줄을 숨기면 복사 버튼은 제목의 테마를 따른다.
@@ -127,12 +128,12 @@ XP와 w99의 독립 표는 제목 표시줄에 행 수와 탐색 버튼을 함�
 `Swatch`는 세 입력이나 식의 결과를 색과 숫자로 표시한다. 테마나 마크다운의 색상 규칙을 바꾸지 않는다.
 
 ## 공유 값과 직접 조작의 경계
-<!-- am: {"id":"AM-55b60069-ed21-4bed-8930-5c9aa268322c","paths":["plugin/shared/scene.ts","plugin/client/scene.tsx","plugin/client/marked-track.tsx","plugin/shared/coordinates.ts","plugin/client/drag-area.tsx","plugin/shared/links.ts","plugin/client/surface-layout.tsx","plugin/client/scene-size.ts","plugin/client/display-text.tsx"],"terms":["Scene","Track","공통 눈금","직접 조작","조작 대상","고정 중심","공유 상태","구간 편집","읽기 전용 수식","조건부 설명","연결된 표시"]} -->
+<!-- am: {"id":"AM-55b60069-ed21-4bed-8930-5c9aa268322c","paths":["plugin/shared/scene.ts","plugin/client/scene.tsx","plugin/client/marked-track.tsx","plugin/shared/coordinates.ts","plugin/client/drag-area.tsx","plugin/shared/links.ts","plugin/client/answer-layout.tsx","plugin/client/scene-size.ts","plugin/client/display-text.tsx"],"terms":["Scene","Track","공통 눈금","직접 조작","조작 대상","고정 중심","공유 상태","구간 편집","읽기 전용 수식","조건부 설명","연결된 표시"]} -->
 
 **confirmed/current**
 
 [모델이 표현과 조작을 설계한다는 원칙](../decisions/ADR-0010-model-interaction-intent.md)에 따라, 같은 값이 여러 곳에 보인다는 이유만으로 조작 방법을 정하지 않는다.
-모델은 `Scene`에서 함께 바꿀 수치와 표시 순서를 정하고, `Track`의 점과 구간에 읽을 값과 허용할 동작을 지정한다.
+기존 `Scene` 선언에서는 함께 바꿀 수치와 표시 순서를 정하고, `Track`의 점과 구간에 읽을 값과 허용할 동작을 지정한다.
 위치를 계산하는 수식은 쓰기 규칙이 아니다. 손잡이는 직접 연결한 값만 바꾼다.
 예를 들어 중심이 고정된 구간은 양 끝을 같은 거리만큼 벌리거나 좁히고, 다른 구간은 한쪽 끝만 조절하거나 길이를 유지하며 옮길 수 있다.
 눈금의 표시 범위와 넘친 길이를 재는 기준 구간도 별개다.
@@ -149,4 +150,4 @@ XP와 w99의 독립 표는 제목 표시줄에 행 수와 탐색 버튼을 함�
 길이가 고정된 구간을 변경하거나 복사할 때는 서버에서도 이전 길이와 비교한다.
 표시 추가만 필요하면 편집 상태를 새로 만들지 않고 같은 눈금에 고정값이나 기존 입력을 연결한다.
 
-[작성 규약과 예시](../../ui-authoring.md#direct-manipulation-with-shared-values)
+[작성 규약과 예시](../../ui-authoring.md#direct-manipulation-and-time)

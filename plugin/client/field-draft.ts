@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import type { Json, Component } from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
+import type { Json } from "../shared/surface";
 import type { Context } from "./surface-context";
 
-export function useInputDraft<T extends Json>({ component, context, prop, remote, invalid, paused = false }: { component: Component; context: Context; prop: string; remote: T; invalid: (value: T) => boolean; paused?: boolean }) {
+export function useInputDraft<T extends Json>({ component, context, prop, remote, invalid, paused = false }: { component: RenderNode; context: Context; prop: string; remote: T; invalid: (value: T) => boolean; paused?: boolean }) {
   const {binding} = component;
   const inline = context.input;
   const remoteText = JSON.stringify(remote);
@@ -54,14 +55,14 @@ export function useInputDraft<T extends Json>({ component, context, prop, remote
   }
   useEffect(() => {
     if (inline || !dirty || conflict || editing || context.pending || paused || invalid(value) || failed.current===JSON.stringify(value)) return;
-    // Settings previews have no draft tracking.
-    if (context.preview && !context.dirtyIds) { void save(); return; }
+    // Persist a completed control edit before a pane can be closed or the workspace switched.
+    if (prop==="value" || context.preview && !context.dirtyIds) { void save(); return; }
     const timer = setTimeout(() => { void save(); }, 600);
     return () => clearTimeout(timer);
   }, [value, dirty, conflict, editing, context.pending, context.preview, paused]);
   if (inline && binding) return {
     value: remote, dirty: false, conflict: false, error: "", acceptRemote,
-    change: (next: T) => inline(binding, next, !invalid(next)),
+    change: (next: T) => inline(component, next, !invalid(next)),
     setEditing: (active: boolean) => context.dirty(component.id, active),
     save: undefined,
   };

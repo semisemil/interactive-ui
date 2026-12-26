@@ -8,7 +8,8 @@ import { useDirtyFields } from "./edit-state";
 import { operationId } from "./requests";
 import { values, record, titleText } from "./component-values";
 import type { RecordColumns } from "../shared/records";
-import type { Json, Component } from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
+import type { Json } from "../shared/surface";
 import {
   hasMaterial, materialPanel, materialInset, body, border, controlRadius, caption, divider, heading, input,
   inset, numeric, row, sizeStep, type Colors,
@@ -24,7 +25,7 @@ import { formStyle } from "./form-styles";
 
 const nativeInputFloor = Platform.OS === "web" ? undefined : { minHeight: 44 };
 
-type EditorProps = { component: Component; context: Context };
+type EditorProps = { component: RenderNode; context: Context };
 
 // Keep an item open while any of its fields is dirty, even if a sibling finishes saving.
 function useItemEditor(context: Context) {
@@ -118,14 +119,12 @@ function CheckRow({ id, label, done, index, colors, disabled, onToggle }: {
 }
 const BooleanRow = memo(CheckRow);
 
-// Saved snapshots keep their original wire type, IDs and binding. Adapt
-// their implicit columns here, without rewriting the stored list or history.
 export function EditableRecords(props:EditorProps) {
-  const {type,props:values}=props.component;
+  const {props:values}=props.component;
   const columns = values.columns as RecordColumns | undefined;
   const month=columns?.month ?? values.month;
   if(month)return <DatedGrid {...props} initialMonth={String(month)} />;
-  const edit=columns?.edit ?? (type==="Todo"?["done"]:["date","status"]);
+  const edit=columns?.edit ?? ["date","status"];
   return edit.length===1 && edit[0]==="done" ? <CheckRows {...props}/>
     : <RecordRows {...props} edit={edit} statuses={columns?.statuses}/>;
 }

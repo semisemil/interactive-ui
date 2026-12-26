@@ -1,7 +1,9 @@
+import {componentName,type RenderNode} from "./answer-tree.ts";
 import { authoringBody, componentCalls, joinCallLines } from "./root.ts";
 import { isolateLeaves } from "./display-recovery.ts";
 import { normalizeSyntax } from "./syntax-normalize.ts";
-import type { Component } from "./surface.ts";
+
+import { isAnswerSource } from "./authoring-source.ts";
 
 // These are authoring choices, not the smaller set of independently styled views.
 export const usageGroups = {
@@ -43,19 +45,22 @@ function resolveOverloads(body: string, resolved: Set<string>) {
 // Authoring preferences follow the visible kind, including a kind supplied
 // by a live binding or by a declaration outside the submitted patch.
 function choice(type:string,kind:unknown) {
-  return type==="Plot" && kind==="bar" ? "Chart" : type;
+  return type==="Bar" || type==="Plot" && kind==="bar" ? "Chart" : type;
 }
 
-export function disabledProjection(components:readonly Component[],disabled:readonly UsageComponent[]) {
+export function disabledProjection(components:readonly RenderNode[],disabled:readonly UsageComponent[]) {
   if (!disabled.length) return;
-  for (const {type,props} of components) {
+  for (const node of components) {
+    if(node.props.owner!==undefined)continue;
+    const type=node.preview?"Scene":node.frames||node.playError?"Play":componentName(node.tag);
+    const props=node.props;
     const name=choice(type,props.kind);
     const blocked=disabled.find(id=>id===name);
     if (blocked) return blocked;
   }
 }
 
-export function checkEnabled(components:readonly Component[],disabled:readonly UsageComponent[],source?:string) {
+export function checkEnabled(components:readonly RenderNode[],disabled:readonly UsageComponent[],source?:string) {
   const blocked=disabledProjection(components,disabled) ?? (source && disabledCall(source,disabled));
   if (blocked) throw Error("Component disabled for this conversation: "+blocked);
 }
@@ -63,6 +68,8 @@ export function checkEnabled(components:readonly Component[],disabled:readonly U
 // Check the calls the model wrote, not the generated inputs inside a preset.
 export function disabledCall(source: string, disabled: readonly UsageComponent[]) {
   if (!disabled.length) return;
+  // JSX checks happen on the parsed tree. Do not treat text or callbacks as calls.
+  if (isAnswerSource(source)) return;
   const raw = authoringBody(source);
   const blocked = (name: string) => disabled.find(id => id === name);
   if (raw.startsWith("[")) {

@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { defineRpc } from "@getpaseo/plugin";
-import { agentIdSchema,componentSchema,jsonValue,selectionsSchema,resultSchema } from "./surface.ts";
+import { agentIdSchema,answerPlanSchema,componentSchema,jsonValue,selectionsSchema,resultSchema } from "./surface.ts";
 import { openUiFences } from "./pane-fence.ts";
 import { sceneEventEdit, wireData } from "./scene-wire.ts";
 
 const inlineSource=z.string().min(1).max(61440);
-export const inlineSchema=z.object({source:inlineSource,before:z.string(),after:z.string()});
+export const inlineSchema=z.object({source:inlineSource,answer:z.literal(true).optional(),before:z.string(),after:z.string()});
 export const inlineViewSchema=z.union([inlineSchema,z.object({
   status:z.enum(["pending","incomplete"]),before:z.string(),after:z.string(),
 })]);
@@ -13,7 +13,7 @@ export const inlineViewSchema=z.union([inlineSchema,z.object({
 // Paseo supplies the entire accumulated message on each update. Do not project
 // or forward a partial program, even as the previous block's trailing prose.
 function readMessage(text:string,mode:"streaming"|"complete"|"source") {
-  if(!text.includes("```openui-"))return;
+  if(!text.includes("```openui-")&&!text.includes("```answer"))return;
   const lines=text.split(/\r?\n/);
   const blocks=openUiFences(lines);
   if(!blocks.length)return;
@@ -28,8 +28,8 @@ function readMessage(text:string,mode:"streaming"|"complete"|"source") {
       continue;
     }
     const source=end===undefined?undefined:lines.slice(start+1,end).join("\n").trim();
-    if(source!==undefined&&inlineSource.safeParse(source).success&&!source.startsWith("<")&&!source.startsWith("[")){
-      items.push({source,before,after:""});
+    if(source!==undefined&&inlineSource.safeParse(source).success&&(kind==="answer"||!source.startsWith("<")&&!source.startsWith("["))){
+      items.push({source,before,after:"",...(kind==="answer"?{answer:true as const}:{})});
     }else{
       if(mode==="source")continue;
       const status=end===undefined&&mode==="streaming"?"pending":"incomplete";
@@ -74,5 +74,9 @@ export const promoteInput=z.object({
 }).strict();
 export type PromoteInput=z.infer<typeof promoteInput>;
 export const promoteRpc=defineRpc({name:"inline.promote",input:promoteInput,output:resultSchema});
-export const inlineProjectRpc=defineRpc({name:"inline.project",input:z.strictObject({source:inlineSource,protocol:z.enum(["openui","a2ui"]).optional(),dataModel:inlineState.optional(),edit:inlineEdit.optional()}),output:z.object({components:z.array(componentSchema),dataModel:inlineState})});
+export const inlineProjectRpc=defineRpc({
+  name:"inline.project",
+  input:z.strictObject({source:inlineSource,protocol:z.enum(["openui","a2ui"]).optional(),dataModel:inlineState.optional(),edit:inlineEdit.optional()}),
+  output:z.object({components:z.array(componentSchema),dataModel:inlineState,plan:answerPlanSchema}),
+});
 export type InlineProjectInput = z.infer<typeof inlineProjectRpc.input>;

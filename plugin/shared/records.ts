@@ -1,6 +1,7 @@
+import type {RenderNode} from "./answer-tree.ts";
 import {z} from "zod";
 import {isIsoDate} from "./date.ts";
-import type {Component, Json} from "./surface.ts";
+import type {Json} from "./surface.ts";
 
 // IDs and labels are always present. Optional columns follow the declared
 // order in compact rows; storage and edits always use named fields.
@@ -40,11 +41,11 @@ export function recordItems(columns:RecordColumns,rows:Json){
 
 // Only a board placement, appending a card/event, and the historical Todo
 // checkbox wire format send rows. None of them may replace existing IDs.
-function listOperation(type:string,items:Json[],value:Json){
+function listOperation(node:RenderNode,items:Json[],value:Json){
   if(!Array.isArray(value))return false;
-  const append=(type==="Kanban"||type==="Schedule") && value.length===items.length+1;
-  const board=type==="Kanban" && value.length===items.length;
-  const toggle=type==="Todo" && value.length===items.length;
+  const append=(node.tag==="kanban"||node.tag==="table"&&node.props.columns.month) && value.length===items.length+1;
+  const board=node.tag==="kanban" && value.length===items.length;
+  const toggle=node.tag==="table"&&node.props.columns.edit?.includes("done") && value.length===items.length;
   if(!append&&!board&&!toggle)return false;
   const rows=items as Record<string,Json>[];
   const byId=new Map(rows.map(row=>[row.id,row]));
@@ -59,10 +60,10 @@ function listOperation(type:string,items:Json[],value:Json){
 
 // In a pane the displayed rows can contain private drafts. Resolve the same
 // ID against committed rows and report the exact write path for isolation.
-export function itemEdit(component:Component, edit:{prop:string;itemId?:string;field?:string;value:Json},items=component.props.items){
+export function itemEdit(component:RenderNode, edit:{prop:string;itemId?:string;field?:string;value:Json},items=component.props.items){
   const {itemId,field,prop,value}=edit;
   if(itemId===undefined && field===undefined){
-    if(prop==="items" && (!Array.isArray(items)||!listOperation(component.type,items,value)))
+    if(prop==="items" && (!Array.isArray(items)||!listOperation(component,items,value)))
       throw Error("Expected itemId and field for an item edit");
     return {value,target:component.binding};
   }

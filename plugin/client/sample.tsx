@@ -1,7 +1,8 @@
 import {useMemo,useState} from "react";
 import {Text,View} from "react-native";
 import {HtmlFrame} from "@getpaseo/plugin/client/ui";
-import type {Component,Json} from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
+import type { Json } from "../shared/surface";
 import {sampleStyle} from "../shared/sample";
 import {DataFrame} from "./data-frame";
 import {Title} from "./presentation";
@@ -38,7 +39,7 @@ addEventListener('DOMContentLoaded',()=>{
 });
 </script><body></body>`;
 
-export function Sample({component,context}:{component:Component;context:Context}) {
+export function Sample({component,context}:{component:RenderNode;context:Context}) {
   const {colors,ko,hidden,trailingAction}=context;
   const {tree,styles}=component.props;
   const [height,setHeight]=useState(48);

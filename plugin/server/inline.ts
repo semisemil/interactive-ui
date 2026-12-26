@@ -1,5 +1,6 @@
+import {wireComponents} from "../shared/answer-projection.ts";
 import {itemEdit} from "../shared/records.ts";
-import { changeEvents, changeValue, createProgram, project, restoreEdits, type Program } from "../shared/engine.ts";
+import { changeEvents, changeValue, createProgram, evaluate, project, restoreEdits } from "../shared/engine.ts";
 import { inlineProjectRpc, type InlineProjectInput } from "../shared/inline.ts";
 
 function checkSize({source,dataModel,edit}:InlineProjectInput) {
@@ -9,18 +10,18 @@ function checkSize({source,dataModel,edit}:InlineProjectInput) {
 export function projectInline(input: InlineProjectInput) {
   checkSize(input);
   const {source,dataModel,edit,protocol}=inlineProjectRpc.input.parse(input);
-  const original = createProgram(source, protocol);
-  const {program,view} = dataModel ? restoreEdits(original,dataModel) : {program:original,view:project(original)};
-  if (!edit) return view;
+  const original = createProgram(source, protocol, undefined, false, dataModel);
+  const {program,view} = dataModel ? restoreEdits(original,dataModel) : {program:original,view:evaluate(original)};
+  if (!edit) return {components:wireComponents(view.nodes.values()),plan:view.plan,dataModel:view.dataModel};
 
-  function result(next:Program) {
+  function result(next:ReturnType<typeof changeValue>) {
     const projected=project(next);
     checkSize({source,dataModel:projected.dataModel});
     return projected;
   }
   if ("events" in edit) return result(changeEvents(program,edit.componentId,edit.events));
   const { componentId, prop } = edit;
-  const component = view.components.find(c => c.id === componentId);
+  const component = view.nodes.get(componentId);
   if (!component?.editable?.includes(prop)) throw Error("Property is not writable");
   return result(changeValue(program, componentId, prop, itemEdit(component,edit).value));
 }

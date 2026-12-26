@@ -1,99 +1,140 @@
-# UI Authoring Guide
+# Writing interactive answers
 
-Both runtimes use `openui-lang` for replies and `openui-pane` for work panes.
-OpenUI runs declarations directly. The optional A2UI runtime compiles the same declarations into a component graph and data bindings.
-Changing where a reply appears does not change its runtime.
+Use ordinary Markdown for a fixed answer.
+For a changing result, put its explanation, controls and visual evidence together in a closed `answer` fence.
+A complete fence works while the rest of the reply is still streaming.
 
-## Compact authoring
+## State, calculations and math
 
-See the [agent syntax](../plugin/shared/authoring.ts) for available calls, the [catalog](../plugin/shared/catalog.ts) for validation and the [gallery](../plugin/shared/gallery.ts) for runnable examples.
-Keep stable IDs for items the agent may edit later. A pane update identifies the pane and its expected revision.
+Start with optional `const` declarations and finish with one JSX root.
+Use braces for expressions, including numbers.
+`state` contains the initial JSON values. Other declarations recompute from the current state.
+A handler returns a patch to existing keys. It cannot mutate state, import code, access the host or make network requests.
 
-```openui-pane
-["plan","Launch"]
-$tasks=[["load","Load test"]]
-$dates=[["beta","Beta","2026-12-17","pending"]]
-Column([Table("Tasks",{edit:["done"]},$tasks),Table("Milestones",{edit:["date","status"]},$dates)])
+```answer
+const state={v:20};
+const energy=10*state.v*state.v/2;
+<box title="Kinetic energy">
+  <slider label="Speed (m/s)" min={0} max={50} step={1} value={state.v} onChange={v=>({v})}/>
+  <text>At {state.v} m/s a 10 kg object has {energy} J of kinetic energy.</text>
+  <math tex="E=\frac{mv^2}{2}"/>
+  <math tex={"E=\\frac{10\\times "+state.v+"^2}{2}="+energy}/>
+</box>
 ```
 
-```openui-pane
-["plan",1,["tasks","load","done",true],["dates","beta","date","2026-12-18"]]
+A literal JSX attribute takes a single backslash.
+In a string inside an expression, escape each backslash.
+Use `Math` functions such as `Math.sqrt`, `Math.log10` and `Math.sin` for calculations. Trigonometric arguments are in radians.
+Use `map`, `filter`, `reduce` and conditionals to express relationships instead of writing one result per possible input.
+
+## Controls and choices
+
+Use `input` for ordinary state. The types are `text`, `textarea`, `number`, `date`, `checkbox`, `select` and `multiselect`.
+Supply a string array in `options` for a selection.
+A button with an `onClick` callback changes local state. An explicit submission button with `label` and `fields` refers to input IDs instead.
+
+When the user wants to choose between alternatives, make the options selectable in the answer.
+Connect the selection to an action: apply it to the result or let the user submit it.
+A static table can explain the trade-offs but cannot capture the choice.
+If the user only wants a comparison, do not ask for a selection.
+
+For example, this delivery choice lets the user select and submit an option.
+Give each option a stable ID, title and concrete trade-off.
+A recommendation can identify an option without preselecting it.
+
+```answer
+<guidedchoice topic="Delivery" options={[["express","Express","Arrives tomorrow for $12."],["standard","Standard","Arrives in three days for $5."]]}/>
 ```
 
-The second block edits two items by ID and field name, not by array position.
-An update containing only named declarations leaves the root in place.
-A new top-level call replaces it.
-You can still request the declaration named `root` when reading a pane.
+For a local decision, an ordinary selection can immediately update the result instead:
 
-### Short rows
+```answer
+const state={delivery:""};
+<box>
+  <input type="select" label="Delivery" options={["Express","Standard"]} value={state.delivery} onChange={delivery=>({delivery})}/>
+  <text>{state.delivery==="Express"?"Tomorrow for $12":state.delivery==="Standard"?"In three days for $5":"Choose a delivery method."}</text>
+</box>
+```
 
-When a pane omits `root=`, lists created with short rows or empty lists retain the short format on read.
-Edit a row by its ID and field name, not by its position.
+Use an `inputform` for answers that should remain private until submission.
+Give it a stable ID and its own answers object. Bind that object directly and write it back unchanged.
+Do not use that object to calculate public state or displays.
 
-## State playback
+```answer
+const state={notes:{}};
+<inputform id="review" title="Review" fields={[["comment","Comment","textarea"]]} answers={state.notes} onChange={notes=>({notes})}/>
+```
 
-Use a formula for a result that depends only on current inputs.
-Use [Play](../plugin/shared/play.ts) when the intermediate states matter.
-Describe the initial data and changes; the renderer provides the playback controls.
+## Direct manipulation and time
 
-### Editable array playback
+A drawing uses logical coordinates. A circle can handle a click, a drag with `(x,y)` or a drop with `(x,y,vx,vy)`.
+Use stable keys for moving objects. `serial` supplies a fresh numeric identity for a new object.
+Clamp each proposal to the domain of the problem.
 
-Track items by identity rather than value so equal values remain distinguishable when stepping forward or backward.
-Editing the starting list generates a new sequence.
+```answer
+const state={x:60,y:100};
+const tick=dt=>state.y>20?{y:Math.max(20,state.y-10*dt)}:{};
+<box>
+  <drawing width={300} height={140}>
+    <circle label="Marker" cx={state.x} cy={state.y} r={10} fill="#267ea2"
+      onDrag={(x,y)=>({x:Math.max(10,Math.min(290,x)),y:Math.max(20,Math.min(130,y))})}/>
+  </drawing>
+  <text>Height: {Math.round(140-state.y)}</text>
+</box>
+```
 
-### Linked views
+`tick` returns a patch every 1/30 second or an empty object to stop.
+It starts automatically and adds no controls.
+Use `const autoplay=false;` to begin paused.
+Only add buttons or a position slider if they help the user.
+An event can return one command instead of a state patch: `{$play:!clock.running}`, `{$seek:0}`, `{$step:1}` or `{$step:-1}`.
+`clock.position` and `clock.last` count history entries. `clock.time` is elapsed time in seconds.
+Seeking pauses playback. A valid edit at an earlier position replaces later history.
 
-All views in a player share one cursor. Selecting a point in a history plot moves the other views to the same step.
+## Work panes
 
-## Direct editing
+For a persistent work pane, put one JSON header on the first line of an `openui-pane` fence.
+Use a stable pane ID and a title for creation, followed by the same answer syntax as in chat.
 
-Use a board when order and size determine placement. Use a track when gaps and overlaps have meaning.
-A movable grid window changes its origin without moving the underlying marks.
+```openui-pane
+["launch","Release plan"]
+const state={tasks:[{id:"build",text:"Build",done:false},{id:"check",text:"Verify release",done:false}]};
+<table title="Tasks" fields="done" rows={state.tasks} onChange={tasks=>({tasks})}/>
+```
 
-### Direct manipulation with shared values
+Editable tables use rows with a stable `id`, `text` and the fields listed in `fields`.
+For example, `fields="date status"` adds an ISO date and a status.
+A row can also start as an array in that order. Edits use named fields.
 
-Bind each editable coordinate in a [Scene](../plugin/shared/scene.ts) to one local value.
-Other views can derive labels, measurements and positions from it. A computed coordinate is not a drag target.
-For example, [two shared boundaries](../plugin/tests/browser/scene-cases/holdout.openui) define three adjacent spans.
+To update an existing pane, use its ID and current revision instead of a title.
+For targeted changes, put the edits inside the header without a JSX body.
+This example checks off one task and appends a new task to the end of the plan.
 
-A proposed change must be valid in every linked view. An invalid drag keeps the last valid preview.
+```openui-pane
+["launch",1,["tasks","build","done",true],["tasks","+",["publish","Publish",false]]]
+```
 
-- `live`: release commits one edit. Each keyboard step commits one edit.
-- `apply`: preview several changes, then apply them together or cancel without writing history. Resolve the preview before copying to a pane.
+The `+` operation only appends. To insert or reorder, set the whole list in its intended order with `[stateName,value]`.
+Start from the current revision and keep every existing row ID and all unchanged values, including completion, dates and status.
+Place prerequisites before the tasks that depend on them.
+For example, insert approval before publication while keeping the completed build and the verification task:
 
-Inline undo reverts the last edit. Work panes use shared undo and redo history.
+```openui-pane
+["launch",2,["tasks",[["build","Build",true],["check","Verify release",false],["approve","Approve release",false],["publish","Publish",false]]]]
+```
 
-## Component samples
+Remove a row with `["tasks","-","publish"]`. Set an ordinary state field with `["speed",30]`.
+To change a layout, follow the ID and revision header with the full updated JSX program. Retain state keys and IDs for unchanged inputs.
+An existing state key keeps its current value, not the initializer in the replacement layout.
 
-Use `Sample` for a supplied static element. Controls update the inert preview without running application code.
-Only the surrounding UI can submit selected values.
+Use `interactive_ui_list` to locate an unknown pane ID and `interactive_ui_read` for the revision and committed values.
+If the read returns only a state declaration, use targeted edits to preserve the existing layout.
+Unsubmitted form answers do not appear in agent reads.
+Copying a reply to a pane carries its current entries and selections without linking subsequent changes to the original reply.
 
-## Custom previews
+## More examples
 
-The [retired document format](architecture/decisions/ADR-0008-remove-custom-preview.md) does not execute when reopened.
-
-## A2UI compatibility
-
-This plugin uses a [Google A2UI v1.0 message subset](https://a2ui.org/specification/v1_0/agent_to_renderer.json) with a **custom catalog**, not the full Basic catalog. Both protocols share rendering, validation, editing and pane history. Protocol selection is pinned at conversation creation; changing the host default does not migrate existing documents.
-
-New chat answers, pane commands and render-tool sources accept compact syntax only. Native JSON fences remain ordinary Markdown. Saved native panes accept compact edits to named components and state without translating the rest of the graph. Undo and redo restore the source format with its state.
-
-In a mixed pane, a native read may show `{"@input":"/qty"}` in a formula or a list of input references.
-This catalog reference selects the editor bound to that path in the current tree, even if an update replaced the original editor.
-An ordinary `{"@path":"/qty"}` binding reads the value itself.
-Native IDs need not be OpenUI variable names.
-Generated controls keep existing sibling IDs intact, even when the sibling is temporarily absent from the visible layout.
-When a compact edit replaces a preset in native JSON, the pane retires only the generated controls and data it no longer needs.
-Other definitions, including disconnected ones, retain their references. Pane history stores this ownership locally, not in the model's read response.
-
-Copying an answer to a pane keeps unsubmitted forms private even when the layout has hidden them.
-Reopening a form restores its draft, including when another draft controls the layout.
-A disconnected form cannot claim a text edit just because it shares the same path.
-If free text can select any component as a child, use separate bindings for private answers and ordinary inputs. A snapshot cannot tell which editor last changed a shared value, so the pane protects a possible draft.
-
-Saved v0.9, v0.9.1 and v1.0 native pane records remain readable. Only component bindings use `@path`; `updateDataModel.path` remains unprefixed.
-Historical compact presets expand into standard controls, displays and samples without replacing the authored source. Previously annotated images display a read-only `Unsupported view` instead of loading an image.
-
-- `updateComponents` replaces definitions by ID. `updateDataModel` replaces the specified value (explicit null deletes the key), or the complete object when the path is omitted or `/`. Use simple ASCII keys, nested objects and existing array indices. Editable properties require a path and an initialized value.
-- The plugin catalog includes layout, text, inputs, decisions, charts, tables, planning and other plugin components. See [component schemas](../plugin/shared/catalog.ts) and [compact examples](../plugin/shared/gallery.ts). Use `Button` with a label and field IDs for local submission; no remote action execution.
-- This is a completed-message transport, not a streaming A2UI client. It does not implement arbitrary catalogs, templates, function RPC, automatic data sharing, theme payloads, JSON Pointer escapes, or declarative deletion. Invalid updates and stale revisions do not overwrite the existing pane.
+Open **Interactive UI: Component gallery** in the Command Center.
+Select an example, change a value, and use **Source** to see the answer.
+The [gallery](../plugin/shared/gallery.ts) includes editable calendars, charts, linked diagrams and simulations.
+The [guided examples](../plugin/shared/experience-gallery.ts) include comparisons, short explanations and a knowledge check.

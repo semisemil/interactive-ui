@@ -3,13 +3,13 @@ import {mergeStatements,isElementNode,type ElementNode,type ParseResult} from ".
 import {z} from "zod";
 import {jsonValue,surfaceIdSchema} from "./surface.ts";
 import {findTarget,pathsOverlap,readTarget,rebaseInputLists,targetFor,writeTarget} from "./model-path.ts";
-import type {Program,State,Runtime,UiNode,Binding,PresetOwnership,SavedProgram} from "./program.ts";
-import {compactStatements,encodeControlRefs,mapControlRefs,mergeCompact,readCompact,parseSource,resolveControlRefs,sceneReadPaths} from "./compact.ts";
+import type {Program,State,PresetOwnership} from "./program.ts";
+import {compactStatements,encodeControlRefs,mapControlRefs,mergeCompact,parseSource,sceneReadPaths} from "./compact.ts";
 import {isQuestionForm} from "./choices.ts";
 import {explicitRoot} from "./root.ts";
 import {normalizeSyntax} from "./syntax-normalize.ts";
 import {controlSource} from "./control-presets.ts";
-import {checkSceneRead,editableProp,projectTree} from "./catalog.ts";
+import {checkSceneRead,editableProp} from "./catalog.ts";
 import {formFields} from "./forms.ts";
 
 export const catalogId="https://paseo.sh/interactive-ui/catalog.json";
@@ -17,7 +17,6 @@ export const a2uiVersion="1.0";
 const version=z.enum([a2uiVersion,"v0.9","v0.9.1"]);
 const maxIdLength=128;
 const id=z.string().min(1).max(maxIdLength);
-const pathBinding=z.strictObject({"@path":z.string()});
 const component=z.object({id,component:z.string(),"@catalogId":z.literal(catalogId).optional()}).catchall(jsonValue);
 const components=z.array(component).min(1);
 const model=z.record(z.string(),jsonValue);
@@ -30,7 +29,7 @@ const messages=z.array(z.union([
   z.strictObject({version,updateComponents:z.strictObject({surfaceId,components})}),
   z.strictObject({version,updateDataModel:z.strictObject({surfaceId,path:z.string().optional(),value:jsonValue})}),
 ])).min(1);
-type Definition=z.infer<typeof component>;
+export type Definition=z.infer<typeof component>;
 type Document={surfaceId:string;components:Definition[]};
 
 export function isA2ui(source:string){return source.trimStart().startsWith("[");}
@@ -63,7 +62,7 @@ function declaredTarget(value:unknown) {
   try{return targetFor(value["@path"]);}catch{return;}
 }
 
-function declaredEditor(item:Definition) {
+export function declaredEditor(item:Definition) {
   const type=item.component;
   const prop=type==="TextField"||type==="CheckBox"?"value":editableProp(type,item);
   if(typeof prop!=="string")return;
@@ -71,19 +70,7 @@ function declaredEditor(item:Definition) {
   if(binding)return {id:item.id,type,prop:prop==="rows"?"items":prop,binding};
 }
 
-// A native document can bind a ruled scene below a list item, including
-// while that scene is detached. Removing/replacing an ancestor is a write.
-export function nativeRuleBindings(program:Program){
-  if(!isA2ui(program.source))return [];
-  return documentOf(program).components.flatMap(item=>{
-    const target=item.component==="Scene" && item.rules!==undefined && declaredTarget(item.values);
-    return target?[target]:[];
-  });
-}
-
-export function nativeEditors({source,dataModel}:SavedProgram,inlineState?:State) {
-  if(!isA2ui(source))return [];
-  const {components}=documentOf({source,dataModel});
+export function declaredEditors(components:Definition[],dataModel:State,inlineState?:State) {
   const editors=components.map(declaredEditor).filter(item=>item!==undefined);
   if(!inlineState)return editors;
 
@@ -270,7 +257,7 @@ export function applyA2ui(previous:Program|undefined,raw:string,compiled=false):
 
 // Compile the parser tree before evaluation: a StateRef is still a binding,
 // including on read-only fields such as DataView.filter or Text.text.
-function flatten(parsed:ParseResult,generated:PresetOwnership,owners?:ReadonlyMap<string,string|null>){
+export function flatten(parsed:ParseResult,generated:PresetOwnership,owners?:ReadonlyMap<string,string|null>){
   const definitions=new Map<string,Record<string,unknown>>();
   function visit(node:ElementNode,owner?:string):string{
     const preferred=owner ? node.componentId??node.statementId : "root";
@@ -326,20 +313,12 @@ function compileA2ui(source:string,surfaceId:string,live:State){
   return {runtime:compiled.source,dataModel:compiled.dataModel,generated:Object.keys(generated).length?generated:undefined};
 }
 
-function updateA2uiState(program:Program,model:State,keys:Set<string>){
-  const {surfaceId}=documentOf(program);
-  const updates=[...keys].map(key=>({version:a2uiVersion,updateDataModel:{
-    surfaceId,path:"/"+key.slice(1),value:model[key],
-  }}));
-  return applyA2ui(program,JSON.stringify(updates)).dataModel;
-}
-
 function renameA2ui(program:Program,surfaceId:string){
   return snapshot({...documentOf(program),surfaceId});
 }
 
-function a2uiTree(program:Program){
-  const definitions=new Map(documentOf(program).components.map(c=>[c.id,c]));
+export function checkDeclarations(items:Definition[],dataModel:State){
+  const definitions=new Map(items.map(c=>[c.id,c]));
   // The mounted tree is not the set of writers. Detached definitions and
   // hidden forms can be reattached without redeclaring their bindings.
   const ruled=[...definitions.values()].filter(item=>item.component==="Scene" && item.rules!==undefined);
@@ -356,7 +335,7 @@ function a2uiTree(program:Program){
         throw Error("A Scene with rules needs an exclusive binding: "+scene.id);
       if(formPaths.length)for(const [,target] of sceneReadPaths(scene))checkSceneRead(target,formPaths);
       const children=declaredTarget(scene.children);
-      const ids=children?findTarget(program.dataModel,children):scene.children;
+      const ids=children?findTarget(dataModel,children):scene.children;
       if(Array.isArray(ids))for(const id of ids){
         if(typeof id!=="string")continue;
         const reads:Record<string,string>={};
@@ -370,54 +349,8 @@ function a2uiTree(program:Program){
       }
     }
   }
-  const model=structuredClone(program.dataModel);
-  const seen=new Set<string>();
-  function node(id:string,depth:number):UiNode{
-    if(depth>64||seen.has(id))throw Error("Repeated or deeply nested A2UI component: "+id);
-    seen.add(id);
-    const definition=definitions.get(id);
-    if(!definition)throw Error("Unknown A2UI component ID: "+id);
-    const {component,id:_,"@catalogId":_catalog,...props}=definition;
-    let typeName=component;
-    if(component==="TextField"){
-      const variant=z.enum(["shortText","longText","number"]).default("shortText").parse(props.variant);
-      typeName=variant==="longText"?"TextArea":variant==="number"?"NumberInput":"TextInput";
-      delete props.variant;
-    }
-    if(component==="CheckBox")typeName="Checkbox";
-    if(component==="RenderError"&&!program.runtime)throw Error("Reserved A2UI component");
-    const bindings=new Map<string,Binding>();
-    for(const [key,value] of Object.entries(props)){
-      if(value&&typeof value==="object"&&!Array.isArray(value)&&"@path" in value){
-        const target=targetFor(pathBinding.parse(value)["@path"]);
-        props[key]=readTarget(model,target);
-        bindings.set(key,{target,field:{value:props[key],setValue:next=>writeTarget(model,target,next)}});
-      }
-    }
-    if(component==="Card"&&props.child!==undefined){
-      if(props.children!==undefined)throw Error("Use child or children");
-      props.children=[props.child];
-      props.title??="";
-      delete props.child;
-    }
-    if((component==="Play"||component==="Scene") && props.children!==undefined){
-      const children=z.array(z.string()).parse(props.children);
-      return {id,typeName,props:{...props,children:children.map(child=>node(child,depth+1))},bindings};
-    }
-    if(["Column","Row","Card","Tabs","Reveal"].includes(component)){
-      const children=z.array(z.string()).parse(props.children);
-      const allowed=component==="Tabs"?["children","title","labels"]:component==="Card"?["children","title"]:
-        component==="Reveal"?["children","inputId","equals"]:["children"];
-      if(Object.keys(props).some(k=>!allowed.includes(k)))throw Error("Unsupported "+component+" property");
-      return {id,typeName,props:{...props,children:children.map(child=>node(child,depth+1))},bindings};
-    }
-    return {id,typeName,props,bindings,readTargets:sceneReads.get(id)};
-  }
-  const root=node("root",0);
-  const cellInputs=resolveControlRefs(root,model,program.inputLists);
-  return {root,model,cellInputs,formPaths};
+  return {formPaths,sceneReads};
 }
-
 
 // The empty ID cannot name a component. Its entries are retired preset parts
 // still referenced elsewhere; a later patch can release the last reference.
@@ -498,14 +431,13 @@ function patchNative(previous:Program,raw:string):Program{
     }
   }
   if(retired.nodes.length||retired.keys.length)retained[retiredOwner]=retired;
-  const root=changed.size?a2uiTree(previous).root:undefined;
   function compile(base:Program):Program{
     const doc=documentOf(base);
     const generated:PresetOwnership=Object.assign(Object.create(null),retained);
     const patch=controlSource(raw,{reserve:base.dataModel,generated});
     const states=(patch===raw?statements:compactStatements(patch)).filter(s=>s.id.startsWith("$"));
     const updates:unknown[]=[];
-    if(root){
+    if(changed.size){
       const owners=new Map<string,string|null>(doc.components.map(c=>[c.id,null]));
       const opaque=new Set([...owners.keys()].filter(id=>!changed.has(id)&&/^[a-zA-Z_]\w*$/.test(id)&&id!=="root"));
       const stubs=[...opaque].map(id=>id+'=Text("")').join("\n");
@@ -517,12 +449,21 @@ function patchNative(previous:Program,raw:string):Program{
       // Includes the named stubs kept by the patch. Their subtrees are not
       // being replaced, even when their enclosing layout changes.
       const boundaries=new Set(compactStatements(source).map(s=>s.id).filter(id=>!id.startsWith("$")));
-      function markOwner(node:UiNode,owner:string){
-        if(boundaries.has(node.id))owner=node.id;
-        if(!previous.generated?.[owner]||!changed.has(owner)||!owners.has(node.id))owners.set(node.id,owner);
-        if(Array.isArray(node.props.children))for(const child of node.props.children)markOwner(child,owner);
+      const prior=new Map(documentOf(previous).components.map(item=>[item.id,item]));
+      const visited=new Set<string>();
+      function markOwner(id:string,owner:string){
+        if(visited.has(id)||!prior.has(id))throw Error("Invalid layout reference: "+id);
+        visited.add(id);
+        if(boundaries.has(id))owner=id;
+        if(!previous.generated?.[owner]||!changed.has(owner)||!owners.has(id))owners.set(id,owner);
+        const item=prior.get(id)!;
+        const layout=item.children??item.child;
+        const target=declaredTarget(layout);
+        const children=target?readTarget(previous.dataModel,target):layout;
+        if(typeof children==="string")markOwner(children,owner);
+        else if(Array.isArray(children))for(const child of children)markOwner(String(child),owner);
       }
-      markOwner(root,"root");
+      markOwner("root","root");
       const definitions=flatten(parseSource(source),generated,owners).filter(c=>!opaque.has(c.id));
       for(const id of changed)if(!definitions.some(c=>c.id===id))throw Error("Unreachable A2UI component: "+id);
       updates.push({version:a2uiVersion,updateComponents:{surfaceId:doc.surfaceId,components:definitions}});
@@ -547,42 +488,26 @@ function patchNative(previous:Program,raw:string):Program{
 }
 
 export function restoreA2ui(source:string,dataModel:State,surfaceId:string):Program{
-  const {runtime,generated}=compileA2ui(source,surfaceId,dataModel);
+  const {runtime,generated}=compileA2ui(normalizeSyntax(source),surfaceId,dataModel);
   return {source,dataModel,runtime,generated};
 }
 
-export const a2ui:Runtime={
-  apply(previous,patch,surfaceId){
-    if(isA2ui(patch)){
-      const next=applyA2ui(previous,patch);
-      // Native data updates do not change the compact authoring tree.
-      if(previous?.runtime&&next.source===previous.runtime)return {...previous,dataModel:next.dataModel,inputLists:next.inputLists};
-      return collectRetired(next);
-    }
-    if(previous&&isA2ui(previous.source))return patchNative(previous,explicitRoot(normalizeSyntax(patch)));
-    const id=previous?documentOf(previous).surfaceId:surfaceId;
-    if(!id)throw Error("Missing A2UI surface ID");
-    const {source,dataModel,inputLists}=mergeCompact(previous,patch);
-    return {source,...compileA2ui(source,id,dataModel),inputLists};
-  },
-  evaluate(program){
-    const {root,model,cellInputs,formPaths}=a2uiTree(program);
-    const bindings=new Map<string,Binding>();
-    const components=projectTree(root,bindings,model,(key,value)=>{model[key]=value;},cellInputs,formPaths);
-    return {components,dataModel:model,bindings,store:{getSnapshot:()=>model,dispose:()=>{}}};
-  },
-  read(program,names){
-    return program.runtime?readCompact(program,names):readA2ui(program,names);
-  },
-  update:updateA2uiState,
-  attach(program,surfaceId,copy){
-    if(documentOf(program).surfaceId===surfaceId)return program;
-    if(!copy)throw Error("A2UI surfaceId must match pane ID");
-    return {...program,source:renameA2ui(program,surfaceId)};
-  },
-  persist(program){
-    const {source,dataModel}=program;
-    const runtime=program.runtime?{kind:"a2ui" as const,compiler:1 as const,surfaceId:documentOf(program).surfaceId}:undefined;
-    return {source,dataModel,runtime};
-  },
-};
+export function applyDocument(previous:Program|undefined,patch:string,surfaceId?:string):Program{
+  if(isA2ui(patch)){
+    const next=applyA2ui(previous,patch);
+    // Native data updates do not change the compact authoring tree.
+    if(previous?.runtime&&next.source===previous.runtime)return {...previous,dataModel:next.dataModel,inputLists:next.inputLists};
+    return collectRetired(next);
+  }
+  if(previous&&isA2ui(previous.source))return patchNative(previous,explicitRoot(normalizeSyntax(patch)));
+  const id=previous?documentOf(previous).surfaceId:surfaceId;
+  if(!id)throw Error("Missing A2UI surface ID");
+  const {source,dataModel,inputLists}=mergeCompact(previous,patch);
+  return {source,...compileA2ui(source,id,dataModel),inputLists};
+}
+
+export function attachDocument(program:Program,surfaceId:string,copy:boolean){
+  if(documentOf(program).surfaceId===surfaceId)return program;
+  if(!copy)throw Error("A2UI surfaceId must match pane ID");
+  return {...program,source:renameA2ui(program,surfaceId)};
+}

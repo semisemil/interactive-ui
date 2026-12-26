@@ -5,7 +5,7 @@ export const paneFailureSchema=z.object({message:z.string(),surfaceId:z.string()
 
 // Keep ordinary Markdown fences open too: OpenUI inside a code sample is literal.
 export function openUiFences(lines:string[]) {
-  const blocks:{kind:"inline"|"pane";start:number;end?:number}[]=[];
+  const blocks:{kind:"inline"|"pane"|"answer";start:number;end?:number}[]=[];
   let fence="",start=-1;
   for(let i=0;i<lines.length;i++){
     const line=lines[i];
@@ -14,7 +14,8 @@ export function openUiFences(lines:string[]) {
       if(!match)continue;
       fence=match[1];
       start=i;
-      if(line==="```openui-pane")blocks.push({kind:"pane",start});
+      if(fence==="```"&&match[2]==="answer")blocks.push({kind:"answer",start});
+      else if(line==="```openui-pane")blocks.push({kind:"pane",start});
       else if(fence==="```"&&match[2]==="openui-lang")blocks.push({kind:"inline",start});
     }else{
       const close=line.trim();

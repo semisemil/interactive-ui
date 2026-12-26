@@ -1,11 +1,12 @@
 import { fieldLines, isWeighted, isDecision, type BatchGroup, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices.ts";
 import { answerErrors, answerText, formFields, isEmpty } from "../shared/forms.ts";
 import { plainText } from "../shared/markdown.ts";
-import type { ChoiceSubmission, Component, Submission } from "../shared/surface.ts";
+import type { RenderNode } from "../shared/answer-tree";
+import type { ChoiceSubmission, Submission } from "../shared/surface.ts";
 import { record } from "./component-values.ts";
 import type { Destination } from "./form-delivery";
 
-export function decisionFields(component: Component, group?: SubmissionGroup): string[] {
+export function decisionFields(component: RenderNode, group?: SubmissionGroup): string[] {
   return isDecision(component) ? group?.fields ?? component.props.fields as string[] ?? [] : [];
 }
 
@@ -53,7 +54,7 @@ function compactText(raw: string, limit: number): string {
   return clean.length > limit ? clean.slice(0, limit - 1).trimEnd() + "…" : clean;
 }
 
-function inputFormSummary(component: Component) {
+function inputFormSummary(component: RenderNode) {
   const fields = formFields.parse(component.props.fields);
   const answers = record(component.props.answers);
   if (Object.keys(answerErrors(fields, answers, false)).length) return { state: "invalid" } as const;
@@ -72,7 +73,7 @@ function inputFormSummary(component: Component) {
 }
 
 export function evaluateBatch(
-  byId: ReadonlyMap<string, Component>,
+  byId: ReadonlyMap<string, RenderNode>,
   groups: ReadonlyMap<string, SubmissionGroup>,
   { targets, fields: sharedFields, questions: sharedQuestions }: BatchGroup,
   selections: Record<string, Submission> | undefined,
@@ -119,7 +120,7 @@ export function evaluateBatch(
         answers[id] = entry;
         summary.push({ id, label: compactText(plainText(String(item.props.topic ?? "")), 20), value: compactText(plainText(chosen.title), 28) });
       }
-    } else if (item.props.selected!==undefined || item.type === "ChoiceForm" || item.type === "Form") {
+    } else if (item.props.selected!==undefined) {
       if (dirtyIds?.has(id)) dirty = true;
       const options = Array.isArray(item.props.options) ? item.props.options : [];
       if (typeof item.props.selected === "string" && item.props.selected && options.includes(item.props.selected)) {
@@ -130,7 +131,7 @@ export function evaluateBatch(
         }
         summary.push({ id, label: compactText(plainText(String(item.props.title ?? "")), 20), value: compactText(plainText(item.props.selected), 28) });
       }
-    } else if (item.type === "InputForm") {
+    } else if (item.tag === "inputform") {
       if (dirtyIds?.has(id)) dirty = true;
       const form = inputFormSummary(item);
       if (form.state === "invalid") invalid = true;

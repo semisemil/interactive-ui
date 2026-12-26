@@ -1,390 +1,372 @@
-import assert from "node:assert/strict";
-import {readFileSync, writeFileSync} from "node:fs";
-import {join} from "node:path";
-import {chromium} from "playwright";
-import direct from "../browser/direct-interactions.cjs";
-import inline from "../browser/inline-actions.cjs";
-import header from "../browser/table-header.cjs";
-import mobile from "../browser/mobile-layout.cjs";
-import density from "../browser/density.cjs";
-import promotion from "../browser/promotion.cjs";
-import values from "../browser/value-integrity.cjs";
-import livePreview from "../browser/live-preview.cjs";
-import play from "../browser/play.cjs";
-import explore from "../browser/explore-answer.cjs";
-import {withHost} from "./host.mjs";
-import manipulate from "../browser/manipulation.cjs";
-import scene from "../browser/scene.cjs";
-import layout from "../browser/scene-layout.cjs";
-import drawing from "../browser/drawing.cjs";
-import rd from "../browser/rd-adapter.cjs";
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {chromium} from '../../node_modules/playwright/index.mjs';
+import {withHost} from './host.mjs';
+import {fence,sources} from './fixtures.mjs';
+import {generatedLogSources,generatedLogs} from './generated-logs.mjs';
 
-const chat = source => ["```openui-lang", source.trim(), "```"].join("\n");
-const fixture = file => chat(readFileSync(new URL("../browser/" + file + ".openui", import.meta.url), "utf8"));
-function pane(command) {
-  const {surfaceId, title, source} = command;
-  const body = command.operation === "create"
-    ? JSON.stringify([surfaceId, title]) + "\n" + source
-    : JSON.stringify(command);
-  return ["```openui-pane", body, "```"].join("\n");
-}
-const retired = ["```openui-preview","<title>Former format</title><button>Discarded runner</button>","```",chat('Text("사용 가능한 답변")')].join("\n");
-const answers = {
-  ...Object.fromEntries(Object.entries(layout.sources).map(([name,source])=>[name,chat(source)])),
-  Drawing:fixture("scene-cases/dock"),DrawingTouch:fixture("scene-cases/dock"),
-  Retired:retired,
-  Repair:[
-    chat('Text("Working sibling")'),
-    chat('Column([Swatch("RGB",[$r=73,$g=110,$b=235]),Slider("Red",$r,0,255)])'),
-    chat('bad=Table(["Item"],[["First"]])\nColumn([Text("Other content"),bad])'),
-  ].join("\n\n"),
-  ...rd.answers(chat),
-  Scene:fixture("scene-cases/paint"),
-  SceneEdit:fixture("scene-cases/recording"),
-  SceneTransfer:fixture("scene-cases/holdout"),
-  SceneLinked:fixture("scene-cases/linked"),
-  SceneExternal:fixture("scene-cases/external"),
-  SceneBounds:chat(scene.boundsInput),
-  SceneDecision:chat(scene.decisionInput),
-  ScenePrecision:chat(scene.precisionInput),
-  SceneRevision:pane(scene.original), ChangeAxis:pane(scene.axisChange),
-  SceneTouch:chat('$ends={a:0,b:12}\nScene("조절",$ends,{a:[0,11],b:[1,12]},[Track("",0,12,{unit:"초",marks:[{label:"끝점",from:"@a",to:"@b",drag:"resize"}]})])'),
-  SceneStream:"Scene ready", CloseFirst:[fixture("scene-cases/paint")+"\n","추가 설명이 도착했습니다."],
-  SceneHold:"Hold ready", MoreLines:[fixture("scene-cases/paint")+"\n","첫 문단입니다.\n\n둘째 문단입니다.\n\n마지막 문단입니다."],
-  SceneScroll:"앞선 설명입니다.\n\n".repeat(32)+fixture("scene-cases/paint"),
-  StableSlider:fixture("manipulation"),
-  MobileDrag:chat('$spans=[["a","말소리",0,7],["b","효과음",5,12]]\nTrack("녹음 편집",0,12,{step:1,unit:"초"},$spans)'),
-  MoveWindow:fixture("manipulation"), EditClips:fixture("manipulation"),
-  Gallery:"Gallery ready",
-  Play:chat(play.selection), PlayNative:chat(play.combined), PlayThemes:chat(play.selection),
-  CombatNative:chat(play.boss), PlayWindow:chat(play.boss), Sample:chat(play.sample),
-  Transfer:chat(play.transfer), StepsNative:chat(play.frames), PlayRecovery:chat(play.recovery), [play.sent]:"여백 값 수신 확인",
-  Streaming:"Stream ready",
-  StartStream:['```openui-lang\n$name="Draft"\nCard("Release",[TextInput("Name",$name),Text("Review the release")])\n','```\nReady.'],
-  Links:chat(explore.links), Explore:chat(explore.explore),
-  Computed:chat(explore.computed), Filtered:chat(explore.filtered),
-  PromotionNative:promotion.native,
-  Markdown:"Selection reference\n\n"+chat(explore.markdown),
-  LivePreview:livePreview.message,
-  Compact:chat(livePreview.compact),
-  [livePreview.compactExpected]:"카드 설정 수신 확인",
-  PreviewSend:livePreview.message,
-  [livePreview.expected]:"설정 수신 확인",
-  Direct:fixture("direct-interactions"), Layout:fixture("mobile-layout"),
-  BossLayout:chat(density.boss), ShippingLayout:chat(density.shipping), PriceLayout:chat(density.prices),
-  BossWindow:chat(density.boss.replace("$atk=71","$atk=50")),
-  Inline:inline.message, Table:inline.message, Promotion:promotion.message,
-  TableHeader:chat(header.source),
-  Quantity:pane(values.quantity), Measures:pane(values.measurements), Draft:pane(values.draft),
-  Month:pane(values.november), December:pane(values.december),
-  Price:chat('$n=150000.01\nprice=Slider("단가",$n,150000,150000.02,0.01)\nroot=Column([price,Button("단가 검토",["price"])])'),
-  Mode:chat('root=Text("패널을 허용한 대화")'),
-  Usage:chat('Metric("시험 합계",14,"USD")'),
-  Restricted:[chat('Metric("시험 합계",14,"USD")'),chat('Calculator("Retired total",2,7,"USD")'),chat('Text("텍스트는 사용 가능")'),chat(play.selection)].join("\n\n"),
-  InlineOnly:chat('$x=false\nroot=Checkbox("인라인 확인",$x)'),
-  Batch:[
-    chat('root=GuidedChoice("도시",[["s","서울","한강"],["b","부산","바다"]])'),
-    chat('root=GuidedChoice("계절",[["w","겨울","눈"],["a","가을","단풍"]])'),
-  ].join("\n\n"),
-};
-const button = (page, name) => page.getByRole("button", {name, exact:typeof name === "string"});
-const composer = page => page.locator("textarea[aria-label^='에이전트에게 메시지']:visible").last();
-async function checkRetired(page) {
-  await page.getByText("사용 가능한 답변",{exact:true}).waitFor();
-  assert.equal(await page.locator("iframe").count(),0);
-  assert.equal(await button(page,/^(미리보기 실행|코드 보기|Discarded runner)$/).count(),0);
-  await page.getByTestId("sidebar-settings").click();
-  await page.getByTestId("settings-host-section-plugins").click();
-  await page.getByTestId("plugin-row-interactive-ui").click();
-  await page.getByTestId("plugin-settings-tab-general").click();
-  await page.getByText("적극적 UI 사용",{exact:true}).waitFor();
-  assert.equal(await page.getByText(/미리보기 자동 실행|AI 생성 미리보기/).count(),0);
-}
-const cases = {
-  ...Object.fromEntries(Object.keys(layout.sources).map(name=>[name,layout.check(name)])),
-  Drawing:drawing.dock, DrawingTouch:drawing.touch,
-  Retired:checkRetired,
-  async Repair(page) {
-    await page.getByText("Table 부분을 표시할 수 없습니다",{exact:true}).waitFor();
-    await page.getByText("이 UI 블록을 표시할 수 없습니다",{exact:true}).waitFor();
-    for (const index of [0,1]) {
-      await button(page,"전송 방식").nth(index).click();
-      await page.getByRole("option",{name:"채팅 입력창에 추가",exact:true}).click();
-      await button(page,"수정 요청을 입력창에 추가").click();
-      await page.getByText("입력창에 추가됨",{exact:true}).nth(index).waitFor();
-      const request = await composer(page).inputValue();
-      assert.match(request,/표시되지 않습니다\. 이 부분만 수정해 주세요\./);
-      assert.doesNotMatch(request,/직전 답변|Working sibling|Other content/);
-      if (index===0) {
-        assert.match(request,/2번째 UI 블록/);
-        assert.match(request,/Swatch.*RGB/);
-        assert.match(request,/오류: .+/);
-      } else {
-        assert.match(request,/3번째 UI 블록.*Table.*bad/);
-        assert.doesNotMatch(request,/Swatch/);
-      }
-      await composer(page).fill("");
-    }
-  },
-  ...rd.cases,
-  StableSlider:manipulate.color,
-  Scene:scene.paint, SceneEdit:scene.edit,
-  SceneTransfer:scene.transfer, SceneLinked:scene.linked,
-  SceneExternal:scene.external,
-  SceneBounds:scene.bounds, SceneDecision:scene.decision,
-  ScenePrecision:scene.precision,
-  SceneRevision:(page,visit)=>scene.revision(page,visit,composer(page)),
-  SceneTouch:scene.touch, SceneStream:page=>scene.stream(page,composer(page)),
-  SceneHold:page=>scene.hold(page,composer(page)), SceneScroll:scene.scroll,
-  MobileDrag:manipulate.mobile,
-  MoveWindow:manipulate.grid, EditClips:manipulate.intervals,
-  async Gallery(page) {
-    await page.getByText("Gallery ready",{exact:true}).waitFor();
-    const mac = await page.evaluate(()=>navigator.userAgent.includes("Macintosh"));
-    await page.keyboard.press(mac?"Meta+k":"Control+k");
-    await page.keyboard.insertText("Interactive UI");
-    await page.getByText(/Interactive UI: (컴포넌트 갤러리|Component gallery)/).first().click();
-    await page.getByRole("button",{name:/Size a component/}).click();
-    await button(page,"Narrow pane").click();
-    const pad=page.getByRole("slider",{name:"Vertical (px)"});
-    await pad.press("ArrowLeft");
-    await page.locator("iframe").first().waitFor();
-    await page.frameLocator("iframe").first().getByText("Add to bag").waitFor();
-    await button(page,"Source").click();
-    await page.getByText(/^\x60\x60\x60openui-lang\s+\$x=16/).waitFor();
-    await page.getByRole("button",{name:/Selection sort/}).click();
-    await page.getByText(/^\x60\x60\x60openui-lang\s+Play\("Selection sort"/).waitFor();
-    await page.getByRole("img",{name:"100, 71, 10, 50, 34",exact:true}).waitFor();
-    await button(page,"Hide source").click();
-    await page.getByRole("button",{name:/Bubble sort/}).click();
-    const numbers=page.getByRole("textbox",{name:"배열"});
-    await numbers.fill("3,1,2");
-    await button(page,"다음").click();
-    await page.getByRole("img",{name:"1, 3, 2"}).waitFor();
-    assert.equal(await page.locator("iframe").count(),0);
-    await button(page,"Reset").click();
-    // Two swaps, then two checks in the unchanged pass.
-    await page.getByText("1 / 5",{exact:true}).waitFor();
-    assert.equal(await numbers.inputValue(),"16,8,12");
-    await page.getByRole("button",{name:/Boss damage/}).click();
-    await page.getByText("80",{exact:true}).waitFor();
-    await button(page,"Attack 1 증가").click();
-    await page.getByText("82",{exact:true}).waitFor();
-    await page.getByText("4.88",{exact:true}).waitFor();
-    await button(page,"Source").click();
-    await page.getByText(/^\x60\x60\x60openui-lang/).waitFor();
-    assert.equal(await page.locator("iframe").count(),0);
-    await page.getByRole("button",{name:/Two fixed centers/}).click();
-    await page.getByText(/^\x60\x60\x60openui-lang\s+\$s=\{a:25,b:25\}\s+Scene/).waitFor();
-    await page.getByTestId("iui-mark-start-1").press("ArrowLeft");
-    await page.getByTestId("iui-mark-range-1").filter({hasText:"0–60 cm"}).waitFor();
-    await page.getByRole("button",{name:/Move and trim/}).click();
-    await page.getByTestId("iui-mark-move-2").press("ArrowRight");
-    await page.getByTestId("iui-mark-range-2").filter({hasText:"6–10 s"}).waitFor();
-    await button(page,"취소").click();
-    await page.getByTestId("iui-mark-range-2").filter({hasText:"5–9 s"}).waitFor();
-    assert.equal(await page.locator("iframe").count(),0);
-  },
-  Play:play.selectionCheck, PlayNative:play.combinedCheck, PlayThemes:play.checkThemes,
-  CombatNative:play.bossCheck, PlayWindow:play.windowCheck, Sample:play.sampleCheck,
-  Transfer:play.transferCheck, StepsNative:play.framesCheck, PlayRecovery:play.recoveryCheck,
-  Direct:direct, Layout:mobile, Inline:inline.checkQuantity, Table:inline.checkTable, Promotion:promotion.check,
-  BossLayout:density.checkBoss, ShippingLayout:density.checkShipping, PriceLayout:density.checkPrices,
-  BossWindow:density.checkWindow,
-  TableHeader:header.check,
-  Quantity:values.checkQuantity, Measures:values.checkMeasurements, Draft:values.checkDraft, Month:values.checkMonth,
-  async Price(page) {
-    const next = button(page, "단가 0.01 증가");
-    await next.waitFor();
-    assert.ok(await next.isEnabled(), "The last cent is unreachable");
-    await next.click();
-    assert.ok(await next.isDisabled());
-    await button(page, "전송 방식").click();
-    await page.getByRole("option", {name:"채팅 입력창에 추가", exact:true}).click();
-    await button(page, "단가 검토").click();
-    await page.getByText("입력창에 추가됨", {exact:true}).waitFor();
-    assert.equal(await composer(page).inputValue(), "단가 검토\n단가: 150000.02");
-  },
-  async Mode(page) {
-    const copy = button(page, "작업 패널에 복사");
-    await copy.waitFor();
-    await page.getByTestId("workspace-pane-main").getByTestId("workspace-new-tab-button").click();
-    await page.getByRole("menuitem", {name:/^에이전트 /}).click();
-    const mode = button(page, "UI: 채팅 + 패널. 채팅만으로 전환");
-    assert.equal(await mode.getAttribute("title"), "UI: 채팅 + 패널. 채팅만으로 전환");
-    await mode.click();
-    await button(page, "UI: 채팅만. 채팅 + 패널로 전환").waitFor();
-    await button(page, /^모델 선택/).last().click();
-    await button(page, "UI fixture").click();
-    await button(page, "Local fixture local").click();
-    await button(page, "모델 선택 (Local fixture)").waitFor();
-    await composer(page).fill("InlineOnly");
-    await composer(page).press("Enter");
-    const check = page.getByRole("checkbox", {name:"인라인 확인", exact:true});
-    await check.click();
-    assert.ok(await check.isChecked());
-    assert.equal(await copy.count(), 0, "Chat-only session offered promotion");
-  },
-  async Usage(page,visit) {
-    const total=page.getByText("시험 합계",{exact:true}).first();
-    const settings=async()=>{
-      await page.getByTestId("sidebar-settings").click();
-      await page.getByTestId("settings-host-section-plugins").click();
-      await page.getByTestId("plugin-row-interactive-ui").click();
-      await page.getByTestId("plugin-settings-tab-usage").click();
-    };
-    const toggle=page.getByRole("switch",{name:/핵심 수치/});
-    const search=page.getByRole("textbox",{name:"컴포넌트 검색"});
-    const checked=async state=>toggle.and(page.getByRole("switch",{checked:state,disabled:false})).waitFor();
-    await total.waitFor();
-    await settings();
-    await checked(true);
-    await search.fill("KnowledgeCheck");
-    assert.equal(await page.getByRole("switch",{name:/퀴즈/}).count(),0);
-    await search.fill("Play");
-    await page.getByRole("switch",{name:/상태 재생/}).waitFor();
-    assert.equal(await toggle.count(),0);
-    await search.fill("핵심 수치");
-    await toggle.click();
-    await checked(false);
-    await visit();
-    await total.waitFor();
-    await page.getByTestId("workspace-pane-main").getByTestId("workspace-new-tab-button").click();
-    await page.getByRole("menuitem",{name:/^에이전트 /}).click();
-    await button(page,/^모델 선택/).last().click();
-    await button(page,"UI fixture").click();
-    await button(page,"Local fixture local").click();
-    await button(page,"모델 선택 (Local fixture)").waitFor();
-    await composer(page).fill("Restricted");
-    await composer(page).press("Enter");
-    await page.getByText("이 대화에서 꺼진 컴포넌트: 핵심 수치",{exact:true}).waitFor();
-    await page.getByText("텍스트는 사용 가능",{exact:true}).waitFor();
-    assert.equal(await total.filter({visible:true}).count(),0);
-    assert.equal(await page.getByText("Retired total",{exact:true}).count(),0);
-    await page.getByRole("textbox",{name:"배열"}).fill("3,1,2");
-    await page.getByRole("slider",{name:"단계"}).press("End");
-    await page.getByRole("img",{name:"1, 2, 3",exact:true}).waitFor();
-    await settings();
-    await checked(false);
-    await toggle.click();
-    await checked(true);
-  },
-  async Batch(page) {
-    await page.getByRole("radio", {name:"서울. 한강"}).click();
-    await page.getByRole("radio", {name:"겨울. 눈"}).click();
-    assert.equal(await button(page, "전송 방식").count(), 1);
-    await composer(page).fill("기존 문장");
-    await button(page, "전송 방식").click();
-    await page.getByRole("option", {name:"채팅 입력창에 추가", exact:true}).click();
-    await button(page, /모두 입력창에 추가/).click();
-    await page.getByText("입력창에 추가됨", {exact:true}).waitFor();
-    assert.match(await composer(page).inputValue(), /^기존 문장\s+도시: 서울\.\s+계절: 겨울\.$/);
-  },
-  LivePreview:livePreview.check,
-  Compact:livePreview.checkCompact,
-  PreviewSend:livePreview.send,
-  Links:explore.Links, Explore:explore.Explore,
-  Computed:explore.Computed, Filtered:explore.Filtered,
-  PromotionNative:promotion.checkNative,
-  Markdown:explore.Markdown,
-  async Streaming(page) {
-    await page.getByText("Stream ready",{exact:true}).waitFor();
-    const field=composer(page);
-    await field.fill("StartStream");
-    await field.press("Enter");
-    const preview=page.locator("[inert]").getByText("Review the release",{exact:true});
-    await preview.waitFor();
-    const input=page.locator('[aria-label="Name"]');
-    assert.equal(await input.evaluate(el=>{el.focus();return el===document.activeElement;}),false);
-    await preview.waitFor({state:"hidden"});
-    await input.fill("Updated");
-    assert.equal(await input.inputValue(),"Updated");
-  },
-};
+// These tests operate the real host. There is no renderer stub, injected state,
+// synthetic plugin RPC, modified stylesheet or model/network dependency.
+const requested=process.argv.slice(2);
+const cases={Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,GeneratedLogs:generatedLogs};
+assert(requested.every(name=>Object.hasOwn(cases,name)), 'Cases: '+Object.keys(cases).join(', '));
+const selected=requested.length?requested:Object.keys(cases);
+if(selected.includes('Interference'))sources.Interference=fence('answer',readFileSync(new URL('../fixtures/first-interference.answer',import.meta.url),'utf8').trim());
+if(selected.includes('Lens'))sources.Lens=fence('answer',readFileSync(new URL('../fixtures/first-lens.answer',import.meta.url),'utf8').trim());
+const visible=locator=>locator.filter({visible:true});
+const role=(root,kind,name)=>visible(root.getByRole(kind,{name,exact:typeof name==='string'}));
+const text=(root,value)=>visible(root.getByText(value,{exact:typeof value==='string'}));
+const surface=page=>visible(page.getByTestId('iui-light'));
+const copyName=/^(Copy to work pane|작업 패널에 복사)$/;
+const commandNames=/^(Copy to work pane|작업 패널에 복사|Undo|되돌리기)$/;
 
-// Same authored answer and gestures, but a different session protocol.
-// Cases such as PromotionNative have their own fixtures and stay explicit.
-for (const base of ["StableSlider","MoveWindow","EditClips","Scene","SceneEdit","SceneLinked",
-  "SceneTransfer","SceneBounds","ScenePrecision","Computed","Filtered","Drawing","Retired"]) {
-  const name = base + "Native";
-  assert.ok(!Object.hasOwn(cases,name) && !Object.hasOwn(answers,name), name);
-  cases[name] = cases[base];
-  answers[name] = answers[base];
-}
-for (const [name,check] of Object.entries(cases)) {
-  assert.equal(typeof check,"function",name);
-  assert.notEqual(answers[name],undefined,name);
-}
-const only = process.argv.slice(2);
-if (only.length === 1 && only[0] === "--list") {
-  console.log(Object.keys(cases).sort().join("\n"));
-  process.exit(0);
-}
-for (const name of only) assert.ok(Object.hasOwn(cases, name), "Unknown case " + name);
-await withHost(answers, async ({port, server, chat, results}) => {
-  const browser = await chromium.launch();
-  const failures = [];
-  try {
-    console.log("Chromium", browser.version());
-    for (const name of only.length ? only : Object.keys(cases)) {
-      const touch=name==="DrawingTouch" || name==="MobileDrag" || name==="SceneTouch" || name==="SceneScroll";
-      const workspace = chat(name, name === "Measures" ? {"measurements.csv":values.csv} :
-        {},
-        name.endsWith("Native") ? "a2ui" : undefined);
-      const context = await browser.newContext({locale:"ko-KR", timezoneId:"Asia/Seoul",
-        isMobile:touch, hasTouch:touch,
-        viewport:{width:1420, height:1000}, colorScheme:"light", deviceScaleFactor:1});
-      const page = await context.newPage();
-      page.setDefaultTimeout(12000);
-      const errors = [];
-      page.on("crash", () => errors.push("Renderer crashed"));
-      page.on("pageerror", error => errors.push(error.stack));
-      const allow = page.locator("body")
-        .filter({has:page.getByTestId("plugin-execution-approval-host").filter({hasText:server})})
-        .filter({has:page.getByTestId("plugin-execution-approval-plugin").filter({hasText:"(interactive-ui)"})})
-        .getByTestId("plugin-execution-approval-allow");
-      await page.addLocatorHandler(allow, () => allow.click());
-      const skip = button(page, /^(설정 건너뛰기|건너뛰기|Skip setup|Skip)$/).first();
-      await page.addLocatorHandler(skip, () => skip.click());
-      const visit = async command => {
-        await page.goto("http://127.0.0.1:" + port, {waitUntil:"domcontentloaded"});
-        await page.getByTestId("sidebar-workspace-row-" + server + ":" + workspace).click();
-        await page.mouse.move(12,12);
-        if (command) await button(page, "패널 열기").first().click();
-      };
-      const update = async command => {
-        assert.deepEqual(command, values.december);
-        assert.ok(page.url().startsWith("http://127.0.0.1:" + port + "/h/" + server + "/workspace/" + workspace));
-        const field = composer(page);
-        assert.equal(await field.inputValue(), "");
-        await field.fill("December");
-        await field.press("Enter");
-      };
-      let timer;
-      try {
-        // Draft installs its WebSocket barrier before the first navigation.
-        if (!["Quantity","Measures","Draft","Month","SceneRevision"].includes(name)) await visit();
-        // A stuck renderer can leave an in-page animation promise pending beyond locator timeouts.
-        const deadline = new Promise((_, reject) => {
-          timer = setTimeout(() => reject(Error(name + ": UI did not finish in 60 seconds")), 60000);
-        });
-        await Promise.race([cases[name](page, visit, update), deadline]);
-        assert.deepEqual(errors, []);
-        console.log("PASS", name);
-      } catch (error) {
-        console.error("FAIL", name, error.message.slice(0,400));
-        failures.push(error);
-        const path = join(results, name);
-        await page.screenshot({path:path+".png", timeout:3000}).catch(() => {});
-        const tree = await page.locator("body").ariaSnapshot({timeout:2000}).catch(() => "");
-        writeFileSync(path+".txt", [error.stack, ...errors, page.url(), tree].join("\n"));
-      } finally {
-        clearTimeout(timer);
-        await context.close();
-      }
-    }
-  } finally {
-    await browser.close();
+async function until(page,condition,description,timeout=10000){
+  const end=Date.now()+timeout;
+  while(!await condition()){
+    assert(Date.now()<end,'Timed out: '+description);
+    await page.waitForTimeout(40);
   }
-  if (failures.length) throw new AggregateError(failures, failures.length + " browser checks failed");
+}
+async function shown(root,value){await text(root,value).first().waitFor();}
+async function absent(page,root,value){await until(page,async()=>await text(root,value).count()===0,'hide '+value);}
+async function value(slider,expected){
+  assert.equal(await slider.getAttribute('aria-valuenow'),String(expected));
+}
+async function open(t,name,protocol){
+  const workspace=t.host.chat(name,{},protocol);
+  await t.page.goto('http://127.0.0.1:'+t.host.port,{waitUntil:'domcontentloaded'});
+  await t.page.getByTestId('sidebar-workspace-row-'+t.host.server+':'+workspace).click();
+  await t.page.waitForURL(url=>url.pathname.includes('/workspace/'+workspace));
+  return workspace;
+}
+async function theme(page,name){
+  for(const id of ['sidebar-settings','settings-host-section-plugins','plugin-row-interactive-ui','plugin-settings-tab-appearance'])await page.getByTestId(id).click();
+  const choice=role(page,'radio',new RegExp('^'+name+'[.]'));
+  await choice.click();
+  await until(page,()=>choice.isChecked(),'theme selected '+name);
+  await page.keyboard.press('Escape');
+  await visible(page.getByTestId('agent-chat-scroll')).waitFor();
+}
+async function atCost(root,a,b){
+  const number=n=>String(n).split('').join('[,\\s]*');
+  const body=(await root.innerText()).replace(/\s+/g,' ');
+  assert.match(body,new RegExp('A annual cost\\s*'+number(a)));
+  assert.match(body,new RegExp('B annual cost\\s*'+number(b)));
+}
+async function trip(t,name,protocol){
+  t.workspace=await open(t,name,protocol);
+  const root=surface(t.page).first();
+  await shown(root,'Trip budget');
+  return root;
+}
+async function inspectTrip(t,root){
+  const slider=role(root,'slider','Distance');
+  const driver=role(root,'textbox','Driver');
+  await shown(root,'A saves 500000 won');
+  await atCost(root,2000000,2500000);
+  await driver.fill('Yuna');
+  await slider.focus();
+  await slider.press('ArrowRight');
+  await shown(root,'Equal annual cost');
+  await value(slider,10000);
+  await atCost(root,3000000,3000000);
+  assert(await slider.evaluate(node=>node===document.activeElement),'derived output replaced the focused editor');
+  await slider.press('ArrowRight');
+  await shown(root,'B saves 500000 won');
+  await atCost(root,4000000,3500000);
+  await value(slider,15000);
+  assert.equal(await driver.inputValue(),'Yuna','unrelated draft changed');
+  await t.page.setViewportSize({width:360,height:900});
+  await shown(root,'B saves 500000 won');
+  await slider.press('ArrowLeft');
+  await shown(root,'Equal annual cost');
+  await value(slider,10000);
+  const bounds=await slider.boundingBox();
+  assert(bounds&&bounds.width>0&&bounds.x>=0&&bounds.x+bounds.width<=361,'narrow viewport slider is clipped');
+  await t.page.setViewportSize({width:1280,height:1000});
+}
+async function parity(t){
+  for(const [name,protocol] of [['OpenTrip','openui'],['ATrip','a2ui'],['AnswerTrip',undefined]])await inspectTrip(t,await trip(t,name,protocol));
+}
+
+async function desktop(t){
+  for(const [name,protocol] of [['OpenTrip','openui'],['ATrip','a2ui'],['AnswerTrip',undefined]]){
+    const root=await trip(t,name,protocol);
+    for(const style of ['XP','w99']){
+      await theme(t.page,style);
+      await shown(root,'Trip budget');
+      assert.equal(await text(root,'Trip budget').count(),1,'nested content duplicated the desktop title');
+      const decorations=await root.evaluate(el=>{
+        const rect=n=>n.getBoundingClientRect();
+        const shown=n=>rect(n).width>0&&rect(n).height>0;
+        // Locate painted caption bands by their geometry and blue hue, not a test-only ID.
+        const candidates=[...el.querySelectorAll('div')].filter(n=>{
+          if(!shown(n)||!n.textContent.includes('Trip budget'))return false;
+          const b=rect(n),s=getComputedStyle(n),rgb=s.backgroundColor.match(/[\d.]+/g)?.map(Number);
+          const blue=rgb&&rgb[2]>rgb[0]*1.2&&rgb[2]>rgb[1]*1.1;
+          return b.width>rect(el).width*.6&&b.height>=18&&b.height<=72&&(blue||/gradient/.test(s.backgroundImage));
+        });
+        const bands=candidates.filter(n=>!candidates.some(other=>other!==n&&n.contains(other)));
+        const caption=bands[0];
+        let frame=false;
+        for(let n=caption?.parentElement;n&&el.contains(n);n=n.parentElement){
+          const s=getComputedStyle(n);
+          if(['Top','Right','Bottom','Left'].every(side=>parseFloat(s['border'+side+'Width'])>0)||s.boxShadow!=='none')frame=true;
+        }
+        return {bands:bands.length,frame,caption:caption&&{x:rect(caption).x,y:rect(caption).y,width:rect(caption).width,height:rect(caption).height}};
+      });
+      assert.equal(decorations.bands,1,style+' must paint exactly one desktop caption');
+      assert(decorations.frame,style+' desktop has no window frame');
+      const copy=role(root,'button',copyName);
+      assert.equal(await copy.count(),1,'one copy action belongs to the group');
+      const buttonStyle=await copy.evaluate(node=>{
+        const r=node.getBoundingClientRect();
+        // The accessible hitbox may be transparent. Desktop themes paint a
+        // smaller nested face, as required by COMPONENT-DESIGN's caption rule.
+        const faces=[node,...node.querySelectorAll('*')].filter(n=>n instanceof HTMLElement).map(n=>{
+          const s=getComputedStyle(n),b=n.getBoundingClientRect();
+          const paint=s.backgroundImage!=='none'||s.backgroundColor!=='transparent'&&!/^rgba\([^)]*,\s*0\)$/.test(s.backgroundColor);
+          const edge=s.boxShadow!=='none'||['Top','Right','Bottom','Left'].some(side=>parseFloat(s['border'+side+'Width'])>0);
+          return {x:b.x,y:b.y,width:b.width,height:b.height,paint,edge};
+        }).filter(b=>b.width>=12&&b.height>=12&&b.width<=r.width+1&&b.height<=r.height+1&&b.paint&&b.edge);
+        return {x:r.x,y:r.y,width:r.width,height:r.height,faces};
+      });
+      assert(buttonStyle.width>=32&&buttonStyle.height>=32,'desktop caption action lost web hit target');
+      assert(buttonStyle.faces.length>0,style+' caption action lacks a painted, edged desktop face');
+      assert(buttonStyle.faces.some(face=>face.y+face.height/2>=decorations.caption.y&&face.y+face.height/2<=decorations.caption.y+decorations.caption.height),'copy action is detached from the caption');
+      await role(root,'slider','Distance').press('ArrowRight');
+      await shown(root,style==='XP'?'Equal annual cost':'B saves 500000 won');
+      await root.screenshot({path:join(t.host.results,name+'-'+style+'.png')});
+    }
+  }
+}
+
+async function math(t){
+  const external=[];
+  t.page.on('request',req=>{if(!/^https?:\/\/(127\.0\.0\.1|localhost)(:|\/)/.test(req.url())&&!/^(data:|blob:)/.test(req.url()))external.push(req.url());});
+  await open(t,'Math');
+  const root=surface(t.page).first();
+  await shown(root,'Sound level 20 dB');
+  await shown(root,'Energy 2000 J');
+  await absent(t.page,root,'Hearing comparison available');
+  await role(root,'slider','Intensity ratio').press('ArrowRight');
+  await shown(root,'Sound level 30 dB');
+  await shown(root,'Hearing comparison available');
+  await role(root,'slider','Speed').press('ArrowRight');
+  await shown(root,'Energy 8000 J');
+  // Math has a current, readable alternative. Static and substituted equations coexist.
+  const mathNodes=root.locator('[role="math"],math,.katex');
+  await until(t.page,async()=>await mathNodes.count()>=2,'static and substituted equations');
+  const alternatives=await root.locator('[aria-label],annotation').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')||n.textContent).join('\n'));
+  assert.match(alternatives,/8000/,'dynamic equation did not update its readable value');
+  assert.match(alternatives,/40/,'dynamic equation retained the old speed');
+  assert.match(alternatives,/mv|m.v/,'general formula changed');
+  await role(root,'slider','Square root input').press('End');
+  await shown(root,'Root 2');
+  await role(root,'slider','Square root input').press('Home');
+  await absent(t.page,root,'Root 2');
+  await shown(root,'Unaffected observation');
+  await shown(root,'Energy 8000 J');
+  await role(root,'slider','Square root input').press('End');
+  await shown(root,'Root 2');
+  await role(root,'slider','Intensity ratio').press('ArrowLeft');
+  await shown(root,'Sound level 20 dB');
+  await absent(t.page,root,'Hearing comparison available');
+  await shown(root,/notARealMathCommand/);
+  assert.deepEqual(external,[],'formula processing fetched external resources');
+}
+
+async function controls(t){
+  await open(t,'Clock');
+  let root=surface(t.page).first();
+  await shown(root,'Tick 8');
+  assert.equal(await role(root,'slider',/.*/).count(),0,'tick added a timeline slider');
+  const clockButtons=await role(root,'button',/.*/).evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')||n.textContent.trim()));
+  assert.deepEqual(clockButtons.filter(name=>!commandNames.test(name)),[],'tick added playback controls');
+  await open(t,'Toggle');
+  root=surface(t.page).first();
+  await shown(root,'Progress 0');
+  await t.page.waitForTimeout(200);
+  await shown(root,'Progress 0');
+  assert.equal(await role(root,'slider',/.*/).count(),0,'one button added a timeline slider');
+  const authored=role(root,'button','Advance observation');
+  assert.equal(await authored.count(),1);
+  const buttons=await role(root,'button',/.*/).evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label')||n.textContent.trim()));
+  assert.deepEqual(buttons.filter(name=>!commandNames.test(name.trim())),['Advance observation']);
+  await authored.click();
+  await shown(root,'Progress 8');
+}
+
+async function drag(t,root,x){
+  const drawing=root.getByTestId('iui-drawing');
+  const bounds=await drawing.boundingBox();
+  assert(bounds&&bounds.width>0,'drawing has no visible geometry');
+  const old=Number((await text(root,/^Ball x \d+$/).innerText()).match(/\d+$/)[0]);
+  await t.page.mouse.move(bounds.x+old*bounds.width/300,bounds.y+60*bounds.height/160);
+  await t.page.mouse.down();
+  await t.page.mouse.move(bounds.x+x*bounds.width/300,bounds.y+95*bounds.height/160,{steps:8});
+  await t.page.mouse.up();
+  await shown(root,'Ball x '+x);
+}
+async function motion(t){
+  await open(t,'Motion');
+  const root=surface(t.page).first();
+  await shown(root,'Ball x 40');
+  await role(root,'button','Start motion').click();
+  await until(t.page,async()=>!await text(root,'Companion x 10').count(),'companion starts moving');
+  const before=Number((await text(root,/^Companion x \d+$/).innerText()).match(/\d+$/)[0]);
+  await drag(t,root,100);
+  const after=Number((await text(root,/^Companion x \d+$/).innerText()).match(/\d+$/)[0]);
+  assert(after>before,'dragging stopped the unrelated body');
+  await role(root,'button','Pause motion').click();
+  await role(root,'button','Return to origin').click();
+  await shown(root,'Ball x 40');
+  await shown(root,'Companion x 10');
+  // Replay recorded transitions, including the previous drag, without recreating it.
+  await role(root,'button','Start motion').click();
+  await shown(root,'Ball x 100');
+  await role(root,'button','Pause motion').click();
+  await role(root,'button','Return to origin').click();
+  await drag(t,root,70);
+  await role(root,'button','Next record').click();
+  await shown(root,'Ball x 70');
+  assert.equal(await text(root,'Ball x 100').count(),0,'new intervention retained a discarded future');
+  await role(root,'button','Previous record').click();
+  await shown(root,'Ball x 40');
+  await role(root,'button','Next record').click();
+  await shown(root,'Ball x 70');
+}
+
+async function lens(t){
+  await open(t,'Lens');
+  const chat=surface(t.page).first();
+  await shown(chat,/빛이 두 개의 초승달/);
+  const map=chat.getByTestId('iui-drawing').first();
+  await map.scrollIntoViewIfNeeded();
+  const bounds=await map.boundingBox();
+  assert(bounds&&bounds.width>0&&bounds.height>0);
+  const mouse=t.page.mouse;
+  await mouse.move(bounds.x+bounds.width*197/360,bounds.y+bounds.height*171/360);
+  await mouse.down();
+  await mouse.move(bounds.x+bounds.width/2,bounds.y+bounds.height/2,{steps:6});
+  await mouse.up();
+  await shown(chat,/아인슈타인 고리/);
+  await role(chat,'button',/멀리 보내기/).press('Enter');
+  await shown(chat,/별은 하나인데/);
+  await role(chat,'button',/완벽하게 정렬/).press('Enter');
+  await shown(chat,'∞');
+}
+
+async function interference(t){
+  await open(t,'Interference');
+  const chat=surface(t.page).first();
+  await shown(chat,'2 A');
+  assert.equal(await visible(chat.locator('math')).count(),3);
+  await role(chat,'button',/B 위상 180° 반전/).click();
+  await shown(chat,'0 A');
+  // This answer is taller than the viewport. Keyboard activation remains
+  // stable while the timeline follows its bottom edge after re-layout.
+  await role(chat,'button',copyName).press('Enter');
+  await until(t.page,async()=>await surface(t.page).count()===2,'interference in chat and pane');
+  const pane=surface(t.page).last();
+  await shown(pane,'0 A');
+  const map=pane.getByTestId('iui-drawing').first();
+  await map.scrollIntoViewIfNeeded();
+  const bounds=await map.boundingBox();
+  assert(bounds&&bounds.width>0&&bounds.height>0);
+  const x=bounds.x+bounds.width*360/480;
+  await t.page.mouse.move(x,bounds.y+bounds.height/2);
+  await t.page.mouse.down();
+  await t.page.mouse.move(x,bounds.y+bounds.height*80/288,{steps:5});
+  await t.page.mouse.up();
+  // Integer pixel rounding varies with the pane width.
+  await shown(pane,/^8[3-7]%$/);
+  await shown(chat,'0 A');
+}
+
+async function streaming(t){
+  await open(t,'Seed');
+  for(const prompt of ['OpenStream','ClosedStream']){
+    const composer=visible(t.page.locator('textarea[aria-label]')).last();
+    await composer.fill(prompt);
+    await composer.press('Enter');
+    const slider=role(t.page,'slider','Crates').last();
+    if(prompt==='OpenStream'){
+      // The provider has a 5.2 second gap. An open block cannot gain an editor in that gap.
+      await t.page.waitForTimeout(900);
+      assert.equal(await role(t.page,'slider','Crates').count(),0,'unclosed answer executed');
+      await slider.waitFor();
+    }else{
+      await until(t.page,async()=>await role(t.page,'slider','Crates').count()===2,'second closed answer appears',3500);
+      await slider.waitFor({timeout:3500});
+      assert.equal(await text(t.page,'Shipment explanation finished.').count(),1,'closed block was held until its trailing prose');
+    }
+    await slider.focus();
+    await slider.press('ArrowRight');
+    await value(slider,4);
+    await shown(t.page,'Capacity 28 liters');
+    await until(t.page,async()=>await text(t.page,'Shipment explanation finished.').count()===(prompt==='OpenStream'?1:2),'stream suffix arrives');
+    await value(slider,4);
+    assert(await slider.evaluate(node=>document.activeElement===node),'stream suffix replaced focused local editor');
+  }
+}
+
+async function persistence(t){
+  const elsewhere=t.host.chat('Seed');
+  for(const [name,protocol] of [['OpenTrip','openui'],['ATrip','a2ui'],['AnswerTrip',undefined]]){
+    await trip(t,name,protocol);
+    let chat=surface(t.page).first();
+    await role(chat,'slider','Distance').press('ArrowRight');
+    await role(chat,'textbox','Driver').fill('Saved driver');
+    await shown(chat,'Equal annual cost');
+    await role(chat,'button',copyName).click();
+    await until(t.page,async()=>await role(t.page,'slider','Distance').count()===2,'copied work pane opens');
+    const pane=surface(t.page).last();
+    await value(role(pane,'slider','Distance'),10000);
+    assert.equal(await role(pane,'textbox','Driver').inputValue(),'Saved driver');
+    await role(pane,'slider','Distance').press('ArrowRight');
+    await role(pane,'textbox','Driver').fill('Pane driver');
+    await shown(pane,'B saves 500000 won');
+    await shown(chat,'Equal annual cost');
+    assert.equal(await role(chat,'textbox','Driver').inputValue(),'Saved driver');
+    await t.page.getByTestId('sidebar-workspace-row-'+t.host.server+':'+elsewhere).click();
+    await shown(t.page,'Ready for a new observation.');
+    await t.page.getByTestId('sidebar-workspace-row-'+t.host.server+':'+t.workspace).click();
+    await shown(surface(t.page).first(),'Equal annual cost');
+    assert.equal(await role(surface(t.page).first(),'textbox','Driver').inputValue(),'Saved driver','timeline remount lost inline state');
+    await t.page.reload({waitUntil:'domcontentloaded'});
+    await until(t.page,async()=>await role(t.page,'slider','Distance').count()===2,'chat and pane reopen');
+    chat=surface(t.page).first();
+    const reopened=surface(t.page).last();
+    await shown(reopened,'B saves 500000 won');
+    await value(role(reopened,'slider','Distance'),15000);
+    assert.equal(await role(reopened,'textbox','Driver').inputValue(),'Pane driver');
+  }
+}
+
+for(const name of selected)await withHost(name==='GeneratedLogs'?generatedLogSources():sources,async host=>{
+  const browser=await chromium.launch();
+  const outcomes=[];
+  try{
+    // Each case gets a private daemon/profile and a fresh browser state.
+    const page=await browser.newPage({locale:'en-US',viewport:{width:1280,height:1000},colorScheme:'light'});
+    page.setDefaultTimeout(12000);
+    const skip=role(page,'button',/^(Skip setup|Skip|설정 건너뛰기|건너뛰기)$/).first();
+    await page.addLocatorHandler(skip,()=>skip.click());
+    const approval=page.getByTestId('plugin-execution-approval-allow').first();
+    await page.addLocatorHandler(approval,()=>approval.click());
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+      try{
+        await cases[name]({host,page});
+        assert.deepEqual(errors,[],'uncaught browser errors');
+        outcomes.push({case:name,status:'passed'});
+        console.log('PASS '+name);
+      }catch(error){
+        outcomes.push({case:name,status:'failed',message:String(error.stack||error)});
+        if(!page.isClosed())await page.screenshot({path:join(host.results,name+'-failure.png'),fullPage:true}).catch(()=>{});
+        throw error;
+      }finally{writeFileSync(join(host.results,'web-cases.json'),JSON.stringify(outcomes,null,2));}
+  }finally{await browser.close();}
 });

@@ -1,0 +1,78 @@
+const state={a:[120,72],b:[120,216],p:[360,144],flip:false,wave:96}
+const dist=(p,q)=>Math.sqrt((p[0]-q[0])**2+(p[1]-q[1])**2)
+const d1=dist(state.p,state.a)
+const d2=dist(state.p,state.b)
+const phase=(d2-d1)*2*Math.PI/state.wave+(state.flip?Math.PI:0)
+const amp=Math.abs(Math.cos(phase/2))
+const power=amp**2
+const level=Math.round(power*100)
+const field=(x,y)=>Math.cos(Math.PI*(dist([x,y],state.b)-dist([x,y],state.a))/state.wave+(state.flip?Math.PI/2:0))**2
+const colors=["#172554","#1e3a8a","#1d4ed8","#2563eb","#3284c6","#479ba9","#78b69c","#b7ca83","#e5d475","#fbbf24","#f59e0b"]
+const color=v=>colors[Math.min(10,Math.floor(v*11))]
+const xs=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40]
+const ys=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24]
+const pos=(x,y)=>[Math.max(20,Math.min(460,x)),Math.max(20,Math.min(268,y))]
+const signal=(i,k)=>Math.sin(i*Math.PI/10-k)
+const sum=i=>signal(i,0)+signal(i,phase)
+<box gap={12}>
+  <text size="xl" bold={true}>스피커 두 개를 켰는데 왜 더 조용해질까?</text>
+  <text color="secondary">먼저 위상 반전 버튼을 눌러 보세요. 스피커는 둘 다 켜져 있습니다.</text>
+  <box row={true} wrap={true}>
+    <button onClick={()=>({flip:!state.flip})}>{state.flip?"↻ B 위상 원래대로":"⇄ B 위상 180° 반전"}</button>
+    <button onClick={()=>({a:[120,72],b:[120,216],p:[360,144],flip:false,wave:96})}>처음으로</button>
+  </box>
+  <box row={true} wrap={true}>
+    <metric title="청취점의 소리 세기" value={level+"%"} note="두 파원이 만드는 최대 세기 기준"/>
+    <metric title="합성 진폭" value={(Math.round(amp*200)/100)+" A"} note={power<0.000001?"완전 상쇄 · 무음":power>0.999999?"완전 보강 · 최대":power>0.5?"보강 간섭":"상쇄 간섭"}/>
+    <metric title="스피커 B" value={state.flip?"180°":"0°"} note={state.flip?"반대 위상":"같은 위상"}/>
+  </box>
+  <bar label="청취점의 상대 세기" value={level} max={100}/>
+  <drawing width={480} height={288} label="소리 간섭 지도. A와 B는 스피커, 흰색 점은 청취점입니다. 세 점을 직접 드래그하세요.">
+    {ys.map(j=>xs.map(i=><circle key={j*41+i} cx={i*12} cy={j*12} r={8.6} fill={color(field(i*12,j*12))}/>))}
+    <line x1={state.a[0]} y1={state.a[1]} x2={state.p[0]} y2={state.p[1]} stroke="#ffffff"/>
+    <line x1={state.b[0]} y1={state.b[1]} x2={state.p[0]} y2={state.p[1]} stroke="#ffffff"/>
+    <circle cx={state.a[0]} cy={state.a[1]} r={17} fill="#ffffff"/>
+    <circle cx={state.b[0]} cy={state.b[1]} r={17} fill="#ffffff"/>
+    <circle cx={state.p[0]} cy={state.p[1]} r={14} fill="#0f172a"/>
+    <circle key="speakerA" label="스피커 A" cx={state.a[0]} cy={state.a[1]} r={14} fill="#0f172a" onDrag={(x,y)=>({a:pos(x,y)})}/>
+    <circle key="speakerB" label="스피커 B" cx={state.b[0]} cy={state.b[1]} r={14} fill={state.flip?"#be123c":"#0f172a"} onDrag={(x,y)=>({b:pos(x,y)})}/>
+    <circle key="listener" label="청취점" cx={state.p[0]} cy={state.p[1]} r={10} fill="#ffffff" onDrag={(x,y)=>({p:pos(x,y)})}/>
+    <label x={state.a[0]-5} y={state.a[1]+5}>A</label>
+    <label x={state.b[0]-5} y={state.b[1]+5}>B</label>
+    <label x={Math.min(420,state.p[0]-18)} y={state.p[1]-19}>청취점</label>
+  </drawing>
+  <box row={true} wrap={true}>
+    <text color="#2563eb" bold={true}>● 상쇄 0%</text>
+    <text color="#479ba9">● 중간 50%</text>
+    <text color="#f59e0b" bold={true}>● 보강 100%</text>
+  </box>
+  <text size="sm">A, B, 흰색 청취점을 직접 드래그하세요. 배경색은 각 위치에서 들리는 소리의 상대 세기입니다.</text>
+  <slider label={"파장 λ = "+state.wave+" cm"} min={48} max={192} step={4} value={state.wave} onChange={wave=>({wave})}/>
+  <box row={true} wrap={true}>
+    <metric title="A에서 청취점까지" value={Math.round(d1*10)/10+" cm"}/>
+    <metric title="B에서 청취점까지" value={Math.round(d2*10)/10+" cm"}/>
+    <metric title="거리 차이" value={Math.round(Math.abs(d2-d1)*10)/10+" cm"}/>
+  </box>
+  <text bold={true}>청취점에 도착한 두 파동</text>
+  <box row={true} wrap={true}>
+    <text color="#3b82f6">━ A 파동</text>
+    <text color="#ef4444">━ B 파동</text>
+    <text color="#10b981" bold={true}>━ 두 파동의 합</text>
+  </box>
+  <drawing width={480} height={180} label="청취점에서 두 파동과 합성 파동의 시간에 따른 모양">
+    <line x1={0} y1={42} x2={480} y2={42} stroke="#94a3b8"/>
+    <line x1={0} y1={122} x2={480} y2={122} stroke="#94a3b8"/>
+    {xs.slice(0,40).map(i=><line key={"a"+i} x1={i*12} y1={42-25*signal(i,0)} x2={(i+1)*12} y2={42-25*signal(i+1,0)} stroke="#3b82f6"/>)}
+    {xs.slice(0,40).map(i=><line key={"b"+i} x1={i*12} y1={42-25*signal(i,phase)} x2={(i+1)*12} y2={42-25*signal(i+1,phase)} stroke="#ef4444"/>)}
+    {xs.slice(0,40).map(i=><line key={"s"+i} x1={i*12} y1={122-25*sum(i)} x2={(i+1)*12} y2={122-25*sum(i+1)} stroke="#10b981"/>)}
+    {xs.map(i=><circle key={"dot"+i} cx={i*12} cy={122-25*sum(i)} r={1.8} fill="#10b981"/>)}
+  </drawing>
+  <text bold={true}>{power<0.000001?"두 파동은 그대로인데, 합은 0입니다.":power>0.999999?"두 파동의 봉우리가 겹쳐 진폭이 두 배입니다.":"도착하는 위상이 달라져 합성 진폭이 바뀌었습니다."}</text>
+  <text>{Math.abs(d1-d2)<0.001?(state.flip?"거리가 같아도 한쪽을 뒤집으면 봉우리와 골이 정확히 만나 서로 지워집니다.":"두 스피커까지 거리가 같아서 두 파동이 나란히 도착합니다."):"청취점을 파란 띠와 노란 띠 사이로 움직여 보세요. 같은 스피커라도 위치에 따라 소리가 달라집니다."}</text>
+  <box title="계산 원리" gap={4}>
+    <math tex="\\Delta\\phi=2\\pi\\frac{d_B-d_A}{\\lambda}+\\phi_B"/>
+    <math tex="A_{\\mathrm{합}}=2A\\left|\\cos\\frac{\\Delta\\phi}{2}\\right|"/>
+    <math tex="\\frac{I}{I_{\\max}}=\\cos^2\\frac{\\Delta\\phi}{2}"/>
+    <text size="sm" color="secondary">두 파원은 주파수와 진폭 A가 같습니다. 거리 감쇠와 반사가 없는 이상적인 모델이며, 실제 오디오는 재생하지 않습니다.</text>
+  </box>
+</box>

@@ -2,7 +2,8 @@ import { plainText } from "../shared/markdown";
 import { DisplayText } from "./display-text";
 import { memo, useMemo, useRef, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
-import type { Submission, Component } from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
+import type { Submission } from "../shared/surface";
 import { isWeighted, isFollowUp, fieldLines, rankChoices, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices";
 import type { Destination } from "./form-delivery";
 import { useDeliveryStatus } from "./delivery-status";
@@ -19,10 +20,10 @@ import { formStyle } from "./form-styles";
 import { Action, Title, WindowCaption, controlBoxFor, controlStackFor, MotionTabs } from "./presentation";
 
 type Props = {
-  component: Component;
+  component: RenderNode;
   context: Context;
   actionColors: Colors;
-  components: ReadonlyMap<string, Component>;
+  components: ReadonlyMap<string, RenderNode>;
   group?: SubmissionGroup;
   inputs?: ReactNode[];
   bundled?: boolean;
@@ -34,9 +35,9 @@ const noOptions:ChoiceOption[]=[];
 const noCriteria:Criterion[]=[];
 const text = (value: unknown) => typeof value === "string" ? value : "";
 
-export function useFollowUps(questions: Component | undefined, context: Context, disabled: boolean, onChange: () => void) {
+export function useFollowUps(questions: RenderNode | undefined, context: Context, disabled: boolean, onChange: () => void) {
   const { ko } = context;
-  const colors = questions && context.colorsFor ? context.colorsFor(questions.type) : context.colors;
+  const colors = questions && context.colorsFor ? context.colorsFor(questions.tag) : context.colors;
   const prompts = questions?.props.prompts as string[] | undefined;
   const key = useMemo(()=>JSON.stringify([questions?.id,prompts]),[questions?.id,prompts]);
   const initial = questions ? context.selections?.[questions.id]?.promptIndices : undefined;
@@ -103,9 +104,9 @@ export function DecisionControl(props: Props) {
       const field = components.get(id);
       if (!field) return [id, null];
       const { value, ...definition } = field.props;
-      return [id, field.type, field.binding, definition];
+      return [id, field.tag, field.binding, definition];
     });
-    return JSON.stringify([component.id, component.type, component.props.prompts, component.props.label, component.props.topic, component.props.options, component.props.criteria, component.props.basis, component.props.recommendedId, component.props.fields, component.props.fallback, fieldDefinitions,props.group]);
+    return JSON.stringify([component.id, component.tag, component.props.prompts, component.props.label, component.props.topic, component.props.options, component.props.criteria, component.props.basis, component.props.recommendedId, component.props.fields, component.props.fallback, fieldDefinitions,props.group]);
   },[component,components,props.group]);
   return <Decision key={definition} {...props}/>;
 }
@@ -127,7 +128,7 @@ function QuickQuestion({ prompt, context, busy, last, onSubmit }: {
 function Decision({ component, context, actionColors, components, group, inputs, bundled = false, externalBatch = false, batchAction }: Props) {
   const { colors } = context, ko = context.ko === true;
   const t = (en: string, korean: string) => ko ? korean : en;
-  const weighted = isWeighted(component), quick = isFollowUp(component), button = !quick && component.type === "Button";
+  const weighted = isWeighted(component), quick = isFollowUp(component), button = !quick && component.tag === "button";
   const batchTargets = button && group?.targets?.length ? group.targets : undefined;
   const options = (Array.isArray(component.props.options) ? component.props.options : noOptions) as ChoiceOption[];
   const criteria = (Array.isArray(component.props.criteria) ? component.props.criteria : noCriteria) as Criterion[];
@@ -153,7 +154,7 @@ function Decision({ component, context, actionColors, components, group, inputs,
   const dirtyFields = fields.some(id => context.dirtyIds?.has(id));
   const includedSignature = useMemo(()=>JSON.stringify(fields.map(id => {
     const field = components.get(id);
-    return field ? [field.id,field.type,field.props] : null;
+    return field ? [field.id,field.tag,field.props] : null;
   })),[fields,components]);
   const {destination:delivery, picker, doneLabel, measureRow, actionStyle} = useDeliveryPicker({...context,colors:actionColors}, sending,context.trailingAction);
   const [showInputs,setShowInputs] = useState(false);

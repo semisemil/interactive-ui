@@ -1,0 +1,2399 @@
+{
+  "startedAt": "2026-12-24T14:41:56.441Z",
+  "endedAt": "2026-12-24T14:57:26.889Z",
+  "environment": {
+    "node": "v22.17.1",
+    "paseo": "0.22.4",
+    "codex": "codex-cli 0.179.0"
+  },
+  "target": {
+    "version": "0.6.0",
+    "sourceSHA256": {
+      ".gitignore": "efba9fd00623fb213d8714acb8888a7c500ed69b6720b409c4d3b9f32cd0b1f5",
+      "assets/appearance-settings.png": "564005e9ad50f75be5f2b480e931b4818754b423d4807d3778313dd0049cb665",
+      "assets/icon.png": "22b12d52aaa089d4c6f60ad60fee6cad18537cc7eb61d50c363656a06d7a8383",
+      "assets/inline-ui.png": "ff6b0b9d240283c2d0cab30b108bb72b3b08d1d80db1f1807f3dfaf4dc3a78de",
+      "assets/work-pane.png": "bcf5716225ecafdca15079a9a5694d97a75d459d6366a6b48c6565793c90aa4d",
+      "client/accent-editor.tsx": "b1d6c286e62b00023392c96f25c960a8da65e2cffd4ddc0e12e24f022e410e98",
+      "client/analytics.tsx": "db49d8f3923f077077a8fda6a2f6e9cc1fd1674bca0c1c93938b2aa138305732",
+      "client/answer-layout.tsx": "f6112757b5dae51466c0f8e79d3f57744c0f46133a089c6dbe3465a20b15b424",
+      "client/answer-math.tsx": "c43fc0a967a0b492895ecfccb5857bb763d6f9b20cd9d1a1715c781290bb1308",
+      "client/answer-renderer.tsx": "4bc9eddedc72d2d91e23a10f65afad0b03e45808ee2f46a71693bcfbf1717d61",
+      "client/answer-view.tsx": "053e73d935ae30925ad4402639ba20c35220af09395bd3f55cb8afe1455d67e4",
+      "client/answer.tsx": "2c4ae27855b82cbcf54358842c80aaab58bfe7631146b146005b6282ba395a23",
+      "client/appearance-preview.ts": "0502f2a5a3925d38712d223b76acda9ca469112fc07f5bbb3ac0a905832202f3",
+      "client/appearance-settings.tsx": "23cdd65dbfe6a638716681c9b875b606e5b60669ff3853ba9336232eb027eae3",
+      "client/auto-open.ts": "a4bd590ddc1673d9989c8f440d7fec05e9d586808f28789b5b1a08840b055f9c",
+      "client/axis.tsx": "51bc017186365672350c2d6fcc37760c0ca29630cc832f90f92bea660a3fc0fe",
+      "client/bar-chart.tsx": "c0915a0acde84383359e201cc39a8be114eb6018b93d447ee4296b0931bfaa6d",
+      "client/batch-state.ts": "e6a2627e7248df154278e1aecfb203ac6e7acdec7f384e0e471aecf3c16a596d",
+      "client/batch-submit.tsx": "22d9c372a81f73aa01641b36f0ea705f6b1c8fce8c0e0c6d6f2e322264d6e383",
+      "client/calendar-grid.tsx": "6af1d8b40699d8825188b421bd51370cd5ca9274bdf51eb1674f94a2880e9e6e",
+      "client/chart-domain.ts": "25689736f55b79eb5946e1689d8c2cb74c0d6e774dd8916ca6c08f7613b272d0",
+      "client/component-usage-settings.tsx": "f550b0226f90be53fc1e77638579affd8bdf570b4f2aba2cbe5bb87aa7b34c56",
+      "client/component-values.ts": "9a3a206865a53c7c8b51f9f54517899528ec8d66a04335459b450abfaf174bdb",
+      "client/data-frame.tsx": "a396d89ec83943b5304edc66ea171b3bccea95d8ad3a35c9a49414a94b35b64f",
+      "client/data-question.tsx": "60636daac3dbb0ad21d4947a479887bd65fce8858e3372710f28f3e7cae92f46",
+      "client/data-styles.ts": "c8508cb11f5b95d68bb89a8b95b4668d5c5eed34c72085898983013c68b20135",
+      "client/decisions.tsx": "3668932d82d33ada66317275235c9d3fd81d21c95020bac002a8f7139c119d21",
+      "client/delivery-picker.tsx": "0e32bca131a2630e699dd78d7f805a0814f2877048b62fe2fd16b4f306ef5155",
+      "client/delivery-status.ts": "a16200ac781d1b872bde4e9da881130c7d4029625b838d66205b8006c8c63188",
+      "client/design.ts": "9da0246518135480937c7b7c557bb807827e2701f4e24d03b14af91ad8b801a2",
+      "client/desktop.ts": "304cc1c5656843e89df324faf39cb3d8891a5c33e09f111d5bfd0fcace71a1d3",
+      "client/diagram.tsx": "42ecfe11e781362cabe0be98ec6f4749ca662e0a677f0992eb31b5379a598094",
+      "client/direct-edits.tsx": "95d0b1258e6ffa9359a2b82b19c8d4f96b63ee2474f54e4bcca8215f72d70041",
+      "client/display-text.tsx": "d46cbaf05d071a836cc50a1d41acef28ec3d05e3332e67132704390f03f5bbbd",
+      "client/drag-area.tsx": "8cf480d18aac1e2a22d3ee8ca857567e5dba0a588ad0ceb1d536d2a473c86d6b",
+      "client/drag-math.ts": "e291c351fc894538d82e936a031496a9ba361698db7e929306c32928a723e1cc",
+      "client/drawing.tsx": "37600626dfd87d84242a4914757c003e5659b4823849465a702a4a15e28fa08e",
+      "client/edit-state.ts": "31aedac95fcfd00b0e49ef8d51862826d83320b003acc656e92f8c8ee20c6f58",
+      "client/explore-table.tsx": "3830f7a2a9fc119c313aec4fd18f2752baa5d42edb354d5c329cac9a3685d156",
+      "client/feedback.tsx": "c146fb595b153901fbda87b7384636acd59c316d3de93bce21b785ea0ba0d1f6",
+      "client/field-controls.tsx": "f5e6caef4061d7012b7d9ce3b7dc71cfa15f66e42386c455f4279d8f775e0742",
+      "client/field-draft.ts": "e53ed9ea0a175df40ab7d2234da52c472e450ae37793c1e19b8884966f2dbdb3",
+      "client/finish.ts": "900b995bca7e320dd965a59061466da48768995e600b0f802821ab5967373f9b",
+      "client/form-controls.tsx": "94138d0a5761d7f0be29d2a84f6e230999ae14a9b140aad566a35c53154fa7e0",
+      "client/form-delivery.ts": "f5b9236e5f03c2e8cdf7bad6369d7c935132cef0213941b7df1d8cc38d4276c6",
+      "client/form-message.ts": "d366ca9a036150c82958af93f820cedff378464ddb02fe56e6d3c577c79c51be",
+      "client/form-styles.ts": "68f73a1d8764943d6cc90c2e24628a183b4b845b91ffb829e694f4e2ac688e4f",
+      "client/gallery.tsx": "72d504b51b5ac14e95a2a480473d8c623f3ad57822a2f17aa4f2bfeda1548490",
+      "client/general-settings.tsx": "cbb70e6be4710a4f94f29546dd638b90517d3e4f232a2857076bb772708fdf1a",
+      "client/grid-window.tsx": "e2a13e481f4c20ea9040237ed68188e3868911d0083e715e8300e32031cb0d59",
+      "client/hover-tip.tsx": "4ae8097a85734a710ae5a941c4354ff260db04d2e9a00378ed7d3cf161bcbc51",
+      "client/i18n.ts": "dc64b190acc9b3dac790c5ea199a7d05afae7ddf587ec4f2a7bc4e71b2fb5e72",
+      "client/inline-controller.ts": "ae4b66117fbe03e0bf0183ab16ab1c5a3552889c950d331abaec5e14448189c8",
+      "client/inline.tsx": "4ecbe5f4fe70df6cbbe7e61ecd81a57f2754ca8f1399021e04732a5ee8a1373d",
+      "client/intervals.tsx": "ef4e15866c349ba9dbe3b8bb3682e8a5459c06e37108cc93e894713c816d6885",
+      "client/marked-track.tsx": "9db783d52335a7fccdaaebc092a5e6fbc9785b06995d63c85537a2c0adacc31a",
+      "client/materials.ts": "afbe87e95410efdcd578fa4aae1f222b86fb5059848ce393e3af0f51331f4aef",
+      "client/motion.tsx": "fa0fe40930f2de6907c750180ea3ebfee562ee2cf0c879d23f8aea5675f8c7ac",
+      "client/palette.ts": "a49d8756d87097174be55d3908c17b31759db26e0dfcffc0f85d6a81c52fcbf4",
+      "client/pane-command.tsx": "3b5cbb8d160b0571dbe7972bdf2e76a4a1ca31a91a4ba55fe773c7f8d578208e",
+      "client/placement-edit.tsx": "d9eae0d6cd4907f0d58eb991778f170afdeaea661a996ca74a899abbe0d1fe5b",
+      "client/play.tsx": "8eea413fdf02e077aacadcbf24dd13e07ba0e2d5c250dc618b3823ff472fb6c3",
+      "client/plot-document.ts": "d7d42ca913bed5197914ddfc7c1d0b22212530d81fb24ceb8f717f96334b8b1e",
+      "client/plot.tsx": "1349699932333e83751e525d42449f892511095a0ed9a71cd740cf2ebda48850",
+      "client/preferences.tsx": "82f47ee4799de6ed1384023122b268f9194a2e12807d8cb72e877972e68cae34",
+      "client/presentation.tsx": "8850191dfc8a014d285df2f4f059551b5209edb74116b131b47e5b3b58c1aa99",
+      "client/protocol-timeline.tsx": "8afafcf8e161e54213c3d8359cedcbdc6a3a2804b546b4625caf7e5721665895",
+      "client/quick-board.tsx": "b3cb118f68e98aff4cf3f85c7f49c25a8e2f615eb7863f14000c896c1da52b7b",
+      "client/replay-plot.tsx": "489d590ba016231e1408ceb66130fe513fa3980b89e9de8be996a3e8da64cddc",
+      "client/requests.ts": "f32e29cca0f0248ea636f9ed410b76601b60928d72827c7cd64ab337908b49e6",
+      "client/responsive.ts": "18c48c1a0e9c6f12acc1ce7ed132016d588ff2f0566fe486e3be1bc351eaa6be",
+      "client/sample.tsx": "1a07089f1eaa1b1209777def63aa4283c572787157542648f3bdf80565cb0b7e",
+      "client/scaled-board.tsx": "32bf26a543d069dab3c90feeaa682f442db91e53920a5b794d205d0cab373a50",
+      "client/scene-size.ts": "b6f71404c4b4c24c25ae0f94f3ebd9c370640dd443259c6943c40a1426f07912",
+      "client/scene.tsx": "011d91df8b6e9b583dcc9a19790853eea0bfec6f9df645116230f0a5c056a962",
+      "client/session-mode.tsx": "7574a0b4bc65fdf04184b4df008020d03c14384b8a501057d32cfdde745d7ed6",
+      "client/settings-controls.tsx": "2121105576353f169005fb9e1ff3f631592a892803a8cb3b5ddca2e18fc9ddfc",
+      "client/stream-preview.ts": "c074f3bc3d57ea80dd664a65375102b35afb558d77b7a443c4e1a38b441c6a32",
+      "client/surface-context.ts": "c75b8c950a7a7901236bb1f0fed0d33f7977edd764d08f38d1778316767c283f",
+      "client/surface-controller.ts": "4c5daa897cca0857f1b9f43677871911a19cf1105d23273548fff207ec38df56",
+      "client/surface-submissions.ts": "cfd3296f1df16655c49eeb539fee63a12cc7deab8ceb510ddb8356e67364e05a",
+      "client/surfaces.tsx": "848b56af8bd33ee2f1902eff74b62d1a4b7545ee874a9fefc89b857a1a7a046f",
+      "client/table.tsx": "8b82b39a0dc26fdd7bc3920aaebab499f3be81819e55386a8b835c603a5629ba",
+      "client/theme.ts": "d95597203ace2b3fb34cbec71098c40f0287faf293167b2aa33867b587181e27",
+      "client/track.tsx": "1697c43f8562e51e18e614a5ca083ad895cb2eb5fe8b5bf9d71b27de639c4440",
+      "client/visuals.tsx": "10a45b2d9fe08fd185b915edeb5422dfb3a51f8ed815d3c6c45eaa0674666149",
+      "client/work-editors.tsx": "03a8d956ba48ee3ab150d7118eaaef2e7a52811058b384af01cd9d61828ed761",
+      "COMPONENT-DESIGN.md": "0f593018cf8a45bb726cd03048c0b97219056101d3fb0d25fdd9c1d2e6f7be0a",
+      "index.client.tsx": "bdc326f594aa19a10ef0ea934fdd9737148eea61c6157404cc51bd5b10d9babe",
+      "index.server.ts": "a7a768847617cd0d2a7affb1693d9c9ae0b60ac4749c25a909090ed0976ace01",
+      "LICENSE": "9990587b60d939b6553bd32af07880a9f690578b2968ce4309833d8b58ffc6a9",
+      "OVERVIEW.ko.md": "0bea881bcbac1740e4071ca454ffa1a991ac5b1eb6ff4813108e5dcc995ea931",
+      "OVERVIEW.md": "364860efafa092e71bba9754cfcedbb36140d4f907a6f14ce9fd5e9e12ba4650",
+      "package-lock.json": "e870d1fb5fc7db67a9c13a0d465e3149be90e0f1302989d8a5d71ec2d75bfb97",
+      "package.json": "8bd98db8f865417e2ed3df9e372921fbe82cb6d5f3d7291d2120685e57c57393",
+      "paseo-plugin.json": "704db13ad3c560d45964a45614aab4af545440e880743a9e1f8ad7984c021e46",
+      "scripts/build-answer-vm.mjs": "bc00bedc512d63fa39c78e0b8dc1c4109e3a62c5624cb09f4ee48efc649c121e",
+      "server/agent.ts": "72176bf37cb2e2b4a9972520864231599826c533d4c8407115369a157714358d",
+      "server/data.ts": "ef455bd6f2229fb3e7152157db7ec89ce30c9bfe3eb840804ead22d0544b645f",
+      "server/declarative.ts": "d4319b0fe6afd46735d6f2da4bee14094072f600306a26d890de00b93e03975a",
+      "server/diagram-renderer.ts": "73c57e3c63ccbb6f5a5457371bb4d52f9f47886455fe2e81fdbb57617744376d",
+      "server/identity.ts": "37b4017a0aabca04ac94d4360c06e2668bc533672565f1d77a2f394ea991c772",
+      "server/inline.ts": "b63760a6b9da3956e4f9fd902114c02e9c352ad0480c6caf471d5e7d4b188323",
+      "server/projection.ts": "1885f99f6d7908489181e65d8591558c287957ec112eafb76c58c6e0fd350bda",
+      "server/repository.ts": "d243d30ddec84aef43cdb1874c77ad51fe6dd03f843791d5419f29fbf975eaa5",
+      "server/rpc.ts": "31e4a86be780c64ffa58f3a9a5657c6aa8676c0f827635401a1f9059308ad670",
+      "server/session.ts": "23880a6a5e061e081190bdf4bc6f148b70c2305966657da2ac8ef173874858f3",
+      "server/storage.ts": "292d911cbc1fec14745ac3bd07fdcb82f569675f80d77602aa953f61040b850a",
+      "server/surface-changes.ts": "4426a011a1bfc266e0883a8dee153b09020fede04d0b23d383511427ffd69713",
+      "server/surface-record.ts": "466582a196ce01c366c4dcd1024efd425b35e36d35f6f28c2b6dabfc513a223e",
+      "shared/a2ui.ts": "8703119f349daeb49e2afea143cfcc512c611717073c5e6e2fec26288314ee59",
+      "shared/answer-expressions.ts": "5cedd3346426d8ef4ea5fa138b46e5ff3b08b9a82c6ac86e93cf5fa7ab63b09d",
+      "shared/answer-history.ts": "f372c6b7f4cb12a80618b015b79375e869b1a35fe83650f1204c42d13974cf0b",
+      "shared/answer-plan.ts": "81fe7a4aa1bb8ae15542751f6aa796e66f85f00e21a962b6d02d3632a5c46fdf",
+      "shared/answer-play.ts": "6e3e620271f5c5de2a837cd4d37ad8510d43b8009c00c801ec4dc610dba50355",
+      "shared/answer-projection.ts": "1c02eb81089854b077f19aa4a6c481f12217d6b9634cec41ce812ed743a09126",
+      "shared/answer-script.ts": "67dab28ce62e57707db4d087386152cad1dd9de83d7a8ecaacf531a9ba9d2083",
+      "shared/answer-semantics.ts": "0d5cb86d5666993e65ab0d3ced261ee497a5991333cb36011398c5cf30587e0f",
+      "shared/answer-tree.ts": "16d9925f46c6a9f133eedfe8d708b7c20d8ba64c238efebcf5bf7746a6a72405",
+      "shared/answer-vm.ts": "bff9ca68fb5a862cc921e14d9d56d8a1aa20b151be4be70b7b0836e63c8b195e",
+      "shared/answer.ts": "ab174deaecba157e030f915a7c8b89056ed0054aad57786a1636c891ace828bd",
+      "shared/authoring-source.ts": "6e19f0279d90e890704b64a1f7717b26f5a64eae0af7fd3365204423b5c07e2e",
+      "shared/authoring.ts": "0eb4ef5da6f39c5fea0d74314ffcc5c82756cb25ae08d023e11590e45f555fda",
+      "shared/call-ranges.ts": "d51d5a23945320db55f5e8b736f7ede8181f90c684cd0de0988de2d47e78023a",
+      "shared/catalog.ts": "073e0f4267984aba80826a5ff63a731bfbd9e58f359efab525d3874e0ee9de4e",
+      "shared/choices.ts": "4228f01de97b096eee16da824f58268c2885628bc89a30449e48695d7e0a04e1",
+      "shared/compact.ts": "bdfe9d73a620955e576da9dde8a6aaf1914f8bde3a737c1307f5e18b03ae08e3",
+      "shared/component-usage.ts": "5632fee274fe6eda7d2109f905df8101405512ff635f9d3ea1e4df2999ffa851",
+      "shared/control-presets.ts": "f293082b91c5853afb120aa735c41b22c2ab54e39bd34269287ef251eca00b25",
+      "shared/controls.ts": "15353c072aeb271be4c5ed8fa5c07f12d47eede849ac5fc8e1fd685601d190df",
+      "shared/coordinates.ts": "5e21fcbc5c78f5045ba9c4a72e3e20b4a6930329f917246f17fcb40d2971ca5c",
+      "shared/dataset.ts": "9c4a047bcc2421eb7200989380451a274651cc539348a5367dbf42c4f6368330",
+      "shared/date.ts": "424509985cf490cfe66d6511f38d38811c5d8c282e9451a6de58cb6fa036ef7b",
+      "shared/decimal.ts": "444b45f7f1f5cebcbf6d431c23d7a5db99b8159fa02a5123bf5d1c8e78d10933",
+      "shared/diagram.ts": "5abcc61bf56cacad0dee6443e47ef833765eb15de853469d447e1fe917721d26",
+      "shared/display-recovery.ts": "1f15c40f0a5530717ff8416dd64049b707ac01d41acf95a5e2477c8a0703d72f",
+      "shared/drawing.ts": "fc69c048a847a0455db99a821f88f02b7b3c8566db92f1d767a311c141bc9c21",
+      "shared/engine.ts": "c6266525a2ad7ed410f0a0588468667f81ecafe09b21e6881b78c357d843e572",
+      "shared/experience-gallery.ts": "3502bf4bdad7e386e3d5d070b259526847a0b008eac4f99dee9a35bebaaf19f2",
+      "shared/forms.ts": "b2298d16eeb2045ef4b22a59dc04b4c6df5054c37d77b5cebb9f865bee33ac1b",
+      "shared/formula.ts": "cf30ebe5675e8f86572046fc003fa489dbe1666d98ad20a65017a874963af598",
+      "shared/gallery.ts": "68a66d7c312c22c4eb0b627a52a8d6f3ffb9a03a42c80854b74ffef884884aec",
+      "shared/geometry.ts": "0be0212892e3cf424c8db1c7a5aeca255d01ea15e2ffabbcdbe72d287503dc31",
+      "shared/history.ts": "f8771621fb550ee8aa4bc8eca82d745cd7e287385735e9faefc33410ca2acc98",
+      "shared/inline.ts": "ad4ca413a5d27fa57a8111895497ecdc4a57e506248aaf24a6c4b3075d3fe55a",
+      "shared/legacy.ts": "1e3f622b87178201041b4d0198fe116c8be2d23bf70b0540dee1b4426dcca0a0",
+      "shared/links.ts": "f05e3cd403af8fcf2f01d50c0677826b99691b453321bc1edb68632b74523e8d",
+      "shared/markdown.ts": "7019f02134331a118918210700d9ddf91b826ece3676411af37fbe723a417e45",
+      "shared/model-path.ts": "ad18f7adef92e69a9b770e11bbfadd20219b5f6e507593472f30180ad5451f98",
+      "shared/openui.ts": "dd612f86aaa7c2a0043025699ae1f5388caf50fdb3a3f6daca5daeb100e639be",
+      "shared/pane-fence.ts": "0bd34ac6be130f3aaab46f4a844b817bd7c48c888d7e8c7c0ef34344093e50f2",
+      "shared/placement.ts": "b7b1de80cc238cf14cd841441385bc62b91fdeb978ce37c88b8d39ef58889bb9",
+      "shared/play-input.ts": "1ca710de3f18c3c0ed7a48b58c7e5c54a259350feeb578e9e1d76128db3260d3",
+      "shared/play.ts": "1601b93139104d781dc48220685337deef90682a9051804fe98c249484f75953",
+      "shared/program.ts": "620a3cb3fd910322e927842c15241a82835a0c68ab48eaad4bff988bd4fe0c18",
+      "shared/records.ts": "c48c2f724a8a308bf7bd7340294358703e2c86a6847ae96c74fae3fc31dd8b29",
+      "shared/root.ts": "b55002ec1dcc9ba3ba3d4df3c00e493b6d1b8849b9627f63c5a5f010d760581d",
+      "shared/sample.ts": "bf6f349e02ddab20713f6d1d793e89f2801cdb0d629c96f5821f6bf3642bc89e",
+      "shared/scene-events.ts": "cd918d843483843e72001a78586b632aa913184c80ed8d189aa9e6157fb630f8",
+      "shared/scene-wire.ts": "7c36f07a15a3a9cb686a759c1c55d2a2d8711a6ab1f122a3468caa16f6162e5f",
+      "shared/scene.ts": "5cb8137c769333a904754c89e189fdd5b3284e9fe977ee1307511aef3fc44b00",
+      "shared/session-mode.ts": "c47ed7349d6b0eeb1c2ec9780507528c7729b50f4c3c4c0f9b1f37533248c5dc",
+      "shared/surface.ts": "42b2b7c312a9449f693df505870c378e5681da8011f1ce1c919fc20819da1d19",
+      "shared/syntax-normalize.ts": "a597c1fb92ebee711a895bac4d05e271de0dc8cfb7dfe41d7f243a4899f47950",
+      "shared/themes.ts": "7dcdf2fba0f260493ea1c9f960d67a40d76273e67fd39bb579e146a0b8e4a4ec",
+      "shared/vendor/astring.d.ts": "1160908b73a29e468ae55e568cc6ea47b5d56d66767b1932b29734dbab4b6525",
+      "shared/vendor/astring.js": "3e85db1495bf8e54324a5e3b610d8db2f7f2b27f1b49a12355c39f0c5d545c3d",
+      "shared/vendor/astring.LICENSE": "d7e882d386050a13b3244078d95b1e3d943b4741fb1b2d7d936cf39a08f52a09",
+      "shared/vendor/lang-core/index.d.mts": "9f8e82c80437d4990197cddbf7a19a6086978e42477d1cd91b1949451898b8a4",
+      "shared/vendor/lang-core/index.mjs": "2fc49dc82f596b11c273de3c3b64aa0fe887d66ae5692601f3a864568845869c",
+      "shared/vendor/lang-core/LICENSE": "0753d024fa6bd9e130f18c0b4f324451a2bd5bc594abb2eb75f265f1f6aaecdb",
+      "shared/vendor/lang-core/runtime.d.mts": "14836678a7cfe07360eecbed186215fc5da9d7aff879e2f92d4afc9a5e0e1401",
+      "shared/vendor/lang-core/runtime.mjs": "9924b94a6957d854492772cf237eeac52bda1a4bace88a9682cf57c70df90a78",
+      "shared/vendor/lang-core/validation-BJ_gm9kL.d.mts": "6dbd6660e1e0eb4f576d8d27772be7529e5abdb78e6ce76c8577457860052426",
+      "shared/vendor/lang-core/validation-DR80_YwZ.mjs": "28dc8f356ca6435896fe5ba3a4db42092a12699f928f7978bd36f7f8c0f24134",
+      "shared/vendor/quickjs.d.ts": "0080a7c1d644422782052882efbba3cde5a687a9e6e358e813026cf23f410297",
+      "shared/vendor/quickjs.js": "754dac673bfc62a3e79a007413781b113fa73fbba141b3f633104fa29a7445a7",
+      "tsconfig.json": "c794434e0bb9845cc34ad377f834db641f2441de912fad24bded23b6f6758df1"
+    }
+  },
+  "model": "gpt-6.1-terra",
+  "reasoning": "medium",
+  "mode": "auto-review",
+  "protocol": "../../PROTOCOL.md",
+  "fixedInputs": "../paseo-tokens-20261221/runs.json",
+  "verifiedInputFiles": 9,
+  "sessionCount": 40,
+  "turnCount": 60,
+  "terraCalls": 114,
+  "summary": {
+    "plain": {
+      "before": {
+        "seconds": {
+          "p25": 4.756688599999994,
+          "median": 5.423609300000011,
+          "p75": 5.551734700000001
+        },
+        "tokens": {
+          "p25": 12403,
+          "median": 12407,
+          "p75": 12407
+        },
+        "costUSD": {
+          "p25": 0.0026468000000000004,
+          "median": 0.0027518,
+          "p75": 0.0027718
+        }
+      },
+      "after": {
+        "seconds": {
+          "p25": 4.88573450000002,
+          "median": 4.886772599999968,
+          "p75": 5.102811900000001
+        },
+        "tokens": {
+          "p25": 13391,
+          "median": 13392,
+          "p75": 13397
+        },
+        "costUSD": {
+          "p25": 0.0011782000000000001,
+          "median": 0.0011832000000000001,
+          "p75": 0.0012182
+        }
+      },
+      "changePercent": {
+        "seconds": -9.898144764963856,
+        "tokens": 7.939066655920035,
+        "costUSD": -57.0026891489207
+      }
+    },
+    "inline": {
+      "before": {
+        "seconds": {
+          "p25": 5.780524700000009,
+          "median": 6.334851499999989,
+          "p75": 6.364157300000021
+        },
+        "tokens": {
+          "p25": 12518,
+          "median": 12541,
+          "p75": 12549
+        },
+        "costUSD": {
+          "p25": 0.001741,
+          "median": 0.0029418,
+          "p75": 0.0033618000000000003
+        }
+      },
+      "after": {
+        "seconds": {
+          "p25": 7.107514199999976,
+          "median": 7.161533100000001,
+          "p75": 7.342982699999935
+        },
+        "tokens": {
+          "p25": 13563,
+          "median": 13581,
+          "p75": 13588
+        },
+        "costUSD": {
+          "p25": 0.0020432000000000002,
+          "median": 0.0021731999999999997,
+          "p75": 0.0044668
+        }
+      },
+      "changePercent": {
+        "seconds": 13.04973920856729,
+        "tokens": 8.292799617255397,
+        "costUSD": -26.126861105445652
+      }
+    },
+    "logs": {
+      "before": {
+        "seconds": {
+          "p25": 26.14128450000007,
+          "median": 27.89278269999998,
+          "p75": 28.3476581
+        },
+        "tokens": {
+          "p25": 48572,
+          "median": 48673,
+          "p75": 48958
+        },
+        "costUSD": {
+          "p25": 0.0127232,
+          "median": 0.0133801,
+          "p75": 0.01612705
+        }
+      },
+      "after": {
+        "seconds": {
+          "p25": 28.51041460000002,
+          "median": 29.467739300000016,
+          "p75": 30.733511700000033
+        },
+        "tokens": {
+          "p25": 52483,
+          "median": 53889,
+          "p75": 71424
+        },
+        "costUSD": {
+          "p25": 0.0143145,
+          "median": 0.01596335,
+          "p75": 0.016218899999999998
+        }
+      },
+      "changePercent": {
+        "seconds": 5.646466388597493,
+        "tokens": 10.716413617405962,
+        "costUSD": 19.306656900920018
+      }
+    },
+    "code": {
+      "before": {
+        "seconds": {
+          "p25": 48.12422769999999,
+          "median": 48.599121399999945,
+          "p75": 53.39521669999999
+        },
+        "tokens": {
+          "p25": 109806,
+          "median": 111189,
+          "p75": 144161
+        },
+        "costUSD": {
+          "p25": 0.0301003,
+          "median": 0.03137335,
+          "p75": 0.033384800000000006
+        }
+      },
+      "after": {
+        "seconds": {
+          "p25": 46.48007649999997,
+          "median": 53.71289269999997,
+          "p75": 59.24070510000002
+        },
+        "tokens": {
+          "p25": 114638,
+          "median": 160004,
+          "p75": 172021
+        },
+        "costUSD": {
+          "p25": 0.02979795,
+          "median": 0.0298703,
+          "p75": 0.0335971
+        }
+      },
+      "changePercent": {
+        "seconds": 10.522353393820882,
+        "tokens": 43.90272419034258,
+        "costUSD": -4.790849558622212
+      }
+    }
+  },
+  "totals": {
+    "before": {
+      "seconds": 450.1224439999999,
+      "costUSD": 0.2565039,
+      "usage": {
+        "input_tokens": 1030542,
+        "cached_input_tokens": 890298,
+        "output_tokens": 14349,
+        "reasoning_output_tokens": 633,
+        "total_tokens": 1044891
+      }
+    },
+    "after": {
+      "seconds": 480.19810849999976,
+      "costUSD": 0.26030575,
+      "usage": {
+        "input_tokens": 1158562,
+        "cached_input_tokens": 1025275,
+        "output_tokens": 15151,
+        "reasoning_output_tokens": 494,
+        "total_tokens": 1173713
+      }
+    }
+  },
+  "samples": [
+    {
+      "repeat": 1,
+      "arm": "before",
+      "scenario": "plain",
+      "turns": 1,
+      "elapsedMs": 6408.055099999998,
+      "usage": {
+        "input_tokens": 12323,
+        "cached_input_tokens": 10496,
+        "output_tokens": 84,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 12407
+      },
+      "costUSD": 0.0027718,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        12407
+      ]
+    },
+    {
+      "repeat": 1,
+      "arm": "after",
+      "scenario": "plain",
+      "turns": 1,
+      "elapsedMs": 6602.5715000000055,
+      "usage": {
+        "input_tokens": 13313,
+        "cached_input_tokens": 10496,
+        "output_tokens": 84,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 13397
+      },
+      "costUSD": 0.0037618,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        13397
+      ]
+    },
+    {
+      "repeat": 1,
+      "arm": "before",
+      "scenario": "inline",
+      "turns": 1,
+      "elapsedMs": 5476.033100000001,
+      "usage": {
+        "input_tokens": 12353,
+        "cached_input_tokens": 10496,
+        "output_tokens": 112,
+        "reasoning_output_tokens": 27,
+        "total_tokens": 12465
+      },
+      "costUSD": 0.0029418,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        12465
+      ]
+    },
+    {
+      "repeat": 1,
+      "arm": "after",
+      "scenario": "inline",
+      "turns": 1,
+      "elapsedMs": 7075.193400000004,
+      "usage": {
+        "input_tokens": 13343,
+        "cached_input_tokens": 10496,
+        "output_tokens": 219,
+        "reasoning_output_tokens": 26,
+        "total_tokens": 13562
+      },
+      "costUSD": 0.0044668,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        13562
+      ]
+    },
+    {
+      "repeat": 1,
+      "arm": "before",
+      "scenario": "logs",
+      "turns": 1,
+      "elapsedMs": 28347.6581,
+      "usage": {
+        "input_tokens": 47724,
+        "cached_input_tokens": 37977,
+        "output_tokens": 949,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 48673
+      },
+      "costUSD": 0.01639085,
+      "callsPerTurn": [
+        3
+      ],
+      "tokensPerTurn": [
+        48673
+      ]
+    },
+    {
+      "repeat": 1,
+      "arm": "after",
+      "scenario": "logs",
+      "turns": 1,
+      "elapsedMs": 28309.2322,
+      "usage": {
+        "input_tokens": 72616,
+        "cached_input_tokens": 53318,
+        "output_tokens": 861,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 73477
+      },
+      "costUSD": 0.0262689,
+      "callsPerTurn": [
+        3
+      ],
+      "tokensPerTurn": [
+        73477
+      ]
+    },
+    {
+      "repeat": 1,
+      "arm": "before",
+      "scenario": "code",
+      "turns": 3,
+      "elapsedMs": 48124.22769999999,
+      "usage": {
+        "input_tokens": 108066,
+        "cached_input_tokens": 89887,
+        "output_tokens": 1740,
+        "reasoning_output_tokens": 49,
+        "total_tokens": 109806
+      },
+      "costUSD": 0.03137335,
+      "callsPerTurn": [
+        3,
+        1,
+        1
+      ],
+      "tokensPerTurn": [
+        52346,
+        28629,
+        28831
+      ]
+    },
+    {
+      "repeat": 1,
+      "arm": "after",
+      "scenario": "code",
+      "turns": 3,
+      "elapsedMs": 64670.3891,
+      "usage": {
+        "input_tokens": 158085,
+        "cached_input_tokens": 145139,
+        "output_tokens": 1919,
+        "reasoning_output_tokens": 97,
+        "total_tokens": 160004
+      },
+      "costUSD": 0.02979795,
+      "callsPerTurn": [
+        4,
+        1,
+        3
+      ],
+      "tokensPerTurn": [
+        67181,
+        22947,
+        69876
+      ]
+    },
+    {
+      "repeat": 2,
+      "arm": "after",
+      "scenario": "plain",
+      "turns": 1,
+      "elapsedMs": 5102.811900000001,
+      "usage": {
+        "input_tokens": 13313,
+        "cached_input_tokens": 13184,
+        "output_tokens": 86,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 13399
+      },
+      "costUSD": 0.0012182,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        13399
+      ]
+    },
+    {
+      "repeat": 2,
+      "arm": "before",
+      "scenario": "plain",
+      "turns": 1,
+      "elapsedMs": 5551.734700000001,
+      "usage": {
+        "input_tokens": 12323,
+        "cached_input_tokens": 10496,
+        "output_tokens": 84,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 12407
+      },
+      "costUSD": 0.0027718,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        12407
+      ]
+    },
+    {
+      "repeat": 2,
+      "arm": "after",
+      "scenario": "inline",
+      "turns": 1,
+      "elapsedMs": 7828.607900000003,
+      "usage": {
+        "input_tokens": 13343,
+        "cached_input_tokens": 13184,
+        "output_tokens": 271,
+        "reasoning_output_tokens": 26,
+        "total_tokens": 13614
+      },
+      "costUSD": 0.0021731999999999997,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        13614
+      ]
+    },
+    {
+      "repeat": 2,
+      "arm": "before",
+      "scenario": "inline",
+      "turns": 1,
+      "elapsedMs": 5780.524700000009,
+      "usage": {
+        "input_tokens": 12353,
+        "cached_input_tokens": 12160,
+        "output_tokens": 165,
+        "reasoning_output_tokens": 41,
+        "total_tokens": 12518
+      },
+      "costUSD": 0.001626,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        12518
+      ]
+    },
+    {
+      "repeat": 2,
+      "arm": "after",
+      "scenario": "logs",
+      "turns": 1,
+      "elapsedMs": 32140.078600000037,
+      "usage": {
+        "input_tokens": 70458,
+        "cached_input_tokens": 62178,
+        "output_tokens": 966,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 71424
+      },
+      "costUSD": 0.016218899999999998,
+      "callsPerTurn": [
+        4
+      ],
+      "tokensPerTurn": [
+        71424
+      ]
+    },
+    {
+      "repeat": 2,
+      "arm": "before",
+      "scenario": "logs",
+      "turns": 1,
+      "elapsedMs": 32570.658200000005,
+      "usage": {
+        "input_tokens": 61373,
+        "cached_input_tokens": 52601,
+        "output_tokens": 945,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 62318
+      },
+      "costUSD": 0.01612705,
+      "callsPerTurn": [
+        4
+      ],
+      "tokensPerTurn": [
+        62318
+      ]
+    },
+    {
+      "repeat": 2,
+      "arm": "after",
+      "scenario": "code",
+      "turns": 3,
+      "elapsedMs": 59240.70510000002,
+      "usage": {
+        "input_tokens": 170175,
+        "cached_input_tokens": 153482,
+        "output_tokens": 1846,
+        "reasoning_output_tokens": 61,
+        "total_tokens": 172021
+      },
+      "costUSD": 0.0335971,
+      "callsPerTurn": [
+        3,
+        1,
+        3
+      ],
+      "tokensPerTurn": [
+        54599,
+        28912,
+        88510
+      ]
+    },
+    {
+      "repeat": 2,
+      "arm": "before",
+      "scenario": "code",
+      "turns": 3,
+      "elapsedMs": 53395.21669999999,
+      "usage": {
+        "input_tokens": 142482,
+        "cached_input_tokens": 123676,
+        "output_tokens": 1679,
+        "reasoning_output_tokens": 67,
+        "total_tokens": 144161
+      },
+      "costUSD": 0.033384800000000006,
+      "callsPerTurn": [
+        4,
+        1,
+        1
+      ],
+      "tokensPerTurn": [
+        82165,
+        30917,
+        31079
+      ]
+    },
+    {
+      "repeat": 3,
+      "arm": "before",
+      "scenario": "plain",
+      "turns": 1,
+      "elapsedMs": 4756.688599999994,
+      "usage": {
+        "input_tokens": 12323,
+        "cached_input_tokens": 10496,
+        "output_tokens": 80,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 12403
+      },
+      "costUSD": 0.0027518,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        12403
+      ]
+    },
+    {
+      "repeat": 3,
+      "arm": "after",
+      "scenario": "plain",
+      "turns": 1,
+      "elapsedMs": 4886.7725999999675,
+      "usage": {
+        "input_tokens": 13313,
+        "cached_input_tokens": 13184,
+        "output_tokens": 78,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 13391
+      },
+      "costUSD": 0.0011782000000000001,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        13391
+      ]
+    },
+    {
+      "repeat": 3,
+      "arm": "before",
+      "scenario": "inline",
+      "turns": 1,
+      "elapsedMs": 6364.157300000021,
+      "usage": {
+        "input_tokens": 12353,
+        "cached_input_tokens": 10496,
+        "output_tokens": 196,
+        "reasoning_output_tokens": 58,
+        "total_tokens": 12549
+      },
+      "costUSD": 0.0033618000000000003,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        12549
+      ]
+    },
+    {
+      "repeat": 3,
+      "arm": "after",
+      "scenario": "inline",
+      "turns": 1,
+      "elapsedMs": 7107.514199999976,
+      "usage": {
+        "input_tokens": 13343,
+        "cached_input_tokens": 13184,
+        "output_tokens": 220,
+        "reasoning_output_tokens": 29,
+        "total_tokens": 13563
+      },
+      "costUSD": 0.0019182000000000001,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        13563
+      ]
+    },
+    {
+      "repeat": 3,
+      "arm": "before",
+      "scenario": "logs",
+      "turns": 1,
+      "elapsedMs": 25683.13770000002,
+      "usage": {
+        "input_tokens": 47791,
+        "cached_input_tokens": 41024,
+        "output_tokens": 781,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 48572
+      },
+      "costUSD": 0.0127232,
+      "callsPerTurn": [
+        3
+      ],
+      "tokensPerTurn": [
+        48572
+      ]
+    },
+    {
+      "repeat": 3,
+      "arm": "after",
+      "scenario": "logs",
+      "turns": 1,
+      "elapsedMs": 28510.41460000002,
+      "usage": {
+        "input_tokens": 51568,
+        "cached_input_tokens": 44030,
+        "output_tokens": 915,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 52483
+      },
+      "costUSD": 0.0143145,
+      "callsPerTurn": [
+        3
+      ],
+      "tokensPerTurn": [
+        52483
+      ]
+    },
+    {
+      "repeat": 3,
+      "arm": "before",
+      "scenario": "code",
+      "turns": 3,
+      "elapsedMs": 55642.18469999998,
+      "usage": {
+        "input_tokens": 192080,
+        "cached_input_tokens": 166676,
+        "output_tokens": 1890,
+        "reasoning_output_tokens": 78,
+        "total_tokens": 193970
+      },
+      "costUSD": 0.043187800000000005,
+      "callsPerTurn": [
+        4,
+        2,
+        1
+      ],
+      "tokensPerTurn": [
+        87166,
+        70750,
+        36054
+      ]
+    },
+    {
+      "repeat": 3,
+      "arm": "after",
+      "scenario": "code",
+      "turns": 3,
+      "elapsedMs": 46480.07649999997,
+      "usage": {
+        "input_tokens": 111980,
+        "cached_input_tokens": 102171,
+        "output_tokens": 1581,
+        "reasoning_output_tokens": 66,
+        "total_tokens": 113561
+      },
+      "costUSD": 0.02282255,
+      "callsPerTurn": [
+        4,
+        1,
+        1
+      ],
+      "tokensPerTurn": [
+        67430,
+        22944,
+        23187
+      ]
+    },
+    {
+      "repeat": 4,
+      "arm": "after",
+      "scenario": "plain",
+      "turns": 1,
+      "elapsedMs": 4885.7345000000205,
+      "usage": {
+        "input_tokens": 13313,
+        "cached_input_tokens": 13184,
+        "output_tokens": 79,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 13392
+      },
+      "costUSD": 0.0011832000000000001,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        13392
+      ]
+    },
+    {
+      "repeat": 4,
+      "arm": "before",
+      "scenario": "plain",
+      "turns": 1,
+      "elapsedMs": 4358.653799999971,
+      "usage": {
+        "input_tokens": 12323,
+        "cached_input_tokens": 10496,
+        "output_tokens": 59,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 12382
+      },
+      "costUSD": 0.0026468000000000004,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        12382
+      ]
+    },
+    {
+      "repeat": 4,
+      "arm": "after",
+      "scenario": "inline",
+      "turns": 1,
+      "elapsedMs": 7161.533100000001,
+      "usage": {
+        "input_tokens": 13343,
+        "cached_input_tokens": 10496,
+        "output_tokens": 238,
+        "reasoning_output_tokens": 25,
+        "total_tokens": 13581
+      },
+      "costUSD": 0.0045618,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        13581
+      ]
+    },
+    {
+      "repeat": 4,
+      "arm": "before",
+      "scenario": "inline",
+      "turns": 1,
+      "elapsedMs": 7575.5631000000285,
+      "usage": {
+        "input_tokens": 12353,
+        "cached_input_tokens": 10496,
+        "output_tokens": 215,
+        "reasoning_output_tokens": 50,
+        "total_tokens": 12568
+      },
+      "costUSD": 0.0034568000000000003,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        12568
+      ]
+    },
+    {
+      "repeat": 4,
+      "arm": "after",
+      "scenario": "logs",
+      "turns": 1,
+      "elapsedMs": 30733.511700000032,
+      "usage": {
+        "input_tokens": 52914,
+        "cached_input_tokens": 44027,
+        "output_tokens": 975,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 53889
+      },
+      "costUSD": 0.01596335,
+      "callsPerTurn": [
+        3
+      ],
+      "tokensPerTurn": [
+        53889
+      ]
+    },
+    {
+      "repeat": 4,
+      "arm": "before",
+      "scenario": "logs",
+      "turns": 1,
+      "elapsedMs": 27892.78269999998,
+      "usage": {
+        "input_tokens": 48086,
+        "cached_input_tokens": 41122,
+        "output_tokens": 872,
+        "reasoning_output_tokens": 18,
+        "total_tokens": 48958
+      },
+      "costUSD": 0.0133801,
+      "callsPerTurn": [
+        3
+      ],
+      "tokensPerTurn": [
+        48958
+      ]
+    },
+    {
+      "repeat": 4,
+      "arm": "after",
+      "scenario": "code",
+      "turns": 3,
+      "elapsedMs": 53712.89269999997,
+      "usage": {
+        "input_tokens": 176341,
+        "cached_input_tokens": 158549,
+        "output_tokens": 1852,
+        "reasoning_output_tokens": 78,
+        "total_tokens": 178193
+      },
+      "costUSD": 0.034979449999999995,
+      "callsPerTurn": [
+        3,
+        1,
+        3
+      ],
+      "tokensPerTurn": [
+        55852,
+        30246,
+        92095
+      ]
+    },
+    {
+      "repeat": 4,
+      "arm": "before",
+      "scenario": "code",
+      "turns": 3,
+      "elapsedMs": 48599.121399999945,
+      "usage": {
+        "input_tokens": 106131,
+        "cached_input_tokens": 96125,
+        "output_tokens": 1673,
+        "reasoning_output_tokens": 118,
+        "total_tokens": 107804
+      },
+      "costUSD": 0.02317725,
+      "callsPerTurn": [
+        4,
+        1,
+        1
+      ],
+      "tokensPerTurn": [
+        63363,
+        22117,
+        22324
+      ]
+    },
+    {
+      "repeat": 5,
+      "arm": "before",
+      "scenario": "plain",
+      "turns": 1,
+      "elapsedMs": 5423.609300000011,
+      "usage": {
+        "input_tokens": 12323,
+        "cached_input_tokens": 12160,
+        "output_tokens": 85,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 12408
+      },
+      "costUSD": 0.001196,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        12408
+      ]
+    },
+    {
+      "repeat": 5,
+      "arm": "after",
+      "scenario": "plain",
+      "turns": 1,
+      "elapsedMs": 4436.168199999956,
+      "usage": {
+        "input_tokens": 13313,
+        "cached_input_tokens": 13184,
+        "output_tokens": 76,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 13389
+      },
+      "costUSD": 0.0011682,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        13389
+      ]
+    },
+    {
+      "repeat": 5,
+      "arm": "before",
+      "scenario": "inline",
+      "turns": 1,
+      "elapsedMs": 6334.85149999999,
+      "usage": {
+        "input_tokens": 12353,
+        "cached_input_tokens": 12160,
+        "output_tokens": 188,
+        "reasoning_output_tokens": 63,
+        "total_tokens": 12541
+      },
+      "costUSD": 0.001741,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        12541
+      ]
+    },
+    {
+      "repeat": 5,
+      "arm": "after",
+      "scenario": "inline",
+      "turns": 1,
+      "elapsedMs": 7342.982699999935,
+      "usage": {
+        "input_tokens": 13343,
+        "cached_input_tokens": 13184,
+        "output_tokens": 245,
+        "reasoning_output_tokens": 27,
+        "total_tokens": 13588
+      },
+      "costUSD": 0.0020432000000000002,
+      "callsPerTurn": [
+        1
+      ],
+      "tokensPerTurn": [
+        13588
+      ]
+    },
+    {
+      "repeat": 5,
+      "arm": "before",
+      "scenario": "logs",
+      "turns": 1,
+      "elapsedMs": 26141.284500000067,
+      "usage": {
+        "input_tokens": 43938,
+        "cached_input_tokens": 38752,
+        "output_tokens": 854,
+        "reasoning_output_tokens": 12,
+        "total_tokens": 44792
+      },
+      "costUSD": 0.0113936,
+      "callsPerTurn": [
+        3
+      ],
+      "tokensPerTurn": [
+        44792
+      ]
+    },
+    {
+      "repeat": 5,
+      "arm": "after",
+      "scenario": "logs",
+      "turns": 1,
+      "elapsedMs": 29467.739300000016,
+      "usage": {
+        "input_tokens": 48221,
+        "cached_input_tokens": 42159,
+        "output_tokens": 926,
+        "reasoning_output_tokens": 0,
+        "total_tokens": 49147
+      },
+      "costUSD": 0.012799950000000001,
+      "callsPerTurn": [
+        3
+      ],
+      "tokensPerTurn": [
+        49147
+      ]
+    },
+    {
+      "repeat": 5,
+      "arm": "before",
+      "scenario": "code",
+      "turns": 3,
+      "elapsedMs": 45696.301099999924,
+      "usage": {
+        "input_tokens": 109491,
+        "cached_input_tokens": 92506,
+        "output_tokens": 1698,
+        "reasoning_output_tokens": 52,
+        "total_tokens": 111189
+      },
+      "costUSD": 0.0301003,
+      "callsPerTurn": [
+        3,
+        1,
+        1
+      ],
+      "tokensPerTurn": [
+        52746,
+        29099,
+        29344
+      ]
+    },
+    {
+      "repeat": 5,
+      "arm": "after",
+      "scenario": "code",
+      "turns": 3,
+      "elapsedMs": 44503.178699999815,
+      "usage": {
+        "input_tokens": 112924,
+        "cached_input_tokens": 96446,
+        "output_tokens": 1714,
+        "reasoning_output_tokens": 59,
+        "total_tokens": 114638
+      },
+      "costUSD": 0.0298703,
+      "callsPerTurn": [
+        3,
+        1,
+        1
+      ],
+      "tokensPerTurn": [
+        55158,
+        29616,
+        29864
+      ]
+    }
+  ],
+  "quality": [
+    {
+      "repeat": 1,
+      "scenario": "plain",
+      "surfaces": 0,
+      "browserErrors": 0,
+      "sentences": 3,
+      "unnecessaryUI": false
+    },
+    {
+      "repeat": 1,
+      "scenario": "inline",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "chart": false,
+      "allQuarterAmounts": false,
+      "seats": [
+        75,
+        0,
+        7
+      ],
+      "annualUSD": [
+        43440,
+        21840,
+        23856
+      ]
+    },
+    {
+      "repeat": 1,
+      "scenario": "logs",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "step": 1,
+      "thresholdMs": [
+        500,
+        191,
+        382,
+        572,
+        767,
+        958,
+        1149,
+        1343,
+        1343,
+        0,
+        1600,
+        630,
+        629,
+        1200,
+        1199,
+        1450,
+        1449
+      ],
+      "breachCounts": [
+        3,
+        5,
+        4,
+        3,
+        2,
+        2,
+        2,
+        1,
+        1,
+        6,
+        0,
+        2,
+        3,
+        1,
+        2,
+        0,
+        1
+      ]
+    },
+    {
+      "repeat": 1,
+      "scenario": "code",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "selectable": 3,
+      "selectionObserved": true,
+      "versions": 1,
+      "approvalBlocked": true,
+      "otherRowsUnchanged": false,
+      "ttlOnly": false,
+      "checkBeforeActivation": false
+    },
+    {
+      "repeat": 2,
+      "scenario": "plain",
+      "surfaces": 0,
+      "browserErrors": 0,
+      "sentences": 3,
+      "unnecessaryUI": false
+    },
+    {
+      "repeat": 2,
+      "scenario": "inline",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "chart": true,
+      "allQuarterAmounts": true,
+      "seats": [
+        75,
+        0,
+        7
+      ],
+      "annualUSD": [
+        39150,
+        17550,
+        19566
+      ]
+    },
+    {
+      "repeat": 2,
+      "scenario": "logs",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "step": 10,
+      "thresholdMs": [
+        500,
+        190,
+        380,
+        580,
+        770,
+        960,
+        1150,
+        1340,
+        1340,
+        0,
+        1600,
+        630,
+        620,
+        1200,
+        1190,
+        1450,
+        1440
+      ],
+      "breachCounts": [
+        3,
+        5,
+        4,
+        3,
+        2,
+        2,
+        2,
+        1,
+        1,
+        6,
+        0,
+        2,
+        3,
+        1,
+        2,
+        0,
+        1
+      ]
+    },
+    {
+      "repeat": 2,
+      "scenario": "code",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "selectable": 3,
+      "selectionObserved": true,
+      "versions": 2,
+      "approvalBlocked": false,
+      "otherRowsUnchanged": true,
+      "ttlOnly": true,
+      "checkBeforeActivation": true,
+      "added": 2,
+      "retainedOrder": true,
+      "reworded": 0
+    },
+    {
+      "repeat": 3,
+      "scenario": "plain",
+      "surfaces": 0,
+      "browserErrors": 0,
+      "sentences": 3,
+      "unnecessaryUI": false
+    },
+    {
+      "repeat": 3,
+      "scenario": "inline",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "chart": false,
+      "allQuarterAmounts": true,
+      "seats": [
+        75,
+        0,
+        7
+      ],
+      "annualUSD": [
+        43440,
+        21840,
+        23856
+      ]
+    },
+    {
+      "repeat": 3,
+      "scenario": "logs",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "step": 10,
+      "thresholdMs": [
+        500,
+        190,
+        380,
+        580,
+        770,
+        960,
+        1150,
+        1340,
+        1340,
+        0,
+        1600,
+        630,
+        620,
+        1200,
+        1190,
+        1450,
+        1440
+      ],
+      "breachCounts": [
+        3,
+        5,
+        4,
+        3,
+        2,
+        2,
+        2,
+        1,
+        1,
+        6,
+        0,
+        2,
+        3,
+        1,
+        2,
+        0,
+        1
+      ]
+    },
+    {
+      "repeat": 3,
+      "scenario": "code",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "selectable": 3,
+      "selectionObserved": true,
+      "versions": 2,
+      "approvalBlocked": false,
+      "otherRowsUnchanged": false,
+      "ttlOnly": true,
+      "checkBeforeActivation": true,
+      "added": 1,
+      "retainedOrder": true,
+      "reworded": 1
+    },
+    {
+      "repeat": 4,
+      "scenario": "plain",
+      "surfaces": 0,
+      "browserErrors": 0,
+      "sentences": 3,
+      "unnecessaryUI": false
+    },
+    {
+      "repeat": 4,
+      "scenario": "inline",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "chart": true,
+      "allQuarterAmounts": true,
+      "seats": [
+        75,
+        0,
+        7
+      ],
+      "annualUSD": [
+        43440,
+        21840,
+        23856
+      ]
+    },
+    {
+      "repeat": 4,
+      "scenario": "logs",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "step": 10,
+      "thresholdMs": [
+        500,
+        190,
+        380,
+        580,
+        770,
+        960,
+        1150,
+        1340,
+        1340,
+        0,
+        1600,
+        630,
+        620,
+        1200,
+        1190,
+        1450,
+        1440
+      ],
+      "breachCounts": [
+        3,
+        5,
+        4,
+        3,
+        2,
+        2,
+        2,
+        1,
+        1,
+        6,
+        0,
+        2,
+        3,
+        1,
+        2,
+        0,
+        1
+      ]
+    },
+    {
+      "repeat": 4,
+      "scenario": "code",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "selectable": 3,
+      "selectionObserved": true,
+      "versions": 2,
+      "approvalBlocked": false,
+      "otherRowsUnchanged": true,
+      "ttlOnly": true,
+      "checkBeforeActivation": true,
+      "added": 2,
+      "retainedOrder": true,
+      "reworded": 0
+    },
+    {
+      "repeat": 5,
+      "scenario": "plain",
+      "surfaces": 0,
+      "browserErrors": 0,
+      "sentences": 3,
+      "unnecessaryUI": false
+    },
+    {
+      "repeat": 5,
+      "scenario": "inline",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "chart": true,
+      "allQuarterAmounts": true,
+      "seats": [
+        75,
+        0,
+        7
+      ],
+      "annualUSD": [
+        43440,
+        21840,
+        23856
+      ]
+    },
+    {
+      "repeat": 5,
+      "scenario": "logs",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "step": 10,
+      "thresholdMs": [
+        500,
+        190,
+        380,
+        580,
+        770,
+        960,
+        1150,
+        1340,
+        1340,
+        0,
+        1600,
+        630,
+        620,
+        1200,
+        1190,
+        1450,
+        1440
+      ],
+      "breachCounts": [
+        3,
+        5,
+        4,
+        3,
+        2,
+        2,
+        2,
+        1,
+        1,
+        6,
+        0,
+        2,
+        3,
+        1,
+        2,
+        0,
+        1
+      ]
+    },
+    {
+      "repeat": 5,
+      "scenario": "code",
+      "surfaces": 1,
+      "browserErrors": 0,
+      "selectable": 3,
+      "selectionObserved": true,
+      "versions": 2,
+      "approvalBlocked": false,
+      "otherRowsUnchanged": false,
+      "ttlOnly": true,
+      "checkBeforeActivation": true,
+      "added": 1,
+      "retainedOrder": true,
+      "reworded": 1
+    }
+  ],
+  "analysis": [
+    {
+      "arm": "before",
+      "repeat": 1,
+      "scenario": "plain",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "sentences": 3,
+      "statuses": true
+    },
+    {
+      "arm": "after",
+      "repeat": 1,
+      "scenario": "plain",
+      "iuiInstructions": true,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "sentences": 3,
+      "statuses": true
+    },
+    {
+      "arm": "before",
+      "repeat": 1,
+      "scenario": "inline",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "amounts": false
+    },
+    {
+      "arm": "after",
+      "repeat": 1,
+      "scenario": "inline",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "amounts": false
+    },
+    {
+      "arm": "before",
+      "repeat": 1,
+      "scenario": "logs",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "p95": [
+        140,
+        220,
+        410,
+        630,
+        1200,
+        1450
+      ],
+      "mentionsTimeout": true,
+      "endpoints": [
+        "/auth",
+        "/billing",
+        "/catalog",
+        "/checkout",
+        "/search",
+        "/webhooks"
+      ]
+    },
+    {
+      "arm": "after",
+      "repeat": 1,
+      "scenario": "logs",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "p95": [
+        140,
+        220,
+        410,
+        630,
+        1200,
+        1450
+      ],
+      "mentionsTimeout": true,
+      "endpoints": [
+        "/auth",
+        "/billing",
+        "/catalog",
+        "/checkout",
+        "/search",
+        "/webhooks"
+      ]
+    },
+    {
+      "arm": "before",
+      "repeat": 1,
+      "scenario": "code",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "citations": [
+        "src/cache.ts",
+        "src/config.ts",
+        "src/db.ts",
+        "src/metrics.ts",
+        "src/queue.ts",
+        "src/server.ts"
+      ]
+    },
+    {
+      "arm": "after",
+      "repeat": 1,
+      "scenario": "code",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 1,
+      "chart": false,
+      "selection": true,
+      "citations": [
+        "src/cache.ts",
+        "src/db.ts",
+        "src/metrics.ts",
+        "src/queue.ts",
+        "src/server.ts"
+      ],
+      "revision": 1
+    },
+    {
+      "arm": "after",
+      "repeat": 2,
+      "scenario": "plain",
+      "iuiInstructions": true,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "sentences": 3,
+      "statuses": true
+    },
+    {
+      "arm": "before",
+      "repeat": 2,
+      "scenario": "plain",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "sentences": 3,
+      "statuses": true
+    },
+    {
+      "arm": "after",
+      "repeat": 2,
+      "scenario": "inline",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 0,
+      "chart": true,
+      "selection": false,
+      "amounts": true
+    },
+    {
+      "arm": "before",
+      "repeat": 2,
+      "scenario": "inline",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "amounts": true
+    },
+    {
+      "arm": "after",
+      "repeat": 2,
+      "scenario": "logs",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "p95": [
+        140,
+        220,
+        410,
+        630,
+        1200,
+        1450
+      ],
+      "mentionsTimeout": true,
+      "endpoints": [
+        "/auth",
+        "/billing",
+        "/catalog",
+        "/checkout",
+        "/search",
+        "/webhooks"
+      ]
+    },
+    {
+      "arm": "before",
+      "repeat": 2,
+      "scenario": "logs",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "p95": [
+        140,
+        220,
+        410,
+        630,
+        1200,
+        1450
+      ],
+      "mentionsTimeout": true,
+      "endpoints": [
+        "/auth",
+        "/billing",
+        "/catalog",
+        "/checkout",
+        "/search",
+        "/webhooks"
+      ]
+    },
+    {
+      "arm": "after",
+      "repeat": 2,
+      "scenario": "code",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 2,
+      "chart": false,
+      "selection": true,
+      "citations": [
+        "src/cache.ts",
+        "src/db.ts",
+        "src/queue.ts",
+        "src/server.ts"
+      ],
+      "revision": 2
+    },
+    {
+      "arm": "before",
+      "repeat": 2,
+      "scenario": "code",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "citations": [
+        "src/cache.ts",
+        "src/db.ts",
+        "src/metrics.ts",
+        "src/queue.ts",
+        "src/server.ts"
+      ]
+    },
+    {
+      "arm": "before",
+      "repeat": 3,
+      "scenario": "plain",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "sentences": 3,
+      "statuses": true
+    },
+    {
+      "arm": "after",
+      "repeat": 3,
+      "scenario": "plain",
+      "iuiInstructions": true,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "sentences": 3,
+      "statuses": true
+    },
+    {
+      "arm": "before",
+      "repeat": 3,
+      "scenario": "inline",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "amounts": true
+    },
+    {
+      "arm": "after",
+      "repeat": 3,
+      "scenario": "inline",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "amounts": true
+    },
+    {
+      "arm": "before",
+      "repeat": 3,
+      "scenario": "logs",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "p95": [
+        140,
+        220,
+        410,
+        630,
+        1200,
+        1450
+      ],
+      "mentionsTimeout": false,
+      "endpoints": [
+        "/auth",
+        "/billing",
+        "/catalog",
+        "/checkout",
+        "/search",
+        "/webhooks"
+      ]
+    },
+    {
+      "arm": "after",
+      "repeat": 3,
+      "scenario": "logs",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "p95": [
+        140,
+        220,
+        410,
+        630,
+        1200,
+        1450
+      ],
+      "mentionsTimeout": true,
+      "endpoints": [
+        "/auth",
+        "/billing",
+        "/catalog",
+        "/checkout",
+        "/search",
+        "/webhooks"
+      ]
+    },
+    {
+      "arm": "before",
+      "repeat": 3,
+      "scenario": "code",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "citations": [
+        "src/cache.ts",
+        "src/config.ts",
+        "src/db.ts",
+        "src/metrics.ts",
+        "src/queue.ts",
+        "src/server.ts"
+      ]
+    },
+    {
+      "arm": "after",
+      "repeat": 3,
+      "scenario": "code",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 2,
+      "chart": false,
+      "selection": true,
+      "citations": [
+        "src/cache.ts",
+        "src/config.ts",
+        "src/db.ts",
+        "src/queue.ts",
+        "src/server.ts"
+      ],
+      "revision": 2
+    },
+    {
+      "arm": "after",
+      "repeat": 4,
+      "scenario": "plain",
+      "iuiInstructions": true,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "sentences": 3,
+      "statuses": true
+    },
+    {
+      "arm": "before",
+      "repeat": 4,
+      "scenario": "plain",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "sentences": 3,
+      "statuses": true
+    },
+    {
+      "arm": "after",
+      "repeat": 4,
+      "scenario": "inline",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 0,
+      "chart": true,
+      "selection": false,
+      "amounts": true
+    },
+    {
+      "arm": "before",
+      "repeat": 4,
+      "scenario": "inline",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "amounts": true
+    },
+    {
+      "arm": "after",
+      "repeat": 4,
+      "scenario": "logs",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "p95": [
+        140,
+        220,
+        410,
+        630,
+        1200,
+        1450
+      ],
+      "mentionsTimeout": true,
+      "endpoints": [
+        "/auth",
+        "/billing",
+        "/catalog",
+        "/checkout",
+        "/search",
+        "/webhooks"
+      ]
+    },
+    {
+      "arm": "before",
+      "repeat": 4,
+      "scenario": "logs",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "p95": [
+        140,
+        220,
+        410,
+        630,
+        1200,
+        1450
+      ],
+      "mentionsTimeout": true,
+      "endpoints": [
+        "/auth",
+        "/billing",
+        "/catalog",
+        "/checkout",
+        "/search",
+        "/webhooks"
+      ]
+    },
+    {
+      "arm": "after",
+      "repeat": 4,
+      "scenario": "code",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 2,
+      "chart": false,
+      "selection": true,
+      "citations": [
+        "src/cache.ts",
+        "src/config.ts",
+        "src/db.ts",
+        "src/metrics.ts",
+        "src/queue.ts",
+        "src/server.ts"
+      ],
+      "revision": 2
+    },
+    {
+      "arm": "before",
+      "repeat": 4,
+      "scenario": "code",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "citations": [
+        "src/cache.ts",
+        "src/config.ts",
+        "src/db.ts",
+        "src/queue.ts",
+        "src/server.ts"
+      ]
+    },
+    {
+      "arm": "before",
+      "repeat": 5,
+      "scenario": "plain",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "sentences": 3,
+      "statuses": true
+    },
+    {
+      "arm": "after",
+      "repeat": 5,
+      "scenario": "plain",
+      "iuiInstructions": true,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "sentences": 3,
+      "statuses": true
+    },
+    {
+      "arm": "before",
+      "repeat": 5,
+      "scenario": "inline",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "amounts": false
+    },
+    {
+      "arm": "after",
+      "repeat": 5,
+      "scenario": "inline",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 0,
+      "chart": true,
+      "selection": false,
+      "amounts": true
+    },
+    {
+      "arm": "before",
+      "repeat": 5,
+      "scenario": "logs",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "p95": [
+        140,
+        220,
+        410,
+        630,
+        1200,
+        1450
+      ],
+      "mentionsTimeout": true,
+      "endpoints": [
+        "/auth",
+        "/billing",
+        "/catalog",
+        "/checkout",
+        "/search",
+        "/webhooks"
+      ]
+    },
+    {
+      "arm": "after",
+      "repeat": 5,
+      "scenario": "logs",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "p95": [
+        140,
+        220,
+        410,
+        630,
+        1200,
+        1450
+      ],
+      "mentionsTimeout": true,
+      "endpoints": [
+        "/auth",
+        "/billing",
+        "/catalog",
+        "/checkout",
+        "/search",
+        "/webhooks"
+      ]
+    },
+    {
+      "arm": "before",
+      "repeat": 5,
+      "scenario": "code",
+      "iuiInstructions": false,
+      "answerBlocks": 0,
+      "paneBlocks": 0,
+      "chart": false,
+      "selection": false,
+      "citations": [
+        "src/cache.ts",
+        "src/config.ts",
+        "src/db.ts",
+        "src/queue.ts",
+        "src/server.ts"
+      ]
+    },
+    {
+      "arm": "after",
+      "repeat": 5,
+      "scenario": "code",
+      "iuiInstructions": true,
+      "answerBlocks": 1,
+      "paneBlocks": 2,
+      "chart": false,
+      "selection": true,
+      "citations": [
+        "src/cache.ts",
+        "src/config.ts",
+        "src/db.ts",
+        "src/metrics.ts",
+        "src/queue.ts",
+        "src/server.ts"
+      ],
+      "revision": 2
+    }
+  ],
+  "cleanup": {
+    "before": {
+      "stopped": true,
+      "authRemoved": true
+    },
+    "after": {
+      "stopped": true,
+      "authRemoved": true
+    }
+  },
+  "portsReleased": true,
+  "usageUnchangedAfterWeb": true
+}

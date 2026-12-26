@@ -2,14 +2,14 @@ import {useMemo,useState} from "react";
 import {Text,View} from "react-native";
 import {samplePlot,type SampledPlot} from "../shared/coordinates";
 import {decimalResult} from "../shared/decimal";
-import type {Component} from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
 import {body,caption,controlRadius,numeric,row,seriesColor,sizeStep,type Colors} from "./design";
 import {DragArea} from "./drag-area";
 import {Title} from "./presentation";
 import type {Cursor} from "./play";
 import type {Context} from "./surface-context";
 
-type ChartProps={data:SampledPlot;component:Component;cursor:Cursor;context:Context};
+type ChartProps={data:SampledPlot;component:RenderNode;cursor:Cursor;context:Context};
 const short=(n:number)=>String(Number(n.toPrecision(7)));
 
 export function ReplayPlot({component,cursor,context}:Omit<ChartProps,"data">) {

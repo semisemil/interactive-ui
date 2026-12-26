@@ -1,10 +1,9 @@
 import {autoClose,isElementNode,mergeStatements,parseExpression,split,tokenize,walkAST,type ASTNode,type ElementNode} from "./vendor/lang-core/index.mjs";
-import {checkSceneRead,editableProp,itemColumns,readerParser} from "./catalog.ts";
-import {isQuestionForm} from "./choices.ts";
+import {itemColumns,readerParser} from "./catalog.ts";
 import {controlSource,mergeControlState} from "./control-presets.ts";
 import {arithmeticArity} from "./decimal.ts";
 import type {PresetOwnership,Program,State,UiNode} from "./program.ts";
-import {pathsOverlap,readTarget,targetFor} from "./model-path.ts";
+import {targetFor} from "./model-path.ts";
 import {explicitRoot,withoutComments} from "./root.ts";
 import {normalizeSyntax} from "./syntax-normalize.ts";
 
@@ -170,7 +169,7 @@ export function mapControlRefs(node:ElementNode|UiNode,ref:(value:unknown,numeri
 // Direct scalar cells differ from expression references: a plain state read
 // can have no editor or multiple editors. Use row-major offsets for both
 // the compiled component and any transient per-editor preview.
-function mapCells(node:ElementNode|UiNode,read:(value:unknown,index?:number)=>unknown) {
+export function mapCells(node:ElementNode|UiNode,read:(value:unknown,index?:number)=>unknown) {
   const {typeName,props}=node;
   const bound=(key:string)=>"id" in node && node.bindings?.has(key);
   if(typeName==="Chart" && Array.isArray(props.values) && !bound("values")){
@@ -204,97 +203,6 @@ export function encodeControlRefs(node:ElementNode) {
     const state=stateRef(value);
     return state ? {"@path":"/"+state.slice(1)} : value;
   });
-}
-
-// Resolve against the final reachable tree, after native replacements and before
-// projection. IDs are opaque: "group.4" need not be a descendant of "group".
-export function resolveControlRefs(root:ElementNode|UiNode,live:State,inputLists?:string[],defaults?:Record<string,unknown>) {
-  const editors=new Map<string,string|null>();
-  const formPaths:string[]=[];
-  const writable=new Set(inputLists);
-  const cellInputs=new Map<string,Record<number,string>>();
-  const nodes=[root];
-  const seen=new Set<string>();
-  for(const node of nodes){
-    const id="id" in node ? node.id : node.componentId??node.statementId;
-    if(id&&seen.has(id))throw Error("Missing or duplicate component ID");
-    if(id)seen.add(id);
-    const {children}=node.props;
-    if(Array.isArray(children))for(const child of children){
-      if("id" in node||isElementNode(child))nodes.push(child);
-    }
-    const key=editableProp(node.typeName,node.props);
-    if(!id||!key)continue;
-    const state="id" in node ? node.bindings?.get(key)?.target : stateRef(node.props[key]);
-    if(!state)continue;
-    writable.add(state);
-    if(!("id" in node) && isQuestionForm({type:node.typeName}))formPaths.push(state);
-    if(key==="quantity"||key==="value")editors.set(state,editors.has(state)?null:id);
-  }
-  if(!("id" in root) && formPaths.length)for(const node of nodes){
-    if(node.typeName==="Scene" && node.props.rules!==undefined)
-      for(const [,target] of sceneReadPaths(node.props))checkSceneRead(target,formPaths);
-  }
-  function ref(value:unknown,numeric=false) {
-    let state:string|undefined;
-    if("id" in root){
-      if(!value||typeof value!=="object"||!("@input" in value))return value;
-      if(typeof value["@input"]!=="string"||Object.keys(value).length!==1)throw Error("Invalid input reference");
-      state=targetFor(value["@input"]);
-    }else state=stateRef(value);
-    if(!state){
-      if(numeric && value && typeof value==="object" && "$" in value && typeof value.$==="string" && Object.keys(value).length===1)
-        return value;
-      if(value&&typeof value==="object")throw Error("Invalid control reference");
-      return value;
-    }
-    const id=editors.get(state);
-    if(id===null)throw Error("Ambiguous control for "+state+"; use a quoted component ID");
-    if(id)return id;
-    if(numeric){
-      const current="id" in root ? readTarget(live,state) : Object.hasOwn(live,state)?live[state]:defaults?.[state];
-      if(typeof current==="number")return current;
-    }
-    throw Error("Expected a named input for "+state);
-  }
-  for(const node of nodes){
-    // Keep a direct scalar read in the projection. Its unique editor, if any,
-    // also supplies the preview while a slider is dragged or a number is typed.
-    if(node.typeName==="Chart"||node.typeName==="Table"||node.typeName==="Plot"){
-      const id="id" in node?node.id:node.componentId??node.statementId;
-      const inputs:Record<number,string>={};
-      mapCells(node,(entry,index)=>{
-        let state=stateRef(entry);
-        if("id" in node){
-          if(!entry||typeof entry!=="object"||!("@path" in entry))return entry;
-          if(typeof entry["@path"]!=="string"||Object.keys(entry).length!==1)throw Error("Invalid cell value reference");
-          state=targetFor(entry["@path"]);
-          if(node.typeName==="Chart")(node.readTargets??={})["values/"+index]=state;
-          entry=readTarget(live,state);
-        }
-        const editor=state&&editors.get(state);
-        if(editor && index!==undefined)inputs[index]=editor;
-        // Only the whole rows slot can be a writable record list. Resolve
-        // scalar display cells before the SDK propagates a reactive marker.
-        if(state && !("id" in node) && node.typeName==="Table")
-          return Object.hasOwn(live,state)?live[state]:defaults?.[state];
-        return entry;
-      });
-      if(id&&Object.keys(inputs).length)cellInputs.set(id,inputs);
-    }
-    if(node.typeName==="Button"||node.typeName==="GuidedChoice"||node.typeName==="WeightedChoice"){
-      const list="id" in node ? node.bindings?.get("fields")?.target : stateRef(node.props.fields);
-      if(list){
-        // A native form can own the whole object; a text input can edit one ID in an array.
-        for(const target of writable)if(pathsOverlap(list,target))
-          throw Error("Editable data cannot select fields; use explicit control references");
-      }else if(node.props.fields!==undefined&&!Array.isArray(node.props.fields)){
-        throw Error("Expected a list of fields");
-      }
-    }
-    mapControlRefs(node,ref);
-  }
-  return cellInputs;
 }
 
 // The SDK snapshots a $state initializer once. When a model names a derived

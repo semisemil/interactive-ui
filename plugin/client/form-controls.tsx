@@ -1,11 +1,13 @@
+import { componentName } from "../shared/answer-tree";
 import { plainText } from "../shared/markdown";
 import { DisplayText } from "./display-text";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Platform, Text, View, type HostInstance, type ViewStyle } from "react-native";
-import type { Component, Json } from "../shared/surface";
+import type { RenderNode } from "../shared/answer-tree";
+import type { Json } from "../shared/surface";
 import { answerErrors, formFields, type FormField } from "../shared/forms";
 import { useDeliveryPicker } from "./delivery-picker";
-import type { Context } from "./surface-context";
+import type { Context, ControlBinding } from "./surface-context";
 import { record, values, titleText } from "./component-values";
 import { useFollowUps } from "./decisions";
 import { isDesktop,hasMaterial, cardRadius, heading, row, sizeStep, type Colors } from "./design";
@@ -18,7 +20,7 @@ import { GridControl, LineCounts } from "./direct-edits";
 import type { Cell } from "../shared/coordinates";
 import { validControl } from "../shared/controls";
 
-type FormProps = { component: Component; context: Context; questions?: Component; bundled?: boolean };
+type FormProps = { component: RenderNode; context: Context; questions?: RenderNode; bundled?: boolean };
 
 function useFormSubmission({ component, context, questions }: FormProps, responseKey: string) {
   const [sent, setSent] = useState(false);
@@ -147,52 +149,38 @@ const fieldTypes: Record<string, FormField["type"] | "slider"> = {
   Checkbox: "checkbox", Select: "select", MultiSelect: "multiselect", Slider: "slider",
 };
 
-export function StandaloneInput({ component, context, previewInput }: { component: Component; context: Context; previewInput?: (id:string,value?:Json,temporary?:boolean)=>void }) {
+export function StandaloneInput({ component, context, control }: { component: RenderNode; context: Context; control?:ControlBinding }) {
   const { props } = component;
   const field = {
-    id: component.id, label: String(props.label), type: fieldTypes[component.type], required: false, hint: "",
+    id: component.id, label: String(props.label ?? ""), type: fieldTypes[componentName(component.tag)], required: false, hint: "",
     options: (props.options ?? []) as string[], min: props.min as number | undefined,
     max: props.max as number | undefined, step: props.step as number | undefined, lineLimit: props.lineLimit as number | undefined,
   };
   function error(value: Json): string | undefined {
-    if (validControl(component.type,{...component.props,value})) return;
+    if (validControl(componentName(component.tag),{...component.props,value}) || field.type==="slider" && value===field.min && field.min===field.max) return;
     if (field.type==="slider") return context.ko?"범위와 간격에 맞는 값을 선택하세요.":"Choose a step within the slider range.";
     if (field.type==="number") return context.ko?"숫자를 끝까지 입력하세요.":"Enter a complete, finite number.";
     if (field.type==="date") return context.ko?"실제 날짜를 YYYY-MM-DD 형식으로 입력하세요.":"Enter a real date in YYYY-MM-DD format.";
     if (field.type==="select" || field.type==="multiselect") return context.ko?"목록에서 항목을 선택하세요.":"Choose options from the list.";
     return context.ko?"입력값을 확인하세요.":"Check the input value.";
   }
-  const disabled = !component.editable?.includes("value"), colors = context.colors;
+  const disabled = props.disabled===true || !control?.change && !component.editable?.includes("value") || field.type==="slider" && field.min===field.max, colors = context.colors;
+  const onChange = component.props.onChange;
   const draft = useInputDraft<Json>({
-    component, context, prop: "value", remote: props.value ?? "", invalid: value => Boolean(error(value)), paused: disabled,
+    component, context, prop: "value", remote: props.value ?? "", invalid: value => Boolean(error(value)), paused: disabled||!!control,
   });
-  const dragging = useRef(false);
-  const pending = draft.dirty ? draft.value : undefined;
-  // SliderControl updates its thumb in the very same event. Publish the
-  // linked value here, not in a second commit after layout.
   function drag(value?: number) {
-    dragging.current = value !== undefined;
-    previewInput?.(component.id,value ?? pending,dragging.current || (pending!==undefined && !!error(pending)));
+    context.events?.previewAction(value===undefined ? undefined : onChange,value);
   }
-  function change(value: Json) {
-    // Pane drafts are local until saved. Publish the release/keyboard step
-    // alongside the field update, without briefly exposing the old value.
-    if (field.type==="slider" && !context.input) {
-      previewInput?.(component.id,Object.is(value,props.value) && !draft.dirty ? undefined : value);
-    }
-    draft.change(value);
-  }
-  useLayoutEffect(() => {
-    if (!dragging.current) previewInput?.(component.id,pending,pending!==undefined && !!error(pending));
-  }, [previewInput,component.id,pending]);
-  useLayoutEffect(() => () => previewInput?.(component.id), [previewInput,component.id]);
   return <View style={{gap:8}}>
-    {component.type==="Grid" ? <GridControl component={component} context={context} cells={draft.value as Cell[]}
+    {component.tag==="grid" ? <GridControl component={component} context={context} cells={draft.value as Cell[]}
       disabled={disabled} onChange={draft.change}/> :
-    <FieldControl field={field} value={draft.value} disabled={disabled} colors={colors} onChange={change} error={error(draft.value)} onEditing={draft.setEditing} ko={context.ko}
-      onDrag={previewInput ? drag : undefined}
+    <FieldControl field={field} value={control?props.value:draft.value} disabled={disabled} colors={colors}
+      onChange={control?.change??draft.change} error={control?undefined:error(draft.value)}
+      onEditing={control?control.editing:draft.setEditing} ko={context.ko}
+      onDrag={control?.drag??(onChange ? drag : undefined)}
       autoFocus={context.focusField===component.id} onFocus={() => context.anchor({componentId:component.id,field:component.id})}/>}
-    {component.type==="TextArea" && typeof props.lineLimit==="number" && <LineCounts value={String(draft.value)} limit={props.lineLimit} colors={colors} ko={context.ko}/>}
+    {component.tag==="textarea" && typeof props.lineLimit==="number" && <LineCounts value={String(draft.value)} limit={props.lineLimit} colors={colors} ko={context.ko}/>}
     {draft.conflict ? <View style={{gap:8}}>
       <Text selectable accessibilityRole="alert" style={{color:colors.statusWarning}}>{context.ko?"에이전트가 값을 변경했습니다. 입력은 유지됩니다.":"The agent changed this value. Your input has been kept."}</Text>
       <View style={row}>
@@ -211,7 +199,7 @@ const hiddenPanel: ViewStyle = Platform.OS === "web" ? { display: "none" }
   : { position: "absolute", left: 0, right: 0, top: 0, opacity: 0 };
 
 export function Tabs({ component, colors, children, active, onSelect, trailingAction, doneLabels, ko }: {
-  component:Component; colors:Colors; children:ReactNode[]; active:string;
+  component:RenderNode; colors:Colors; children:ReactNode[]; active:string;
   onSelect:(label:string)=>void; trailingAction?:ReactNode; doneLabels?:ReadonlySet<string>; ko?:boolean;
 }) {
   const labels = component.props.labels as string[];

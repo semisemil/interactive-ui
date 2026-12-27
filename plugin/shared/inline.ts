@@ -77,6 +77,6 @@ export const promoteRpc=defineRpc({name:"inline.promote",input:promoteInput,outp
 export const inlineProjectRpc=defineRpc({
   name:"inline.project",
   input:z.strictObject({source:inlineSource,protocol:z.enum(["openui","a2ui"]).optional(),dataModel:inlineState.optional(),edit:inlineEdit.optional()}),
-  output:z.object({components:z.array(componentSchema),dataModel:inlineState,plan:answerPlanSchema}),
+  output:z.union([z.object({components:z.array(componentSchema),dataModel:inlineState,plan:answerPlanSchema}),z.object({sourceError:z.string()})]),
 });
 export type InlineProjectInput = z.infer<typeof inlineProjectRpc.input>;

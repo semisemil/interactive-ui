@@ -60,20 +60,21 @@ export function InlineTimeline({item, theme, agentId, host, timestamp}: PluginTi
 
 export const InlineSegment = memo(function InlineSegment(props: InlineData & {
   colors: Colors; hostId: string; agentId: string; timestamp: Date; segmentId?: number; streamingSource?: string; continuing?: boolean;
+  provisional?: boolean;
 } & TimelineAgent) {
   const {before, after, hostId, agentId, protocol, workspaceId, colors, segmentId, timestamp} = props;
   const delivery = useFormDelivery(agentId);
-  // Latch the last valid streaming prefix for a pending segment so a transient
-  // undefined preview never unmounts the mounted preview back to InlineStatus.
+  // Keep the last preview mounted until the closed block renders or the message ends.
   const isPending = !("source" in props) && props.status === "pending";
   const segmentKey = JSON.stringify([hostId, agentId, protocol, segmentId]);
   const latchedRef = useRef<{ key: string; source: string } | undefined>(undefined);
-  if (!isPending || latchedRef.current?.key !== segmentKey) latchedRef.current = undefined;
+  if (!props.provisional || latchedRef.current?.key !== segmentKey) latchedRef.current = undefined;
   if (isPending && props.streamingSource) latchedRef.current = { key: segmentKey, source: props.streamingSource };
-  const activeStreaming = isPending ? (props.streamingSource ?? latchedRef.current?.source) : undefined;
+  const [readyKey, setReadyKey] = useState<string>();
 
   // Streaming can change the timestamp without changing the mounted card.
   const key = JSON.stringify([hostId, agentId, protocol, segmentId, "source" in props && props.source]);
+  const activeStreaming = readyKey !== key && latchedRef.current?.source;
   // Paseo follows the end of a growing message. Reserve the first line using
   // the host's actual Markdown metrics, and defer further growth during a grab.
   const [held,setHeld]=useState<{key:string;after:string}>();
@@ -85,13 +86,15 @@ export const InlineSegment = memo(function InlineSegment(props: InlineData & {
   } : undefined;
   return <HoldProse.Provider value={hold}><View style={{ gap: 10 }}>
     {before ? <Markdown>{before}</Markdown> : null}
+    {!props.loading && activeStreaming ? <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      ref={node=>{if(Platform.OS==="web") (node as unknown as {setAttribute?:(name:string,value:string)=>void})?.setAttribute?.("inert","");}}>
+      <ProgramWithPreferences key={segmentKey} source={activeStreaming} streaming colors={colors} protocol={protocol} compact/>
+    </View> : null}
     {props.loading ? <InlineStatus colors={colors}/> : "source" in props
       ? <ProgramWithPreferences key={key} timestamp={timestamp} cardKey={key} protocol={protocol} source={props.source}
+          provisional={props.provisional} onPreviewReady={activeStreaming ? () => setReadyKey(key) : undefined}
           colors={colors} hostId={hostId} agentId={agentId} workspaceId={workspaceId} delivery={delivery} segmentId={segmentId} compact/>
-      : activeStreaming ? <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-          ref={node=>{if(Platform.OS==="web") (node as unknown as {setAttribute?:(name:string,value:string)=>void})?.setAttribute?.("inert","");}}>
-          <ProgramWithPreferences key="streaming" source={activeStreaming} streaming colors={colors} protocol={protocol} compact/>
-        </View> : <InlineStatus colors={colors} incomplete={props.status==="incomplete"}/>}
+      : activeStreaming ? null : <InlineStatus colors={colors} incomplete={!props.provisional && props.status==="incomplete"}/>}
     {prose ? <Markdown>{prose}</Markdown> : props.continuing || pinned ?
       <View pointerEvents="none" aria-hidden style={{opacity:0}}><Markdown>…</Markdown></View> : null}
   </View></HoldProse.Provider>;
@@ -147,7 +150,7 @@ function PromoteAction({workspaceId,agentId,colors,blocked,sceneHint,pending,sav
   </View>;
 }
 
-type ProgramProps = InlineProgram & Omit<SurfaceOverrides, "accentOverride"> & { compact?: boolean; segmentId?: number };
+type ProgramProps = InlineProgram & Omit<SurfaceOverrides, "accentOverride"> & { compact?: boolean; segmentId?: number; onPreviewReady?: () => void };
 
 function ProgramWithPreferences({timestamp, cardKey, ...props}: ProgramProps & { timestamp?: Date; cardKey?: string }) {
   const draft = useInlineDraft(timestamp, cardKey);
@@ -169,6 +172,7 @@ const TransientProgram = memo(function TransientProgram(props: ProgramProps) {
   const activeSecondary = secondaryAccentOverride ?? saved?.secondaryAccent;
   const colors = chromeColors(hostColors,saved,themeOverride,activeSecondary);
   const { surface, context, blocked, sceneBlocked, copyToPane, loadError, retry, failure, message } = useInlineSurface(props, ko);
+  useLayoutEffect(() => { if (surface) props.onPreviewReady?.(); }, [surface, props.onPreviewReady]);
   const blockNumber = (segmentId ?? 0) + 1;
   const { preview, pending, ask } = context;
   if (workspaceId && agentId && !preview && sceneBlocked)
@@ -184,11 +188,11 @@ const TransientProgram = memo(function TransientProgram(props: ProgramProps) {
       externalBatch={Boolean(messageBatch?.active && segmentId !== undefined)} onBatchReport={onBatchReport}
       themeOverride={themeOverride} secondaryAccentOverride={activeSecondary}
       componentThemesOverride={componentThemesOverride} componentSizesOverride={componentSizesOverride}/>
-      : loadError && !props.streaming ? <RenderDiagnostic source={source} error={loadError} retry={retry}
-        context={{ colors, ko, pending, ask, preview, blockNumber, formDestination: delivery?.destination }}/>
-      : failure ? null : <InlineStatus colors={colors}/>}
+      : loadError && !props.streaming && !props.provisional ? <RenderDiagnostic source={source} error={loadError.message} retry={retry}
+        context={{ colors, ko, pending, ask: loadError.transport ? undefined : ask, preview, blockNumber, formDestination: delivery?.destination }}/>
+      : failure || props.onPreviewReady ? null : <InlineStatus colors={colors}/>}
     {surface && props.streaming ? <InlineStatus colors={colors}/> : null}
-    {failure ? <Text selectable accessibilityRole="alert" style={{color:colors.statusDanger}}>{failure}</Text> : null}
+    {failure && !props.streaming && (!props.provisional || surface) ? <Text selectable accessibilityRole="alert" style={{color:colors.statusDanger}}>{failure}</Text> : null}
     {preview && message ? <View style={{ ...inset(colors), gap: 4 }}>
       <Text selectable style={caption(colors)}>{ko ? "전달 내용 미리보기" : "Preview submission received locally"}</Text>
       <Text selectable style={body(colors)}>{message}</Text>

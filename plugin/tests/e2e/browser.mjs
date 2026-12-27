@@ -1284,6 +1284,15 @@ async function answerStream(t){
   await slider.press('ArrowRight');
   await value(slider,2);
   await shown(surface(t.page).last(),'2');
+  await composer.fill('FailedStream');
+  await composer.press('Enter');
+  await shown(t.page,'Last valid preview');
+  await shown(t.page,'Still writing.');
+  await t.page.waitForTimeout(450);
+  assert.equal(await text(t.page,/could not display|could not be displayed/i).count(),0,'premature streaming error');
+  assert.equal(await text(t.page,'Last valid preview').count(),1,'lost last valid preview');
+  await shown(t.page,/Final text/);
+  await shown(t.page,/could not display|could not be displayed/i);
 }
 
 async function settingsAndSlash(t){

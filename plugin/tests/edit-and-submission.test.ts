@@ -125,6 +125,30 @@ const single=`const state={n:0};
   <button id="follow" label={[state.n===1?"Ask B":"Ask A"]}/>
 </box>`;
 
+test("a closed block recovers from a failed preview and transient final RPC without manual retry",async t=>{
+  reactTest(t);
+  const source='<text>Recovered after completion</text>';
+  let attempts=0,card:any,tree:any;
+  const project=async()=>{
+    if(++attempts<=2)throw Error("Connection interrupted");
+    return projectInline({source});
+  };
+  const {renderer,load,colors}=testClient({useRpc:()=>project});
+  const {useInlineSurface}=load("../client/inline-controller");
+  function App({provisional}:{provisional:boolean}){
+    card=useInlineSurface({source,colors,provisional},false);
+    return null;
+  }
+  await act(async()=>{tree=renderer.create(createElement(App,{provisional:true}));});
+  t.after(async()=>{await act(async()=>tree.unmount());});
+  assert.equal(card.loadError,undefined);
+  assert.equal(attempts,1);
+  await act(async()=>tree.update(createElement(App,{provisional:false})));
+  assert.ok(card.surface);
+  assert.equal(card.loadError,undefined);
+  assert.equal(attempts,3);
+});
+
 test("pane copy checks the actual queued view",async t=>{
   reactTest(t);
   const dir=await mkdtemp(join(tmpdir(),"copy-frame-"));

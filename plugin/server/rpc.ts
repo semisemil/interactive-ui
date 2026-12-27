@@ -11,7 +11,7 @@ import { editRpc, galleryRpc, getRpc, submitRpc, watchRpc, type SurfaceEvent } f
 import { readDataset } from "./data.ts";
 import { renderDiagram } from "./diagram-renderer.ts";
 import { projectInline } from "./inline.ts";
-import type { TimelineProjection } from "./projection.ts";
+import { projectionError, type TimelineProjection } from "./projection.ts";
 import type { SurfaceRepository } from "./repository.ts";
 
 const missingAgent = "Agent is missing or archived";
@@ -49,7 +49,10 @@ export function registerClientRpc(server: PluginServerContext, repository: Surfa
     if (result.ok && result.surface && !result.surface.deleted) await projection.tryPublish(paseo, result.surface, null, input.operationId);
     return result;
   });
-  server.handle(inlineProjectRpc, input => projectInline(input));
+  server.handle(inlineProjectRpc, input => {
+    try { return projectInline(input); }
+    catch (error) { return {sourceError: projectionError(error)}; }
+  });
   server.handle(galleryRpc, ({ id }) => {
     const sample = gallery.find(item => item.id === id);
     if (!sample) throw Error("Unknown gallery sample");

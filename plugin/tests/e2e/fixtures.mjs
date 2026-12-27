@@ -164,6 +164,7 @@ const xs=Array.from({length:state.x===0?21:41},(_,i)=>(i-20)/10);
   TitlelessTrack:fence('answer','const state={slots:[["a","Booking",9,12]]}; <track min={8} max={18} mark={{step:0.5,unit:"h"}} spans={state.slots} onChange={slots=>({slots})}/>'),
   ThemedStructured:fence('answer',themedStructuredSource),
   Seed:'Ready for a new observation.',
+  FailedStream:['```answer\n<box><text>Last valid preview</text>\n','<text>{</text></box>\n```\nStill writing.','\nFinal text.'],
   ClosedStream:[fence('answer',streamSource),'\nShipment explanation finished.'],
   OpenStream:['```answer\n'+streamSource,'\n```\nShipment explanation finished.'],
   MultiLineStream:[

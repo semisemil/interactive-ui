@@ -49,6 +49,7 @@ export function ProtocolTimeline(props:PluginTimelineItemProps<z.infer<typeof pr
         const prev = i > 0 ? message.items[i - 1].data : undefined;
         const adjacentBlocks = i > 0 && !item.data.before.trim() && Boolean(prev && ("source" in prev || "status" in prev) && !prev.after.trim());
         const segment = <InlineSegment key={i} {...item.data} segmentId={i} after={i===message.items.length-1 && trailing ? trailing : item.data.after}
+          provisional={phase==="streaming"}
           continuing={phase==="streaming" && i===message.items.length-1 && "source" in item.data}
           streamingSource={i===message.items.length-1 && "status" in item.data && item.data.status==="pending" ? previewSource : undefined}
           {...agent} hostId={props.host.id} agentId={props.agentId} timestamp={props.timestamp} colors={props.theme.colors}/>;

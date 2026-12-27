@@ -21,6 +21,7 @@ import type { Context, AnswerSurface } from "./surface-context";
 export type InlineProgram = {
   source: string;
   streaming?: boolean;
+  provisional?: boolean;
   draft?: DraftSlot;
   protocol?: Backend;
   colors: Colors;
@@ -30,7 +31,7 @@ export type InlineProgram = {
   delivery?: ReturnType<typeof useFormDelivery>;
 };
 
-type Projection = z.infer<typeof inlineProjectRpc.output>;
+type Projection = Exclude<z.infer<typeof inlineProjectRpc.output>, {sourceError: string}>;
 
 // Only the initial projection of a completed block is shareable across replies.
 const previews = new Map<string, Projection>();
@@ -64,7 +65,7 @@ export function useInlineDraft(timestamp?: Date, key?: string) {
   return draft;
 }
 
-export function useInlineSurface({ source, draft, protocol = "openui", hostId, agentId, workspaceId, delivery, colors, streaming }: InlineProgram, ko: boolean) {
+export function useInlineSurface({ source, draft, protocol = "openui", hostId, agentId, workspaceId, delivery, colors, streaming, provisional }: InlineProgram, ko: boolean) {
   const preview = !delivery;
   const { dirtyFields, setDirty } = useDirtyFields();
   const enqueue = useEditQueue();
@@ -81,7 +82,7 @@ export function useInlineSurface({ source, draft, protocol = "openui", hostId, a
   const activeHistory = useRef(live.history);
   useLayoutEffect(() => { activeHistory.current = live.history; }, [live.history]);
   const [inputs, setInputs] = useState<Draft["inputs"]>(() => initial?.inputs ?? new Map());
-  const [loadError, setLoadError] = useState<string>();
+  const [loadError, setLoadError] = useState<{message: string; transport: boolean}>();
   const [failure, setFailure] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [retry, setRetry] = useState(0);
@@ -110,13 +111,31 @@ export function useInlineSurface({ source, draft, protocol = "openui", hostId, a
     if (streaming || value) return;
     let active = true;
     setLoadError(undefined);
-    void project({ source, protocol }).then(result => {
+    async function load() {
+      let result;
+      try {
+        result = await project({ source, protocol });
+      } catch {
+        if (!active || provisional) return;
+        try { result = await project({ source, protocol }); }
+        catch (error) {
+          if (active) setLoadError({message: errorText(error), transport: true});
+          return;
+        }
+      }
       if (!active) return;
-      rememberView(previews, cacheKey, result);
+      if ("sourceError" in result) {
+        if (!provisional) setLoadError({message: result.sourceError, transport: false});
+        return;
+      }
+      if (result.components.some(node => node.type === "RenderError")) {
+        if (provisional) return;
+      } else rememberView(previews, cacheKey, result);
       setValue(result);
-    }, error => { if (active) setLoadError(errorText(error)); });
+    }
+    void load();
     return () => { active = false; };
-  }, [project, source, protocol, cacheKey, retry, value, streaming]);
+  }, [project, source, protocol, cacheKey, retry, value, streaming, provisional]);
 
   useEffect(() => {
     if (!streaming || !source || projectedKey.current === cacheKey) return;
@@ -127,7 +146,7 @@ export function useInlineSurface({ source, draft, protocol = "openui", hostId, a
       lastStreamAt.current = Date.now();
       inFlight.current = true;
       void project({ source, protocol }).then(result => {
-        if (streamingRef.current) setValue(result);
+        if (streamingRef.current && !("sourceError" in result) && !result.components.some(node => node.type === "RenderError")) setValue(result);
       }, () => {
         // Streaming partial compile failures keep the last valid preview silently.
       }).finally(() => {

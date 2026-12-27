@@ -8,140 +8,95 @@
 
 **confirmed/current**
 
-타임라인은 메시지당 한 번 에이전트의 호환 프로토콜과 Pane 복사에 필요한 작업공간만 구독한다.
-닫힌 블록 뒤에 일반 텍스트만 늘면 파싱한 카드를 유지하고 경계가 모호하면 전체 메시지를 다시 파싱한다.
-`shared/pane-fence.ts`가 구분한 [알림 안의 인용 블록](../02-containers.md#인라인과-지속-작업물의-분리)은 카드나 스트리밍 미리보기로 만들지 않는다.
-열린 블록은 표시 전용이다. 닫힌 블록은 답변이 계속되는 동안에도 조작할 수 있다.
+타임라인은 메시지당 한 번 에이전트의 호환 프로토콜과 Pane 복사용 작업공간만 구독한다. 닫힌 블록 뒤에 글만 늘면 파싱한 카드를 유지하고 경계가 모호하면 전체 메시지를 다시 파싱한다. `shared/pane-fence.ts`가 가려낸 [알림 속 인용 블록](../02-containers.md#인라인과-지속-작업물의-분리)은 카드와 스트리밍 미리보기에서 제외한다. 답변 중에도 닫힌 블록은 조작할 수 있고 열린 블록은 표시만 한다.
 
-`stream-preview.ts`는 열린 `answer`의 작성 중인 마지막 줄을 제외하고 완성된 자식 경계까지 접두사를 취한다. 열린 JSX 태그만 역순으로 닫고 미완성 JavaScript는 추측하지 않는다. 열린 `drawing` 안에서는 완성된 자식 요소가 있어야 미리보기 후보로 삼는다. `inline-controller.ts`는 스트리밍 여부를 미리보기 여부와 별도로 전달한다. 둘 중 하나라도 해당하면 이미지를 읽지 않는다.
-`inline.tsx`는 같은 미완성 구간에서 새 후보가 잠시 없어도 직전 후보를 유지한다. `inline-controller.ts`는 `inline.project` 호출 빈도를 제한하고 검증 실패 시 마지막으로 성공한 화면을 유지한다.
-미리보기용 `shared/answer-history.ts`의 `AnswerHistory`는 `autoplay`와 무관하게 정지 상태로 시작한다. 구간이 바뀌거나 블록이 닫히면 후보를 버리고 완성된 원문에 별도 이력과 재생 정책을 적용한다.
+### 미리보기와 조작
 
-Paseo가 답변 아래쪽을 따라가면 이어진 글 한 줄만으로도 조작부가 움직일 수 있다.
-마지막 카드 뒤에 첫 줄 자리를 확보한다. 사용자가 손잡이를 끄는 동안 도착한 설명은 손을 놓거나 조작을 취소한 뒤 표시한다.
-이 처리는 채팅 전체의 스크롤을 막거나 다른 카드의 입력을 보류하지 않는다.
-초기 표시 데이터는 프로토콜과 소스로 구분해 재사용하지만 서로 다른 카드의 편집값은 공유하지 않는다.
+`stream-preview.ts`는 열린 `answer`의 작성 중인 마지막 줄을 빼고 완성된 자식 경계까지 취한다. 열린 JSX 태그만 역순으로 닫고 미완성 JavaScript는 추측하지 않는다. 열린 `drawing`은 자식 하나 이상이 완성돼야 후보다.
+`inline.tsx`는 같은 미완성 구간에 새 후보가 잠시 없으면 직전 후보를 유지한다. `inline-controller.ts`는 `inline.project` 빈도를 제한하고 검증 실패 시 마지막 성공 화면을 유지한다. 스트리밍과 미리보기 여부는 따로 전달하며 하나라도 해당하면 이미지를 읽지 않는다.
+`shared/answer-history.ts`의 미리보기 `AnswerHistory`는 `autoplay`와 무관하게 정지 상태로 시작한다. 구간 변경이나 블록 종료 시 후보를 버리고 완성 원문에 별도 이력과 재생 정책을 적용한다.
 
-Paseo 0.20.0 웹 클라이언트는 좁은 화면과 넓은 화면 사이를 전환할 때 타임라인을 다시 만들고 같은 행의 `timestamp` 객체는 유지한다.
-`inline-controller.ts`는 이 객체를 약한 키로 사용하고 호스트, 에이전트, 프로토콜, 블록 위치, 소스로 카드를 구분한다.
-같은 행을 다시 표시할 때 입력과 선택, 활성 탭, 펼침 여부와 로컬 단계 선택, 인라인 표의 필터와 정렬을 복원한다.
-시각의 숫자 값이나 소스만으로 다른 행의 초안을 불러오지 않으며, 이 상태를 파일에 저장하지 않는다.
-스트리밍 중 시각만 바뀌면 복원에 쓰는 키를 갱신하되 완성된 카드를 다시 그리지 않는다.
+Paseo가 하단을 따라가면 한 줄에도 조작부가 움직이므로 마지막 카드 뒤에 첫 줄 자리를 확보한다. 손잡이를 끄는 중 도착한 설명은 놓거나 취소한 뒤 표시한다. 채팅 스크롤과 다른 카드 입력은 막지 않는다.
 
-`preferences.tsx`는 메시지나 Pane 경계에서 설정과 번역을 읽어 카드와 컨트롤에 공유한다.
-설정값이 같으면 저장 함수나 버전이 바뀌어도 카드를 다시 그리지 않는다.
-쓸 때는 최신 저장 함수를 사용한다.
-이 구독을 설정 화면에서 분리해 답변 전달 코드가 설정 미리보기를 거쳐 렌더러를 다시 불러오지 않도록 한다.
+### 복원과 설정
+
+초기 표시 데이터는 프로토콜과 소스별로 재사용하되 카드 간 편집값은 공유하지 않는다. Paseo 0.20.0 웹은 좁은 화면과 넓은 화면 전환 시 타임라인을 다시 만들지만 같은 행의 `timestamp` 객체를 유지한다. `inline-controller.ts`는 이를 약한 키로 삼아 호스트, 에이전트, 프로토콜, 블록 위치와 소스로 구분한다. 같은 행의 입력과 선택, 활성 탭, 펼침, 로컬 단계, 인라인 표 필터와 정렬을 복원한다. 시각 숫자나 소스만으로 다른 행의 초안을 가져오거나 파일로 저장하지 않는다. 스트리밍 중 시각만 바뀌면 키만 갱신하고 완성 카드는 다시 그리지 않는다.
+
+`preferences.tsx`는 메시지나 Pane 경계에서 설정과 번역을 읽어 카드와 컨트롤에 공유한다. 설정값이 같으면 버전이나 저장 함수가 바뀌어도 다시 그리지 않되 최신 함수로 저장한다. 설정 화면과 구독을 분리해 답변 전달 코드가 설정 미리보기를 거쳐 렌더러를 다시 불러오지 않게 한다.
 
 ## Pane 편집 순서와 메시지 전달
 <!-- am: {"id":"AM-8265e5fc-83f3-4dfb-952e-f71d484d7c8e","paths":["plugin/client/edit-state.ts","plugin/client/inline-controller.ts","plugin/client/surface-controller.ts","plugin/client/work-editors.tsx","plugin/client/surface-submissions.ts","plugin/client/batch-state.ts","plugin/client/batch-submit.tsx","plugin/client/form-delivery.ts","plugin/shared/choices.ts","plugin/client/placement-edit.tsx","plugin/client/decisions.tsx","plugin/client/surface-context.ts","plugin/client/answer.tsx","plugin/server/surface-changes.ts","plugin/server/surface-record.ts","plugin/client/surfaces.tsx"],"terms":["확정 전 비교","편집 취소","편집 충돌","editingBasis","usePaneEditQueue","질문 선택","selectionDefinition","묶음 제출"]} -->
 
 **confirmed/current**
 
-인라인 카드는 자신의 마지막 편집 결과를 기준으로 다음 입력을 처리한다.
-Pane의 `edit-state.ts`는 `usePaneEditQueue`로 쓰기를 직렬화한다. 입력을 받은 화면의 버전에서 출발해 앞선 쓰기가 같은 버전이나 바로 다음 버전으로 확인될 때만 후속 편집을 이어 간다.
-`surface-controller.ts`는 다른 변경이 끼어들거나 확인이 끊기면 편집 기준 또는 원래 필드 값이 그대로인지 확인한다. 버전 충돌이 확정되면 이 조건을 만족하는 편집만 최신 버전에서 한 번 다시 시도한다. 상태 패치와 충돌 해결 요청은 새 버전에 자동 적용하지 않는다. 다른 필드의 재시도가 성공해도 끊긴 순서를 복원하지 않는다.
-Todo는 저장 대기 중인 항목만 잠그고 다른 행의 연속 입력은 요청 순서대로 처리한다.
-앞 요청이 실패해도 다음 항목은 실행되며 후속 성공이 앞 오류를 지우지 않는다.
-행별 렌더링을 분리해 변경되지 않은 항목은 다시 그리지 않는다.
+인라인 카드는 직전 편집 결과를 기준으로 입력을 받는다. Pane은 `edit-state.ts`의 `usePaneEditQueue`로 쓰기를 직렬화한다. 입력 시 화면 버전에서 시작해 앞선 쓰기가 같은 버전이나 바로 다음 버전으로 확인될 때만 순서를 잇는다.
 
-Pane에서 먼저 화면에 반영한 값이나 재생 위치의 저장이 거절되면 마지막으로 확인한 실행 계획에서 화면과 이력을 복원한다. 이후 입력이 있으면 이전 요청의 실패로 되돌리지 않는다.
-재시도 후에도 응답이 없으면 거절로 단정하지 않는다. 새로 고침으로 확인한 버전이 쓰기 직전과 같을 때만 해당 입력을 되돌린다.
+### 충돌과 복원
 
-`shared/choices.ts`는 선택의 유효 범위를 버전이 아니라 질문 정의로 정한다. 선택형 질문은 ID, 주제, 선택지, 평가 기준과 근거를 비교하고, 묶음에 연결된 후속 질문은 ID와 문구 목록을 비교한다. 질문이 바뀌거나 사라지면 그 선택을 버린다.
-`surface-submissions.ts`의 `useQuestionSelections`와 `batch-state.ts`는 복원한 선택을 검증하고 사용자가 직접 고르거나 해제한 값을 우선한다. `decisions.tsx`의 표시와 제출, 여러 블록의 답변 집계는 같은 선택을 사용한다. 폼 저장을 기다리는 동안 선택이 달라지면 이전 묶음을 보내지 않는다. `inline-controller.ts`는 Pane으로 복사할 때 대기 중이던 편집을 반영한 화면에서 선택을 다시 확인한다.
+다른 변경이 끼거나 확인이 끊기면 `surface-controller.ts`는 편집 기준 또는 원래 필드 값이 그대로인지 검사한다. 버전 충돌이 확정되면 이 조건을 만족한 편집만 최신 버전에서 한 번 재시도한다. 상태 패치와 충돌 해결 요청은 자동 이월하지 않는다. 다른 필드 재시도에 성공해도 끊긴 순서는 복원하지 않는다.
+Todo는 저장 대기 항목만 잠그고 다른 행은 요청 순서대로 처리한다. 앞 요청 실패도 다음 실행을 막지 않고 후속 성공도 앞 오류를 지우지 않는다. 행별로 렌더링해 그대로인 항목은 다시 그리지 않는다.
 
-`shared/choices.ts`는 제출할 질문과 입력을 묶고 답변을 일반 텍스트로 변환한다. 대상을 지정하지 않은 제출 버튼 하나가 맨 끝에 있고 별도 제출 버튼이 없으면, 연결 가능한 질문이 둘 이상이고 후속 질문 묶음이 최대 하나일 때 이 버튼으로 함께 제출한다.
-명시한 버튼, 한 카드의 묶음 제출과 여러 블록을 합친 제출은 같은 답변 준비 상태를 사용한다.
-각 카드는 답변 수와 누락된 필수 입력을 확인하고, 메시지 안의 여러 카드가 함께 제출될 때는 표시 순서대로 답변을 합친다.
+Pane에 미리 표시한 값이나 재생 위치의 저장이 거절되면 마지막 확인 계획에서 화면과 이력을 복원한다. 이후 입력이 있으면 되돌리지 않는다. 재시도 후 무응답은 거절이 아니다. 새로 고침 결과가 쓰기 직전 버전일 때만 되돌린다.
 
-사용자가 제출한 답변이나 후속 질문은 에이전트에 보내거나 채팅 입력창의 초안에 덧붙인다.
-카드는 키 입력을 구독하지 않고 초안에 추가할 때만 해당 에이전트의 입력창을 조회한다.
-웹에서는 마지막 타이핑이 반영된 뒤 읽어 미전송 문장을 보존한다.
+### 비교 후 적용
 
-목록을 바꾸는 배치와 구간 편집은 항목을 선택하고 변경 결과를 비교한 다음 적용한다.
-취소하면 저장하지 않는다. 적용하면 목록 한 필드를 한 번 쓴다. 격자 창은 화살표를 누를 때마다 원점을 한 번 쓴다.
-인라인에서만 마지막으로 바뀐 필드를 이전 값으로 되돌릴 수 있다.
-비교 중인 값은 저장하거나 전송하지 않는다. 적용하거나 취소한 뒤에만 채팅에서 Pane으로 복사할 수 있다.
-여러 표시가 한 상태를 편집할 때는 [공유 값과 직접 조작](../../ui-authoring.md#direct-manipulation-and-time)의 확정 단위를 따른다.
-`editingBasis`는 편집할 대상과 바인딩, 눈금과 현재 값을 기록한다. 창 제목으로 옮겨질 수 있는 부모 제목은 제외한다.
-`Scene`은 순서가 있는 자식 정의도 기준에 포함한다. 같은 숫자라도 눈금이나 조작 방법이 바뀌면 같은 편집이 아니기 때문이다.
-앞선 요청을 처리한 뒤나 버전 충돌로 다시 시도할 때 이 기준이 바뀌었으면 이전 후보로 덮어쓰지 않는다.
+배치와 구간은 항목을 골라 결과를 비교한 뒤 적용하면 목록 한 필드를 한 번 쓴다. 취소하면 저장하지 않는다. 비교값은 저장하거나 보내지 않으며 적용 또는 취소 후에만 채팅에서 Pane으로 복사한다. 격자 창은 화살표마다 원점을 한 번 쓴다. 마지막 변경 필드의 되돌리기는 인라인 전용이다. 여러 표시가 한 상태를 편집하면 [공유 값과 직접 조작](../../ui-authoring.md#direct-manipulation-and-time)의 확정 단위를 따른다.
+
+`editingBasis`는 대상, 바인딩, 눈금과 현재 값을 기록하되 창 제목으로 옮길 수 있는 부모 제목은 뺀다. 숫자가 같아도 눈금이나 조작법이 다르면 다른 편집이므로 `Scene`은 순서 있는 자식 정의도 포함한다. 앞 요청 처리 후나 충돌 재시도 때 기준이 달라졌으면 이전 후보로 덮어쓰지 않는다.
+
+### 선택과 제출
+
+`shared/choices.ts`에서 선택은 버전이 아니라 질문 정의에 속한다. 선택형은 ID, 주제, 선택지, 평가 기준과 근거를, 묶음에 연결된 후속 질문은 ID와 문구 목록을 비교한다. 질문 변경이나 삭제 시 선택을 버린다.
+`surface-submissions.ts`의 `useQuestionSelections`와 `batch-state.ts`는 복원값을 검증하고 직접 선택과 해제를 우선한다. `decisions.tsx`의 표시와 제출, 여러 블록 집계에 같은 선택을 쓴다. 폼 저장 중 선택이 바뀌면 이전 묶음을 보내지 않는다. Pane 복사 때 `inline-controller.ts`는 대기 편집을 반영한 화면에서 선택을 재검증한다.
+
+`shared/choices.ts`는 질문과 입력을 묶어 답변을 일반 텍스트로 바꾼다. 제출 버튼이 맨 끝의 대상 없는 하나뿐이면 연결 가능한 질문이 둘 이상이고 후속 질문 묶음이 최대 하나일 때 함께 제출한다. 명시한 버튼, 카드 내 묶음과 여러 블록 제출은 같은 준비 상태를 쓴다. 카드별 답변 수와 필수 입력 누락을 확인하고 메시지 내 공동 제출은 표시 순서로 합친다.
+
+답변과 후속 질문은 에이전트에 보내거나 채팅 초안에 덧붙인다. 카드는 키 입력을 구독하지 않고 추가 시에만 해당 에이전트의 입력창을 조회한다. 웹에서는 미전송 문장을 보존하려고 마지막 타이핑 반영 후 읽는다.
 
 ## 테마 렌더링과 데이터 탐색
-<!-- am: {"id":"AM-6befcd3c-4cb9-4173-afa7-a7d63c97a835","paths":["plugin/client/answer-renderer.tsx","plugin/client/answer-layout.tsx","plugin/client/inline.tsx","plugin/client/presentation.tsx","plugin/client/form-styles.ts","plugin/client/form-controls.tsx","plugin/client/surface-context.ts","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/palette.ts","plugin/client/motion.tsx","plugin/client/data-frame.tsx","plugin/client/plot.tsx","plugin/client/diagram.tsx","plugin/server/diagram-renderer.ts","plugin/client/explore-table.tsx","plugin/client/table.tsx","plugin/client/decisions.tsx","plugin/client/finish.ts","plugin/client/materials.ts","plugin/client/desktop.ts","plugin/client/field-controls.tsx","plugin/client/axis.tsx","plugin/client/scaled-board.tsx","plugin/client/intervals.tsx","plugin/client/grid-window.tsx","plugin/client/visuals.tsx","plugin/shared/placement.ts","plugin/shared/coordinates.ts","plugin/shared/links.ts","plugin/client/frame-channel.ts","plugin/client/native-markup.ts","plugin/client/plot-document.ts","plugin/client/sample.tsx","plugin/client/answer-math.tsx","plugin/shared/number-format.ts","plugin/shared/markdown.ts","plugin/shared/answer-script.ts","plugin/client/responsive.ts","plugin/client/answer-view.tsx"],"terms":["Kanban","Track","Grid","Diagram","Swatch","축척","직접 편집","도달 가능성","간격","구간","layoutRules","복사 버튼","DataFrame","표시 정밀도"]} -->
+<!-- am: {"id":"AM-6befcd3c-4cb9-4173-afa7-a7d63c97a835","paths":["plugin/client/answer-renderer.tsx","plugin/client/answer-layout.tsx","plugin/client/inline.tsx","plugin/client/presentation.tsx","plugin/client/form-styles.ts","plugin/client/form-controls.tsx","plugin/client/surface-context.ts","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/palette.ts","plugin/client/motion.tsx","plugin/client/data-frame.tsx","plugin/client/plot.tsx","plugin/client/diagram.tsx","plugin/server/diagram-renderer.ts","plugin/client/explore-table.tsx","plugin/client/table.tsx","plugin/client/decisions.tsx","plugin/client/finish.ts","plugin/client/materials.ts","plugin/client/desktop.ts","plugin/client/field-controls.tsx","plugin/client/axis.tsx","plugin/client/scaled-board.tsx","plugin/client/intervals.tsx","plugin/client/grid-window.tsx","plugin/client/visuals.tsx","plugin/shared/placement.ts","plugin/shared/coordinates.ts","plugin/shared/links.ts","plugin/client/frame-channel.ts","plugin/client/native-markup.ts","plugin/client/plot-document.ts","plugin/client/sample.tsx","plugin/client/answer-math.tsx","plugin/shared/number-format.ts","plugin/shared/markdown.ts","plugin/shared/answer-script.ts","plugin/client/responsive.ts","plugin/client/answer-view.tsx"],"terms":["Kanban","Track","Grid","Diagram","Swatch","축척","직접 편집","도달 가능성","간격","구간","layoutRules","복사 버튼","DataFrame","표시 정밀도","테마"]} -->
 
 **confirmed/current**
 
-채팅 카드와 Pane은 `answer-renderer.tsx`에서 `AnswerNode`의 자식과 조작을 직접 렌더링한다. 호환 RPC의 컴포넌트 목록은 렌더링 입력이 아니다.
-구형 재생과 배치 선언도 개별 버튼과 입력 노드로 변환한다. 테마는 변환된 요소의 표시 역할에 따라 적용한다.
-`theme.ts`는 저장된 테마와 컴포넌트별 설정을 해석하고 `palette.ts`는 색상을 계산한다.
-`answer-layout.tsx`의 `layoutRules`는 요소별 테두리와 제목, 복사 버튼을 둘 수 있는 자리, 탐색할 자식과 묶음 기준을 선언한다. `componentLayout`은 이 규칙에 테마와 중첩 위치를 적용한다. `actionPath`는 활성 탭과 펼친 내용만 따라가며, 묶음 제출로 숨긴 버튼은 건너뛴다. 제목이나 제출 줄에 자리가 없으면 본문 옆에 복사 버튼을 둔다.
-`<image>`와 `<drawing src>`는 `Chart` 테마를 쓰되 자체 창을 만들지 않는다. 복사 버튼이 옮겨져도 같은 표시 위치의 [이미지 요청과 승인](#작업공간-이미지-요청과-도형-투영)을 유지한다.
+채팅 카드와 Pane의 `answer-renderer.tsx`는 호환 RPC의 컴포넌트 목록 대신 `AnswerNode`의 자식과 조작을 직접 그린다. 구형 재생과 배치 선언도 버튼과 입력 노드로 변환해 표시 역할별로 테마를 입힌다. `theme.ts`는 저장한 테마와 컴포넌트 설정을 해석하고 `palette.ts`는 색을 계산한다.
 
-입력 초안과 선택한 데이터를 보존하기 위해 비활성 탭의 패널도 유지한다.
-모바일에서는 패널을 숨길 때도 내부 스크롤 영역의 부모 뷰를 바꾸지 않는다.
-현재 패널만 메시지 높이에 반영하고 터치와 화면 읽기 대상에 포함한다.
-탭을 떠날 때는 숨은 입력란에 글자가 들어가지 않도록 그 패널 안에서만 입력 포커스를 해제한다.
+### 배치와 복사
 
-안드로이드에서 탭이나 테마를 바꿀 때 기존 테두리의 한쪽 두께를 제거하면 그라데이션을 그리는 중에 앱이 종료될 수 있다.
-`finish.ts`의 `borderEdges`는 네 변의 두께를 숫자로 지정한다.
-네이티브 그라데이션을 그릴 때와 일반 입력란이나 버튼의 테두리로 돌아갈 때 같은 규칙을 적용한다.
-XP 탭의 위쪽 테두리는 선택한 탭에서 3dp이고 선택이 풀려 그라데이션이 돌아오면 1dp이다.
-안드로이드에서 테마가 바뀌면 이전 테두리가 글자를 가리지 않도록 탭 표시줄을 새로 그린다.
-선택한 탭과 입력값을 가진 패널은 교체하지 않는다.
+`answer-layout.tsx`의 `layoutRules`는 요소별 테두리, 제목, 복사 위치, 탐색할 자식과 묶음 기준을 정한다. `componentLayout`은 테마와 중첩 위치를 반영한다. `actionPath`는 활성 탭과 펼친 내용만 따라가며 묶음 제출로 숨긴 버튼은 건너뛴다.
 
-작업 패널을 사용할 수 있는 대화에서는 답변의 각 UI 블록에 `작업 패널에 복사` 버튼을 하나만 표시한다.
-공통 렌더러는 현재 보이는 제목이나 제출 영역에 적용한 테마를 복사 버튼에도 전달한다.
-컴포넌트에 별도 설정이 없으면 기본 테마를 따른다.
-선택지에 `Button`을 연결하면 제출 버튼, 전송 방식 선택기와 복사 버튼이 `Button`의 테마를 함께 사용한다.
-여러 블록을 한 번에 제출해서 해당 줄을 숨기면 복사 버튼은 제목의 테마를 따른다.
+작업 패널을 쓸 수 있는 대화에서는 답변 UI 블록마다 `작업 패널에 복사` 버튼을 하나 둔다. 제목이나 제출 줄에 자리가 없으면 본문 옆에 둔다. 공통 렌더러는 보이는 제목이나 제출 영역의 테마를 전달한다. 별도 설정이 없으면 기본 테마, 선택지에 `Button`을 연결하면 제출 버튼과 전송 방식 선택기처럼 `Button` 테마를 쓴다. 여러 블록의 일괄 제출로 그 줄이 숨으면 제목 테마를 따른다.
+`<image>`와 `<drawing src>`는 별도 창 없이 `Chart` 테마를 쓰며 버튼 이동에도 같은 표시 위치의 [이미지 요청과 승인](#작업공간-이미지-요청과-도형-투영)을 유지한다.
 
-`paneCopyStyle`은 테마별 모양과 누른 상태를 정하고 `PromoteAction`은 공통 아이콘과 입력 처리를 맡는다.
-모바일은 44dp 정사각형 터치 영역 안에 32dp 버튼을 표시한다.
-웹과 데스크톱은 32px 정사각형 클릭 영역 안에 28px 버튼을 표시한다.
-XP와 w99에서는 제목 표시줄에 맞춰 버튼 모양만 모바일 26dp, 웹과 데스크톱 22px로 줄인다.
+`paneCopyStyle`은 테마별 모양과 누른 상태를, `PromoteAction`은 공통 아이콘과 입력을 맡는다. 정사각형 입력 영역과 버튼은 모바일 44/32dp, 웹과 데스크톱 32/28px다. XP와 w99는 제목 표시줄에 맞춰 버튼만 각각 26dp, 22px로 줄인다.
 
-`DataFrame`은 그림과 선택 상태를 `frame-channel.ts`를 통해 표시 문서에 전달한다. 문서나 내용이 바뀌면 버전을 올리고 선택만 바뀌면 같은 버전에서 선택만 보낸다. 문서가 준비되면 최신 내용과 선택을 다시 보내고 현재 버전의 응답만 받는다.
-차트, 다이어그램과 `Sample`은 고정된 표시 코드에 데이터를 전달한다. `native-markup.ts`는 네이티브 수식의 MathML과 벡터 그림의 SVG를 표시하고 요청한 글자 치수를 돌려준다. 이 경로는 [모델이 작성한 독립 문서](../decisions/ADR-0008-remove-custom-preview.md)를 실행하지 않는다.
-탭이나 상위 탭을 숨기면 차트와 다이어그램은 선택 상태를 유지하고 문서를 표시하는 `DataFrame`만 제거한다.
-탭을 다시 열면 새 문서에 선택한 값이나 노드를 복원한다.
-이전 문서에서 늦게 도착한 선택, 높이 측정값과 로드 오류는 새 문서에 적용하지 않는다.
+### 탭과 전환
 
-시스템의 동작 줄이기 설정은 공유 구독으로 관찰한다.
-값을 알기 전이나 동작 줄이기가 켜진 동안은 누르기와 펼치기 등 상태 전환을 애니메이션 없이 표시한다.
-다이어그램은 클라이언트가 가용 폭, 테마 팔레트와 크기를 데몬에 보내고 데몬이 Pele SVG와 테마 및 치수를 돌려준다.
-클라이언트는 비율에 맞춰 프레임을 배치하고 노드 선택을 처리한다.
+초안과 데이터 선택을 위해 비활성 패널도 유지한다. 모바일에서는 숨겨도 내부 스크롤의 부모 뷰를 바꾸지 않는다. 메시지 높이, 터치와 화면 읽기에는 현재 패널만 포함한다. 떠나는 패널 안에서만 포커스를 풀어 숨은 입력을 막는다.
 
-`Table`과 `DataView`에서 탐색을 펼치면 전체 검색 입력란과 정렬, 필터 메뉴가 한 줄에 나타난다.
-필터 열을 선택한 뒤에만 해당 열의 입력란을 추가한다.
-폭이 좁으면 열 선택기와 입력란을 함께 다음 줄로 넘긴다.
-열 필터를 해제하면 전체 검색어와 정렬은 유지한다.
-XP와 w99의 독립 표는 제목 표시줄에 행 수와 탐색 버튼을 함께 배치한다.
-제목이 길면 도구 묶음을 다음 줄로 넘기고 복사 버튼의 터치 영역은 유지한다.
-`ExploreTable`은 전체 데이터에 검색, 필터와 정렬을 적용한 뒤 표시할 행과 열을 고른다.
-`Table`은 선택된 데이터와 가용 폭에 맞춰 표나 행별 카드를 그린다.
-행별 카드와 차트에서는 열마다 정렬 버튼을 늘어놓지 않고 정렬 메뉴에서 열과 방향을 고른다.
-표에서는 열 제목을 눌러도 정렬할 수 있다.
-열 제목의 화살표는 현재 정렬 기준과 방향을 나타내므로 정렬 중인 열에만 표시한다.
-도구를 접어도 정렬 순서와 필터는 유지한다.
-`shared/number-format.ts`는 계산 결과의 불필요하게 긴 소수 꼬리를 표시할 때만 줄인다. 상태값이나 작성한 문자열을 다시 쓰지 않는다. 슬라이더는 표시 오차가 눈금 간격의 절반보다 작을 때만 줄인다.
-일반 표의 셀과 연결된 필터는 `displayValue`와 `shared/markdown.ts`의 서식 제거 규칙을 사용한다. `DataView`는 파일의 문자열을 서식으로 해석하지 않고 숫자에는 소수 표현을 줄이지 않는 `sourceValue`를 사용한다.
+안드로이드에서 탭이나 테마 전환 중 한쪽 테두리 두께를 제거하면 그라데이션을 그리다 앱이 종료될 수 있다. `finish.ts`의 `borderEdges`는 네이티브 그라데이션을 그리거나 일반 입력란과 버튼 테두리로 돌아갈 때 네 변 두께를 숫자로 정한다. XP 탭 위쪽은 선택 시 3dp, 해제 후 그라데이션 복귀 시 1dp다. 안드로이드 테마 전환 시 이전 테두리가 글자를 가리지 않도록 표시줄만 다시 그리고 선택한 탭과 입력값을 가진 패널은 유지한다.
+시스템 동작 줄이기 설정은 공유 구독하며 미확인 또는 켜짐이면 누르기와 펼치기 등 전환을 애니메이션 없이 표시한다.
 
-`shared/decimal.ts`는 입력한 수의 십진 표현으로 계산한다.
-연결된 수식, 계산기, 캐시 비용과 비교 차액은 중간 계산을 분수로 유지하고 최종 결과만 화면에 쓸 숫자로 변환한다.
+### 표시 문서와 그래프
 
-직접 편집할 대상이 순서대로 붙는 경우에만 `Kanban`의 `axis:true`로 길이를 표시한다.
-`shared/placement.ts`는 원본과 후보의 순서, 소속, 크기로 시작점과 끝점을 구한다.
-초과는 금지하지 않고 한도를 넘은 부분만 표시한다.
-독립 구간을 편집하는 `Track`은 각 행에 두 끝점을 저장한다. 재생에 쓰던 한 점과 한 구간은 읽기 전용이다.
-두 편집기는 같은 눈금과 위치 표시를 사용한다.
-`Grid`의 이동 창은 좌상단 한 칸만 편집하고 고정된 표식과 창의 크기는 유지한다.
+`DataFrame`은 `frame-channel.ts`로 그림과 선택을 보낸다. 문서나 내용이 바뀌면 버전을 올린다. 선택만 바뀌면 같은 버전에서 선택만 보낸다. 문서 준비 시 최신 내용과 선택을 재전송하고 현 버전 응답만 받는다.
+차트, 다이어그램과 `Sample`은 고정 표시 코드에 데이터를 보낸다. `native-markup.ts`는 네이티브 수식 MathML과 벡터 그림 SVG를 표시하고 요청한 글자 치수를 반환한다. [모델이 작성한 독립 문서](../decisions/ADR-0008-remove-custom-preview.md)는 실행하지 않는다.
 
-`Diagram`에 출발점이 있으면 열린 연결을 따라 도달하는 노드를 계산한다.
-`diagram-renderer.ts`에서 선언 순서로 부여한 연결 ID로 같은 두 노드를 잇는 연결도 구별한다.
-체크박스를 바꾸면 기존 그래프에 연결 상태를 보내고 경로별 문구를 바꾼다.
-`Swatch`는 세 입력이나 식의 결과를 색과 숫자로 표시한다. 테마나 마크다운의 색상 규칙을 바꾸지 않는다.
+차트와 다이어그램은 자신이나 상위 탭이 숨으면 `DataFrame`만 제거한다. 재개 시 새 문서에 선택값이나 노드를 복원하되 이전 문서의 늦은 선택, 높이와 로드 오류는 무시한다.
+클라이언트는 가용 폭, 테마 팔레트와 크기를 데몬에 보내 Pele SVG와 테마, 치수를 받아 비율에 맞춰 배치하고 노드 선택을 처리한다. `Diagram`은 출발점이 있으면 열린 연결을 따라 도달 가능성을 계산한다. `diagram-renderer.ts`의 선언 순서별 연결 ID로 같은 두 노드 사이의 연결도 구별한다. 체크박스 변경 시 기존 그래프에 연결 상태를 보내 경로별 문구를 바꾼다.
+
+### 표 탐색과 수치
+
+`Table`과 `DataView`의 탐색을 펼치면 전체 검색, 정렬과 필터 메뉴가 한 줄에 나온다. 필터 열을 골라야 열 입력란이 생기며 좁으면 선택기와 함께 다음 줄로 옮긴다. 열 필터 해제 시 전체 검색어와 정렬을, 접을 때 정렬과 필터를 유지한다. XP와 w99의 독립 표는 제목 표시줄에 행 수와 탐색 버튼을 두고 긴 제목에는 도구 묶음을 줄바꿈하되 복사 터치 영역을 유지한다.
+
+`ExploreTable`은 전체 데이터에 검색, 필터와 정렬을 적용한 뒤 표시할 행과 열을 고른다. `Table`은 선택 데이터와 폭에 따라 표나 행별 카드로 그린다. 카드와 차트는 열별 버튼 대신 메뉴에서 정렬 열과 방향을 고른다. 표는 열 제목으로도 정렬하며 정렬 중인 열에만 방향 화살표를 보인다.
+
+`shared/number-format.ts`는 계산 결과의 긴 소수 꼬리만 표시할 때 줄인다. 상태와 작성한 문자열은 그대로 두고 슬라이더는 오차가 눈금 간격의 절반 미만일 때만 줄인다. 일반 표의 셀과 연결된 필터는 `displayValue`와 `shared/markdown.ts`의 서식 제거 규칙을 쓴다. `DataView`는 파일 문자열을 서식으로 해석하지 않고 숫자는 소수를 줄이지 않는 `sourceValue`로 표시한다.
+`shared/decimal.ts`는 입력의 십진 표현으로 계산한다. 연결된 수식, 계산기, 캐시 비용과 비교 차액은 중간값을 분수로 유지해 최종 결과만 표시용 숫자로 바꾼다.
+
+### 눈금과 색
+
+직접 편집할 대상이 순서대로 붙을 때만 `Kanban`의 `axis:true`로 길이를 표시한다. `shared/placement.ts`는 원본과 후보의 순서, 소속, 크기로 양 끝을 구한다. 초과를 허용하고 한도를 넘은 부분만 표시한다. 같은 눈금과 위치 표시를 쓰는 `Track`은 독립 구간의 양 끝을 행마다 저장한다. 재생용 한 점과 한 구간은 읽기 전용이다.
+`Grid`의 이동 창은 좌상단 한 칸만 편집하고 고정 표식과 창 크기를 유지한다. `Swatch`는 세 입력이나 식의 결과를 색과 숫자로 표시하되 테마와 마크다운 색상 규칙은 바꾸지 않는다.
 
 ## 공유 값과 직접 조작의 경계
 <!-- am: {"id":"AM-55b60069-ed21-4bed-8930-5c9aa268322c","paths":["plugin/shared/scene.ts","plugin/client/scene.tsx","plugin/client/marked-track.tsx","plugin/shared/coordinates.ts","plugin/client/drag-area.tsx","plugin/shared/links.ts","plugin/client/answer-layout.tsx","plugin/client/scene-size.ts","plugin/client/display-text.tsx"],"terms":["Scene","Track","공통 눈금","직접 조작","조작 대상","고정 중심","공유 상태","구간 편집","읽기 전용 수식","조건부 설명","연결된 표시"]} -->

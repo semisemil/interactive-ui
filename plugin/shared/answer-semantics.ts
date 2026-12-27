@@ -15,7 +15,8 @@ import { sceneRules,type SceneEvent } from "./scene-wire.ts";
 import {projectDrawing} from "./geometry.ts";
 import { pathsOverlap,writeTarget } from "./model-path.ts";
 import { displayInput } from "./links.ts";
-import {displayValue,plainText,textLimit,uniqueLabels} from "./markdown.ts";
+import {displayValue} from "./number-format.ts";
+import {plainText,textLimit,uniqueLabels} from "./markdown.ts";
 import { editableArrays,playback,playbackSpeeds,stateReference } from "./play.ts";
 import { sampleTree,sampleStyle } from "./sample.ts";
 import { decisionProps, fieldLines, isQuestionForm, submissionLayout } from "./choices.ts";
@@ -131,7 +132,7 @@ export const schemas = {
   Grid:z.strictObject({label,value:z.union([z.array(cellPosition).max(256),cellPosition]),rows:gridSize,cols:gridSize,
     transforms:z.union([z.array(z.tuple([coordinate,coordinate])).max(8),gridWindow]).optional(),counts:z.enum(["empty","selected"]).optional()}),
   DatePicker: z.object({label,value:z.string()}).strict(),
-  NumberInput: z.object({label,value:z.number()}).strict(),
+  NumberInput: z.object({label,value:z.union([z.number(),z.literal("")],{error:"Expected a number or empty string"})}).strict(),
   Checkbox: z.object({label,value:z.boolean()}).strict(),
   Select: z.object({label,options:optionList,value:z.string()}).strict(),
   MultiSelect: z.object({label,options:optionList,value:z.array(z.string())}).strict(),

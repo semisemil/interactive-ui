@@ -15,7 +15,7 @@ import {
   inset, numeric, row, sizeStep, type Colors,
 } from "./design";
 import { MotionPressable, MotionDisclosure } from "./motion";
-import { Action, Title, Caption, controlBoxFor, controlStackFor, HeaderRow, useMobileLayout, ProgressTrack, StatusPill } from "./presentation";
+import { Action, Title, Caption, controlBoxFor, controlStackFor, HeaderRow, WithTrailingAction, useMobileLayout, ProgressTrack, StatusPill } from "./presentation";
 import { spreadWidths } from "./responsive";
 import { ChoiceIndicator, FieldControl } from "./field-controls";
 import { QuickBoard } from "./quick-board";
@@ -275,9 +275,12 @@ function BoardEditor({ component, context }: EditorProps) {
   const { dirty, editContext } = useItemEditor(context);
   const item = items.find(row => row.id === selected);
   const update = (field: string, value: Json) => item ? context.change({ componentId: component.id, prop: "items", itemId: titleText(item.id), field, value }) : Promise.resolve(false);
+  const title = titleText(component.props.title).trim();
   return <View style={controlStackFor(colors)}>
-    <Title colors={colors} value={component.props.title} trailing={context.trailingAction} />
-    <Caption colors={colors}>{items.length} cards. Select a card to edit or move it.</Caption>
+    {title ? <Title colors={colors} value={title} trailing={context.trailingAction} /> : null}
+    <WithTrailingAction trailing={title ? undefined : context.trailingAction}>
+      <Caption colors={colors}>{items.length} cards. Select a card to edit or move it.</Caption>
+    </WithTrailingAction>
     <ScrollView horizontal onLayout={event => setAvailable(event.nativeEvent.layout.width)} showsHorizontalScrollIndicator={totalWidth > available + 1}>
       <View style={{ flexDirection: "row", gap: gutter }}>
         {columns.map((status, index) => {

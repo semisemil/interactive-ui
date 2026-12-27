@@ -1,4 +1,5 @@
 import type { PluginHandlerContext } from "@getpaseo/plugin/server";
+import { ZodError } from "zod";
 import { openUiFences } from "../shared/pane-fence.ts";
 import type { Backend } from "../shared/program.ts";
 import { projectInline } from "./inline.ts";
@@ -81,16 +82,17 @@ export function buildRepairMessage(history: TurnHistory, turnId: string, protoco
         }
         projectInline({ source, protocol });
       } catch (error) {
-        const reason = projectionError(error).replace(/\s+/g, " ").trim().slice(0, 240);
-        failures.push(`Block #${blockNumber}: ${reason}`);
+        const reason = error instanceof ZodError
+          ? error.issues.map(({path, message}) => path.length ? `${path.join(".")}: ${message}` : message).join("; ")
+          : projectionError(error);
+        failures.push(`Block #${blockNumber}: ${reason.replace(/\s+/g, " ").trim().slice(0, 240)}`);
       }
     }
   }
   if (!failures.length) return null;
   return [
-    `${REPAIR_MARKER} One or more UI blocks in your last reply failed to render:`,
+    `${REPAIR_MARKER} Return only corrected \`\`\`answer blocks for these errors:`,
     ...failures,
-    "Reply with only the corrected ```answer block(s). Do not explain or apologize for the error.",
   ].join("\n");
 }
 

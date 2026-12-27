@@ -3,13 +3,17 @@ import type { Context } from "./surface-context";
 import { answerColor } from "./answer-view";
 import {isValidElement,useContext,useMemo,useRef,useState,type ReactElement,type ReactNode} from "react";
 import {Platform,Pressable,Text,useWindowDimensions,View} from "react-native";
-import {HtmlFrame} from "@getpaseo/plugin/client/ui";
+import {DataFrame} from "./data-frame";
+import {nativeMarkupPage} from "./native-markup";
+
 import type { RenderNode } from "../shared/answer-tree";
 import type {Layers} from "../shared/drawing";
 import {hitTargetsAtPoint,pointInPolygon,ringBorder,type GeometryLayer,type Point} from "../shared/geometry";
 import {caption,controlRadius,type Colors} from "./design";
 import {SceneContext} from "./scene";
 import {DragArea,pickKeys} from "./drag-area";
+
+const drawingPage=nativeMarkupPage();
 
 function paint(name:string,colors:Colors){
   switch(name){
@@ -58,21 +62,9 @@ function nativeVector(node:ReactNode):string {
 // Native SVG has no host-side DOM ref. For pickable text only, report local
 // glyph bounds relative to the anchor. The code is fixed; labels stay escaped
 // text nodes. No events or actions are accepted from the frame.
-let nextMeasurement=0;
 function measureText(fontSize:number){
-  const request=++nextMeasurement;
   const boxes=new Map<string,number[]>();
-  const script=`<script>
-  window.parent.postMessage([${request},Array.from(document.querySelectorAll('svg text'),node=>{
-    const {x,y,width,height}=node.getBBox();
-    return [node.getAttribute('data-testid'),node.textContent,Number(node.getAttribute('font-size')),
-      x-Number(node.getAttribute('x')),y-Number(node.getAttribute('y')),width,height];
-  })],'*');
-</script>`;
-  function onMessage(message:unknown){
-    // The WebView may deliver an old document's reply to its new listener.
-    if(!Array.isArray(message)||message[0]!==request)return;
-    const rows=message[1];
+  function onMessage(rows:unknown){
     if(!Array.isArray(rows)||rows.length>96)return;
     for(const row of rows){
       if(!Array.isArray(row)||row.length!==7)continue;
@@ -81,7 +73,7 @@ function measureText(fontSize:number){
         boxes.set(id+":"+label,box);
     }
   }
-  return {script,boxes,onMessage};
+  return {boxes,onMessage};
 }
 
 function coordinate(value: unknown): number | null {
@@ -170,6 +162,7 @@ export function Drawing({component,colors,events}:{component:RenderNode;colors:C
   const stroke=3,strokeWidth=scale>0?stroke/scale:0;
   const lineHeight=Math.min(26,Math.max(16,available/24));
   const fontSize=scale>0?lineHeight*0.72/scale:0;
+  const [frameError,setFrameError]=useState<string>();
   const web=Platform.OS==="web";
   const extended=layers.some(layer=>layer.kind==="polygon"||layer.kind==="curve"||layer.kind==="group");
   const glyphs=useMemo(()=>new WeakMap<GeometryLayer,Glyph>(),[]);
@@ -271,6 +264,7 @@ export function Drawing({component,colors,events}:{component:RenderNode;colors:C
   // Scope both the listener and its boxes to the rendered SVG (including
   // group matrices) and viewport scale. Old listeners retain only old boxes.
   const measurement=useMemo(()=>measureLabels?measureText(fontSize):undefined,[measureLabels,svg,scale,fontSize,component.id]);
+  const frameData=useMemo(()=>({markup:svg,measure:!!measurement}),[svg,measurement]);
   if (width < 1 || height < 1 || width > 10000 || height > 10000 || width / height > 100 || height / width > 100)
     return <Text style={caption(colors)}>Invalid drawing dimensions</Text>;
   // Leave room for the surrounding controls in the timeline, without
@@ -302,8 +296,8 @@ export function Drawing({component,colors,events}:{component:RenderNode;colors:C
       {vectors}
     </svg>}
     {!!svg&&<View pointerEvents="none" style={{position:"absolute",inset:0}}>
-      <HtmlFrame height={h} scrollEnabled={false} csp={{resourceDomains:[],connectDomains:[]}}
-        onMessage={measurement?.onMessage} html={svg+(measurement?.script??"")}/>
+      {frameError?<Text accessibilityRole="alert" style={caption(colors)}>{frameError}</Text>:<DataFrame height={h} scrollEnabled={false} html={drawingPage} content={frameData}
+        onSelect={message=>measurement?.onMessage(message)} onFailure={setFrameError}/>}
     </View>}
     {!web&&!extended&&available>0&&layers.map((layer,index)=>{
       if(layer.kind==="handle"||!("x" in layer))return null;

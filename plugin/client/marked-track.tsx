@@ -1,7 +1,8 @@
 import {useContext, useState} from "react";
 import {Platform, Pressable, Text, View} from "react-native";
 import {decimalResult} from "../shared/decimal";
-import {displayValue, plainText} from "../shared/markdown";
+import {displayValue} from "../shared/number-format";
+import {plainText} from "../shared/markdown";
 import type {MarkTrack, Measurements} from "../shared/scene";
 import {amount, position, Ruler} from "./axis";
 import {body, caption, controlRadius, numeric, row, seriesColor, sizeStep} from "./design";

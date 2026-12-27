@@ -59,3 +59,13 @@
 <!-- am: {"id":"AM-index-d1cd8d987ad6206c58ed6bb6"} -->
 
 [ADR-0012: 수학 표기에는 공통 표현식의 결과를 대입한다](ADR-0012-math-presentation.md) — accepted
+
+## ADR-0013: 재사용 레시피를 기본으로 하고 도메인에 무관한 핵심 상호작용만 요소로 승격한다
+<!-- am: {"id":"AM-index-3a093695b9ddc8009e9b3161"} -->
+
+[ADR-0013: 재사용 레시피를 기본으로 하고 도메인에 무관한 핵심 상호작용만 요소로 승격한다](ADR-0013-tiered-pattern-strategy.md) — accepted
+
+## ADR-0014: 작업공간 이미지는 독립 표시와 그림 배경으로 제공하고 조작은 공통 도형으로 구성한다
+<!-- am: {"id":"AM-index-9fd6725e9c89e8536bc75353"} -->
+
+[ADR-0014: 작업공간 이미지는 독립 표시와 그림 배경으로 제공하고 조작은 공통 도형으로 구성한다](ADR-0014-composable-workspace-images.md) — accepted

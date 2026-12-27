@@ -200,10 +200,11 @@ function Decision({ component, context, actionColors, components, group, inputs,
 
   const choose = useMemo(() => (id: string) => {
     if(disabled)return;
-    setSelected(id);
-    latest.current.context.select?.(component.id,{optionId:id});
+    const optionId = selected === id ? undefined : id;
+    setSelected(optionId ?? "");
+    latest.current.context.select?.(component.id,{optionId});
     clearError();
-  },[disabled,component.id]);
+  },[disabled,component.id,selected]);
 
   if (quick) return prompts.length ? <View style={{gap:6}}>
     {colors.windowCaption?<WindowCaption colors={colors} title={t("Follow-up questions", "후속 질문")}/>:<DisplayText selectable style={heading(colors)}>{t("Follow-up questions", "후속 질문")}</DisplayText>}

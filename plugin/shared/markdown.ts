@@ -50,15 +50,6 @@ export function plainText(text:string):string {
   return /[*`~<\\]/.test(text) ? inlineRuns(text).map(run=>run.text).join("") : text;
 }
 
-export function displayValue(value:unknown):string {
-  if(value===null||value===undefined)return "—";
-  if(typeof value!=="number"||!Number.isFinite(value))return String(value);
-  const raw=String(value);
-  if(raw.includes("e"))return raw;
-  const [whole,fraction]=raw.split(".");
-  return whole.replace(/\B(?=(\d{3})+(?!\d))/g,",")+(fraction===undefined?"":"."+fraction);
-}
-
 export function uniqueLabels(labels:readonly string[]) {
   return new Set(labels.map(plainText)).size===labels.length;
 }

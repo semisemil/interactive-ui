@@ -1,0 +1,25 @@
+name: Verify QuickJS bundle
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: plugin
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.17.1
+      - run: npm ci --ignore-scripts --include=dev
+      - name: Rebuild QuickJS from locked npm packages
+        run: node scripts/build-answer-vm.mjs
+      - name: Compare rebuilt bundle byte for byte with the Git blob
+        run: git show HEAD:plugin/shared/vendor/quickjs.js | cmp - shared/vendor/quickjs.js

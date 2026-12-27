@@ -54,6 +54,45 @@ export const titlelessStepsSource = `<steps items={[["1단계 확인","제목 �
 export const slashPromptText = 'Reply using a closed ```answer interactive UI block for this request:\ncompare A and B';
 
 export const sources = {
+  BlankNumber:fence('answer',`const state={a:"",b:"",checked:false};
+    const x=Number(state.a),y=Number(state.b);
+    <box>
+      <input label="Factor A" type="number" value={state.a} onChange={a=>({a,checked:false})}/>
+      <input label="Factor B" type="number" value={state.b} onChange={b=>({b,checked:false})}/>
+      <button onClick={()=>({checked:true})}>Grade</button>
+      <button onClick={()=>({a:"",b:"",checked:false})}>Retry quiz</button>
+      <text>{state.checked?(x+y===7&&x*y===12?"Correct":"Incorrect"):state.a===""&&state.b===""?"Empty factors":"Editing"}</text>
+    </box>`),
+  MultiChoice:fence('answer',`<box>
+    <guidedchoice topic="Scope" options={[["a","Shared","One setup"],["b","Separate","Per page"]]}/>
+    <guidedchoice topic="Unit" options={[["a","Percent","Ratio"],["b","Count","Total"]]}/>
+    <guidedchoice topic="Order" options={[["a","Dashboard","First page"],["b","Overview","Second page"]]}/>
+    <button label="Build mockup"/>
+  </box>`),
+  FrameUpdates:fence('answer',`const state={flip:false};
+<box title="Live data">
+  <button onClick={()=>({flip:!state.flip})}>Reorder</button>
+  <plot kind="line" labels={state.flip?["B","A"]:["A","B"]} series={state.flip?[["Cost",[12,9]],["Revenue",[45,32]]]:[["Revenue",[30,40]],["Cost",[8,11]]]}/>
+  <sample markup="<strong>Preview</strong>" styles={{padding:state.flip?14:4}}/>
+</box>`),
+  LiveDiagram:fence('answer',`const state={n:1};
+<box title="실시간 요청">
+  <slider label="요청 수" min={1} max={5} step={1} value={state.n} onChange={n=>({n})}/>
+  <diagram title="요청 흐름" nodes={[["a","요청 "+state.n,"입력 수"],["b","처리","완료"]]} edges={[["a","b"]]}/>
+</box>`),
+  Tangent:fence('answer',`const state={x:1};
+const xs=Array.from({length:state.x===0?21:41},(_,i)=>(i-20)/10);
+<box title="함수 y = x²의 미분">
+  <plot title={"접선 x = "+state.x} kind="line" labels={xs} series={[["원래 함수",xs.map(x=>x*x)],["접선",xs.map(x=>2*state.x*x-state.x*state.x)]]}/>
+  <slider label="접점의 x 좌표" min={-2} max={2} step={0.1} value={state.x} onChange={x=>({x})}/>
+</box>`),
+  PlotControls:fence('answer',`const state={x:1};
+<box title="함수 y = x²의 미분">
+  <plot kind="line" labels={[0.1+0.2,1,2]} series={[["원래 함수",[6.0000000001,1,4]],["접선",[-1,1,3]]]}/>
+  <slider label="접점의 x 좌표" min={-2} max={2} step={0.1} value={state.x} onChange={x=>({x})}/>
+  <text>합계 {6.0000000001}</text>
+  <metric title="계산 결과" value={6.0000000001}/>
+</box>`),
   Buttons:fence('answer',`const state={active:true};
     <box title="스트리밍 동작 예시">
       <box title="채팅 화면 예시">
@@ -78,8 +117,20 @@ export const sources = {
   Motion:fence('answer',motion),
   DetailsChoice:fence('answer',detailsChoiceSource),
   Details:fence('answer',detailsSource),
+  DetailsMarkdown:fence('answer',`<details title="Documents">
+    - [DESIGN.md](file:///D:/Projects/Generative%20A2UI/DESIGN.md#L1)
+    - More notes
+    <text>{"1. **Windows** and \`realpath\`\\n2. Verification"}</text>
+    <text>**Summary**</text>
+    <text italic>**Styled**</text>
+  </details>`),
+  DetailsStack:fence('answer','<box><details title="설정 분리에 따라 달라지는 점"><text>설정 설명</text></details><details title="이번 목업에서 뺀 것"><text>제외 설명</text></details></box>'),
   Steps:fence('answer',stepsSource),
   TitlelessSteps:fence('answer',titlelessStepsSource),
+  TitlelessTabs:fence('answer','<tabs labels={["요약","상세"]}><text>첫 화면</text><text>두 번째 화면</text></tabs>'),
+  TitlelessBoard:fence('answer','const state={cards:[["a","First","Todo"]]}; <kanban columns={["Todo","Done"]} items={state.cards} onChange={cards=>({cards})}/>'),
+  TitlelessQuick:fence('answer','const state={cards:[["a","First","Todo"]]}; <kanban columns={["Todo","Done"]} items={state.cards} onChange={cards=>({cards})} quick={{order:true}}/>'),
+  TitlelessTrack:fence('answer','const state={slots:[["a","Booking",9,12]]}; <track min={8} max={18} mark={{step:0.5,unit:"h"}} spans={state.slots} onChange={slots=>({slots})}/>'),
   ThemedStructured:fence('answer',themedStructuredSource),
   Seed:'Ready for a new observation.',
   ClosedStream:[fence('answer',streamSource),'\nShipment explanation finished.'],

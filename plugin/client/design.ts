@@ -1,7 +1,7 @@
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { TextStyle, ViewStyle } from "react-native";
 import type { ComponentSize, ThemeId } from "../shared/themes.ts";
-export { displayValue } from "../shared/markdown.ts";
+export { displayValue, sourceValue } from "../shared/number-format.ts";
 import { isDesktop, desktopPanel, w99ActiveTitle, xpPalette } from "./desktop.ts";
 export { isDesktop, trackGaps, desktopBar, desktopTitle, desktopPanel, desktopFace, xpPalette } from "./desktop.ts";
 import { materialPanel, sectionFinish } from "./materials.ts";

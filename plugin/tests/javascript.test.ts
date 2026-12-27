@@ -6,6 +6,28 @@ import {compileProgram, createProgram} from "../shared/engine.ts";
 import {hydrateAnswer, type AnswerNode} from "../shared/answer.ts";
 import {AnswerHistory} from "../shared/answer-history.ts";
 
+import {displayValue,sourceValue,sliderText} from "../shared/number-format.ts";
+
+test("numeric display removes arithmetic tails without changing state or authored strings",()=>{
+  const h=restored(`const state={x:6.0000000001};
+    <box><text>{state.x}:{0.1+0.2}:{state.x===6?"rounded":"exact"}</text>
+    <metric title="Raw" value={state.x}/></box>`);
+  const [text,metric]=h.view.children as AnswerNode[];
+  assert.equal(text.props.text,"6:0.3:exact");
+  assert.equal(metric.props.value,6.0000000001);
+  assert.equal(displayValue(metric.props.value),"6");
+  assert.equal(sourceValue(metric.props.value),"6.0000000001");
+  assert.equal(sliderText(6.0000000001,1e-10),"6.0000000001");
+  assert.equal(sliderText(6.0000000001,0.1),"6");
+  assert.equal(sliderText(0.1+0.2,0.1),"0.3");
+  assert.equal(sourceValue(12345.0000000001),"12,345.0000000001");
+  assert.equal(displayValue(-6.0000000001),"-6");
+  assert.equal(displayValue(0.1+0.2),"0.3");
+  assert.equal(displayValue(0.0000000001),"1e-10");
+  assert.equal(displayValue(12345.123456789),"12,345.123456789");
+  assert.equal(displayValue("6.0000000001"),"6.0000000001");
+});
+
 function restored(source:string) {
   const plan=compileProgram(createProgram(source)).plan;
   return new AnswerHistory(hydrateAnswer(JSON.parse(JSON.stringify(plan))));

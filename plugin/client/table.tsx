@@ -2,7 +2,7 @@ import { memo, useMemo, useState, type ReactNode } from "react";
 import { Platform, Pressable, Text, View } from "react-native";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import {
-  hasMaterial, materialInset, body, border, caption, displayValue, divider, headerBand, headerText,
+  hasMaterial, materialInset, body, border, caption, displayValue, sourceValue, divider, headerBand, headerText,
   heading, numeric, stack, seriesColor, sizeSpace, sizedStyle, type Colors,
 } from "./design";
 import { controlBox, useMobileLayout } from "./presentation";
@@ -43,7 +43,8 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
   onSort: (column: number) => void;
   inspect?: { selected: number; toggle: (index: number) => void; question: ReactNode };
 }) {
-  const visible = literal ? displayValue : (value: unknown) => plainText(displayValue(value));
+  const format = literal ? sourceValue : displayValue;
+  const visible = literal ? sourceValue : (value: unknown) => plainText(displayValue(value));
   const Cell = literal ? Text : DisplayText;
   const mobile = useMobileLayout(), studio = colors.styleId === "studio";
   const pad = (n: number) => sizeSpace(colors, n);
@@ -92,13 +93,13 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
         : index ? { ...divider(colors), paddingVertical: pad(10) } : { paddingBottom: pad(10) };
       return <View style={{ ...card, gap: pad(5) }}>
         <Cell selectable style={[heading(colors), fieldwork ? { backgroundColor: colors.surface2, borderRadius: 6, padding: 6 } : undefined]}>
-          {displayValue(cells[0])}
+          {format(cells[0])}
         </Cell>
         {columns.slice(1).map((label, i) => (
           <View key={i} style={{ flexDirection: "row", gap: 12, alignItems: "baseline", justifyContent: "space-between" }}>
             <Cell selectable style={[caption(colors), { width: "28%" }]}>{displayValue(label)}</Cell>
             <Cell selectable style={[body(colors), numeric, { textAlign: numericColumn[i + 1] ? "right" : "left", flex: 1, minWidth: 0 }]}>
-              {displayValue(cells[i + 1])}
+              {format(cells[i + 1])}
             </Cell>
           </View>
         ))}
@@ -111,7 +112,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
       }}>
         {cells.map((cell, column) => <Cell selectable key={column}
           style={[body(colors), numeric, cellStyle(column), editorial && column === 0 ? { fontWeight: "700" } : undefined]}>
-          {displayValue(cell)}
+          {format(cell)}
         </Cell>)}
       </View>),
     [rows, columns, reflow, widths, numericColumn, colors, mobile, literal]);

@@ -1,5 +1,5 @@
 import type { Json } from "../shared/surface";
-import { displayValue } from "../shared/markdown.ts";
+import { displayValue } from "../shared/number-format.ts";
 
 export function equalCells(left:Json[],right:Json[]) {
   return left===right || left.length===right.length && left.every((cell,index)=>Object.is(cell,right[index]));

@@ -5,7 +5,7 @@ import { plainText } from "../shared/markdown";
 import type { Context } from "./surface-context";
 import { DisplayText } from "./display-text";
 import { MotionPressable } from "./motion";
-import { HeaderRow, StatusGlyph, Title, controlBoxFor, type PillShape } from "./presentation";
+import { HeaderRow, StatusGlyph, Title, WithTrailingAction, controlBoxFor, type PillShape } from "./presentation";
 import {
   body, caption, cardRadius, controlRadius, desktopPadding, desktopPanel, hasMaterial, heading, isDesktop,
   materialPanel, numeric, sizeSpace, sizeStep, type Colors,
@@ -19,14 +19,15 @@ const collapsedPanel: ViewStyle = Platform.OS === "web"
 
 function detailsContainer(colors: Colors, insideWindow:boolean): ViewStyle {
   const pad = (value: number) => sizeSpace(colors, value);
-  if (isDesktop(colors)) return insideWindow ? {gap:pad(8)} : { ...desktopPanel(colors, "group"), padding: desktopPadding(colors), gap: pad(8) };
-  if (hasMaterial(colors)) return { ...materialPanel(colors), borderRadius: cardRadius(colors), padding: pad(colors.narrow ? 10 : 12), gap: pad(8) };
+  if (isDesktop(colors)) return insideWindow ? {gap:pad(8)} : { ...desktopPanel(colors, "group"), paddingHorizontal: desktopPadding(colors), gap: pad(8) };
+  const spacing = { paddingHorizontal: pad(colors.narrow ? 10 : 12), gap: pad(8) };
+  if (hasMaterial(colors)) return { ...materialPanel(colors), borderRadius: cardRadius(colors), ...spacing };
   if (colors.styleId === "editorial" || colors.styleId === "paseo") {
-    return { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: pad(6), gap: pad(8) };
+    return { borderTopWidth: 1, borderTopColor: colors.border, gap: pad(8) };
   }
-  if (colors.styleId === "ledger") return { borderWidth: 1, borderColor: colors.border, padding: pad(10), gap: pad(8) };
-  if (colors.styleId === "soft") return { backgroundColor: colors.surface1, borderRadius: cardRadius(colors), padding: pad(12), gap: pad(10) };
-  return { borderWidth: 1, borderColor: colors.border, borderRadius: cardRadius(colors), backgroundColor: colors.surface1, padding: pad(12), gap: pad(10) };
+  if (colors.styleId === "ledger") return { borderWidth: 1, borderColor: colors.border, ...spacing, paddingHorizontal: pad(10) };
+  if (colors.styleId === "soft") return { backgroundColor: colors.surface1, borderRadius: cardRadius(colors), ...spacing };
+  return { borderWidth: 1, borderColor: colors.border, borderRadius: cardRadius(colors), backgroundColor: colors.surface1, ...spacing };
 }
 
 export function DetailsView({
@@ -69,7 +70,8 @@ export function DetailsView({
         control,
         {
           flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: sizeStep(colors, 6, 8, 10),
-          ...(desktop ? { paddingHorizontal: sizeSpace(colors, 12), paddingVertical: sizeSpace(colors, 7) } : {}),
+          paddingVertical: 0,
+          ...(desktop ? { paddingHorizontal: sizeSpace(colors, 12) } : {}),
         },
         desktop ? desktopPanel(colors, expanded ? "selected" : "button") : undefined,
       ]}
@@ -77,7 +79,7 @@ export function DetailsView({
       <DisplayText accessible={false} style={{ color: colors.foregroundMuted, fontSize: sizeStep(colors, 11, 12, 14), fontWeight: "700", width: 14, textAlign: "center" }}>
         {expanded ? "\u25be" : "\u25b8"}
       </DisplayText>
-      <DisplayText style={[heading(colors), { flex: 1, minWidth: 0 }]}>{title}</DisplayText>
+      <DisplayText style={[heading(colors), { fontSize: sizeStep(colors, 13, 14, 16), fontWeight: "500", flex: 1, minWidth: 0 }]}>{title}</DisplayText>
     </MotionPressable>
   );
 
@@ -122,27 +124,26 @@ export function StepsView({
   const bound = Boolean(node.binding && node.editable?.includes("current"));
   const hasCurrent = typeof node.props.current === "number";
   const mode = bound ? "controlled" : hasCurrent ? "readonly" : "free";
-  const activeIndex = mode === "free"
-    ? (typeof localFocus === "number" && localFocus >= 0 && localFocus < items.length
-      ? localFocus
-      : (() => { const idx = items.findIndex(item => item.status === "active"); return idx >= 0 ? idx : undefined; })())
-    : (node.props.current as number);
+  // -1 means explicitly cleared; only untouched lists follow the active status.
+  const activeIndex = mode !== "free" ? node.props.current as number
+    : localFocus !== undefined && localFocus < items.length ? localFocus
+    : items.findIndex(item => item.status === "active");
   const interactive = mode === "controlled" || mode === "free";
   const stepDisabled = context.pending || (mode === "controlled" && node.props.disabled === true);
   const control = controlBoxFor(colors);
   const desktop = isDesktop(colors);
-  const title = titleText(node.props.title);
+  const title = titleText(node.props.title).trim();
   const badgeRadius = desktop ? (colors.styleId === "winxp" ? 3 : 0) : colors.styleId === "ledger" ? 2 : 11;
 
   function selectStep(index: number) {
     if (mode === "controlled") void context.change({ componentId: node.id, prop: "current", value: index });
-    else if (mode === "free") onLocalFocus(index);
+    else if (mode === "free") onLocalFocus(index === activeIndex ? -1 : index);
   }
 
   return (
     <View style={{ gap: sizeStep(colors, 8, 10, 12), minWidth: 0 }}>
-      {(title || trailingAction) ? <Title value={node.props.title} colors={colors} trailing={trailingAction}/> : null}
-      <View style={{ gap: sizeStep(colors, 4, 6, 8), minWidth: 0 }}>
+      {title ? <Title value={title} colors={colors} trailing={trailingAction}/> : null}
+      <View style={{ gap: sizeStep(colors, 2, 3, 4), minWidth: 0 }}>
         {items.map((item, index) => {
           const selected = activeIndex === index;
           const badge = item.status
@@ -193,21 +194,16 @@ export function StepsView({
           const rowStyle: ViewStyle = {
             minHeight: control.minHeight,
             borderRadius: controlRadius(colors),
-            paddingHorizontal: sizeStep(colors, 6, 8, 10),
-            paddingVertical: sizeStep(colors, 5, 6, 8),
+            paddingHorizontal: sizeStep(colors, 3, 4, 6),
+            paddingVertical: sizeStep(colors, 3, 4, 6),
             backgroundColor: selected ? (colors.accentSoft ?? colors.surface2) : "transparent",
             borderWidth: 1,
             borderColor: selected ? (colors.accentBorder ?? colors.border) : "transparent",
             ...(selected && desktop ? desktopPanel(colors, "selected") : {}),
           };
 
-          if (!interactive) {
-            return <View key={index} style={rowStyle}>{rowContent}</View>;
-          }
-
-          return (
+          const step = !interactive ? <View style={rowStyle}>{rowContent}</View> : (
             <MotionPressable
-              key={index}
               disabled={stepDisabled}
               accessibilityRole="button"
               accessibilityLabel={`${index + 1}. ${plainText(item.title)}`}
@@ -219,6 +215,9 @@ export function StepsView({
               {rowContent}
             </MotionPressable>
           );
+          return <WithTrailingAction key={index} trailing={!title && index === 0 ? trailingAction : undefined}>
+            {step}
+          </WithTrailingAction>;
         })}
       </View>
     </View>

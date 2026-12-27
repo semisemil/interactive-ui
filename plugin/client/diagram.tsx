@@ -1,3 +1,4 @@
+import {frameScript} from "./frame-channel";
 import type { RenderNode } from "../shared/answer-tree";
 import { useEffect,useMemo,useState } from "react";
 import { Pressable,Text,View } from "react-native";
@@ -45,7 +46,7 @@ export function Diagram({component,context,cursor}:{component:RenderNode;context
   const next=index<0?(ko?"단계별 보기":"Start walkthrough"):(ko?"다음 단계":"Next step");
   // A resize or palette update must not unmount the old frame. Never bind a
   // stale graph's click indices to a different set of nodes, though.
-  const image=rendered?.graph===graph?rendered.image:undefined;
+  const image=rendered?.image;
   const palette={surface0:colors.surface0,surface1:colors.surface1,surface2:colors.primarySoft??colors.surface2,
     foreground:colors.foreground,foregroundMuted:colors.foregroundMuted,border:colors.border,accent:colors.accentInk??colors.accent,secondary:colors.accentSecondary};
   const request=JSON.stringify({nodes,edges,width:Math.max(240,Math.min(1440,Math.floor(width/20)*20)),colors:palette,styleId:colors.styleId,size:colors.size});
@@ -61,11 +62,12 @@ export function Diagram({component,context,cursor}:{component:RenderNode;context
     return ()=>{current=false;};
   },[render,request,graph,visible,rendered?.request]);
   const selection=useMemo(()=>{
+    if(rendered?.graph!==graph)return {};
     const related=nodes.flatMap((node,i)=>edges.some(edge=>
       (edge.from===selected&&edge.to===node.id)||(edge.to===selected&&edge.from===node.id))?[i]:[]);
     return {selected:index,network,related:linked?nodes.flatMap((node,i)=>node.id===prior?[i]:[]):related,
       disabled:linked?nodes.flatMap((node,i)=>!destinations?.has(node.id)?[i]:[]):[]};
-  },[graph,selected,prior,visits,linked,network]);
+  },[graph,rendered?.graph,selected,prior,visits,linked,network]);
   if(visits===null)return <Text accessibilityRole="alert" style={{color:colors.statusDanger}}>
     {ko?"단계의 노드 ID를 확인하세요.":"Check the node ID at each step."}</Text>;
   return <View style={linked?{gap:5}:stack}>
@@ -79,10 +81,11 @@ export function Diagram({component,context,cursor}:{component:RenderNode;context
     <View onLayout={event=>setWidth(Math.max(0,event.nativeEvent.layout.width-2))} style={{...border(colors),backgroundColor:hasMaterial(colors)?"transparent":colors.surface0,flexShrink:0,overflow:"hidden"}}>
       {failure?<View style={{padding:16,gap:8}}><Text accessibilityRole="alert" style={{color:colors.statusDanger}}>Could not render diagram</Text><Text style={caption(colors)}>{failure}</Text>{nodes.map(node=><Pressable key={node.id} accessibilityRole="button" accessibilityState={{selected:node.id===selected}} disabled={linked&&!destinations?.has(node.id)} onPress={()=>pick(node.id)} style={{...inset(colors),borderColor:node.id===selected?colors.accent:colors.border}}><DisplayText style={body(colors)}>{node.text}</DisplayText></Pressable>)}</View>:null}
       {!image&&!failure?<View style={{padding:16}}><Text style={caption(colors)}>{ko?"다이어그램 준비 중…":"Rendering diagram…"}</Text></View>:null}
-      {image&&!failure&&!hidden?<DataFrame key={linked?JSON.stringify([graph,visits]):"static"} html={diagramDocument(image,hasMaterial(colors))} height={diagramHeight(image,width)}
+      {image&&!failure&&!hidden?<DataFrame content={image} html={diagramDocument(image,hasMaterial(colors))} height={diagramHeight(image,width)}
         autoHeight={false} scrollEnabled={false} selection={selection} onFailure={setFailure} onSelect={message=>{
-          if(typeof message!=="number"||!Number.isInteger(message)||!nodes[message])return;
-          pick(nodes[message].id);
+          if(rendered?.graph!==graph || typeof message!=="number")return;
+          const index=message;
+          if(Number.isInteger(index)&&nodes[index])pick(nodes[index].id);
         }}/>:null}
     </View>
     {detail&&<View style={{flexDirection:"row",alignItems:"baseline",gap:8}}>
@@ -115,10 +118,11 @@ export function Diagram({component,context,cursor}:{component:RenderNode;context
   </View>;
 }
 
-function diagramDocument({svg,theme}:DiagramSvg,transparent:boolean) {
+function diagramDocument({theme}:DiagramSvg,transparent:boolean) {
   return `<style>
     :root{${theme}}
     html,body{margin:0;height:100%;overflow:hidden;background:${transparent?"transparent":"var(--pele-bg)"};font-family:system-ui,sans-serif}
+    #diagram{height:100%}
     svg{display:block;margin:auto;max-width:100%;max-height:100%;height:auto}
     .pele-node{cursor:pointer;outline:none}
     .pele-node[aria-disabled=true]{cursor:default}
@@ -132,32 +136,39 @@ function diagramDocument({svg,theme}:DiagramSvg,transparent:boolean) {
     .pele-node[data-reached=false] rect{stroke-dasharray:4 4}
     .pele-node.related rect{stroke:var(--pele-secondary,var(--pele-accent));stroke-width:1.5}
     .pele-node:focus-visible rect,.pele-node.selected rect{stroke:var(--pele-accent);stroke-width:2.5}
-  </style>${svg}<script>
-    const graph=document.querySelector('svg');
-    const nodes=[...graph.querySelectorAll('.pele-node[data-id]')];
-    const links=[...graph.querySelectorAll('.pele-edge[data-id]')];
-    for(const node of nodes){
-      const index=Number(node.dataset.id.slice(1));
-      node.setAttribute('role','button');node.setAttribute('tabindex','0');
-      node.setAttribute('aria-label',node.textContent.trim());
-      node.addEventListener('click',()=>window.parent.postMessage(index,'*'));
-      node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();window.parent.postMessage(index,'*')}});
+  </style><div id="diagram"></div><script>${frameScript(`
+    const graph=document.getElementById('diagram');
+    let nodes=[],links=[];
+    function pick(e){
+      const node=e.target.closest('.pele-node[data-id]');
+      if(node && node.getAttribute('aria-disabled')!=='true')
+        send(Number(node.dataset.id.slice(1)));
     }
-    window.addEventListener('message',e=>{
-      const selected=e.data?.selected;
+    graph.addEventListener('click',pick);
+    graph.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}});
+    function update(content,state){
+      if(content){
+        graph.innerHTML=content.svg;
+        nodes=graph.querySelectorAll('.pele-node[data-id]');
+        links=graph.querySelectorAll('.pele-edge[data-id]');
+        for(const node of nodes){
+          node.setAttribute('role','button');
+          node.setAttribute('aria-label',node.textContent.trim());
+        }
+      }
+      const selected=state?.selected;
       if(!Number.isInteger(selected))return;
-      const network=e.data.network;
+      const network=state.network;
       for(const edge of links)edge.dataset.status=network?.links[Number(edge.dataset.id.slice(1))]??'';
       for(const node of nodes){
-        const id=Number(node.dataset.id.slice(1)), active=id===selected, disabled=e.data.disabled?.includes(id)===true;
+        const id=Number(node.dataset.id.slice(1)), active=id===selected, disabled=state.disabled?.includes(id)===true;
         node.dataset.reached=network?.reached[id]??'';
         node.classList.toggle('selected',active);
-        node.classList.toggle('related',Array.isArray(e.data.related)&&e.data.related.includes(id));
+        node.classList.toggle('related',Array.isArray(state.related)&&state.related.includes(id));
         node.setAttribute('aria-pressed',String(active));
         node.setAttribute('aria-disabled',String(disabled));
         node.setAttribute('tabindex',disabled?'-1':'0');
       }
-    });
-    window.parent.postMessage('ready','*');
-  </script>`;
+    }
+  `)}</script>`;
 }

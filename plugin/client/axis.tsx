@@ -1,7 +1,8 @@
 import {Fragment} from "react";
 import {Text,View} from "react-native";
 import {decimalResult} from "../shared/decimal";
-import {displayValue,plainText} from "../shared/markdown";
+import {displayValue} from "../shared/number-format";
+import {plainText} from "../shared/markdown";
 import {body,caption,controlRadius,numeric,row,seriesColor,sizeStep,type Colors} from "./design";
 import {MotionPressable} from "./motion";
 import {Action} from "./presentation";

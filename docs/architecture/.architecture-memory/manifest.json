@@ -159,6 +159,22 @@
       "order": 180,
       "verified_at": null,
       "source_revision": null
+    },
+    {
+      "id": "ADR-0013",
+      "path": "decisions/ADR-0013-tiered-pattern-strategy.md",
+      "kind": "decision",
+      "order": 190,
+      "verified_at": null,
+      "source_revision": null
+    },
+    {
+      "id": "ADR-0014",
+      "path": "decisions/ADR-0014-composable-workspace-images.md",
+      "kind": "decision",
+      "order": 200,
+      "verified_at": null,
+      "source_revision": null
     }
   ]
 }

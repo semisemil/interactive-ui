@@ -3,7 +3,8 @@ import { DisplayText, reserveHeight } from "./display-text";
 import { useState, type ReactNode } from "react";
 import { View } from "react-native";
 import { isQuestionItem } from "../shared/choices";
-import { displayValue } from "../shared/markdown";
+import { isMarkTrack } from "../shared/scene";
+import { displayValue } from "../shared/number-format";
 import { type RenderNode, childrenOf, componentName } from "../shared/answer-tree";
 import type { SceneSize } from "./scene-size";
 import { metricText, titleText, values } from "./component-values";
@@ -81,6 +82,10 @@ export function actionPath(root: RenderNode, attached: ReadonlySet<string>,
 export function hasActionSlot(component: RenderNode, suppressed: ReadonlySet<string>) {
   // Bundled questions move the copy action to their title. Wrapping the form would narrow every field.
   const { id, tag:type } = component;
+  // Quick boards and ruler-only tracks have no toolbar to host an untitled action.
+  if ((type === "kanban" && component.props.quick) || (type === "track" && (component.props.spans || isMarkTrack(component.props)))) {
+    return !!titleText(component.props.title).trim() || Array.isArray(component.props.titleChoices);
+  }
   return type==="box" && !!component.props.title || headerTypes.has(type) || titledCard(component) || (footerTypes.has(type) && (type !== "button" || !!(component.props.fields || component.props.prompts) && !suppressed.has(id)));
 }
 
@@ -88,7 +93,7 @@ export function windowColors(component: RenderNode, palette: Colors, insideWindo
   if (insideWindow || !isDesktop(palette) || !windowTypes.has(component.tag)) return palette;
   if(component.tag==="kanban" && !component.props.quick)return palette;
   if (component.tag === "card" && !titledCard(component)) return palette;
-  if (component.tag === "steps" && !titleText(component.props.title)) return palette;
+  if (["steps","tabs","kanban","track"].includes(component.tag) && !titleText(component.props.title).trim()) return palette;
   if (component.tag === "box" && !component.props.title) {
     const children = childrenOf(component).filter(item=>!attached.has(item.id));
     const first = children[0];
@@ -99,9 +104,10 @@ export function windowColors(component: RenderNode, palette: Colors, insideWindo
 }
 
 export function componentFrame(type: string, colors: Colors, contained: boolean, compact = false) {
+  if (contained && type === "steps" && !colors.windowCaption) return undefined;
   const bare = unframed.has(type) || bareControls.has(type);
   if (isDesktop(colors)) return colors.windowCaption || (!bare && type !== "button") ? section(colors) : undefined;
-  if (hasMaterial(colors)) return !(contained && type === "steps") && materialSection(componentName(type)) ? section(colors, componentName(type)) : undefined;
+  if (hasMaterial(colors)) return materialSection(componentName(type)) ? section(colors, componentName(type)) : undefined;
   if (type === "card") return section(colors);
   return contained || compact || bare ? undefined : card(colors);
 }
@@ -206,6 +212,11 @@ export function renderContainer(component: RenderNode, context: Context, layout:
       const child=group[0], id=child.id;
       // Keep the heading's original id, measurement and copy-action path in both chat and panes.
       if (component.tag === "box" && !component.props.title && colors.windowCaption && index === 0) return render(child, {caption:colors});
+      if (group.length > 1 && child.tag === "details") {
+        return <View key={id} style={{gap:explicitGap ?? sizeStep(colors,6,8,10)}}>
+          {group.map(item=>render(item,{contained:isCard}))}
+        </View>;
+      }
       if (group.length>1 && group.every(item=>item.tag==="checkbox")) {
         const options=group;
         const widths=options.map(item=>Math.max(sizeStep(colors,100,120,144),

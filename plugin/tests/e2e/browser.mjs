@@ -10,7 +10,7 @@ import {generatedLogSources,generatedLogs} from './generated-logs.mjs';
 // These tests operate the real host. There is no renderer stub, injected state,
 // synthetic plugin RPC, modified stylesheet or model/network dependency.
 const requested=process.argv.slice(2);
-const cases={Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Buttons:buttons,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs,Structured:structured,Themes:themes,AnswerStream:answerStream,SettingsAndSlash:settingsAndSlash};
+const cases={TopSpacing:topSpacing,BlankNumber:blankNumber,MultiChoice:multiChoice,FrameUpdates:frameUpdates,LiveDiagram:liveDiagram,Tangent:tangent,PlotControls:plotControls,Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Buttons:buttons,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs,Structured:structured,Themes:themes,AnswerStream:answerStream,SettingsAndSlash:settingsAndSlash};
 assert(requested.every(name=>Object.hasOwn(cases,name)), 'Cases: '+Object.keys(cases).join(', '));
 const selected=requested.length?requested:Object.keys(cases);
 if(selected.includes('Interference'))sources.Interference=fence('answer',readFileSync(new URL('../fixtures/first-interference.answer',import.meta.url),'utf8').trim());
@@ -367,7 +367,79 @@ async function persistence(t){
   }
 }
 
+async function topSpacing({page,host}){
+  const root=visible(page.getByTestId(/^iui-(light|dark)$/)).first();
+  for(const [name,label] of [['TitlelessTabs','요약'],['TitlelessBoard',/cards\. Select/],['TitlelessQuick','Todo'],['TitlelessTrack',/Booking/]]){
+    await open({page,host},name);
+    await shown(root,label);
+    const copy=role(root,'button',copyName);
+    for(const width of [1280,360]){
+      await page.setViewportSize({width,height:900});
+      await root.screenshot({path:join(host.results,name+'-'+width+'.png')});
+      const a=await copy.boundingBox();
+      const first=name==='TitlelessTrack'?root.getByTestId('iui-ruler'):
+        name==='TitlelessTabs'?role(root,'tablist'):text(root,label);
+      const b=await first.boundingBox();
+      assert(a.y<b.y+b.height && b.y<a.y+a.height && b.x+b.width<=a.x,`${name} ${width}: ${JSON.stringify({a,b})}`);
+    }
+    if(name==='TitlelessTabs'){
+      await role(root,'tab','상세').click();
+      await shown(root,'두 번째 화면');
+    }
+    await page.setViewportSize({width:1280,height:900});
+  }
+  await open({page,host},'TitlelessSteps');
+  for(const scheme of ['dark','light']){
+    await page.emulateMedia({colorScheme:scheme});
+    for(const style of allThemes){
+      await theme(page,style);
+      for(const width of [1280,360]){
+        await page.setViewportSize({width,height:900});
+        await shown(root,'1단계 확인');
+        const copy=role(root,'button',copyName);
+        const first=role(root,'button',/^1[.] /);
+        const a=await copy.boundingBox(), b=await first.boundingBox();
+        if(style==='Glass')await root.screenshot({path:join(host.results,`steps-${style}-${scheme}-${width}.png`)});
+        assert(a.y<b.y+b.height && b.y<a.y+a.height && b.x+b.width<=a.x,
+          `${style} ${scheme} ${width}: copy must sit beside first step: ${JSON.stringify({a,b})}`);
+      }
+      await page.setViewportSize({width:1280,height:900});
+    }
+  }
+}
+
 async function structured(t){
+  await open(t,'DetailsMarkdown');
+  const prose=surface(t.page).first();
+  const documents=role(prose,'button','Documents');
+  for(let i=0;i<2;i++){
+    await documents.click();
+    await shown(prose,'DESIGN.md');
+    await shown(prose,'Windows');
+    await shown(prose,'realpath');
+    await shown(prose,'Summary');
+    await shown(prose,'Styled');
+    await shown(prose,'More notes');
+    assert.doesNotMatch(await prose.innerText(),/file:|\*\*|`|\- More notes/);
+    await documents.click();
+    await absent(t.page,prose,'Summary');
+  }
+  await open(t,'DetailsStack');
+  const stack=surface(t.page).first();
+  const firstToggle=role(stack,'button','설정 분리에 따라 달라지는 점');
+  const secondToggle=role(stack,'button','이번 목업에서 뺀 것');
+  await secondToggle.waitFor();
+  const firstBox=await firstToggle.boundingBox(), secondBox=await secondToggle.boundingBox();
+  const pitch=secondBox.y-firstBox.y;
+  assert.equal(firstBox.height,32);
+  assert.equal(pitch,42,'32px toggle + 2px borders + 8px gap');
+  assert.deepEqual(await text(firstToggle,'설정 분리에 따라 달라지는 점').evaluate(el=>{
+    const style=getComputedStyle(el);
+    return [style.fontSize,style.fontWeight];
+  }),['14px','500']);
+  await firstToggle.click();
+  await shown(stack,'설정 설명');
+  await absent(t.page,stack,'제외 설명');
   // 1. Top-level <details>: collapsed copy button >=32px, copy preserves collapse, toggle/blur/draft.
   await open(t,'Details');
   const detailsRoot=surface(t.page).first();
@@ -544,6 +616,169 @@ async function checkBand(root,title){
   return heading;
 }
 
+async function frameUpdates(t){
+  const {page}=t;
+  await open(t,'FrameUpdates');
+  const root=surface(page).first();
+  const plot=root.frameLocator('iframe').first();
+  const preview=root.frameLocator('iframe').last().locator('strong');
+  await preview.waitFor();
+  const node=await preview.elementHandle();
+  await role(root,'button','Cost').click();
+  await role(root,'button',/^(Next value|다음 값)$/).click();
+  await shown(root,'B, Cost = 11');
+  for(const [value,padding] of [[12,14],[11,4]]){
+    await role(root,'button','Reorder').click();
+    await shown(root,'B, Cost = '+value);
+    await until(page,async()=>await plot.locator('.mark.selected').getAttribute('data-value')===String(value),'selected mark follows reorder');
+    await until(page,async()=>await node.evaluate(el=>el.isConnected && parseFloat(getComputedStyle(el).paddingLeft))===padding,'same sample node updated');
+  }
+}
+
+async function liveDiagram(t){
+  const {page}=t;
+  await open(t,'LiveDiagram');
+  const root=surface(page).first();
+  const slider=role(root,'slider','요청 수');
+  const diagram=root.frameLocator('iframe');
+  const first=diagram.locator('.pele-node').first();
+  await first.waitFor();
+  const doc=await diagram.locator('html').elementHandle();
+  for(const n of [2,3]){
+    await slider.press('ArrowRight');
+    await until(page,async()=>(await first.textContent()).includes(String(n)),'updated diagram');
+    assert(await doc.evaluate(el=>el.isConnected).catch(()=>false),'diagram reloaded');
+    await first.click();
+    await until(page,async()=>await first.getAttribute('aria-pressed')===String(n===2),'updated node click');
+  }
+}
+
+async function tangent(t){
+  const {page}=t;
+  await open(t,'Tangent');
+  await page.setViewportSize({width:390,height:950});
+  const root=surface(page).first();
+  const slider=role(root,'slider','접점의 x 좌표');
+  await slider.waitFor();
+  const chart=root.frameLocator('iframe');
+  const point=chart.locator('.mark[data-series="1"][data-row="20"]');
+  await point.waitFor();
+  const documentRoot=await chart.locator('html').elementHandle();
+  await point.focus();
+  await page.keyboard.press('Enter');
+  await shown(root,'0, 접선 = -1');
+  const initial=await chart.locator('path').last().getAttribute('d');
+  for(const [key,expected] of [['Home','-4'],['ArrowRight','-3.61'],['End','-4']]){
+    await slider.press(key);
+    await until(page,async()=>await point.getAttribute('data-value')===expected,'tangent at zero: '+expected);
+    await shown(root,'0, 접선 = '+expected);
+    assert(await documentRoot.evaluate(el=>el.isConnected).catch(()=>false),'moving the tangent reloaded the graph document');
+  }
+  assert.notEqual(await chart.locator('path').last().getAttribute('d'),initial);
+  await point.evaluate(el=>el.focus());
+  await page.keyboard.press('Enter');
+  await shown(root,'0, 접선 = -4');
+  await role(root,'button',/^(Next value|다음 값)$/).click();
+  await shown(root,'0.1, 접선 = -3.6');
+  const rail=await slider.boundingBox();
+  const y=rail.y+rail.height/2;
+  await page.mouse.move(rail.x+rail.width-2,y);
+  await page.mouse.down();
+  await page.mouse.move(rail.x+rail.width/2,y,{steps:16});
+  await page.mouse.up();
+  await until(page,async()=>await point.getAttribute('data-value')==='0','drag tangent to origin');
+  assert(await documentRoot.evaluate(el=>el.isConnected),'drag reloaded the graph document');
+  await shown(root,'0, 접선 = 0');
+  await point.hover();
+  await until(page,async()=>(await chart.locator('[role=tooltip]').textContent()).includes('접선: 0'),'updated tooltip fields');
+}
+
+async function plotControls(t){
+  const {page}=t;
+  await open(t,'PlotControls');
+  for(const scheme of ['light','dark']){
+    await page.emulateMedia({colorScheme:scheme});
+    const root=visible(page.getByTestId('iui-'+scheme)).first();
+    await shown(root,'원래 함수');
+    for(const style of allThemes){
+      await theme(page,style);
+      for(const width of [390,1280]){
+        await page.setViewportSize({width,height:1000});
+        const series=role(root,'button','원래 함수');
+        const next=role(root,'button',/^(Next value|다음 값)$/);
+        const ask=role(root,'button',/^(Ask about this|이 항목에 질문)$/);
+        const plus=role(root,'button',/Increase 접점|접점.*증가/);
+        await series.waitFor();
+        await until(page,async()=>{
+          const legend=await series.boundingBox();
+          const kind=await text(root,/^(line|선 그래프)$/).first().boundingBox();
+          return legend && kind && Math.abs(kind.y+kind.height/2-legend.y-legend.height/2)<3;
+        },style+' plot header');
+        for(const button of [series,next,ask,plus])assert((await button.boundingBox()).height<=32,style+' compact controls');
+        const fill=button=>button.evaluate(el=>getComputedStyle(el).backgroundColor);
+        if(style==='Editorial')assert.match(await ask.innerText(),/→/);
+        else assert.notEqual(await fill(ask),await fill(next),style+' primary');
+        assert.doesNotMatch(await root.innerText(),/6[.]0000000001|0[.]30000000000000004/);
+        if(width===390){
+          assert.equal(await role(root,'button',/^(Previous value|이전 값)$/).isDisabled(),true);
+          await plus.focus();
+          await page.keyboard.press('Enter');
+          await role(root,'button',/Decrease 접점|접점.*감소/).click();
+          await next.click();
+          await shown(root,'2 / 3');
+          await ask.click();
+          await role(root,'button',/^(Hide question|질문 접기)$/).click();
+          await role(root,'button',/^(Previous value|이전 값)$/).click();
+        }
+      }
+    }
+  }
+}
+
+async function blankNumber(t){
+  await open(t,'BlankNumber');
+  const root=surface(t.page).first();
+  const a=role(root,'textbox','Factor A'),b=role(root,'textbox','Factor B');
+  await shown(root,'Empty factors');
+  assert.equal(await a.inputValue(),'');
+  await a.fill('0');
+  await shown(root,'Editing');
+  await a.clear();
+  await shown(root,'Empty factors');
+  await a.fill('3');
+  await b.fill('4');
+  await role(root,'button','Grade').click();
+  await shown(root,'Correct');
+  await role(root,'button','Retry quiz').click();
+  await shown(root,'Empty factors');
+  assert.equal(await a.inputValue(),'');
+  assert.equal(await b.inputValue(),'');
+}
+
+async function multiChoice(t){
+  await open(t,'MultiChoice');
+  const root=surface(t.page).first();
+  await shown(root,'Build mockup');
+  for(const label of ['Shared','Percent','Dashboard']){
+    await role(root,'radio',new RegExp('^'+label+'[.]')).click();
+  }
+  await shown(root,/All 3 answered|3 \/ 3 답변 완료/);
+  assert.equal(await role(root,'button','Build mockup').count(),1);
+  assert.equal(await text(root,/^(Send all|Add all to message|모두 전달|모두 입력창에 추가)$/).count(),0);
+  const percent=role(root,'radio',/^Percent[.]/);
+  await percent.click();
+  await shown(root,'Build mockup (2/3)');
+  assert.equal(await percent.getAttribute('aria-checked'),'false');
+  assert.equal(await text(root,/Unit: Percent/).count(),0);
+  await role(root,'radio',/^Count[.]/).click();
+  await shown(root,/All 3 answered|3 \/ 3 답변 완료/);
+  for(const label of ['Shared','Count','Dashboard']){
+    await role(root,'radio',new RegExp('^'+label+'[.]')).click();
+  }
+  await shown(root,/0 of 3 answered|0 \/ 3 답변됨/);
+  assert(await role(root,'button','Build mockup').isDisabled());
+}
+
 async function buttons(t){
   const {page}=t;
   await open(t,'Buttons');
@@ -688,9 +923,28 @@ async function themes(t){
         });
         assert.ok(nestedMaterial<=1,`${style} (${scheme}) painted ${nestedMaterial} stacked material panels around nested <steps>`);
       }
+      const first=role(root,'button',/^1[.] 인증 게이트웨이/);
+      const active=role(root,'button',/^2[.] 결제 승인/);
+      const nestedFrame=await first.evaluate(button=>{
+        for(let p=button.parentElement;p&&!p.textContent.includes('세부 로그');p=p.parentElement){
+          const s=getComputedStyle(p);
+          if(parseFloat(s.borderLeftWidth)>0 || parseFloat(s.paddingLeft)>0)return true;
+        }
+        return false;
+      });
+      assert.equal(nestedFrame,false,style+' redundant step frame');
+      const highlighted=button=>button.evaluate(el=>getComputedStyle(el).backgroundColor!=='rgba(0, 0, 0, 0)');
+      await first.click();
+      await until(t.page,()=>highlighted(first),style+' select step');
+      await first.press('Enter');
+      await until(t.page,async()=>!await highlighted(first) && !await highlighted(active),style+' clear without restoring active highlight');
       // The settings sidebar is hidden on mobile. Resize after selecting each theme.
       await t.page.setViewportSize({width:390,height:900});
       await shown(root,'단계별 장애 대응 점검 목록');
+      await active.click();
+      await until(t.page,()=>highlighted(active),style+' select on narrow screen');
+      await active.click();
+      await until(t.page,async()=>!await highlighted(active),style+' clear on narrow screen');
       const overflow=await root.evaluate(el=>el.scrollWidth-el.clientWidth);
       assert.ok(overflow<=2,`390px ${style} (${scheme}) overflowed by ${overflow}px`);
       await t.page.setViewportSize({width:1280,height:1000});

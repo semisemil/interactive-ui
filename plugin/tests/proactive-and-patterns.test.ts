@@ -20,7 +20,7 @@ import { createProgram, compileProgram, project } from "../shared/engine.ts";
 import { AnswerHistory } from "../shared/answer-history.ts";
 import { editableProp, schemas } from "../shared/answer-semantics.ts";
 import { library } from "../shared/catalog.ts";
-import { submissionLayout } from "../shared/choices.ts";
+import { submissionLayout, submissionMessage } from "../shared/choices.ts";
 import { answerNodes, componentName } from "../shared/answer-tree.ts";
 import { projectInline } from "../server/inline.ts";
 import { SurfaceRepository } from "../server/repository.ts";
@@ -238,6 +238,19 @@ test("<details>: validation, legacy schema isolation, container serialization, a
   assert.equal(control(innerPaired, "GuidedChoice").props.topic, "Mode");
 });
 
+test("a trailing submit sends the combined choices in display order, including across tabs", () => {
+  const choices = ["Scope", "Unit", "Order"].map(topic =>
+    `<guidedchoice id="${topic}" topic="${topic}" options={[["a","Alpha","First"],["b","Beta","Second"]]}/>`).join("");
+  for (const body of [choices, `<tabs labels={["One","Two","Three"]}>${choices}</tabs>`]) {
+    const program = compileProgram(createProgram(`<box>${body}<button id="send" label="Build mockup"/></box>`));
+    const nodes = answerNodes(program.render(program.initial, 0));
+    assert.equal(submissionLayout(nodes).batch, undefined);
+    assert.equal(submissionMessage([...nodes.values()], "send", {
+      answers: { Order: { optionId: "b" }, Scope: { optionId: "a" }, Unit: { optionId: "b" } },
+    }), "Scope: Alpha.\n\nUnit: Beta.\n\nOrder: Beta.");
+  }
+});
+
 test("<steps>: tuple/object normalization, static/readonly/controlled modes, tick, and pane persistence", async t => {
   // Mode 3: static display without current or onChange, titleless allowed, no invented chrome.
   const staticView = projectInline({
@@ -443,6 +456,12 @@ test("server autoRepair builds targeted repair once, enforces all guards, and cl
   const msg = buildRepairMessage(brokenTurn, "t1", "openui");
   assert.ok(msg && msg.startsWith(REPAIR_MARKER));
   assert.match(msg, /Block #1:/);
+  const numberRepair = (value: string) => buildRepairMessage({
+    entries: [{ turnId: "t1", item: { type: "assistant_message", text:
+      '```answer\nconst state={a:"' + value + '"};<input type="number" label="Factor" value={state.a} onChange={a=>({a})}/>\n```' } }],
+  }, "t1", "openui");
+  assert.equal(numberRepair(""), null);
+  assert.equal(numberRepair("abc"), REPAIR_MARKER + " Return only corrected ```answer blocks for these errors:\nBlock #1: value: Expected a number or empty string");
 
   const longError = buildRepairMessage({
     entries: [{ turnId: "t1", item: { type: "assistant_message", text: '```answer\n<' + "x".repeat(300) + '/>\n```' } }],

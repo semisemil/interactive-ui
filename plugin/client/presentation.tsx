@@ -43,6 +43,15 @@ export function HeaderRow({children, trailing, style}: {
   </View>;
 }
 
+// Keep a titleless action beside real content, outside its press target.
+export function WithTrailingAction({children, trailing}: {children: ReactNode; trailing?: ReactNode}) {
+  if (!trailing) return <>{children}</>;
+  return <View style={{flexDirection:"row",alignItems:"flex-start",gap:8}}>
+    <View style={{flex:1,minWidth:0}}>{children}</View>
+    {trailing}
+  </View>;
+}
+
 // A caption is part of a real panel, not a decorative window behind the chat.
 // Nested panels retain their ordinary heading instead of a second title bar.
 export function WindowCaption({colors,title,trailing,children}:{
@@ -73,27 +82,32 @@ export function WindowCaption({colors,title,trailing,children}:{
 }
 
 export function Action({
-  label, colors, onPress, disabled, selected, primary, done, busy, chip, literal, accessibilityLabel, accessibilityRole = "button", style, textStyle,
+  label, colors, onPress, disabled, selected, primary, done, busy, chip, compact, literal, accessibilityLabel, accessibilityRole = "button", style, textStyle,
 }: {
   label: string; colors: Colors; onPress: () => void; disabled?: boolean; selected?: boolean;
-  literal?: boolean; primary?: boolean; done?: boolean; busy?: boolean; chip?: boolean;
+  literal?: boolean; primary?: boolean; done?: boolean; busy?: boolean; chip?: boolean; compact?: boolean;
   accessibilityLabel?: string; accessibilityRole?: "button" | "checkbox"; style?: ViewStyle; textStyle?: TextStyle;
 }) {
   const styles = formStyle(colors);
   const controlBox = controlBoxFor(colors);
+  const face = sizeStep(colors,26,30,36);
+  // Native hitSlop stops at the parent's bounds. Reserve room around the face.
+  const slop = compact && Platform.OS !== "web" ? (44-face)/2 : undefined;
   const inactive = disabled && !selected && !done;
   const action = primary ? styles.button : chip ? styles.chip(Boolean(selected)) : styles.secondaryButton;
   const labelStyle = primary ? styles.buttonText : chip ? styles.chipText(Boolean(selected)) : styles.secondaryButtonText;
   const stateText = done ? styles.doneText : inactive ? styles.disabledText : selected ? {fontWeight:"700" as const} : undefined;
   return (
-    <MotionPressable disabled={disabled} accessibilityRole={accessibilityRole}
+    <MotionPressable hitSlop={slop} disabled={disabled} accessibilityRole={accessibilityRole}
       pressedStyle={styles.pressed(!!primary)}
       aria-checked={accessibilityRole === "checkbox" ? selected : undefined}
       accessibilityLabel={literal ? accessibilityLabel ?? label : plainText(accessibilityLabel ?? label)} accessibilityState={{ disabled, busy, selected, checked: accessibilityRole === "checkbox" ? selected : undefined }}
       onPress={onPress} style={[controlBox, {
         minWidth:controlBox.minHeight, maxWidth:"100%", alignItems:"center", justifyContent:"center",
         flexDirection:"row", gap:6,
-      }, action, selected && !primary && !chip && styles.selectedButton, style, done ? styles.doneButton : inactive ? styles.disabledButton : null ]}>
+      }, action, selected && !primary && !chip && styles.selectedButton,
+        compact && {margin:slop,minWidth:face,minHeight:face,paddingHorizontal:sizeStep(colors,6,8,10),paddingVertical:2,gap:4},
+        style, done ? styles.doneButton : inactive ? styles.disabledButton : null ]}>
       {done || (selected && !primary) ? <DisplayText accessible={false} style={[labelStyle,stateText,{fontSize:13,fontWeight:"700"}]}>✓</DisplayText> : null}
       <DisplayText literal={literal} style={[{fontSize:sizeStep(colors,12,13,15),fontWeight:"600",lineHeight:sizeStep(colors,16,18,21),textAlign:"center",flexShrink:1},labelStyle,textStyle,stateText]}>{label}</DisplayText>
       {primary && colors.styleId==="editorial" && !done && !busy ? <DisplayText accessible={false} style={[labelStyle,stateText]}>→</DisplayText> : null}

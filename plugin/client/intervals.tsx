@@ -1,6 +1,7 @@
 import {useState} from "react";
 import {Text,View} from "react-native";
-import {displayValue,plainText} from "../shared/markdown";
+import {displayValue} from "../shared/number-format";
+import {plainText} from "../shared/markdown";
 import {adjustSpan,separation,spanMotion,type Span,type SpanPart} from "../shared/placement";
 import {amount,Lane,position,Ruler} from "./axis";
 import {body,caption,numeric,row,seriesColor,sizeStep} from "./design";

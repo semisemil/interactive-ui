@@ -5,7 +5,7 @@ import {bindScript,compileScript,initialize,javascript} from "./answer-script.ts
 import { Decimal } from "./decimal.ts";
 import {initialSample,runPlay,runArray,type OnCompare} from "./answer-play.ts";
 import type {PlayFrame} from "./play.ts";
-import {displayValue} from "./markdown.ts";
+import {sourceValue, calculatedText} from "./number-format.ts";
 import {answerNodes,type RenderNode} from "./answer-tree.ts";
 import {type AnswerState,StateBudget,blocked,json,key,stateValue} from "./answer-state.ts";
 import { normalizeAnswer } from "./answer-semantics.ts";
@@ -126,7 +126,7 @@ function evaluate(ast: Ast, env: Env, budget: Budget): any {
           if(ast.operator!=="+")throw Error("Expected numeric operands");
           const x=numberValue(a),y=numberValue(b);
           if(x===invalid||y===invalid)return invalid;
-          const result=displayValue(x)+displayValue(y);
+          const result=sourceValue(x)+sourceValue(y);
           budget.allocate(result.length);
           return result;
         }
@@ -245,7 +245,7 @@ function evaluate(ast: Ast, env: Env, budget: Budget): any {
         if (Array.isArray(value)) for (const child of value) add(child);
         else if (value === invalid) children.push("—");
         else if (value?.[nodeValue]) children.push(value);
-        else if (value != null && typeof value !== "boolean") { const text = String(value); budget.allocate(text.length); children.push(text); }
+        else if (value != null && typeof value !== "boolean") { const text = typeof value==="number"?calculatedText(value):String(value); budget.allocate(text.length); children.push(text); }
       };
       for (const child of ast.children) {
         if(node.playError && child.type==="ViewList")continue;

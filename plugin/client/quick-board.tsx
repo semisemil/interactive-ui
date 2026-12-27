@@ -1,6 +1,7 @@
 import {Fragment,useState} from "react";
 import {Pressable,Text,TextInput,View} from "react-native";
-import {displayValue,plainText} from "../shared/markdown";
+import {displayValue} from "../shared/number-format";
+import {plainText} from "../shared/markdown";
 import type { RenderNode } from "../shared/answer-tree";
 import {body,border,caption,numeric,controlRadius,desktopPanel,heading,input,isDesktop,materialInset,hasMaterial,row,sizeStep} from "./design";
 import {DisplayText,reserveHeight} from "./display-text";

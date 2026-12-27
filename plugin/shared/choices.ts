@@ -122,9 +122,17 @@ function buildLayout(byId: ReadonlyMap<string, RenderNode>) {
   for (const parent of byId.values()) {
     if (!parent.children?.length || parent.tag === "tabs") continue;
     const children = childrenOf(parent);
-    for (const button of children.filter(isSubmitButton)) {
-      const ids = button.props.fields as string[];
+    const buttons = children.filter(isSubmitButton);
+    for (const button of buttons) {
+      let ids = button.props.fields as string[];
       const reachable = collectReachable(children.filter(item => item.id !== button.id), byId);
+      // A sole trailing submit with no field IDs names the combined action.
+      // Leave explicit groups and independently actionable sections alone.
+      if (!ids.length && buttons.length === 1 && children.at(-1) === button &&
+          reachable.filter(isQuestionItem).length >= 2 && reachable.filter(isFollowUp).length <= 1 &&
+          !displayOrder(children, byId, new Set()).some(item => item !== button && isSubmitButton(item))) {
+        ids = reachable.map(item => item.id);
+      }
       const refs = reachable.filter(item => ids.includes(item.id));
       if (!refs.length) continue;
       distinct(ids, "Included field IDs");

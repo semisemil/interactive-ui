@@ -43,7 +43,7 @@ export function validControl(type: string, props: Record<string, Json>): boolean
       }
       return value.every(cell)&&new Set(value.map(String)).size===value.length;
     }
-    case "NumberInput": return typeof value === "number" && Number.isFinite(value);
+    case "NumberInput": return value === "" || typeof value === "number" && Number.isFinite(value);
     case "DatePicker": return typeof value === "string" && (!value || isIsoDate(value));
     case "Checkbox": return typeof value === "boolean";
     case "Select": case "MultiSelect": {

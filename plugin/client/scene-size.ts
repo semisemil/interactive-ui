@@ -1,4 +1,4 @@
-import {displayValue} from "../shared/markdown";
+import {displayValue} from "../shared/number-format";
 import type {Ranges} from "../shared/scene";
 import { type RenderNode, childrenOf } from "../shared/answer-tree";
 import type { Json } from "../shared/surface";

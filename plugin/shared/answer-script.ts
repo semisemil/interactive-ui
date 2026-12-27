@@ -1,9 +1,18 @@
+import {calculatedText} from "./number-format.ts";
 import {generate,GENERATOR,type State} from "./vendor/astring.js";
 import type {AnswerNode,AnswerState,Ast} from "./answer.ts";
 import {runIsolated} from "./answer-vm.ts";
 import {planCalculations,calculations,type Formula} from "./calculations.ts";
 
 const quote=JSON.stringify;
+// Remove JSX wrapper indentation without flattening Markdown lists or code blocks.
+function proseText(value:string){
+  const indent=/^[ \t]*\r?\n([ \t]*)/.exec(value)?.[1];
+  if(indent===undefined)return value;
+  const lines=value.split(/\r?\n/).slice(1);
+  if(!lines.at(-1)?.trim())lines.pop();
+  return lines.map(line=>line.startsWith(indent)?line.slice(indent.length):line).join("\n");
+}
 function emit(node:Ast):string {
   return generate(node,{generator});
 }
@@ -49,7 +58,10 @@ function element(node:Ast,out:State,expression=(value:Ast)=>out.write(emit(value
     if(child.type==="JSXText" && !child.value.trim())continue;
     if(comma)out.write(",");
     comma=true;
-    if(child.type==="JSXText")out.write(quote(child.value.replace(/\s*\n\s*/g," ")));
+    if(child.type==="JSXText"){
+      const prose=tag==="details" || tag==="text";
+      out.write(quote(prose ? proseText(child.value) : child.value.replace(/\s*\n\s*/g," ")));
+    }
     else if(child.type==="JSXExpressionContainer"){
       out.write("(");expression(child.expression);out.write(")");
     }else element(child,out,expression);
@@ -93,10 +105,7 @@ function __add(children,v){
   else if(v!=null && typeof v!=="boolean"){
     if(typeof v==="number"){
       if(!Number.isFinite(v))v="\u2014";
-      else if(!Number.isInteger(v)){
-        const short=Number(v.toPrecision(12));
-        if(Math.abs(short-v)<=Number.EPSILON*Math.abs(v))v=short;
-      }
+      else { children.push(v); return; }
     }
     children.push(String(v));
   }
@@ -233,7 +242,7 @@ export function javascript(script:ReturnType<typeof bindScript>,state:AnswerStat
     if(depth>64||++count>2048)throw Error("Answer display limit exceeded");
     const {tag,props,children,id,targets,missing,events,direct}=value;
     if(typeof tag!=="string"||!props||typeof props!=="object"||Array.isArray(props)||!Array.isArray(children))throw Error("Invalid answer element");
-    const node:AnswerNode={tag,props,children:children.map((child:any)=>typeof child==="string"?child:restore(child,depth+1))};
+    const node:AnswerNode={tag,props,children:children.map((child:any)=>typeof child==="number"?calculatedText(child):typeof child==="string"?child:restore(child,depth+1))};
     if(id)node.id=id;
     if(targets)node.targets=targets;
     if(missing)node.missing=new Set(missing);

@@ -10,10 +10,10 @@ import { useDeliveryPicker } from "./delivery-picker";
 import type { Context, ControlBinding } from "./surface-context";
 import { record, values, titleText } from "./component-values";
 import { useFollowUps } from "./decisions";
-import { isDesktop,hasMaterial, cardRadius, heading, row, sizeStep, type Colors } from "./design";
+import { isDesktop,hasMaterial, cardRadius, row, sizeStep, type Colors } from "./design";
 import { formStyle } from "./form-styles";
 import { borderEdges } from "./finish";
-import { Action, Title, WindowCaption, controlStackFor, HeaderRow, MotionTabs } from "./presentation";
+import { Action, Title, controlStackFor, MotionTabs, WithTrailingAction } from "./presentation";
 import { ChoiceControl, FieldControl } from "./field-controls";
 import { useInputDraft } from "./field-draft";
 import { GridControl, LineCounts } from "./direct-edits";
@@ -208,10 +208,10 @@ export function Tabs({ component, colors, children, active, onSelect, trailingAc
     : colors.styleId === "editorial"
       ? { ...borderEdges(0), borderLeftWidth: 2, borderLeftColor: colors.border, paddingLeft: sizeStep(colors, 10, 12, 14), paddingVertical: sizeStep(colors, 4, 6, 8) }
       : { ...borderEdges(1), borderColor: colors.border, borderRadius: cardRadius(colors), backgroundColor: colors.surface0, padding: sizeStep(colors, 10, 12, 14) };
+  const title=titleText(component.props.title).trim();
   return <View style={[controlStackFor(colors), frame]}>
-    {colors.windowCaption?<WindowCaption colors={colors} title={String(component.props.title)} trailing={trailingAction}/>:<HeaderRow trailing={trailingAction}>
-      <DisplayText selectable style={[heading(colors),{flex:1}]}>{String(component.props.title)}</DisplayText>
-    </HeaderRow>}
+    {title ? <Title value={title} colors={colors} trailing={trailingAction}/> : null}
+    <WithTrailingAction trailing={title ? undefined : trailingAction}>
     <MotionTabs colors={colors} labels={labels} active={active} doneLabels={doneLabels} ko={ko}
       onSelect={label => {
         if (label === active) return;
@@ -219,6 +219,7 @@ export function Tabs({ component, colors, children, active, onSelect, trailingAc
         focused.current?.blur();
         onSelect(label);
       }}/>
+    </WithTrailingAction>
     <View onFocus={event => { focused.current = event.target; }} onBlur={() => { focused.current = null; }}>
       {labels.map((label, index) => {
         const visible = active === label;

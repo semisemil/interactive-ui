@@ -56,9 +56,9 @@ export const bareControls: ReadonlySet<string> = new Set([...controlNames.map(an
 
 export function groupSiblings(children: RenderNode[]): RenderNode[][] {
   const groups:RenderNode[][]=[];
-  let previous: "metrics" | "controls" | undefined;
+  let previous: "metrics" | "controls" | "details" | undefined;
   for(const item of children){
-    const kind = item.tag === "metric" ? "metrics" : bareControls.has(item.tag) ? "controls" : undefined;
+    const kind = item.tag === "metric" ? "metrics" : item.tag === "details" ? "details" : bareControls.has(item.tag) ? "controls" : undefined;
     if (kind && kind === previous) groups[groups.length-1].push(item);
     else groups.push([item]);
     previous = item.tag==="row" && item.children.length && childrenOf(item).every(child=>child.tag==="metric") ? "metrics" : kind;

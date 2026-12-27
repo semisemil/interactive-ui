@@ -21,7 +21,7 @@ export function DataQuestion({title, target, targetId, context, values, labels, 
   const expanded=open&&!!point;
   const questionLabel = expanded ? ko ? "질문 접기" : "Hide question" : ko ? "이 항목에 질문" : "Ask about this";
   const shortLabel = expanded ? ko ? "접기" : "Hide" : ko ? "질문" : "Ask";
-  const question = context.ask && (point || heading) ? <Action colors={colors} disabled={!point} selected={expanded}
+  const question = context.ask && (point || heading) ? <Action compact primary={!expanded} colors={colors} disabled={!point} selected={expanded}
     style={stacked?{flexShrink:1,paddingHorizontal:8}:undefined} accessibilityLabel={questionLabel}
     label={compact?shortLabel:questionLabel} onPress={()=>setOpen(!open)}/> : null;
   return <View style={{gap:8}}>

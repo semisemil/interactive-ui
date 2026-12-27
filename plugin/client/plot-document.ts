@@ -1,4 +1,5 @@
-import { hasMaterial,displayValue,seriesColor,sizeStep,sizeSpace,type Colors } from "./design.ts";
+import {frameScript} from "./frame-channel.ts";
+import { hasMaterial,displayValue,sourceValue,seriesColor,sizeStep,sizeSpace,type Colors } from "./design.ts";
 import { inlineRuns,plainText } from "../shared/markdown.ts";
 
 export type PlotKind = "line"|"bar"|"stacked"|"scatter"|"heatmap";
@@ -28,8 +29,9 @@ export function fitsPlotFrame(labels: PlotData["labels"], names: string[]): bool
 
 const escape=(value:unknown)=>String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]!));
 export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false,literal=false) {
+  const reading=literal?sourceValue:displayValue;
   const field=(value:string|number)=>{
-    const runs=literal?[{text:String(value)}]:inlineRuns(String(value));
+    const runs=literal?[{text:String(value)}]:inlineRuns(displayValue(value));
     const text=runs.map(run=>run.text).join("");
     function markup(tag:"tspan"|"span",limit=Infinity){
       let remaining=text.length>limit?limit-2:Infinity;
@@ -88,7 +90,7 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false,l
   const tickLabel=(value:number,factor:number)=>Number.isFinite(value*factor)?format(value*factor):`${format(value)} × ${format(factor)}`;
   const label=(x:number,y:number,markup:string,anchor="middle",extra="")=>`<text x="${x}" y="${y}" text-anchor="${anchor}" ${extra}>${markup}</text>`;
   const mark=(row:number,series:number,shape:string)=>{
-    const value=displayValue(data.series[series].values[row]);
+    const value=reading(data.series[series].values[row]);
     const description=labels[row].text+", "+names[series].text+": "+value+(unit.text?" "+unit.text:"");
     return `<g class="mark" tabindex="0" role="button" data-row="${row}" data-series="${series}"${dim(series)} data-value="${escape(value)}" aria-label="${escape(description)}">${shape}</g>`;
   };
@@ -160,7 +162,11 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false,l
       series.values.forEach((value,ri)=>{if(value!==null)content.push(mark(ri,si,`<circle cx="${x(ri)}" cy="${y(value)}" r="${radius}" fill="${color}" stroke="${escape(colors.surface0)}" stroke-width="1.5"/><circle class="hit" cx="${x(ri)}" cy="${y(value)}" r="8" fill="transparent"/>`));});
     });
   }
-  return `<style>
+  // Only the frame styles and event handlers belong in srcdoc. Data changes are
+  // delivered to the existing document alongside the selected point.
+  const drawing=content.join("");
+  const tooltipFields=[...labels,...names,unit].map(field=>"<span>"+field.markup("span")+"</span>").join("");
+  const html=`<style>
 body{margin:0;background:${hasMaterial(colors)?"transparent":escape(colors.surface0)};color:${escape(colors.foreground)};overflow:auto;font:${font}px system-ui}
 svg{display:block;width:100%;min-width:240px}
 text{fill:${escape(colors.foregroundMuted)};font:${font}px system-ui;font-variant-numeric:tabular-nums}
@@ -170,13 +176,12 @@ text{fill:${escape(colors.foregroundMuted)};font:${font}px system-ui;font-varian
 .mark text{paint-order:stroke;stroke:${escape(colors.surface0)};stroke-width:3px;stroke-linejoin:round;fill:${escape(colors.foreground)}}
 .hit{pointer-events:all}
 [role=tooltip]{pointer-events:none;position:fixed;padding:${px(7)}px ${px(10)}px;border-radius:${px(7)}px;border:1px solid ${escape(colors.border)};background:${escape(colors.surface2??colors.surface0)};color:${escape(colors.foreground)};max-width:min(280px,calc(100% - 36px));max-height:calc(100% - 30px);overflow:hidden;overflow-wrap:anywhere;font-weight:600;box-shadow:0 3px 12px #0003}
-</style><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" role="group" aria-label="${escape(plainText(data.title))}">${content.join("")}</svg>
-<template>${[...labels,...names,unit].map(field=>"<span>"+field.markup("span")+"</span>").join("")}</template>
-<div role="tooltip" hidden></div><script>
+</style><svg xmlns="http://www.w3.org/2000/svg" role="group"></svg>
+<template></template>
+<div role="tooltip" hidden></div><script>${frameScript(`
 const graph=document.querySelector('svg'),tip=document.querySelector('[role=tooltip]');
-const fields=document.querySelector('template').content.children;
-const points=Array.from(graph.querySelectorAll('circle.hit'));
-let active;
+const template=document.querySelector('template'),fields=template.content.children;
+let active,points=[],drawing,tooltipFields,layout;
 function show(node,event){
   if(active!==node){
     active?.classList.remove('active');
@@ -184,7 +189,7 @@ function show(node,event){
     tip.hidden=!node;
     if(!node)return;
     node.classList.add('active');
-    const row=fields[Number(node.dataset.row)],name=fields[${labels.length}+Number(node.dataset.series)],unit=fields[fields.length-1];
+    const row=fields[Number(node.dataset.row)],name=fields[layout.rows+Number(node.dataset.series)],unit=fields[fields.length-1];
     tip.replaceChildren(row.cloneNode(true),', ',name.cloneNode(true),': '+node.dataset.value);
     if(unit.textContent)tip.append(' ',unit.cloneNode(true));
   }
@@ -198,13 +203,13 @@ function show(node,event){
 }
 function pointAt(event){
   const mark=event.target.closest('.mark');
-  if(mark||!${data.kind==="line"})return mark;
+  if(mark||!layout?.line)return mark;
   const p=new DOMPoint(event.clientX,event.clientY).matrixTransform(graph.getScreenCTM().inverse());
-  if(p.x<${left}||p.x>${w-right}||p.y<${top}||p.y>${h-bottom})return null;
+  if(p.x<layout.left||p.x>layout.right||p.y<layout.top||p.y>layout.bottom)return null;
   let closest=null, distance;
   for(const circle of points){
     const dx=circle.cx.baseVal.value-p.x;
-    if(Math.abs(dx)>${Math.max(8,pw/Math.max(1,data.labels.length-1)/2)})continue;
+    if(Math.abs(dx)>layout.hitWidth)continue;
     const d=dx*dx+(circle.cy.baseVal.value-p.y)**2;
     if(!closest||d<distance){distance=d;closest=circle.parentElement;}
   }
@@ -217,14 +222,37 @@ graph.addEventListener('focusout',()=>show(null));
 function pick(event){
   const node=event.type==='click'?pointAt(event):event.target.closest('.mark');
   if(!node)return;
-  window.parent.postMessage({row:Number(node.dataset.row),series:Number(node.dataset.series)},'*');
+  send({row:Number(node.dataset.row),series:Number(node.dataset.series)});
 }
 graph.addEventListener('click',pick);
 graph.addEventListener('keydown',event=>{
   if(event.key==='Escape')show(null);
   if(event.key==='Enter'||event.key===' '){event.preventDefault();pick(event)}
 });
-window.addEventListener('message',event=>{const value=event.data;if(!Number.isInteger(value?.row)||!Number.isInteger(value?.series))return;for(const node of graph.querySelectorAll('.mark')){const selected=Number(node.dataset.row)===value.row&&Number(node.dataset.series)===value.series;node.classList.toggle('selected',selected);node.setAttribute('aria-pressed',String(selected))}});
-window.parent.postMessage('ready','*');
-</script>`;
+function update(next,value){
+  if(next){
+    layout=next.layout;
+    graph.setAttribute('viewBox',layout.viewBox);
+    graph.setAttribute('aria-label',next.title);
+    if(drawing!==next.drawing || tooltipFields!==next.tooltipFields)show(null);
+    if(tooltipFields!==next.tooltipFields){
+      tooltipFields=next.tooltipFields;
+      template.innerHTML=tooltipFields;
+    }
+    if(drawing!==next.drawing){
+      drawing=next.drawing;
+      graph.innerHTML=drawing;
+      points=Array.from(graph.querySelectorAll('circle.hit'));
+    }
+  }
+  for(const node of graph.querySelectorAll('.mark')){
+    const selected=Number(node.dataset.row)===value.row&&Number(node.dataset.series)===value.series;
+    node.classList.toggle('selected',selected);
+    node.setAttribute('aria-pressed',String(selected));
+  }
+}
+`)}</script>`;
+  const layout={viewBox:`0 0 ${w} ${h}`,rows:labels.length,line:data.kind==="line",left,right:w-right,top,bottom:h-bottom,
+    hitWidth:Math.max(8,pw/Math.max(1,labels.length-1)/2)};
+  return {html,content:{drawing,tooltipFields,title:plainText(data.title),layout}};
 }

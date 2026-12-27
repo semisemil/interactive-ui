@@ -8,7 +8,7 @@ import { Icon, Select } from "@getpaseo/plugin/client/ui";
 import { MotionPressable } from "./motion";
 import { Action, WindowCaption, controlBoxFor } from "./presentation";
 import type { Context, TableFilters } from "./surface-context";
-import { body,caption,desktopTitle,heading,input,numeric,row,stack,displayValue,sizedStyle,sizeSpace } from "./design";
+import { body,caption,desktopTitle,heading,input,numeric,row,stack,sourceValue,sizedStyle,sizeSpace } from "./design";
 import { DataQuestion } from "./data-question";
 import { Table, type Sort } from "./table";
 
@@ -16,7 +16,7 @@ export type { Dataset } from "../shared/dataset";
 export type Scalar = Dataset["rows"][number][number];
 
 
-const match=(value:Scalar|undefined,query:string)=>displayValue(value).toLocaleLowerCase().includes(query.toLocaleLowerCase())||String(value??"").toLocaleLowerCase().includes(query.toLocaleLowerCase());
+const match=(value:Scalar|undefined,query:string)=>sourceValue(value).toLocaleLowerCase().includes(query.toLocaleLowerCase())||String(value??"").toLocaleLowerCase().includes(query.toLocaleLowerCase());
 
 export function useExplore(data:Dataset, linkedFilter="", initial?: TableFilters) {
   const [query,setQuery]=useState(initial?.query ?? "");
@@ -84,8 +84,8 @@ export function ExploreTable({component,data,explore,context,plot}:{
   }
   function question(index:number) {
     const item=visible[index];
-    const label=displayValue(item.values[0]);
-    const values=indices.map(i=>i===0?explore.columns[0]+" = "+label:label+", "+explore.columns[i]+" = "+displayValue(item.values[i]));
+    const label=sourceValue(item.values[0]);
+    const values=indices.map(i=>i===0?explore.columns[0]+" = "+label:label+", "+explore.columns[i]+" = "+sourceValue(item.values[i]));
     return <DataQuestion key={item.index} literal title={String(component.props.title??"Data")} context={context}
       target={label} values={values} labels={columns}/>;
   }

@@ -1,5 +1,6 @@
 import {useMetricGroups} from "./display-cache";
 import { RichText, ValueBar } from "./answer-view";
+import { Markdown } from "@getpaseo/plugin/client/ui";
 import { AnswerMath } from "./answer-math";
 import { DisplayText } from "./display-text";
 import { useUiPreferences } from "./preferences";
@@ -41,6 +42,13 @@ import { EditableRecords, Kanban } from "./work-editors";
 import { BarChart } from "./bar-chart";
 import { DetailsView, StepsView } from "./structured-views";
 import { actionPath, activeTab, componentFrame, controlledDisplay, hasActionSlot, isDetailsOpen, renderContainer, sceneResult, windowColors, type Placement } from "./answer-layout";
+
+function AnswerProse({node,colors}:{node:RenderNode;colors:Colors}) {
+  const text=titleText(node.props.text);
+  if(!node.props.unavailable && /\]\(|^\s*(?:[-*+>]|#{1,6}|\d+[.)])\s|^```/m.test(text))
+    return <Markdown>{text}</Markdown>;
+  return <DisplayText selectable literal={!!node.props.unavailable} style={body(colors)}>{text}</DisplayText>;
+}
 
 export type SurfaceOverrides = {
   themeOverride?: ThemeId; accentOverride?: AccentSetting; secondaryAccentOverride?: SecondaryAccentSetting;
@@ -167,8 +175,9 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
       return action;
     }
     const trailing=takeAction(next,actionColors);
+    const besideContent = trailing && !placement.caption && !hasActionSlot(node, suppressed);
     const compContext = {
-      ...baseContext, trailingAction: trailing, hidden: placement.hidden, colors,
+      ...baseContext, trailingAction: besideContent ? undefined : trailing, hidden: placement.hidden, colors,
       focusField: placement.hidden ? undefined : baseContext.focusField,
     };
     const controlResolver:ResolveControl|undefined = node.frames || node.playError
@@ -254,7 +263,7 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
         const result=(item:RenderNode)=>type==="text"
           ? (node.props.bold || node.props.italic || node.props.size || node.props.color ||
             node.children.some(child=>typeof child!=="string")) ? <RichText node={node} colors={colors}/> :
-            <DisplayText selectable literal={item.props.literal===true} style={body(colors)}>{titleText(item.props.text)}</DisplayText>
+            <AnswerProse node={item} colors={colors}/>
           : <Visual component={item} colors={colors} size={size}/>;
         content = type==="text" && placement.caption
           ? <WindowCaption colors={placement.caption} title={titleText(node.props.text)} trailing={trailing}/>
@@ -277,7 +286,7 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
         content = <Caption colors={colors}>Unsupported view: {node.tag}</Caption>;
       }
     }
-    if (trailing && !placement.caption && !hasActionSlot(node, suppressed)) {
+    if (besideContent) {
       content = <HeaderRow trailing={trailing}><View style={{ flex: 1, minWidth: 0 }}>{content}</View></HeaderRow>;
     }
     // Titled boxes normalize to cards. Within a window their heading is the separator.

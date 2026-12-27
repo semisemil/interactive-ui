@@ -2,6 +2,7 @@ import { Platform, Text, View, type TextStyle } from "react-native";
 import type { ReactNode } from "react";
 import type { AnswerNode } from "../shared/answer";
 import { body, type Colors } from "./design";
+import { DisplayText } from "./display-text";
 import { AnswerMath } from "./answer-math";
 import { ProgressTrack } from "./presentation";
 import type { Json } from "../shared/surface";
@@ -23,8 +24,8 @@ function textStyle(node: AnswerNode, colors: Colors): TextStyle {
     ...(p.italic === true || node.tag === "i" || node.tag === "em" ? { fontStyle: "italic" } : {}) };
 }
 function Inline({ node, colors }: { node: AnswerNode; colors: Colors }) {
-  return <Text style={textStyle(node, colors)}>{node.children.map((child, index) => typeof child === "string" ? child :
-    <Inline key={identity(child, index)} node={child} colors={colors}/>)}</Text>;
+  return <DisplayText style={textStyle(node, colors)}>{node.children.map((child, index) => typeof child === "string" ? child :
+    <Inline key={identity(child, index)} node={child} colors={colors}/>)}</DisplayText>;
 }
 function hasMath(node: AnswerNode): boolean {
   return node.tag === "math" || node.children.some(child => typeof child !== "string" && hasMath(child));
@@ -34,7 +35,7 @@ function MixedText({ node, colors }: { node: AnswerNode; colors: Colors }) {
     if (part.tag === "math") return <AnswerMath key={path} tex={typeof part.props.tex === "string" ? part.props.tex : ""} colors={colors} inline/>;
     const style = { ...inherited, ...textStyle(part, colors) };
     return part.children.map((child, index) => typeof child === "string" ?
-      <Text key={path + "/" + index} selectable style={style}>{child}</Text> : runs(child, style, path + "/" + identity(child, index)));
+      <DisplayText key={path + "/" + index} selectable style={style}>{child}</DisplayText> : runs(child, style, path + "/" + identity(child, index)));
   }
   const children = runs(node, body(colors), "text");
   return Platform.OS === "web" ? <div style={{ color: colors.foreground, fontSize: 14, lineHeight: "1.5", minWidth: 0 }}>{children}</div> :

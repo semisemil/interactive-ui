@@ -1,3 +1,4 @@
+import {frameScript} from "./frame-channel";
 import {useMemo,useState} from "react";
 import {Text,View} from "react-native";
 import {HtmlFrame} from "@getpaseo/plugin/client/ui";
@@ -12,8 +13,7 @@ import type {Context} from "./surface-context";
 // The server has already reduced the snippet to display nodes and styles.
 const page=`<style>
 body{margin:0;padding:6px;display:flex;justify-content:safe center;align-items:center;font:14px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
-</style><script>
-addEventListener('DOMContentLoaded',()=>{
+</style><body><script>${frameScript(`
   let last,root,base;
   function build(node){
     if(typeof node==="string")return document.createTextNode(node);
@@ -22,9 +22,7 @@ addEventListener('DOMContentLoaded',()=>{
     for(const child of node.children)el.appendChild(build(child));
     return el;
   }
-  addEventListener("message",event=>{
-    if(event.source!==window.parent || event.data?.type!=="sample")return;
-    const {tree,styles,foreground,dark}=event.data;
+  function update({tree,styles,foreground,dark}){
     const key=JSON.stringify(tree);
     if(key!==last){
       root=build(tree);root.inert=true;base=root.style.cssText;
@@ -34,17 +32,15 @@ addEventListener('DOMContentLoaded',()=>{
     document.body.style.color=foreground;
     root.style.cssText=base;
     for(const [key,value] of styles)root.style.setProperty(key,value);
-  });
-  window.parent.postMessage("ready","*");
-});
-</script><body></body>`;
+  }
+`)}</script></body>`;
 
 export function Sample({component,context}:{component:RenderNode;context:Context}) {
   const {colors,ko,hidden,trailingAction}=context;
   const {tree,styles}=component.props;
   const [height,setHeight]=useState(48);
   const [error,setError]=useState("");
-  const selection=useMemo(()=>({type:"sample",tree,foreground:colors.foreground,dark:colors.dark,
+  const content=useMemo(()=>({tree,foreground:colors.foreground,dark:colors.dark,
     styles:Object.entries(styles as Record<string,Json>).map(([name,value])=>sampleStyle(name,value)),
   }),[tree,styles,colors.foreground,colors.dark]);
   if(hidden)return null;
@@ -53,6 +49,6 @@ export function Sample({component,context}:{component:RenderNode;context:Context
     {error||!HtmlFrame?<Text accessibilityRole="alert" style={{color:colors.statusDanger}}>
       {ko?"컴포넌트를 표시할 수 없습니다.":"Cannot show the component."}
     </Text>:<DataFrame html={page} height={height} autoHeight={{min:28,max:520}} onHeight={setHeight}
-      selection={selection} onSelect={()=>{}} onFailure={setError}/>}
+      content={content} onFailure={setError}/>}
   </View>;
 }

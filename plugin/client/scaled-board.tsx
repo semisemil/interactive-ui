@@ -1,7 +1,8 @@
 import {useState} from "react";
 import {Text,TextInput,View} from "react-native";
 import {decimalResult} from "../shared/decimal";
-import {displayValue,plainText} from "../shared/markdown";
+import {displayValue} from "../shared/number-format";
+import {plainText} from "../shared/markdown";
 import {packing,place,type Destination,type Part} from "../shared/placement";
 import {amount,Lane,Ruler} from "./axis";
 import {body,caption,heading,input,numeric,row} from "./design";

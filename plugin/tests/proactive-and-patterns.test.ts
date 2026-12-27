@@ -113,6 +113,8 @@ test("buildHint and authoring differentiate max/proactive/conservative levels, e
 
   for (const hint of [panelMax, panelProactive, panelConservative, inlineMax, inlineProactive, inlineConservative])
     assert.match(hint, /Honor explicit user requests for plain text or Markdown/);
+  for (const hint of [panelMax, inlineMax, panelProactive, inlineProactive])
+    assert.match(hint, /examples or variants read one at a time -> tabs instead of stacked headings; keep side-by-side comparisons visible/);
   for (const hint of [panelMax, inlineMax])
     assert.match(hint, /Before replying: unless the user explicitly requested plain text or Markdown, convert/);
   assert.match(panelMax, /skills specify Markdown templates/);

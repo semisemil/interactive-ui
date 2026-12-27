@@ -4,15 +4,16 @@
 책임 경계: 구독 범위, 입력 순서 및 데이터 탐색은 클라이언트 내부의 별도 계약이다.
 
 ## 타임라인과 설정 구독
-<!-- am: {"id":"AM-48591581-7fab-4642-bd89-f7faabe75538","paths":["plugin/client/protocol-timeline.tsx","plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/preferences.tsx","plugin/client/surfaces.tsx","plugin/client/stream-preview.ts","plugin/client/answer.tsx","plugin/shared/answer-history.ts"],"terms":["스트리밍 미리보기","autoplay","latch"]} -->
+<!-- am: {"id":"AM-48591581-7fab-4642-bd89-f7faabe75538","paths":["plugin/client/protocol-timeline.tsx","plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/preferences.tsx","plugin/client/surfaces.tsx","plugin/client/stream-preview.ts","plugin/client/answer.tsx","plugin/shared/answer-history.ts","plugin/shared/pane-fence.ts","plugin/client/surface-context.ts","plugin/shared/inline.ts"],"terms":["스트리밍 미리보기","autoplay","latch","알림 인용","열린 블록"]} -->
 
 **confirmed/current**
 
 타임라인은 메시지당 한 번 에이전트의 호환 프로토콜과 Pane 복사에 필요한 작업공간만 구독한다.
 닫힌 블록 뒤에 일반 텍스트만 늘면 파싱한 카드를 유지하고 경계가 모호하면 전체 메시지를 다시 파싱한다.
+`shared/pane-fence.ts`가 구분한 [알림 안의 인용 블록](../02-containers.md#인라인과-지속-작업물의-분리)은 카드나 스트리밍 미리보기로 만들지 않는다.
 열린 블록은 표시 전용이다. 닫힌 블록은 답변이 계속되는 동안에도 조작할 수 있다.
 
-`stream-preview.ts`는 열린 `answer`의 작성 중인 마지막 줄을 제외하고 완성된 자식 경계까지 접두사를 취한다. 열린 JSX 태그만 역순으로 닫고 미완성 JavaScript는 추측하지 않는다.
+`stream-preview.ts`는 열린 `answer`의 작성 중인 마지막 줄을 제외하고 완성된 자식 경계까지 접두사를 취한다. 열린 JSX 태그만 역순으로 닫고 미완성 JavaScript는 추측하지 않는다. 열린 `drawing` 안에서는 완성된 자식 요소가 있어야 미리보기 후보로 삼는다. `inline-controller.ts`는 스트리밍 여부를 미리보기 여부와 별도로 전달한다. 둘 중 하나라도 해당하면 이미지를 읽지 않는다.
 `inline.tsx`는 같은 미완성 구간에서 새 후보가 잠시 없어도 직전 후보를 유지한다. `inline-controller.ts`는 `inline.project` 호출 빈도를 제한하고 검증 실패 시 마지막으로 성공한 화면을 유지한다.
 미리보기용 `shared/answer-history.ts`의 `AnswerHistory`는 `autoplay`와 무관하게 정지 상태로 시작한다. 구간이 바뀌거나 블록이 닫히면 후보를 버리고 완성된 원문에 별도 이력과 재생 정책을 적용한다.
 
@@ -33,12 +34,13 @@ Paseo 0.20.0 웹 클라이언트는 좁은 화면과 넓은 화면 사이를 전
 이 구독을 설정 화면에서 분리해 답변 전달 코드가 설정 미리보기를 거쳐 렌더러를 다시 불러오지 않도록 한다.
 
 ## Pane 편집 순서와 메시지 전달
-<!-- am: {"id":"AM-8265e5fc-83f3-4dfb-952e-f71d484d7c8e","paths":["plugin/client/edit-state.ts","plugin/client/inline-controller.ts","plugin/client/surface-controller.ts","plugin/client/work-editors.tsx","plugin/client/surface-submissions.ts","plugin/client/batch-state.ts","plugin/client/batch-submit.tsx","plugin/client/form-delivery.ts","plugin/shared/choices.ts","plugin/client/placement-edit.tsx"],"terms":["확정 전 비교","편집 취소","편집 충돌","editingBasis"]} -->
+<!-- am: {"id":"AM-8265e5fc-83f3-4dfb-952e-f71d484d7c8e","paths":["plugin/client/edit-state.ts","plugin/client/inline-controller.ts","plugin/client/surface-controller.ts","plugin/client/work-editors.tsx","plugin/client/surface-submissions.ts","plugin/client/batch-state.ts","plugin/client/batch-submit.tsx","plugin/client/form-delivery.ts","plugin/shared/choices.ts","plugin/client/placement-edit.tsx","plugin/client/decisions.tsx","plugin/client/surface-context.ts","plugin/client/answer.tsx","plugin/server/surface-changes.ts","plugin/server/surface-record.ts","plugin/client/surfaces.tsx"],"terms":["확정 전 비교","편집 취소","편집 충돌","editingBasis","usePaneEditQueue","질문 선택","selectionDefinition","묶음 제출"]} -->
 
 **confirmed/current**
 
 인라인 카드는 자신의 마지막 편집 결과를 기준으로 다음 입력을 처리한다.
-Pane은 앞 요청의 응답을 받은 뒤 최신 버전으로 다음 쓰기를 시작한다.
+Pane의 `edit-state.ts`는 `usePaneEditQueue`로 쓰기를 직렬화한다. 입력을 받은 화면의 버전에서 출발해 앞선 쓰기가 같은 버전이나 바로 다음 버전으로 확인될 때만 후속 편집을 이어 간다.
+`surface-controller.ts`는 다른 변경이 끼어들거나 확인이 끊기면 편집 기준 또는 원래 필드 값이 그대로인지 확인한다. 버전 충돌이 확정되면 이 조건을 만족하는 편집만 최신 버전에서 한 번 다시 시도한다. 상태 패치와 충돌 해결 요청은 새 버전에 자동 적용하지 않는다. 다른 필드의 재시도가 성공해도 끊긴 순서를 복원하지 않는다.
 Todo는 저장 대기 중인 항목만 잠그고 다른 행의 연속 입력은 요청 순서대로 처리한다.
 앞 요청이 실패해도 다음 항목은 실행되며 후속 성공이 앞 오류를 지우지 않는다.
 행별 렌더링을 분리해 변경되지 않은 항목은 다시 그리지 않는다.
@@ -46,7 +48,10 @@ Todo는 저장 대기 중인 항목만 잠그고 다른 행의 연속 입력은 
 Pane에서 먼저 화면에 반영한 값이나 재생 위치의 저장이 거절되면 마지막으로 확인한 실행 계획에서 화면과 이력을 복원한다. 이후 입력이 있으면 이전 요청의 실패로 되돌리지 않는다.
 재시도 후에도 응답이 없으면 거절로 단정하지 않는다. 새로 고침으로 확인한 버전이 쓰기 직전과 같을 때만 해당 입력을 되돌린다.
 
-`shared/choices.ts`는 제출할 질문과 입력을 묶고 답변을 일반 텍스트로 변환한다.
+`shared/choices.ts`는 선택의 유효 범위를 버전이 아니라 질문 정의로 정한다. 선택형 질문은 ID, 주제, 선택지, 평가 기준과 근거를 비교하고, 묶음에 연결된 후속 질문은 ID와 문구 목록을 비교한다. 질문이 바뀌거나 사라지면 그 선택을 버린다.
+`surface-submissions.ts`의 `useQuestionSelections`와 `batch-state.ts`는 복원한 선택을 검증하고 사용자가 직접 고르거나 해제한 값을 우선한다. `decisions.tsx`의 표시와 제출, 여러 블록의 답변 집계는 같은 선택을 사용한다. 폼 저장을 기다리는 동안 선택이 달라지면 이전 묶음을 보내지 않는다. `inline-controller.ts`는 Pane으로 복사할 때 대기 중이던 편집을 반영한 화면에서 선택을 다시 확인한다.
+
+`shared/choices.ts`는 제출할 질문과 입력을 묶고 답변을 일반 텍스트로 변환한다. 대상을 지정하지 않은 제출 버튼 하나가 맨 끝에 있고 별도 제출 버튼이 없으면, 연결 가능한 질문이 둘 이상이고 후속 질문 묶음이 최대 하나일 때 이 버튼으로 함께 제출한다.
 명시한 버튼, 한 카드의 묶음 제출과 여러 블록을 합친 제출은 같은 답변 준비 상태를 사용한다.
 각 카드는 답변 수와 누락된 필수 입력을 확인하고, 메시지 안의 여러 카드가 함께 제출될 때는 표시 순서대로 답변을 합친다.
 
@@ -64,14 +69,15 @@ Pane에서 먼저 화면에 반영한 값이나 재생 위치의 저장이 거�
 앞선 요청을 처리한 뒤나 버전 충돌로 다시 시도할 때 이 기준이 바뀌었으면 이전 후보로 덮어쓰지 않는다.
 
 ## 테마 렌더링과 데이터 탐색
-<!-- am: {"id":"AM-6befcd3c-4cb9-4173-afa7-a7d63c97a835","paths":["plugin/client/answer-renderer.tsx","plugin/client/answer-layout.tsx","plugin/client/inline.tsx","plugin/client/presentation.tsx","plugin/client/form-styles.ts","plugin/client/form-controls.tsx","plugin/client/surface-context.ts","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/palette.ts","plugin/client/motion.tsx","plugin/client/data-frame.tsx","plugin/client/plot.tsx","plugin/client/diagram.tsx","plugin/server/diagram-renderer.ts","plugin/client/explore-table.tsx","plugin/client/table.tsx","plugin/client/decisions.tsx","plugin/client/finish.ts","plugin/client/materials.ts","plugin/client/desktop.ts","plugin/client/field-controls.tsx","plugin/client/axis.tsx","plugin/client/scaled-board.tsx","plugin/client/intervals.tsx","plugin/client/grid-window.tsx","plugin/client/visuals.tsx","plugin/shared/placement.ts","plugin/shared/coordinates.ts","plugin/shared/links.ts"],"terms":["Kanban","Track","Grid","Diagram","Swatch","축척","직접 편집","도달 가능성","간격","구간"]} -->
+<!-- am: {"id":"AM-6befcd3c-4cb9-4173-afa7-a7d63c97a835","paths":["plugin/client/answer-renderer.tsx","plugin/client/answer-layout.tsx","plugin/client/inline.tsx","plugin/client/presentation.tsx","plugin/client/form-styles.ts","plugin/client/form-controls.tsx","plugin/client/surface-context.ts","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/palette.ts","plugin/client/motion.tsx","plugin/client/data-frame.tsx","plugin/client/plot.tsx","plugin/client/diagram.tsx","plugin/server/diagram-renderer.ts","plugin/client/explore-table.tsx","plugin/client/table.tsx","plugin/client/decisions.tsx","plugin/client/finish.ts","plugin/client/materials.ts","plugin/client/desktop.ts","plugin/client/field-controls.tsx","plugin/client/axis.tsx","plugin/client/scaled-board.tsx","plugin/client/intervals.tsx","plugin/client/grid-window.tsx","plugin/client/visuals.tsx","plugin/shared/placement.ts","plugin/shared/coordinates.ts","plugin/shared/links.ts","plugin/client/frame-channel.ts","plugin/client/native-markup.ts","plugin/client/plot-document.ts","plugin/client/sample.tsx","plugin/client/answer-math.tsx","plugin/shared/number-format.ts","plugin/shared/markdown.ts","plugin/shared/answer-script.ts","plugin/client/responsive.ts","plugin/client/answer-view.tsx"],"terms":["Kanban","Track","Grid","Diagram","Swatch","축척","직접 편집","도달 가능성","간격","구간","layoutRules","복사 버튼","DataFrame","표시 정밀도"]} -->
 
 **confirmed/current**
 
 채팅 카드와 Pane은 `answer-renderer.tsx`에서 `AnswerNode`의 자식과 조작을 직접 렌더링한다. 호환 RPC의 컴포넌트 목록은 렌더링 입력이 아니다.
 구형 재생과 배치 선언도 개별 버튼과 입력 노드로 변환한다. 테마는 변환된 요소의 표시 역할에 따라 적용한다.
 `theme.ts`는 저장된 테마와 컴포넌트별 설정을 해석하고 `palette.ts`는 색상을 계산한다.
-`answer-layout.tsx`는 컨테이너 배치와 복사 버튼 위치를 결정한다.
+`answer-layout.tsx`의 `layoutRules`는 요소별 테두리와 제목, 복사 버튼을 둘 수 있는 자리, 탐색할 자식과 묶음 기준을 선언한다. `componentLayout`은 이 규칙에 테마와 중첩 위치를 적용한다. `actionPath`는 활성 탭과 펼친 내용만 따라가며, 묶음 제출로 숨긴 버튼은 건너뛴다. 제목이나 제출 줄에 자리가 없으면 본문 옆에 복사 버튼을 둔다.
+`<image>`와 `<drawing src>`는 `Chart` 테마를 쓰되 자체 창을 만들지 않는다. 복사 버튼이 옮겨져도 같은 표시 위치의 [이미지 요청과 승인](#작업공간-이미지-요청과-도형-투영)을 유지한다.
 
 입력 초안과 선택한 데이터를 보존하기 위해 비활성 탭의 패널도 유지한다.
 모바일에서는 패널을 숨길 때도 내부 스크롤 영역의 부모 뷰를 바꾸지 않는다.
@@ -96,6 +102,8 @@ XP 탭의 위쪽 테두리는 선택한 탭에서 3dp이고 선택이 풀려 그
 웹과 데스크톱은 32px 정사각형 클릭 영역 안에 28px 버튼을 표시한다.
 XP와 w99에서는 제목 표시줄에 맞춰 버튼 모양만 모바일 26dp, 웹과 데스크톱 22px로 줄인다.
 
+`DataFrame`은 그림과 선택 상태를 `frame-channel.ts`를 통해 표시 문서에 전달한다. 문서나 내용이 바뀌면 버전을 올리고 선택만 바뀌면 같은 버전에서 선택만 보낸다. 문서가 준비되면 최신 내용과 선택을 다시 보내고 현재 버전의 응답만 받는다.
+차트, 다이어그램과 `Sample`은 고정된 표시 코드에 데이터를 전달한다. `native-markup.ts`는 네이티브 수식의 MathML과 벡터 그림의 SVG를 표시하고 요청한 글자 치수를 돌려준다. 이 경로는 [모델이 작성한 독립 문서](../decisions/ADR-0008-remove-custom-preview.md)를 실행하지 않는다.
 탭이나 상위 탭을 숨기면 차트와 다이어그램은 선택 상태를 유지하고 문서를 표시하는 `DataFrame`만 제거한다.
 탭을 다시 열면 새 문서에 선택한 값이나 노드를 복원한다.
 이전 문서에서 늦게 도착한 선택, 높이 측정값과 로드 오류는 새 문서에 적용하지 않는다.
@@ -117,8 +125,8 @@ XP와 w99의 독립 표는 제목 표시줄에 행 수와 탐색 버튼을 함�
 표에서는 열 제목을 눌러도 정렬할 수 있다.
 열 제목의 화살표는 현재 정렬 기준과 방향을 나타내므로 정렬 중인 열에만 표시한다.
 도구를 접어도 정렬 순서와 필터는 유지한다.
-`shared/markdown.ts`는 셀 표시와 연결된 필터에 같은 숫자 형식과 서식을 제외한 문구를 제공한다.
-`DataView`로 읽은 파일의 문자열은 서식으로 해석하지 않는다.
+`shared/number-format.ts`는 계산 결과의 불필요하게 긴 소수 꼬리를 표시할 때만 줄인다. 상태값이나 작성한 문자열을 다시 쓰지 않는다. 슬라이더는 표시 오차가 눈금 간격의 절반보다 작을 때만 줄인다.
+일반 표의 셀과 연결된 필터는 `displayValue`와 `shared/markdown.ts`의 서식 제거 규칙을 사용한다. `DataView`는 파일의 문자열을 서식으로 해석하지 않고 숫자에는 소수 표현을 줄이지 않는 `sourceValue`를 사용한다.
 
 `shared/decimal.ts`는 입력한 수의 십진 표현으로 계산한다.
 연결된 수식, 계산기, 캐시 비용과 비교 차액은 중간 계산을 분수로 유지하고 최종 결과만 화면에 쓸 숫자로 변환한다.
@@ -170,6 +178,25 @@ XP와 w99의 독립 표는 제목 표시줄에 행 수와 탐색 버튼을 함�
 | 요소 | 상태와 조작 |
 | --- | --- |
 | `<details>` | `open`은 초기 펼침 여부다. 기본은 접힌 상태이며 제목으로 전환해도 자식 입력을 제거하지 않는다. |
-| `<steps>` | `current`가 없으면 화면에서만 단계를 탐색한다. `current`만 지정하면 읽기 전용이고 `onChange`로 연결하면 선택한 단계의 0부터 시작하는 인덱스를 답변 상태에 반영한다. |
+| `<steps>` | `current`가 없으면 화면에서만 단계를 탐색한다. 처음에는 `active`인 첫 단계를 표시하고 선택한 단계를 다시 누르면 선택을 해제한다. `current`만 지정하면 읽기 전용이고 `onChange`로 연결하면 선택한 단계의 0부터 시작하는 인덱스를 답변 상태에 반영한다. |
 
 두 요소는 `answer` 전용으로 검증한다. `shared/answer-semantics.ts`의 호환용 `schemas`에 넣지 않아 OpenUI Lang의 `catalog.ts`와 `isolateLeaves`가 인식하는 요소 집합을 바꾸지 않는다.
+
+## 작업공간 이미지 요청과 도형 투영
+<!-- am: {"id":"AM-27b6479b-a707-478b-8d4c-eacdd6e20fa1","paths":["plugin/client/workspace-image.tsx","plugin/client/image-requests.ts","plugin/client/image-orientation.ts","plugin/client/image-layout.ts","plugin/client/drawing.tsx","plugin/client/drawing-overlay.tsx","plugin/client/drag-area.tsx","plugin/client/answer-renderer.tsx","plugin/client/answer-layout.tsx","plugin/client/surface-context.ts","plugin/shared/answer-semantics.ts","plugin/shared/answer-tree.ts","plugin/shared/answer.ts","plugin/shared/image.ts","plugin/shared/exif.ts"],"terms":["WorkspaceImage","ImageRequests","DrawingOverlay","image.read","drawing src","rect","EXIF","이미지 승인","논리 좌표"]} -->
+
+**confirmed/current**
+
+`answer-renderer.tsx`는 표시 전용 `<image>`와 배경이 있는 `<drawing src>`를 같은 `WorkspaceImage`로 보낸다. 배경 없는 `<drawing>`은 파일을 읽지 않고 바로 그린다. `shared/answer.ts`와 `shared/answer-semantics.ts`는 이미지와 배경 경로, 그림의 직접 자식인 `rect`를 JSX에서만 허용한다.
+
+### 표시 위치별 읽기
+
+`image-requests.ts`는 [호스트의 읽기 정책](../04-context.md#작업공간-이미지-표시와-도형-합성)을 표시 위치마다 적용한다. 미리보기, 열린 스트림, 숨은 내용과 실제 에이전트가 없는 화면에서는 읽지 않는다. 자동 읽기는 호스트에서 확인된 설정만 따른다. 직접 승인한 경로는 메모리에만 두고 호스트나 에이전트가 바뀌거나 해당 요소가 사라지면 폐기한다.
+
+진행 중인 `image.read`는 한 건이다. 경로나 표시 조건이 바뀌면 기존 호출을 중단했다고 가정하지 않고 최신 요청 하나만 대기시킨다. 앞선 호출이 끝나면 대기 요청의 표시 조건과 승인을 다시 확인한다. 이전 세대의 응답과 디코딩 결과는 같은 경로로 돌아와도 쓰지 않는다. 현재 이미지가 디코딩된 뒤에만 도형과 입력을 활성화하고, 실패하면 오류와 재시도 동작만 표시한다.
+
+### 표시와 입력의 좌표계
+
+`image-orientation.ts`는 플랫폼과 형식에 따라 디코더에 방향 처리를 맡기거나 EXIF 방향을 정규화한 뒤 회전과 반전을 적용한다. `image-layout.ts`는 방향을 반영한 비율을 유지하면서 가용 폭과 화면 높이에 맞춰 표시 크기를 정한다. 배경 그림은 왼쪽 위가 원점이고 오른쪽과 아래로 갈수록 값이 커진다. 논리 폭과 높이는 함께 지정하며 생략하면 각각 100이다.
+
+`drawing.tsx`는 배경 유무와 관계없이 `drawing-overlay.tsx`에서 원, 선, 글자와 사각형을 같은 방식으로 투영한다. 웹의 SVG와 네이티브 뷰는 같은 투영 결과를 사용한다. 위치와 사각형 크기는 축별 배율을 따르고 원의 반지름은 더 작은 배율을 따른다. 누르거나 옮길 수 있는 도형은 보이는 부분을 기준으로 가로와 세로가 각각 최소 44인 입력 영역을 확보하되 그림 자체를 늘리지 않는다. 빈 곳을 누른 위치와 원의 이동량은 논리 좌표로 환산한다. 답변에는 선언한 동작의 논리값만 전달한다.

@@ -1,7 +1,7 @@
 # 컨테이너
 
 ## 클라이언트와 데몬 런타임
-<!-- am: {"id":"AM-7fb2bbf1-ffc3-48f5-898d-d511cbbae996","paths":["plugin/index.client.tsx","plugin/index.server.ts","plugin/client","plugin/server","plugin/shared","plugin/paseo-plugin.json","plugin/shared/answer.ts","plugin/shared/answer-script.ts","plugin/shared/answer-vm.ts","plugin/shared/answer-plan.ts","plugin/shared/answer-history.ts","plugin/scripts/build-answer-vm.mjs","plugin/shared/calculations.ts","plugin/shared/answer-state.ts","plugin/client/display-cache.ts"]} -->
+<!-- am: {"id":"AM-7fb2bbf1-ffc3-48f5-898d-d511cbbae996","paths":["plugin/index.client.tsx","plugin/index.server.ts","plugin/client","plugin/server","plugin/shared","plugin/paseo-plugin.json","plugin/shared/answer.ts","plugin/shared/answer-script.ts","plugin/shared/answer-vm.ts","plugin/shared/answer-plan.ts","plugin/shared/answer-history.ts","plugin/scripts/build-answer-vm.mjs","plugin/shared/calculations.ts","plugin/shared/answer-state.ts","plugin/client/display-cache.ts",".github/workflows/verify-quickjs.yml","plugin/server/data.ts","plugin/server/image.ts","plugin/server/rpc.ts","plugin/server/workspace-file.ts","plugin/shared/exif.ts","plugin/shared/image.ts","plugin/shared/workspace-path.ts"],"terms":["image.read","dataset.read","QuickJS"]} -->
 
 **confirmed/current**
 
@@ -15,6 +15,7 @@ Paseo 0.20 이상이 필요하다.
 새 답변은 `answer` JSX로 작성한다. 기존 OpenUI와 A2UI 대화 및 Pane은 진입점에서 저장된 프로토콜에 맞게 복원한다. `shared/engine.ts`는 두 호환 형식과 `answer`를 공통 `AnswerPlan`으로 변환한다.
 데몬과 클라이언트는 계획에서 상태와 조작을 복원한다. 원문은 기존 선언 수정과 호환 입력에 필요하지만 화면을 그리거나 변환된 값을 편집할 때 다시 해석하지 않는다.
 `answer-script.ts`는 JSX를 변환하고 `answer-vm.ts`는 동기 JavaScript를 실행마다 새 QuickJS 환경에서 평가한다. WebAssembly 사용이 불가능하면 같은 엔진의 JavaScript 빌드를 사용한다.
+`Verify QuickJS bundle`은 잠금 파일로 설치한 패키지에서 `plugin/scripts/build-answer-vm.mjs`로 번들을 다시 만들고 `plugin/shared/vendor/quickjs.js`의 Git 원본과 바이트 단위로 비교한다.
 계산에는 상태 사본과 논리 시간을 제공한다. 호스트 함수는 전달하지 않고 메모리, 스택, 실행량과 출력 크기를 제한한다. 결과와 이벤트 식별자는 JSON으로 전달한다.
 
 `shared/calculations.ts`는 최초 컴파일 때 원본 구문 트리에서 수식의 의존성과 콜백의 재사용 가능성을 분석한다.
@@ -27,12 +28,12 @@ Paseo 0.20 이상이 필요하다.
 재생이 있는 답변은 되감기와 분기를 위해 제한된 이력을 유지한다.
 
 데몬은 Pele 다이어그램을 렌더링하고 `DataView` 데이터셋과 작업공간 이미지를 읽는다.
-두 읽기 경로는 `server/workspace-file.ts`를 공유한다. 이 모듈은 심볼릭 링크를 해석한 실제 경로가 활성 에이전트의 작업공간 안에 있는지 확인하고 일반 파일만 정해진 크기까지 읽는다.
+두 읽기 경로는 `server/rpc.ts`에서 보관되지 않은 에이전트의 작업공간을 찾는다. `shared/workspace-path.ts`는 상대 경로의 각 부분을 검사하고 `server/workspace-file.ts`는 링크를 해석한 실제 경로가 작업공간 안에 있는지 확인한다. 크기 제한을 통과한 일반 파일만 열고 읽기 전후에 경로, 파일 식별자, 크기와 수정 시각을 다시 확인한다.
 `DataView`는 UTF-8 CSV 또는 JSON을 최대 100,000셀까지 읽는다. 데이터셋의 파일 크기 제한은 호스트별로 기본 2 MiB이며 1 MiB에서 10 MiB까지 설정할 수 있다.
-클라이언트 전용 RPC `image.read`는 PNG, JPEG, GIF, WebP를 읽는다. 이미지 한도는 파일당 8 MiB, 한 변 20,000 px, 전체 20 MP다.
+클라이언트 전용 RPC `image.read`는 PNG, JPEG, GIF, WebP를 읽는다. 요청 경로와 실제 경로의 확장자가 같은 이미지 형식을 가리켜야 한다. `server/image.ts`는 해당 형식의 바이트 구조와 치수를 검사하고 방향을 반영한 폭과 높이, 표시용 데이터 URI를 반환한다. 이미지 한도는 파일당 8 MiB, 한 변 20,000 px, 전체 20 MP다. 디코딩과 입력 처리는 [클라이언트 렌더러](components/CNT-01-rendering.md#작업공간-이미지-요청과-도형-투영)가 맡는다.
 
 ## 인라인과 지속 작업물의 분리
-<!-- am: {"id":"AM-dd3800df-e595-4e4b-94e2-9cd99c7e0652","paths":["plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/surfaces.tsx","plugin/server/inline.ts","plugin/server/agent.ts","plugin/server/repository.ts","plugin/server/surface-record.ts","plugin/server/surface-changes.ts","plugin/server/projection.ts","plugin/server/storage.ts","plugin/shared/engine.ts","plugin/shared/compact.ts","plugin/shared/control-presets.ts","plugin/shared/openui.ts","plugin/shared/a2ui.ts","plugin/shared/links.ts","plugin/shared/decimal.ts","plugin/shared/inline.ts","plugin/shared/pane-fence.ts","plugin/client/answer-renderer.tsx","plugin/server/operation-ledger.ts","plugin/server/pane-store.ts"]} -->
+<!-- am: {"id":"AM-dd3800df-e595-4e4b-94e2-9cd99c7e0652","paths":["plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/surfaces.tsx","plugin/server/inline.ts","plugin/server/agent.ts","plugin/server/repository.ts","plugin/server/surface-record.ts","plugin/server/surface-changes.ts","plugin/server/projection.ts","plugin/server/storage.ts","plugin/shared/engine.ts","plugin/shared/compact.ts","plugin/shared/control-presets.ts","plugin/shared/openui.ts","plugin/shared/a2ui.ts","plugin/shared/links.ts","plugin/shared/decimal.ts","plugin/shared/inline.ts","plugin/shared/pane-fence.ts","plugin/client/answer-renderer.tsx","plugin/server/operation-ledger.ts","plugin/server/pane-store.ts","plugin/shared/choices.ts","plugin/server/repair.ts","plugin/client/protocol-timeline.tsx"],"terms":["알림 인용","agent-response","user_request","openui-pane"]} -->
 
 **confirmed/current**
 
@@ -45,9 +46,11 @@ Paseo 0.20 이상이 필요하다.
 자유 입력으로 어떤 폼이든 표시할 수 있어 출처가 모호하면 미전송 답변 보호를 우선한다.
 패널 모드에서 사용자가 복사하면 현재 상태와 선택값으로 별도 Pane을 만든다.
 `surface-record.ts`는 숨은 폼의 미전송 답변도 초안으로 분리하고, 사용자가 그 폼을 다시 열면 답변을 보여 준다.
-파일 내용은 복사하지 않으며 이후 원본과 복사본의 편집은 동기화하지 않는다.
+복사한 선택은 `shared/choices.ts`가 정의한 질문에 속한다. 데몬은 복사할 때 선택값을 검증하고 Pane 편집 전후에 질문이 사라지거나 정의가 바뀌면 해당 선택을 저장 기록에서 제거한다. 같은 ID가 다시 나타나도 이전 답을 복원하지 않는다.
+파일 내용과 이미지 읽기 승인은 복사하지 않으며 이후 원본과 복사본의 편집은 동기화하지 않는다.
 
-데몬은 완료된 응답의 `openui-pane` 블록을 처리한다.
+`shared/pane-fence.ts`의 `openUiFences`는 타임라인, 인라인 오류 복구와 Pane 명령이 공통으로 쓰는 블록 경계를 찾는다. `<agent-response>`와 `<user_request>` 알림 안에 인용된 블록은 중첩된 경우에도 표시 후보, 복구 대상 번호와 실행할 명령 수에서 제외한다. 인라인 코드와 완결된 코드 블록 안의 태그는 알림 경계와 구분한다.
+데몬은 완료된 응답에서 `openui-pane` 블록이 하나뿐이고 닫혀 있을 때만 해당 명령을 처리한다.
 생성 명령은 ID, 제목과 선언을 받는다.
 수정 명령은 ID, 예상 버전과 변경 선언 또는 항목 ID 기반 상태 편집을 받는다.
 A2UI 세션에서는 네이티브 메시지 블록도 지원한다.
@@ -94,13 +97,15 @@ A2UI 세션에서는 네이티브 메시지 블록도 지원한다.
 타임라인 기록이 지연돼도 Pane 편집을 막지 않으며, 기록을 재시도할 때 같은 행 ID를 사용한다.
 
 ## 화면 설정과 세션 지침의 소유권
-<!-- am: {"id":"AM-2e2395cd-27af-4c09-9981-e9635d52f649","paths":["plugin/client/preferences.tsx","plugin/client/general-settings.tsx","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/session-mode.tsx","plugin/shared/session-mode.ts","plugin/shared/authoring.ts","plugin/server/agent.ts","plugin/server/session.ts","plugin/client/slash-command.ts"],"terms":["proactiveUi","/iui","적극성"]} -->
+<!-- am: {"id":"AM-2e2395cd-27af-4c09-9981-e9635d52f649","paths":["plugin/client/preferences.tsx","plugin/client/general-settings.tsx","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/session-mode.tsx","plugin/shared/session-mode.ts","plugin/shared/authoring.ts","plugin/server/agent.ts","plugin/server/session.ts","plugin/client/slash-command.ts","plugin/shared/image.ts","plugin/server/rpc.ts","plugin/shared/authoring-source.ts","plugin/shared/gallery.ts"],"terms":["proactiveUi","/iui","적극성","imageLoadMode","catalogVersion"]} -->
 
 **confirmed/current**
 
 기기별 화면 설정에는 표시 언어, Pane을 여는 위치, 답변 전달 위치, 기본 테마, 기본 및 보조 강조색, 컴포넌트별 테마와 크기를 저장한다.
 기본 테마는 Fieldwork, Ledger, Paseo, Editorial, Soft, Studio, Aurora, Glass, XP, w99 중에서 고른다.
 보조색은 기본 강조색에서 자동 생성하거나 직접 지정한다.
+
+`imageLoadMode`는 기기별 테마나 세션 지침이 아니라 호스트별 설정이다. `client/general-settings.tsx`에서 선택하며 [작업공간 이미지 표시와 도형 합성](04-context.md#작업공간-이미지-표시와-도형-합성)의 읽기 시점을 정한다. 데몬의 파일 검사는 두 모드에서 같다.
 
 호스트의 기본 모드는 채팅+패널이다. 사용자는 새 대화의 입력창에서 채팅 전용 또는 패널 모드를 선택한다.
 세션을 열 때 `proactiveUi`는 모델이 UI를 제안하는 기준과 예시를 정한다. 사용할 수 있는 요소나 저장 형식을 제한하지 않는다.
@@ -112,18 +117,18 @@ A2UI 세션에서는 네이티브 메시지 블록도 지원한다.
 | `proactive` | 비교, 계산, 흐름 설명, 선택과 입력에는 UI를 우선하되 짧은 설명은 글로 답한다. |
 | `conservative` | 글을 기본으로 하고 사용자가 요청하거나 직접 조작이 분명히 필요할 때 UI를 쓴다. |
 
-`client/slash-command.ts`는 UI가 활성화된 대화에서 `/iui`를 직전 답변이나 현재 주제의 재구성 요청으로, `/iui <질문>`을 새 질문에 대한 `answer` 작성 요청으로 바꾼다. 현재 카탈로그 버전이 없는 세션에만 모드에 맞는 짧은 작성 지침을 덧붙인다.
+`client/slash-command.ts`는 UI가 활성화된 대화에서 `/iui`를 직전 답변이나 현재 주제의 재구성 요청으로, `/iui <질문>`을 새 질문에 대한 `answer` 작성 요청으로 바꾼다. 새 대화는 `shared/authoring-source.ts`의 카탈로그 버전 `7`을 메타데이터에 기록한다. 버전이 다르거나 없는 대화에서만 `/iui`에 이미지 경로와 도형을 포함한 짧은 작성 지침을 덧붙인다.
 
 패널을 읽고 쓰는 도구의 전달 여부와 답변의 패널 명령을 처리하는 경로는 독립적이다.
-Paseo가 도구를 전달하지 않는 대화에서는 모델에게 그 도구의 호출을 안내하지 않는다.
+`server/session.ts`는 패널 모드에서 호스트가 허용한 도구만 추가하고 해당 도구만 지침에 나열한다. 시스템 지침을 추가할 수 없는 경우에도 도구 등록 여부는 별도로 결정한다.
 
 ## 완료된 인라인 답변의 자동 오류 복구
-<!-- am: {"id":"AM-3fc5e68c-6fe7-435c-98d2-b0e05eb5fa6b","paths":["plugin/server/agent.ts","plugin/server/repair.ts","plugin/shared/session-mode.ts"],"terms":["autoRepair","RepairTracker"]} -->
+<!-- am: {"id":"AM-3fc5e68c-6fe7-435c-98d2-b0e05eb5fa6b","paths":["plugin/server/agent.ts","plugin/server/repair.ts","plugin/shared/session-mode.ts","plugin/shared/pane-fence.ts"],"terms":["autoRepair","RepairTracker"]} -->
 
 **confirmed/current**
 
 데몬은 전경의 최상위 에이전트가 턴을 완료하면 `agent.turn.after`에서 호스트의 `autoRepair` 설정(기본 켜짐)을 읽는다. `server/agent.ts`는 플러그인 재로드로 세션 캐시가 비었을 때 Paseo에서 에이전트를 다시 조회한다. 보관되거나 백그라운드인 대화와 UI를 끈 대화는 제외하고 라벨과 메타데이터에서 모드와 프로토콜을 복원한다.
 
-`server/repair.ts`는 채팅 전용과 패널 모드 모두에서 닫힌 인라인 블록만 검증한다. 미완성 블록과 별도로 처리하는 `openui-pane`은 제외한다. 실패한 블록 번호와 진단을 한 요청으로 묶어 같은 에이전트가 대기 중인지 다시 확인한 뒤 `activeTurnBehavior: "queue"`로 전송한다.
+`server/repair.ts`는 채팅 전용과 패널 모드 모두에서 닫힌 인라인 블록만 검증한다. [공통 블록 경계](#인라인과-지속-작업물의-분리)에 따라 알림 속 예시, 미완성 블록과 별도로 처리하는 `openui-pane`은 제외한다. 스키마 오류는 필드 경로와 메시지로 정리한다. 블록마다 공백을 정리한 진단을 240자까지 담아 실패한 블록 번호와 함께 한 요청으로 묶는다. 수정한 `answer` 블록만 반환하도록 요청하며, 같은 에이전트가 대기 중인지 다시 확인한 뒤 `activeTurnBehavior: "queue"`로 전송한다.
 
 새 사용자 입력이나 다른 턴이 이어졌으면 보내지 않는다. 메모리의 `RepairTracker`는 에이전트와 턴별로 중복 시도를 막는다. 복구 요청으로 시작한 턴은 대화 기록의 `[interactive-ui-repair]` 표식으로 구별해 다시 수정을 요청하지 않는다.

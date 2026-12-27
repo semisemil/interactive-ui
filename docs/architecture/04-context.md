@@ -161,14 +161,14 @@ Paseo가 최신 답변의 아래쪽을 화면에 고정한 상태에서는 조�
 [ADR-0012](decisions/ADR-0012-math-presentation.md)
 
 ## 작업공간 이미지 표시와 도형 합성
-<!-- am: {"id":"AM-924aa700-df85-434a-aca8-4136ce652e88","paths":["plugin/shared/image.ts","plugin/shared/exif.ts","plugin/shared/workspace-path.ts","plugin/server/workspace-file.ts","plugin/server/image.ts","plugin/client/workspace-image.tsx","plugin/client/drawing.tsx","plugin/client/image-layout.ts","plugin/client/image-orientation.ts","plugin/client/image-requests.ts"],"terms":["작업공간 이미지","이미지 불러오기","image.read","drawing src","rect","WebP","AnnotatedVisual","imageLoadMode"]} -->
+<!-- am: {"id":"AM-924aa700-df85-434a-aca8-4136ce652e88","paths":["plugin/shared/image.ts","plugin/shared/exif.ts","plugin/shared/workspace-path.ts","plugin/server/workspace-file.ts","plugin/server/image.ts","plugin/client/workspace-image.tsx","plugin/client/drawing.tsx","plugin/client/image-layout.ts","plugin/client/image-orientation.ts","plugin/client/image-requests.ts","plugin/client/drawing-overlay.tsx","plugin/client/general-settings.tsx","plugin/server/rpc.ts"],"terms":["작업공간 이미지","이미지 불러오기","image.read","drawing src","rect","WebP","AnnotatedVisual","imageLoadMode","이미지 승인","도형 투영"]} -->
 
 **confirmed/current**
 
 작업공간 이미지는 사용자가 답변에서 확인하는 자료다. 채팅과 작업 패널(Pane)의 `answer` JSX에서 `<image>`는 PNG, JPEG, GIF, WebP를 표시하고, `<drawing src>`는 이미지 위에 원, 선, 글자와 사각형을 겹쳐 표시한다. `<rect>`는 배경이 없는 그림에서도 쓸 수 있다. 과거 `AnnotatedVisual` 선언은 파일 읽기 권한을 갖지 않는다.
 
-호스트 설정 `imageLoadMode`의 기본값은 `explicit`이다. 사용자가 카드에서 경로를 확인하고 직접 불러온다. `auto`는 활성 에이전트의 대화와 작업 패널에서 표시할 이미지를 기기로 자동 전송하지만 이를 직접 승인으로 기록하지 않는다. 두 모드 모두 미리보기, 열린 스트림과 에이전트가 없는 화면에서는 파일을 읽지 않는다. 숨긴 탭과 접힌 내용은 열릴 때까지 읽기를 미룬다.
+호스트 설정 `imageLoadMode`의 기본값은 `explicit`이다. 사용자가 카드에서 상대 경로를 확인하고 직접 불러온다. 승인은 해당 표시 위치에서 같은 호스트와 에이전트의 같은 경로에만 재사용한다. `auto`는 활성 에이전트의 대화와 작업 패널에서 표시할 이미지를 기기로 자동 전송하지만 이를 직접 승인으로 기록하지 않는다. 두 모드 모두 미리보기, 열린 스트림과 에이전트가 없는 화면에서는 파일을 읽지 않는다. 숨긴 탭과 접힌 내용은 열릴 때까지 읽기를 미룬다. 오류 뒤 사용자가 선택하는 재시도는 그 경로에 대한 직접 요청이다.
 
-디코딩에 성공하면 이미지와 작성자가 지정한 도형만 표시하고 경로 표시줄이나 새로고침 버튼을 남기지 않는다. 답변에는 상대 경로와 사용자가 조작한 논리값을 남길 수 있다. 파일 바이트, URI, 판독한 치수와 승인 정보는 답변 계산과 이력, 작업 패널의 복사와 저장, 에이전트 제출에 포함하지 않는다. 이미지 한도는 데이터셋과 별개로 파일당 8 MiB, 한 변 20,000 px, 전체 2,000만 화소다.
+디코딩에 성공하면 이미지와 작성자가 지정한 도형만 표시하고 경로 표시줄이나 새로고침 버튼을 남기지 않는다. 답변에는 상대 경로와 사용자가 조작한 논리값을 남길 수 있다. 파일 바이트, URI, 판독한 치수와 승인 정보는 답변 계산과 이력, 작업 패널의 복사와 저장, 에이전트 제출에 포함하지 않는다. 이미지 한도는 데이터셋과 별개로 파일당 8 MiB, 한 변 20,000 px, 전체 2,000만 화소다. 작업 패널을 다시 열 때는 그 시점의 파일과 읽기 조건을 적용하므로 같은 이미지가 보장되지는 않는다.
 
 [ADR-0014](decisions/ADR-0014-composable-workspace-images.md)

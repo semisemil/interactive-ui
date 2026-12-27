@@ -431,7 +431,12 @@ export function hydrateAnswer(data:unknown) {
       }
       // A small shared subtree may occur many times in the actual rendered tree.
       let count=0, equations=0;
-      function visit(node:AnswerNode,depth:number) {
+      function visit(node:AnswerNode,depth:number,parent?:string) {
+        // Visit every occurrence before normalization can skip internal controls or display leaves.
+        const tag=node.tag.toLowerCase();
+        if(!script && (tag==="image" || tag==="rect" || tag==="drawing" && "src" in node.props))
+          throw Error("Workspace images and rectangles require JSX");
+        if(tag==="rect" && parent!=="drawing")throw Error("A rectangle must be a direct drawing child");
         if(++count>2048 || depth>64 || (node.tag==="math" && ++equations>64))throw Error("Answer display limit exceeded");
         for(const v of Object.values(node.props)){
           if(typeof v==="string")budget.allocate(v.length);
@@ -439,12 +444,12 @@ export function hydrateAnswer(data:unknown) {
         }
         for(const child of node.children){
           if(typeof child==="string")budget.allocate(child.length);
-          else visit(child,depth+1);
+          else visit(child,depth+1,tag);
         }
       }
       visit(root,0);
       const result={...root,props:{...root.props}};
-      normalizeAnswer(result,state,plan.formPaths,next=>program.render(next,serial,clock));
+      normalizeAnswer(result,state,plan.formPaths,next=>program.render(next,serial,clock),!!script);
       return result as RenderNode;
     },
     step(state:AnswerState, serial:number, dt:number, clock?:Clock,playerId?:string,currentView?:RenderNode):AnswerState {

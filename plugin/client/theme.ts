@@ -46,7 +46,7 @@ function styleKey(type: string): string {
   switch (type) {
     case "Form": return "ChoiceForm";
     case "Sample": case "Details": case "Steps": return "Card";
-    case "Drawing": case "Swatch": case "Track": case "Scene": case "Play": case "Plot": return "Chart";
+    case "Image": case "Drawing": case "Swatch": case "Track": case "Scene": case "Play": case "Plot": return "Chart";
     case "DataView": return "Table";
     case "TextInput": case "TextArea": case "NumberInput": case "DatePicker":
     case "Checkbox": case "Select": case "MultiSelect": case "Grid": case "Slider": case "Button":

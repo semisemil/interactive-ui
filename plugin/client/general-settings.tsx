@@ -5,6 +5,7 @@ import { Text, View } from "react-native";
 import { languageIds, paneLocationIds, type LanguageId, type PaneLocation } from "./theme";
 import { body } from "./design";
 import { defaultAutoRepair, defaultProactiveUi, proactiveLevels, sessionPreferences, type ProactiveLevel } from "../shared/session-mode";
+import { imagePreferences } from "../shared/image";
 import { datasetPreferences, defaultFileMiB, maximumFileMiB } from "../shared/dataset";
 import { usePluginPreferences } from "./preferences";
 import { SettingsErrors } from "./settings-controls";
@@ -16,6 +17,7 @@ const fileSizeOptions = Array.from({ length: maximumFileMiB }, (_, index) => ({
 export function GeneralSettings({ theme }: PluginSurfaceProps) {
   const { settings, values, copy, disabled, save } = usePluginPreferences();
   const sessions = useSettings(sessionPreferences);
+  const images = useSettings(imagePreferences);
   const files = useSettings(datasetPreferences);
   const paneLocationOptions = useMemo(() => paneLocationIds.map(id => ({ label: copy.paneLocations[id], value: id })), [copy]);
   const languageOptions = useMemo(() => languageIds.map(id => ({ label: copy.languages[id], value: id })), [copy]);
@@ -82,6 +84,17 @@ export function GeneralSettings({ theme }: PluginSurfaceProps) {
           <Text accessibilityRole="alert" style={[body(theme.colors), { color: theme.colors.statusWarning }]}>{copy.fileLimitWarning}</Text>
         ) : null}
         <SettingsErrors settings={files} colors={theme.colors} />
+        <SettingsCard>
+          <SettingsSelect label={copy.imageLoadLabel} hint={copy.imageLoadHint}
+            value={images.status === "ready" ? images.values.imageLoadMode : ""}
+            options={[{label:copy.imageExplicit,value:"explicit"},{label:copy.imageAuto,value:"auto"}]}
+            disabled={images.status !== "ready" || images.saving}
+            onValueChange={value => {
+              if (images.status === "ready" && !images.saving && (value === "explicit" || value === "auto"))
+                void images.save({imageLoadMode:value}, images.revision);
+            }}/>
+        </SettingsCard>
+        <SettingsErrors settings={images} colors={theme.colors} />
       </SettingsSection>
       <SettingsSection title={copy.formSection}>
         <SettingsCard>

@@ -1,10 +1,64 @@
-import { fieldLines, isWeighted, isDecision, type BatchGroup, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices.ts";
+import { fieldLines, isWeighted, isDecision, selectionDefinition, selectionError,
+  type BatchGroup, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices.ts";
 import { answerErrors, answerText, formFields, isEmpty } from "../shared/forms.ts";
 import { plainText } from "../shared/markdown.ts";
 import type { RenderNode } from "../shared/answer-tree";
 import type { ChoiceSubmission, Submission } from "../shared/surface.ts";
 import { record } from "./component-values.ts";
 import type { Destination } from "./form-delivery";
+
+// Restored selections have no keys until the first render. Thereafter even a
+// temporary removal or replacement consumes the old selection permanently.
+type Nodes = ReadonlyMap<string,RenderNode>;
+type PicksSource = { selections?: Record<string,Submission> };
+export type Picks = {
+  keys: Map<string,{definition:string; local:boolean}>;
+  selections: Record<string,Submission>;
+  seedKey?: string;
+};
+export function restoreSelections(nodes: Nodes, saved?: Record<string,Submission>): Picks {
+  const keys: Picks["keys"] = new Map();
+  const selections: Record<string,Submission> = {};
+  for (const [id, choice] of Object.entries(saved ?? {})) {
+    const node = nodes.get(id);
+    const key = selectionDefinition(node, nodes);
+    if (!key || selectionError(node, choice)) continue;
+    keys.set(id, {definition:key, local:false});
+    selections[id] = choice;
+  }
+  return { keys, selections, seedKey:JSON.stringify(saved) };
+}
+
+export function reconcileSelections(nodes: Nodes, picks: Picks, source?: PicksSource): Picks {
+  // A cached pane is provisional. Replace its seeds on the authoritative
+  // snapshot, but never replace an explicit local choice (including a clear).
+  // An unrelated revision can return a fresh copy of the same seeds. Keep
+  // selection identity in that case: a batch may be waiting for a form save.
+  const refresh = source && JSON.stringify(source.selections) !== picks.seedKey;
+  let next = refresh ? restoreSelections(nodes, source.selections) : undefined;
+  for (const [id, key] of picks.keys) {
+    if (refresh && !key.local) continue;
+    if (selectionDefinition(nodes.get(id), nodes) !== key.definition) {
+      next ??= { ...picks, keys: new Map(picks.keys), selections: { ...picks.selections } };
+      next.keys.delete(id);
+      delete next.selections[id];
+    } else if (refresh && next) {
+      next.keys.set(id, key);
+      next.selections[id] = picks.selections[id];
+    }
+  }
+  return next ?? picks;
+}
+
+export function pickSelection(picks: Picks, nodes: Nodes, id: string, change: Submission): Picks {
+  const node = nodes.get(id);
+  const key = selectionDefinition(node, nodes);
+  if (!key) return picks;
+  const previous = picks.keys.get(id)?.definition === key ? picks.selections[id] : undefined;
+  const choice = { ...previous, ...change };
+  if (selectionError(node, choice)) return picks;
+  return { ...picks, keys: new Map(picks.keys).set(id, {definition:key, local:true}), selections: { ...picks.selections, [id]: choice } };
+}
 
 export function decisionFields(component: RenderNode, group?: SubmissionGroup): string[] {
   return isDecision(component) ? group?.fields ?? component.props.fields as string[] ?? [] : [];

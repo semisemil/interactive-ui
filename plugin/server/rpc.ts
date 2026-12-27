@@ -1,3 +1,5 @@
+import { imagePreferences, imageRpc } from "../shared/image.ts";
+import { readImage } from "./image.ts";
 import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin/server";
 import { datasetPreferences, datasetRpc } from "../shared/dataset.ts";
 import { diagramRpc } from "../shared/diagram.ts";
@@ -12,13 +14,21 @@ import { projectInline } from "./inline.ts";
 import type { TimelineProjection } from "./projection.ts";
 import type { SurfaceRepository } from "./repository.ts";
 
+const missingAgent = "Agent is missing or archived";
 async function activeAgent(paseo: PluginHandlerContext["paseo"], agentId: string) {
   const agent = await paseo.agents.ref(agentId).refresh();
-  if (!agent || agent.agent.archivedAt) throw Error("Agent is missing or archived");
+  if (!agent || agent.agent.archivedAt) throw Error(missingAgent);
   return agent.agent;
 }
 
 export function registerClientRpc(server: PluginServerContext, repository: SurfaceRepository, projection: TimelineProjection) {
+  server.registerSettings(imagePreferences);
+  server.handle(imageRpc, async ({ agentId, path }, { paseo }) => {
+    const agent = await activeAgent(paseo, agentId).catch(error => {
+      throw Error(error instanceof Error && error.message === missingAgent ? missingAgent : "Could not access agent workspace.");
+    });
+    return readImage(agent.cwd, path);
+  });
   const datasets = server.registerSettings(datasetPreferences);
   const shutdown = new AbortController();
 

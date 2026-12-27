@@ -9,7 +9,7 @@ import { errorText, operationId } from "./requests";
 import type { Edit } from "./surface-context";
 import { prepareSubmission } from "../shared/choices";
 import { useFormDelivery, type Destination } from "./form-delivery";
-import { editingBasis, rememberView, useEditQueue } from "./edit-state";
+import { editingBasis, rememberView, usePaneEditQueue } from "./edit-state";
 
 function fields(surface:SurfaceView) {
   if (!surface.plan) return [];
@@ -36,7 +36,7 @@ function readField(surface: SurfaceView, edit: Edit): Json | undefined {
 type OptimisticEdit = { restore: () => void; lostAt?: number };
 const recentSurfaces = new Map<string, SurfaceView>();
 export function useSurface(hostId: string, agentId: string, surfaceId: string, minimumRevision = 0) {
-  const enqueue = useEditQueue();
+  const enqueue = usePaneEditQueue(run);
   const delivery = useFormDelivery(agentId);
   const key = JSON.stringify([hostId, agentId, surfaceId]);
   const [initial] = useState(() => { const cached = recentSurfaces.get(key); return cached && cached.revision >= minimumRevision ? cached : undefined; });
@@ -110,17 +110,30 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
   }
 
   function change(input: Edit | {patch: AnswerState}, basis?: string, restore?: () => void) {
+    // A watch may have advanced the ref before this rendered handler runs.
+    const origin = surface;
+    if (!origin) {
+      restore?.();
+      return Promise.resolve(false);
+    }
     // Clear on intent, not on dequeue: a later successful edit must not hide a prior failure.
     setFailure(undefined);
     const intent: OptimisticEdit | undefined = restore ? { restore } : undefined;
     if (intent) optimistic.current = intent;
-    return enqueue(() => run(async base => {
+    return enqueue(origin.revision, async (base, continuous) => {
       const matches = (view: SurfaceView) => {
         const items=fields(view);
         return "componentId" in input && basis === editingBasis(items.find(c => c.id === input.componentId),items);
       };
       if (base.deleted || ("events" in input && !basis) || (basis && !matches(base)))
         throw Error("The placement changed. Review it before applying.");
+      const canRebase = (view: SurfaceView) => {
+        if ("patch" in input || ("resolve" in input && input.resolve)) return false;
+        if (basis) return matches(view);
+        const before = readField(origin, input);
+        return before !== undefined && JSON.stringify(before) === JSON.stringify(readField(view, input));
+      };
+      if (!continuous && !canRebase(base)) throw Error("Revision conflict");
       const retry = uncertain.get(input);
       async function save(expectedRevision: number, rebased: boolean) {
         // Keep the envelope with the draft if both responses are lost. A manual
@@ -142,16 +155,17 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
       }
       const revision = retry?.request.expectedRevision ?? base.revision;
       let result = await save(revision, !!retry?.rebased);
-      if (!result.ok && !("patch" in input) && !retry?.rebased && !("resolve" in input && input.resolve) && /revision conflict/i.test(result.error ?? "")) {
+      const ack = result.ok && revision === base.revision ? result.surface?.revision : undefined;
+      if (!result.ok && !retry?.rebased && /revision conflict/i.test(result.error ?? "")) {
         if (!result.surface) accept((await get({ agentId, surfaceId })).surface);
         // The subscription can be newer still. Only rebase once, after a definite conflict.
         const latest = current.current;
-        if (latest && !latest.deleted && latest.revision > revision &&
-          (basis ? matches(latest) : JSON.stringify(readField(base, input)) === JSON.stringify(readField(latest, input))))
+        if (latest && !latest.deleted && latest.revision > revision && canRebase(latest))
           result = await save(latest.revision, true);
       }
       if (!result.ok) throw Error(result.error ?? "Could not save. Check current values and retry.");
-    })).then(ok => {
+      return ack;
+    }).then(ok => {
       // Never rewind an edit made while this request was queued or in flight.
       if (intent && optimistic.current === intent && intent.lostAt === undefined) {
         optimistic.current = undefined;

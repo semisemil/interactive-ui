@@ -26,10 +26,10 @@ Paseo 0.20 이상이 필요하다.
 클라이언트의 `live` 모드는 재생이 없는 답변에서 현재 상태와 논리 위치만 유지한다.
 재생이 있는 답변은 되감기와 분기를 위해 제한된 이력을 유지한다.
 
-데몬은 DataView 파일을 읽고 Pele 다이어그램을 렌더링한다.
-파일은 에이전트 작업공간 안의 UTF-8 CSV 또는 JSON 일반 파일로 한정한다.
-호스트의 파일 크기 제한은 기본 2 MiB이며 1 MiB에서 10 MiB까지 설정할 수 있다.
-표는 최대 100,000셀이다.
+데몬은 Pele 다이어그램을 렌더링하고 `DataView` 데이터셋과 작업공간 이미지를 읽는다.
+두 읽기 경로는 `server/workspace-file.ts`를 공유한다. 이 모듈은 심볼릭 링크를 해석한 실제 경로가 활성 에이전트의 작업공간 안에 있는지 확인하고 일반 파일만 정해진 크기까지 읽는다.
+`DataView`는 UTF-8 CSV 또는 JSON을 최대 100,000셀까지 읽는다. 데이터셋의 파일 크기 제한은 호스트별로 기본 2 MiB이며 1 MiB에서 10 MiB까지 설정할 수 있다.
+클라이언트 전용 RPC `image.read`는 PNG, JPEG, GIF, WebP를 읽는다. 이미지 한도는 파일당 8 MiB, 한 변 20,000 px, 전체 20 MP다.
 
 ## 인라인과 지속 작업물의 분리
 <!-- am: {"id":"AM-dd3800df-e595-4e4b-94e2-9cd99c7e0652","paths":["plugin/client/inline.tsx","plugin/client/inline-controller.ts","plugin/client/surfaces.tsx","plugin/server/inline.ts","plugin/server/agent.ts","plugin/server/repository.ts","plugin/server/surface-record.ts","plugin/server/surface-changes.ts","plugin/server/projection.ts","plugin/server/storage.ts","plugin/shared/engine.ts","plugin/shared/compact.ts","plugin/shared/control-presets.ts","plugin/shared/openui.ts","plugin/shared/a2ui.ts","plugin/shared/links.ts","plugin/shared/decimal.ts","plugin/shared/inline.ts","plugin/shared/pane-fence.ts","plugin/client/answer-renderer.tsx","plugin/server/operation-ledger.ts","plugin/server/pane-store.ts"]} -->

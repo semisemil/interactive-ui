@@ -111,7 +111,7 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
       </View>)}
     </View> : null}
     {!isReference && surface.root ? <AnswerRenderer surface={{...surface,root:surface.root}} onMeasure={onMeasure}
-      secondaryAccentOverride={preferences.status==="ready"?preferences.values.secondaryAccent:undefined} context={contentContext}/> : null}
+      secondaryAccentOverride={preferences.status==="ready"?preferences.values.secondaryAccent:undefined} context={{...contentContext,hostId}}/> : null}
   </View>;
 }
 

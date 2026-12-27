@@ -1,4 +1,5 @@
 import type { RenderNode } from "../shared/answer-tree";
+import type { Picks } from "./batch-state";
 import type { ReactNode } from "react";
 import type { ValueEditInput, Json, Submission, SurfaceView } from "../shared/surface";
 import type { SceneEventEdit } from "../shared/scene-wire";
@@ -15,6 +16,8 @@ export type SceneDraft = { basis: string; edit: SceneEventEdit; values: Values; 
 export type AnswerSurface = Omit<SurfaceView, "components" | "plan"> & { root: RenderNode };
 
 export type Context = {
+  streaming?: boolean;
+  hostId?: string;
   events?: ReturnType<typeof import("./answer").useAnswerProjection>["events"];
   inlineView?: {
     tabs?: Map<string, string>;
@@ -34,6 +37,7 @@ export type Context = {
   pending: boolean;
   selections?: SurfaceView["selections"];
   select?: (id: string, selection: Submission) => void;
+  syncSelections?: (picks: Picks) => void;
   input?: (component: RenderNode, value: Json, valid: boolean) => void;
   change: (edit: Edit, basis?: string) => Promise<boolean>;
   submit: (componentId: string, selection: Submission | undefined, destination: Destination) => Promise<boolean>;

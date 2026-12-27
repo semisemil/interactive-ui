@@ -4,40 +4,41 @@ import { defaultProactiveUi, type ProactiveLevel } from "./session-mode.ts";
 const calcExample=`\`\`\`answer
 const state={n:2};
 const cost=state.n*10;
-<box title="Cost"><slider label="Units" min={0} max={10} step={1} value={state.n} onChange={n=>({n})}/><metric title="Total" value={cost} note="USD"/><text>{state.n} units: \${cost}.</text></box>
+<box><slider label="Units" min={0} max={10} value={state.n} onChange={n=>({n})}/><text>{state.n} units</text><metric title="USD" value={cost}/></box>
 \`\`\``;
 
 const choiceExample=`\`\`\`answer
 <box>
-  <guidedchoice topic="Rollout" options={[["canary","Canary","10% traffic first."],["full","Full","Immediate switch."]]} recommendedId="canary"/>
-  <button label={["Rollback plan?","Metrics to watch?"]}/>
+<guidedchoice topic="Rollout" options={[["test","Pilot","10% traffic"],["all","Full","Everyone"]]} recommendedId="test"/>
+<button label={["Rollback?","Metrics?"]}/>
 </box>
 \`\`\``;
 
 const flowExample=`\`\`\`answer
-<box title="Login flow">
-  <diagram nodes={[["req","POST /login","Rate-limited"],["auth","Verify","bcrypt check"],["ok","Session","Set cookie"]]} edges={[["req","auth"],["auth","ok"]]}/>
-  <steps items={[["Rate limit","5 tries/min (login.ts:14)","done"],["Verify","401 on miss (login.ts:22)","active"],["Session","30-day cookie (session.ts:8)","pending"]]}/>
-  <details title="Edge cases"><text>Expired tokens redirect to sign-in.</text></details>
+<box title="Login">
+<diagram nodes={[["in","Request","POST /login"],["auth","Verify","bcrypt"],["ok","Session","Set cookie"]]} edges={[["in","auth"],["auth","ok"]]}/>
+<steps items={[["Request","5/min","done"],["Verify","401 on failure (login.ts:22)","active"],["Session","30 days","pending"]]}/>
+<details title="Expiry"><text>Sign in again.</text></details>
 </box>
 \`\`\``;
 
 const lines = {
-  rules: "Sync JS then one JSX root (or bare JSX). const state initializes once (read-only); calculations rerun; callbacks return patches to existing keys. No imports, hooks, randomness, system time or host access.",
-  display: "Display: box(gap,row,wrap,title); text(color,size,bold,italic; Markdown ok); math(tex); metric(title,value,note,tone,max; neutral/info/good/warn/bad); tabs(title,labels; 1 child/label); details(title,open); steps(title,items={[[title,detail,status]]},current,onChange; pending/active/done/warn/bad). Braces for non-strings.",
-  choiceRule: "When the user wants to choose between alternatives, make options selectable so the user can apply or submit (a static table cannot capture a choice; comparison alone needs no selection).",
-  controls: "input(id,label,type,value,onChange,options,lineLimit; text/textarea/number/checkbox/date/select/multiselect); slider(id,label,min,max,step,value,onChange); button(onClick+children local; label+fields={[\"id\"]} submit; label={[\"Q1\",\"Q2\"]} follow-ups). Combine multiple decisions/forms/follow-ups in one block to submit together.",
+  rules: "Sync JS + one JSX root or bare JSX. Read-only const state initializes once; calculations rerun; callbacks return patches to existing keys. No imports/hooks/randomness/system time/host access.",
+  display: "box(gap,row,wrap,title); text(color,size,bold,italic; Markdown ok); math(tex); metric(title,value,note,tone,max; neutral/info/good/warn/bad); tabs(title,labels; 1 child/label); details(title,open); steps(title,items={[[title,detail,status]]},current,onChange; pending/active/done/warn/bad). Braces for non-strings.",
+  choiceRule: "When the user wants to choose, make options selectable to apply or submit. Comparison alone needs no selection.",
+  controls: "input(id,label,type,value required,onChange to edit,options,lineLimit; text/textarea/number/checkbox/date/select/multiselect); slider(id,label,min,max,step,value,onChange); button(onClick+children local; label+fields={[\"id\"]} submit; label={[\"Q1\",\"Q2\"]} follow-ups). Combine multiple decisions/forms/follow-ups in one block to submit together.",
   form: 'inputform(id,title,fields={[[id,label,type,required,options]]},answers={state.a},onChange={a=>({a})}); a:{} private.',
-  guided: 'Selectable 2-5 alternatives: <guidedchoice id topic="..." options={[[id,title,detail]]} fields/> + optional recommendedId or weights recommendedId={{criteria:[[id,title,weight]],basis:"..."}} with scores appended.',
+  guided: '2-5 choices: guidedchoice(id,topic,options={[[id,title,detail]]},fields,recommendedId? ID or {{criteria:[[id,title,weight]],basis:"..."}} with scores appended to options).',
   data: 'table(title,columns,rows,filter; editable fields="done" or "date status", calendar columns={{edit:["date"],month:"YYYY-MM"}}, rows={state.rows} onChange={rows=>({rows})}); kanban(title,columns,items,onChange,quick={{filter,order,axis,notes,sizes,limit,unit}}); dataview(title,path,x,series,kind,filter); bar(label,value,max); chart(title,labels,values,unit); plot(title,kind,labels,series={[[name,values]]},unit; line/stacked/scatter/heatmap)',
-  visual: 'diagram(title,nodes={[[id,text,detail]]},edges={[[from,to,open]]},focus={{source}}); open is an optional boolean gate, not a label; grid(label,rows,cols,value,onChange,transforms); track(title,min,max,mark={{at}|{from,to}|{step,unit}},spans,onChange); swatch(title,rgb); sample(markup,styles={{fontSize:14}})',
-  drawing: "drawing(width,height,label,onClick={(x,y)=>...}; circle(key,label,cx,cy,r,fill,onDrag,onDrop={(x,y,vx,vy)=>...}), line(x1,y1,x2,y2,stroke), label(x,y)).",
-  motion: "const tick=dt=>({...}) patches per 1/30s or {} to stop; serial gives fresh ID; starts unless const autoplay=false; adds no controls. Commands: {$play:!clock.running}, {$seek:0}, {$step:1|-1}; clock.position/last/time.",
-  paneIntro: "For a persistent work pane use one closed openui-pane fence with [id,title] then answer source. Reuse the pane on follow-ups; keep questions and choices in chat.",
+  visual: 'diagram(title,nodes={[[id,text,detail]]},edges={[[from,to,open]]},focus={{source}}; open: optional boolean gate, not label); grid(label,rows,cols,value,onChange,transforms); track(title,min,max,mark={{at}|{from,to}|{step,unit}},spans,onChange); swatch(title,rgb); sample(markup,styles={{fontSize:14}})',
+  drawing: "image(path,alt); drawing(src? workspace PNG/JPEG/GIF/WebP,width,height both or omit for 100x100 with src,label,onClick={(x,y)=>...}; rect(x,y,width,height,fill,stroke,label,onClick),circle(key,label,cx,cy,r,fill,onClick,onDrag,onDrop(x,y,vx,vy)),line(x1,y1,x2,y2,stroke),label(x,y)).",
+  drawingCompact: "image(workspace path,alt); drawing(src? default 100x100,width,height,label,onClick(x,y); rect(x,y,width,height,fill,stroke,label,onClick),circle(cx,cy,r,onDrag,onDrop(x,y,vx,vy)),line,label).",
+  motion: "const tick=dt=>({...}) patches at 30Hz; {} stops. Starts unless const autoplay=false; no added controls. serial: fresh ID. Commands: {$play:!clock.running},{$seek:0},{$step:1|-1}; clock.position/last/time.",
+  paneIntro: "Persistent pane: one closed openui-pane fence, [id,title] then answer source. Reuse on follow-ups; questions and choices stay in chat.",
   paneExample: '```openui-pane\n["plan","Tasks"]\nconst state={tasks:[["a","Draft",false]]};\n<table title="Tasks" fields="done" rows={state.tasks} onChange={tasks=>({tasks})}/>\n```',
-  paneEdit: 'In-place update: [id,expectedRevision,[stateName,value]]. Row edits: [stateName,rowId,field,value] (text/done/date/status), [stateName,"-",rowId] removes, [stateName,"+",row] appends only.',
-  paneReorder: 'To insert or reorder, set the full current list in order preserving IDs and values (prerequisites before dependents): ["plan",1,["tasks",[["b","Research",false],["a","Draft",false]]]]',
-  paneLayout: "Layout change: [id,expectedRevision] then full answer source (same keys retain values).",
+  paneEdit: 'In-place patch: [id,expectedRevision,[stateName,value]]. Rows: [stateName,rowId,field,value] edits text/done/date/status, [stateName,"-",rowId] deletes, [stateName,"+",row] only appends.',
+  paneReorder: 'Insert/reorder: replace full list, preserving IDs and values, prerequisites first: ["plan",1,["tasks",[["b","Research",false],["a","Draft",false]]]]',
+  paneLayout: "Relayout: [id,expectedRevision] then full answer source; matching keys retain values.",
 } as const;
 
 const groups = (proactive: ProactiveLevel = defaultProactiveUi) => ({
@@ -50,7 +51,7 @@ const groups = (proactive: ProactiveLevel = defaultProactiveUi) => ({
   ],
   controls: [lines.choiceRule, lines.controls, lines.form, lines.guided],
   data: [lines.data, lines.visual],
-  motion: [lines.drawing, lines.motion],
+  motion: [proactive === "conservative" ? lines.drawingCompact : lines.drawing, lines.motion],
   pane: [lines.paneIntro, lines.paneExample, lines.paneEdit, lines.paneReorder, lines.paneLayout],
 });
 
@@ -61,7 +62,7 @@ export function authoring(inline: boolean, proactive: ProactiveLevel = defaultPr
 
 export function compactAuthoringReminder(inline: boolean) {
   return [
-    "Write a closed `answer` fence (sync JS + one JSX root, or bare JSX).",
+    "Write a closed `answer` fence.",
     lines.rules,
     lines.display,
     lines.controls,
@@ -69,6 +70,7 @@ export function compactAuthoringReminder(inline: boolean) {
     lines.data,
     lines.visual,
     ...(inline ? [] : [lines.paneIntro, lines.paneEdit]),
+    lines.drawingCompact,
   ].join("\n");
 }
 
@@ -76,7 +78,7 @@ const catalogExampleIds: Record<string, readonly string[]> = {
   basics: ["step", "exploration"],
   controls: ["decision", "compare", "knowledge-check", "input-tabs"],
   data: ["plots", "diagram", "network", "intervals", "packing"],
-  motion: ["case-width", "boss"],
+  motion: ["case-width", "boss", "workspace-image", "image-point", "image-region"],
   pane: ["work", "planning"],
 };
 

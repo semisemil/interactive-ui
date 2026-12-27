@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { displayOrder, isQuestionItem, submissionLayout, submissionMessage, type BatchGroup } from "../shared/choices";
 import { pendingControls } from "../shared/controls";
 import { type RenderNode, answerNodes, childrenOf } from "../shared/answer-tree";
 import type { Submission, SurfaceView } from "../shared/surface";
-import { batchNotice, batchSelection, decisionFields, evaluateBatch, type BatchAction, type BatchSummaryItem, type SegmentBatchState } from "./batch-state";
+import { batchNotice, batchSelection, decisionFields, evaluateBatch, pickSelection, reconcileSelections, restoreSelections,
+  type BatchAction, type BatchSummaryItem, type SegmentBatchState } from "./batch-state";
 import type { Context, AnswerSurface } from "./surface-context";
 
 export type BatchOptions = {
@@ -121,29 +122,38 @@ function useSegmentReport(components: RenderNode[], answers: Answer[], report: B
   useEffect(() => () => report?.(null), [report]);
 }
 
+export function useQuestionSelections(components: ReadonlyMap<string,RenderNode>, seeds?: Context["selections"], revision?: number) {
+  const [picked, setPicked] = useState(() => restoreSelections(components, seeds));
+  const valid = useMemo(() => reconcileSelections(components, picked,
+    revision === undefined ? undefined : {selections:seeds}), [components, picked, revision, seeds]);
+  if (valid !== picked) setPicked(valid);
+  const select = useMemo(() => (id: string, choice: Submission) => {
+    setPicked(previous => pickSelection(previous, components, id, choice));
+  }, [components]);
+  return {valid, select};
+}
+
 export function useSurfaceSubmissions(surface: AnswerSurface, context: Context, ko: boolean, options: BatchOptions) {
   const { disableBatch = false, externalBatch = false, onBatchReport } = options;
-  const [picked, setPicked] = useState<Record<string, Submission>>(() => surface.selections ?? {});
-  const selections = useMemo(() => surface.selections ? { ...surface.selections, ...picked } : picked, [surface.selections, picked]);
-  const current = useRef(context);
-  current.current = context;
-  const select = useMemo(() => (id: string, choice: Submission) => {
-    setPicked(previous => ({ ...previous, [id]: { ...previous[id], ...choice } }));
-    current.current.select?.(id, choice);
-  }, []);
+  const components = answerNodes(surface.root);
+  const {valid, select} = useQuestionSelections(components, surface.selections, surface.revision);
+  const validSelections = valid.selections;
+  const { syncSelections } = context;
+  useLayoutEffect(() => syncSelections?.(valid), [syncSelections, valid]);
+  const current = useRef({context, validSelections});
+  current.current = {context, validSelections};
   const savers = useRef(new Map<string, () => Promise<boolean>>());
   const registerSaver = useMemo(() => (id: string, save: (() => Promise<boolean>) | undefined) => {
     if (save) savers.current.set(id, save);
     else savers.current.delete(id);
   }, []);
 
-  const components=answerNodes(surface.root);
   const items = useMemo(()=>[...components.values()], [components]);
   const dirtyIds = useMemo(() => pendingControls(items, context.dirtyIds), [items, context.dirtyIds]);
   const layout = useMemo(() => surfaceLayout(components, disableBatch), [components, disableBatch]);
   const includeSingles = !disableBatch && (externalBatch || !!onBatchReport);
-  const answers = useMemo(() => questionUnits(layout, includeSingles).map(unit => inspectUnit(unit, layout, selections, dirtyIds, ko)),
-    [layout, includeSingles, selections, dirtyIds, ko]);
+  const answers = useMemo(() => questionUnits(layout, includeSingles).map(unit => inspectUnit(unit, layout, validSelections, dirtyIds, ko)),
+    [layout, includeSingles, validSelections, dirtyIds, ko]);
   useSegmentReport(items, disableBatch ? [] : answers, onBatchReport);
 
   const answeredIds = new Set<string>(), incompleteFormIds = new Set<string>();
@@ -158,12 +168,15 @@ export function useSurfaceSubmissions(surface: AnswerSurface, context: Context, 
     const action: BatchAction = {
       ...status,
       async onSubmit(destination) {
+        if (current.current.validSelections !== validSelections) return false;
         for (const id of ready.included) {
           const save = savers.current.get(id);
           if (save && !(await save())) return false;
+          // Saving a form can replace a question before the batch is delivered.
+          if (current.current.validSelections !== validSelections) return false;
         }
         // Explicit buttons follow their saved inputs. The implicit footer keeps the view the user confirmed.
-        const owner = unit === layout.batch ? context : current.current;
+        const owner = unit === layout.batch ? context : current.current.context;
         return owner.submit(unit.id, batchSelection(ready), destination);
       },
     };
@@ -187,6 +200,6 @@ export function useSurfaceSubmissions(surface: AnswerSurface, context: Context, 
   }
   return {
     layout, suppressed, completedTabs, buttons, footer,
-    selection: { selections, select, dirtyIds }, registerSaver, incompleteFormIds,
+    selection: { selections: validSelections, select, dirtyIds }, registerSaver, incompleteFormIds,
   };
 }

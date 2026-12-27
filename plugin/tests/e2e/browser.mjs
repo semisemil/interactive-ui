@@ -10,7 +10,7 @@ import {generatedLogSources,generatedLogs} from './generated-logs.mjs';
 // These tests operate the real host. There is no renderer stub, injected state,
 // synthetic plugin RPC, modified stylesheet or model/network dependency.
 const requested=process.argv.slice(2);
-const cases={TopSpacing:topSpacing,BlankNumber:blankNumber,MultiChoice:multiChoice,FrameUpdates:frameUpdates,LiveDiagram:liveDiagram,Tangent:tangent,PlotControls:plotControls,Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Buttons:buttons,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs,Structured:structured,Themes:themes,AnswerStream:answerStream,SettingsAndSlash:settingsAndSlash};
+const cases={Image:workspaceImage,TopSpacing:topSpacing,BlankNumber:blankNumber,MultiChoice:multiChoice,FrameUpdates:frameUpdates,LiveDiagram:liveDiagram,Tangent:tangent,PlotControls:plotControls,Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Buttons:buttons,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs,Structured:structured,TableHeader:tableHeader,FollowUps:followUps,Themes:themes,AnswerStream:answerStream,SettingsAndSlash:settingsAndSlash};
 assert(requested.every(name=>Object.hasOwn(cases,name)), 'Cases: '+Object.keys(cases).join(', '));
 const selected=requested.length?requested:Object.keys(cases);
 if(selected.includes('Interference'))sources.Interference=fence('answer',readFileSync(new URL('../fixtures/first-interference.answer',import.meta.url),'utf8').trim());
@@ -34,8 +34,8 @@ async function absent(page,root,value){await until(page,async()=>await text(root
 async function value(slider,expected){
   assert.equal(await slider.getAttribute('aria-valuenow'),String(expected));
 }
-async function open(t,name,protocol){
-  const workspace=t.host.chat(name,{},protocol);
+async function open(t,name,protocol,files={}){
+  const workspace=t.host.chat(name,files,protocol);
   await t.page.goto('http://127.0.0.1:'+t.host.port,{waitUntil:'domcontentloaded'});
   await t.page.getByTestId('sidebar-workspace-row-'+t.host.server+':'+workspace).click();
   await t.page.waitForURL(url=>url.pathname.includes('/workspace/'+workspace));
@@ -90,6 +90,230 @@ async function inspectTrip(t,root){
 }
 async function parity(t){
   for(const [name,protocol] of [['OpenTrip','openui'],['ATrip','a2ui'],['AnswerTrip',undefined]])await inspectTrip(t,await trip(t,name,protocol));
+}
+
+async function workspaceImage(t){
+  const {page}=t;
+  await page.setViewportSize({width:1280,height:1500});
+  const {imageFiles}=await import('./images.mjs');
+  let reads=0, jpgReads=0;
+  page.on('websocket',socket=>socket.on('framesent',({payload})=>{
+    // Count file RPCs, not the settings.image.read subscription.
+    if(payload.includes('"image.read"')){
+      reads++;
+      if(payload.includes('map.jpg'))jpgReads++;
+    }
+  }));
+  const files=await imageFiles(page);
+  await open(t,'Image',undefined,files);
+  const root=visible(page.getByTestId(/^iui-(light|dark)$/)).first();
+  const load=role(root,'button','Load image'), image=root.getByTestId('iui-image').first();
+  const map=root.getByTestId('iui-drawing');
+  await shown(root,'map.png');
+  assert.equal(await image.count(),0);
+  assert.equal(reads,0);
+  await load.click();
+  await map.waitFor();
+  await absent(page,root,'map.png');
+  assert.equal(reads,1);
+  assert.equal(await load.count(),0);
+  assert.equal(await role(root,'button','Outside').count(),0);
+  const edge=role(root,'button','Edge');
+  const bounds=await edge.boundingBox();
+  assert(bounds.width>=44 && bounds.height>=44);
+  await edge.click();
+  await edge.press('Enter');
+  await edge.press('Space');
+  await shown(root,'Hits 0 region 3 at 25:75');
+  await map.scrollIntoViewIfNeeded();
+  let b=await map.boundingBox();
+  assert(Math.abs(b.width*2-b.height)<2,JSON.stringify(b));
+  const svg=map.locator('svg');
+  const radius=Number(await svg.locator('circle').getAttribute('r'));
+  assert(Math.abs(radius-b.width*.035)<1);
+  await page.mouse.click(b.x+b.width*.5,b.y+b.height*.5);
+  await shown(root,'Hits 1 region 3 at 50:50');
+  await page.waitForTimeout(300);
+  b=await map.boundingBox();
+  const pin=await root.getByLabel("Pin",{exact:true}).boundingBox();
+  await page.mouse.move(pin.x+pin.width/2,pin.y+pin.height/2);
+  await page.mouse.down();
+  await page.mouse.move(b.x+b.width*.6,b.y+b.height*.45,{steps:6});
+  await page.mouse.up();
+  await shown(root,'Hits 1 region 3 at 60:45');
+  await page.mouse.move(b.x+b.width*.7,b.y+b.height*.8);
+  await page.mouse.down();
+  await page.mouse.move(b.x+b.width*.7,b.y+b.height*.8-10);
+  await page.mouse.up();
+  await shown(root,'Hits 1 region 3 at 60:45');
+  const colors=async expected=>{
+    await map.waitFor();
+    const png=PNG.sync.read(await image.screenshot());
+    const order=[[.1,.1],[.9,.1],[.1,.9],[.9,.9]].map(([x,y])=>{
+      const p=(Math.floor(y*png.height)*png.width+Math.floor(x*png.width))*4;
+      const [r,g,b]=png.data.subarray(p,p+3);
+      return r>150?g>150?'Y':'R':g>150?'G':'B';
+    }).join('');
+    assert.equal(order,expected);
+  };
+  await colors('BRYG');
+  const change=async path=>{await role(root,'button','Open '+path).click();};
+  await change('map.jpg');
+  await shown(root,'map.jpg');
+  assert.equal(await map.count(),0);
+  await load.click();
+  await colors('GRYB');
+  await change('map.png');
+  await map.waitFor();
+  assert.equal(jpgReads,1);
+  for(const id of ['sidebar-settings','settings-host-section-plugins','plugin-row-interactive-ui','plugin-settings-tab-general'])await page.getByTestId(id).click();
+  const select=role(page,'button',/^Workspace images:/);
+  await select.click();
+  await text(page,'Load automatically').first().click();
+  await until(page,async()=>/automatically/.test(await select.getAttribute('aria-label')),'automatic setting');
+  // The intentional invalid legacy blocks must not trigger a second fixture prompt.
+  const repair=role(page,'switch',/Automatic error repair/);
+  if(await repair.isChecked())await repair.click();
+  await until(page,async()=>!(await repair.isChecked()),'disable automatic repair for negative tests');
+  await page.keyboard.press('Escape');
+  await map.waitFor();
+  await change('map.gif');
+  await until(page,async()=>image.locator('img').evaluateAll(els=>els.some(e=>e.complete && e.src.startsWith('data:image/gif;'))),'confirm auto load');
+  await map.waitFor();
+  const another=role(root,'button','Another image');
+  await another.waitFor();
+  assert.equal(jpgReads,1,'collapsed details must not auto-load map.jpg');
+  await another.click();
+  await root.getByAltText('Still').waitFor();
+  await another.click();
+  await root.getByAltText('Still').waitFor({state:'hidden'});
+  assert.equal(jpgReads,2,'expansion must read map.jpg exactly once');
+  for(const path of ['map.webp','map.gif','lossless.webp','animated.webp','raw.webp','compressed.webp','large.webp']){
+    const previous=await map.elementHandle();
+    await change(path);
+    await previous.waitForElementState('hidden');
+    await until(page,async()=>await image.locator('img').evaluateAll((els,path)=>els.some(e=>e.complete&&e.naturalWidth&&e.src.startsWith('data:image/'+path.split('.')[1])&&(path!=='large.webp'||e.src.length===11184835)),path),'decode '+path,25000);
+    await map.waitFor();
+    if(path==='map.webp')await colors('YBGR');
+    if(path==='raw.webp'||path==='compressed.webp'){
+      const alpha=await image.locator('img').evaluate(img=>{
+        const canvas=document.createElement('canvas');
+        const ctx=canvas.getContext('2d');
+        ctx.drawImage(img,0,0);
+        return [...ctx.getImageData(0,0,4,2).data].filter((_,i)=>i%4===3);
+      });
+      assert.deepEqual(alpha,path==='raw.webp'?[0,31,62,93,124,155,186,217]:Array(8).fill(128));
+    }
+    assert.equal(await load.count(),0);
+  }
+  await change('empty.webp');
+  await shown(root,'Could not load image.');
+  assert.equal(await image.count(),0);
+  assert.equal(await map.count(),0,'invalid alpha must not leave an active overlay');
+  await change('map.png');
+  await map.waitFor();
+  const orientations=['RGBY','GRYB','YBGR','BYRG','RBGY','BRYG','YGBR','GYRB'];
+  for(const height of [200,400])for(const format of ['png','jpg','webp'])for(let i=0;i<8;i++){
+    const previous=await map.elementHandle();
+    await role(root,'button','Next orientation').click();
+    await previous.waitForElementState('hidden');
+    await colors(orientations[i]);
+    const area=await map.boundingBox();
+    const ratio=i<4?400/height:height/400;
+    assert(Math.abs(area.width-area.height*ratio)<2,format+' '+height+' orientation '+(i+1));
+  }
+  const floor=role(root,'button','Floor');
+  await floor.press('Enter');
+  await shown(root,'Hits 2 region 3 at 50:50');
+  await floor.press('Space');
+  await shown(root,'Hits 3 region 3 at 50:50');
+  await change('broken.png');
+  await shown(root,'Could not load image.');
+  assert.equal(await map.count(),0);
+  const afterFailure=reads;
+  await page.waitForTimeout(300);
+  assert.equal(reads,afterFailure);
+  await change('missing.png');
+  await shown(root,'Could not load image.');
+  assert.equal(await map.count(),0);
+  await role(root,'button','Retry').click();
+  await shown(root,'Could not load image.');
+  await change('map.png');
+  await map.waitFor();
+  for(const scheme of ['dark','light'])for(const style of allThemes){
+    await page.emulateMedia({colorScheme:scheme});
+    await theme(page,style);
+    for(const width of [320,390,360]){
+      await page.setViewportSize({width,height:800});
+      await until(page,async()=>{
+        const rect=await map.boundingBox();
+        return rect&&rect.x>=0&&rect.x+rect.width<=width+1;
+      },style+' '+scheme+' '+width);
+    }
+    await map.waitFor();
+    b=await map.boundingBox();
+    assert(b.x>=0&&b.x+b.width<=361);
+    if(style==='XP' && scheme==='light'){
+      const cdp=await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2});
+      await map.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(300);
+      const pos=await map.boundingBox();
+      const point={x:pos.x+pos.width*.75,y:Math.max(190,pos.y+pos.height*.35)};
+      const dy=pos.y<70?90:-90;
+      const touch=(type,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x:point.x,y}]:[]});
+      await touch('touchStart',point.y);
+      for(let i=1;i<=6;i++)await touch('touchMove',point.y+dy*i/6);
+      await touch('touchEnd');
+      await until(page,async()=>Math.abs((await map.boundingBox()).y-pos.y)>10,'vertical swipe scrolls timeline');
+      await shown(root,'Hits 3 region 3 at 50:50');
+      await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:false});
+      await cdp.detach();
+    }
+    assert.equal(await role(root,'button',copyName).count(),1);
+    assert.equal(await text(root,'Image checks').count(),1);
+    assert.equal(await text(root,'Component').count(),0);
+    await page.setViewportSize({width:1280,height:1000});
+  }
+  await page.setViewportSize({width:1280,height:1700});
+  await page.waitForTimeout(400);
+  await role(root,'button',copyName).click();
+  await until(page,async()=>await visible(page.getByTestId('iui-drawing')).count()===2,'copy image to pane');
+  await shown(surface(page).last(),'Hits 3 region 3 at 50:50');
+  assert.equal(await role(surface(page).last(),'button',copyName).count(),0);
+  const filename='긴이름이여러번반복되는사진파일의이름을표시하는예제입니다.png';
+  await open(t,'ImageLeaf','a2ui',{[filename]:files['map.png'],'stream.png':files['map.png']});
+  await root.getByAltText('Plain image').waitFor();
+  assert.equal(await root.getByRole('img',{name:'Plain image'}).count(),1);
+  const leaf=root.getByTestId('iui-image');
+  for(const style of ['XP','w99']){
+    await theme(page,style);
+    for(const width of [1280,360]){
+      await page.setViewportSize({width,height:900});
+      await until(page,async()=>{
+        const photo=await leaf.boundingBox(), copy=await role(root,'button',copyName).boundingBox();
+        return photo && copy && photo.width>0 && photo.x>=0 && photo.x+photo.width<=width+1 &&
+          copy.x+copy.width<=width+1 && (photo.x+photo.width<=copy.x+1 || photo.y>=copy.y+copy.height);
+      },style+' standalone image and copy fit '+width);
+      assert.equal(await text(root,'Component').count(),0);
+    }
+    await page.setViewportSize({width:1280,height:1700});
+  }
+  await absent(page,root,filename);
+  const beforeStream=reads;
+  const composer=visible(page.locator('textarea[aria-label]')).last();
+  await composer.fill('ImageStream');
+  await role(page,'button','Send message').click();
+  await until(page,async()=>!(await composer.inputValue()),'submit streaming fixture');
+  await shown(page,'Images are unavailable in previews.');
+  assert.equal(reads,beforeStream,'open image fence must not read a file');
+  await page.getByAltText('Streamed image').waitFor();
+  assert.equal(reads,beforeStream+1,'closed answer loads once');
+  const beforeLegacy=reads;
+  await composer.fill('LegacyImages');
+  await role(page,'button','Send message').click();
+  await until(page,async()=>await text(page,'Could not display this UI block').count()===4,'reject all four legacy owner bypasses');
+  assert.equal(reads,beforeLegacy,'legacy Play and Scene must never call image.read, even in auto mode');
 }
 
 async function desktop(t){
@@ -406,6 +630,73 @@ async function topSpacing({page,host}){
       await page.setViewportSize({width:1280,height:900});
     }
   }
+}
+
+async function tableHeader(t){
+  const {page}=t;
+  await open(t,'TableHeader');
+  const root=surface(page).first();
+  const sort=role(root,'button',/^Sort by Updated approach/);
+  const explore=role(root,'button',/^(Explore|Collapse)/);
+  const copy=role(root,'button',copyName);
+  const aligned=async()=>{
+    const [a,b,c]=await Promise.all([sort,explore,copy].map(item=>item.boundingBox()));
+    return a&&b&&c&&a.x+a.width<=b.x&&b.x+b.width<=c.x&&
+      Math.abs(a.y+a.height/2-b.y-b.height/2)<4&&Math.abs(a.y+a.height/2-c.y-c.height/2)<4;
+  };
+  await until(page,aligned,'table tools in the heading');
+  await sort.click();
+  await role(root,'button',/Updated approach, ascending/).waitFor();
+  await explore.click();
+  const search=root.getByLabel('Search all columns');
+  await search.waitFor();
+  await until(page,aligned,'expanded table tools in the heading');
+  const field=await search.boundingBox(), header=await sort.boundingBox();
+  assert(field.y+field.height<=header.y,'search above the column headings');
+  await search.fill('specific');
+  await shown(root,'1 of 6 rows');
+  await until(page,aligned,'expanded filtered table header');
+  await role(root,'button',/^Collapse/).click();
+  await until(page,aligned,'filtered table header');
+  await page.setViewportSize({width:390,height:900});
+  await until(page,async()=>{
+    const a=await copy.boundingBox(), b=await explore.boundingBox(), cell=await text(root,'Specific evidence').boundingBox();
+    return a&&b&&cell&&a.x+a.width<=390&&b.x+b.width<=a.x&&a.y+a.height<=cell.y;
+  },'narrow table tools above data');
+  await explore.click();
+  assert.equal(await search.inputValue(),'specific');
+  const narrowSearch=await search.boundingBox(), narrowCopy=await copy.boundingBox();
+  assert(narrowSearch.y+narrowSearch.height<=narrowCopy.y && narrowCopy.x+narrowCopy.width<=390);
+}
+
+async function followUps(t){
+  const {page}=t;
+  await open(t,'FollowUps');
+  const root=surface(page).first();
+  const copy=role(root,'button',copyName);
+  const first=role(root,'button','Start implementation');
+  await first.waitFor();
+  const picker=role(root,'button','Delivery');
+  for(const width of [390,1280]){
+    await page.setViewportSize({width,height:900});
+    await until(page,async()=>{
+      if(await copy.count()!==1 || await picker.count()!==1)return false;
+      const [icon,mode,question,title]=await Promise.all([copy,picker,first,text(root,'Follow-up questions')].map(item=>item.boundingBox()));
+      return icon && mode && question && title && icon.x+icon.width<=width &&
+        mode.x+mode.width<=icon.x && Math.abs(mode.y+mode.height/2-icon.y-icon.height/2)<5 &&
+        Math.max(icon.y+icon.height,mode.y+mode.height)<=question.y &&
+        (width<500 || Math.abs(title.y+title.height/2-icon.y-icon.height/2)<5);
+    },'shared delivery and copy actions above questions at '+width);
+  }
+  await picker.click();
+  await text(page,'Add to message input').last().click();
+  const composer=visible(page.locator('textarea[aria-label]')).last();
+  for(const label of ['Start implementation','Review security']){
+    await role(root,'button',label).click();
+    await until(page,async()=>(await composer.inputValue()).includes(label),'draft '+label);
+    await composer.fill('');
+  }
+  assert.equal(await text(root,'Added to message input').count(),2);
 }
 
 async function structured(t){

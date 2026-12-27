@@ -15,6 +15,37 @@ export const isFollowUp = (item: RenderNode) => item.tag === "quickquestions" ||
 const isSubmitButton = (item: RenderNode) => item.tag === "button" && Array.isArray(item.props.fields) && !isFollowUp(item);
 export const isQuestionItem = (item: RenderNode) => isDecision(item) || isQuestionForm(item);
 
+// A pick belongs to the question the user saw, not to its surface revision.
+// Use the same identity for live edits and persisted pane copies.
+export function selectionDefinition(node?: RenderNode, nodes?: ReadonlyMap<string, RenderNode>) {
+  if (!node) return;
+  const { id, props } = node;
+  if (isFollowUp(node)) {
+    if (nodes && !submissionLayout(nodes).attached.has(id)) return;
+    return JSON.stringify([id, props.prompts]);
+  }
+  if (isDecision(node)) return JSON.stringify([id, props.topic, props.options, props.criteria, props.basis]);
+}
+
+export function selectionError(node: RenderNode | undefined, choice: Submission) {
+  const {optionId, weights, promptIndices, promptIndex, answers, included} = choice;
+  if (promptIndex !== undefined || answers || included) return "Cannot transfer an action";
+  if (node && isFollowUp(node)) {
+    const prompts = node.props.prompts as string[];
+    if (optionId !== undefined || weights || !promptIndices || new Set(promptIndices).size !== promptIndices.length ||
+        promptIndices.some(i => !Number.isInteger(i) || i < 0 || i >= prompts.length)) return "Invalid follow-up selection";
+    return;
+  }
+  if (!node || !isDecision(node) || promptIndices ||
+      (optionId !== undefined && !(node.props.options as ChoiceOption[]).some(option => option.id === optionId)))
+    return "Invalid decision selection";
+  if (!weights) return;
+  const criteria = node.props.criteria as Criterion[] | undefined;
+  if (!criteria || criteria.length !== Object.keys(weights).length || criteria.some(({id}) =>
+    !Object.hasOwn(weights, id) || !Number.isInteger(weights[id]) || weights[id] < 0 || weights[id] > 5))
+    return "Invalid decision weights";
+}
+
 export function rankChoices(options: ChoiceOption[], criteria: Criterion[], weights: Record<string, number>) {
   const total = criteria.reduce((sum, criterion) => sum + weights[criterion.id], 0);
   if (!total) return { scores: [], leaders: [] };

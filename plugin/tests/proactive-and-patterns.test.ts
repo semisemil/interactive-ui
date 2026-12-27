@@ -27,6 +27,8 @@ import { SurfaceRepository } from "../server/repository.ts";
 import { buildRepairMessage, maybeRepairTurn, REPAIR_MARKER, RepairTracker } from "../server/repair.ts";
 import { registerAgentHooks } from "../server/agent.ts";
 import { streamingPreview } from "../client/stream-preview.ts";
+import { openUiTimeline } from "../shared/inline.ts";
+import { openUiFences, paneFence } from "../shared/pane-fence.ts";
 import { buildSlashIuiMessage } from "../client/slash-command.ts";
 import { styledComponents, resolveComponentTheme, resolveComponentSize, nodeStyleKey } from "../client/theme.ts";
 import { materialSection } from "../client/materials.ts";
@@ -124,7 +126,11 @@ test("buildHint and authoring differentiate max/proactive/conservative levels, e
   assert.doesNotMatch(panelConservative, /Before replying:/);
   assert.doesNotMatch(panelConservative, /skills specify Markdown templates/);
 
-  assert.equal(catalogVersion, 6);
+  assert.equal(catalogVersion, 7);
+  for (const hint of [inlineMax,panelMax,inlineProactive,panelProactive,catalogHelp("motion")])
+    assert.match(hint,/image\(path,alt\); drawing\(src\? workspace PNG\/JPEG\/GIF\/WebP/);
+  for (const hint of [inlineConservative,panelConservative])
+    assert.match(hint,/image\(workspace path,alt\); drawing\(src\? default 100x100/);
   // Restored existing capabilities and new elements are documented in all levels.
   for (const hint of [panelMax, panelProactive, panelConservative]) {
     assert.match(hint, /details\(title,open\)/);
@@ -447,6 +453,85 @@ test("answer streaming preview closes safe prefixes, backtracks unsafe tails, an
   assert.equal(new AnswerHistory(tickProgram, "replay", true).running, false);
 });
 
+test("quoted notification fences never enter autoRepair or affect real block numbering", () => {
+  const broken = "```answer\n<text>{x:1120, y:950}</text>\n```";
+  const repair = (text:string) => buildRepairMessage({
+    entries:[{turnId:"t",item:{type:"assistant_message",text}}],
+  }, "t", "openui");
+  assert.match(repair(broken)!, /Block #1: Unexpected token/);
+  for (const wrapper of ["agent-response","USER_REQUEST"]) {
+    const quote = "<"+wrapper+">\n"+broken+"\n</"+wrapper+">";
+    assert.equal(repair(quote), null);
+    assert.equal(repair(quote+"\n"+broken),repair(broken));
+  }
+});
+
+test("pane commands ignore nested, attributed and incomplete notifications", () => {
+  const pane = '```openui-pane\n["id","Title"]\n<text>test</text>\n```';
+  const nested = '<AGENT-response id="a>b"><user_request>\n'+pane+'\n</USER_REQUEST>\n'+pane;
+  assert.equal(paneFence("<agent-response>\n"+pane+"\n</agent-response>").count,0);
+  assert.equal(paneFence('<agent-response\n  id="x">\n'+pane+'\n</agent-response>').count,0);
+  assert.equal(paneFence("<agent-response/>\n"+pane).count,1);
+  assert.equal(paneFence(nested).count,0);
+  assert.equal(paneFence(nested+"\n</agent-response>\n"+pane).count,1);
+});
+
+test("closing a notification unwinds a truncated inner response and restores real answers", () => {
+  const text = "<USER_REQUEST>\n<agent-response>\n```answer\n<broken/>\n```\n</USER_REQUEST>\n"+
+    "```answer\n<text>After</text>\n```";
+  assert.deepEqual(openUiTimeline(text,"complete")?.items.map(({data})=>"source" in data && data.source),
+    ["<text>After</text>"]);
+});
+
+test("a literal closing notification in quoted Markdown cannot expose a quoted pane", () => {
+  for (const fence of ["```", "~~~~"]) {
+    const quoted = ["<agent-response>", fence+"xml", "</agent-response>", fence,
+      "```openui-pane", '["danger","Example"]', "<text>quoted</text>", "```", "</agent-response>"];
+    const text = [...quoted,"```answer","<text>After</text>","```"].join("\n");
+    assert.equal(paneFence(text).count,0);
+    assert.deepEqual(openUiTimeline(text,"complete")?.items.map(({data})=>"source" in data && data.source),["<text>After</text>"]);
+  }
+});
+
+test("an unterminated fence inside a notification cannot swallow the next real block", () => {
+  const prefix = "<USER_REQUEST>\n<agent-response>\n```answer\n<box><text>truncated\n</agent-response>\n</USER_REQUEST>\n";
+  const after = "<text>After</text>";
+  const text = prefix + "```answer\n" + after + "\n```";
+  assert.deepEqual(openUiFences(text.split("\n")), [{kind:"answer",start:6,end:8}]);
+  assert.deepEqual(openUiTimeline(text,"complete")?.items.map(({data})=>"source" in data && data.source),[after]);
+  assert.equal(streamingPreview(text.slice(0,-3),"streaming","openui"),after);
+  assert.equal(paneFence(text).count,0);
+  assert.equal(paneFence(text.replace("```answer\n"+after,"```openui-pane\n"+after)).block?.source,after);
+  const repair = (text:string) => buildRepairMessage({entries:[{turnId:"t",item:{type:"assistant_message",text}}]}, "t", "openui");
+  assert.equal(repair(text),null);
+  assert.match(repair(text.replace(after,"<text>{x:1120, y:950}</text>"))!, /Block #1: Unexpected token/);
+});
+
+test("timeline and partial previews skip notification contents but retain surrounding answers", () => {
+  const answer = (value:string) => "```answer\n<text>"+value+"</text>\n";
+  const quote = '<agent-response status="ok">\n'+answer("quoted");
+  assert.equal(streamingPreview(quote,"streaming","openui"),undefined);
+  const closed = quote+"```\n</agent-response>";
+  assert.equal(openUiTimeline(closed,"complete"),undefined);
+  const mix = answer("before")+"```\n"+closed+"\n<USER_REQUEST>x</USER_REQUEST>\n"+answer("after");
+  assert.equal(streamingPreview(mix,"streaming","openui"),"<text>after</text>");
+  assert.deepEqual(openUiTimeline(mix+"```","complete")?.items.map(({data})=>"source" in data && data.source),
+    ["<text>before</text>","<text>after</text>"]);
+});
+
+test("wrapper literals in fenced Markdown and JSX cannot suppress real answers", () => {
+  const source = '<text>{"<agent-response> <USER_REQUEST>"}</text>';
+  const block = "```answer\n"+source+"\n```";
+  const text = "Example: `<agent-response>`\n~~~~xml\n<USER_REQUEST>\n~~~~\n"+block+"\n"+block;
+  const items = openUiTimeline(text,"complete")?.items;
+  assert.equal(items?.length,2);
+  for (const {data} of items!) {
+    assert("source" in data);
+    assert.equal(data.source,source);
+    assert(projectInline({source:data.source}).plan);
+  }
+});
+
 test("server autoRepair builds targeted repair once, enforces all guards, and cleans up", async t => {
   const brokenTurn = {
     agent: { status: "idle", archivedAt: null },
@@ -697,6 +782,14 @@ test("server autoRepair builds targeted repair once, enforces all guards, and cl
 test("/iui slash command builds rewrite/prompt messages, attaches reminder only when stale, and respects disabled", () => {
   assert.equal(buildSlashIuiMessage({ labels: { "interactive-ui.enabled": "false" }, metadata: {} }, "cost"), null);
 
+  for (const mode of ["inline","panels"]) {
+    const labels = {"interactive-ui.mode":mode};
+    for (const version of [6,7]) {
+      const body = buildSlashIuiMessage({labels,metadata:{[catalogKey]:version}}, "show image");
+      assert.equal(body?.includes("image(workspace path,alt)"),version===6);
+      assert.equal(body?.endsWith(compactAuthoringReminder(mode==="inline")),version===6);
+    }
+  }
   const currentAgent = { labels: {}, metadata: { [catalogKey]: catalogVersion } };
   const rewrite = buildSlashIuiMessage(currentAgent, "   ");
   assert.ok(rewrite && rewrite.includes("last reply") && !rewrite.includes("Sync JS"));

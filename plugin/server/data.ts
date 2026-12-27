@@ -1,5 +1,4 @@
-import { open, realpath, stat } from "node:fs/promises";
-import { extname, isAbsolute, join, relative, sep } from "node:path";
+import { readWorkspaceFile } from "./workspace-file.ts";
 import { fileLimitMiB, type Dataset } from "../shared/dataset.ts";
 import { decimalNumber } from "../shared/decimal.ts";
 
@@ -89,52 +88,12 @@ function parseJson(text: string): Dataset {
   return { columns, rows: records.map(row => columns.map(key => Object.hasOwn(row, key) ? row[key] : null)) };
 }
 
-function validatePath(path: string) {
-  const parts = path.split(/[\\/]/);
-  if (isAbsolute(path) || /[:\x00-\x1f]/.test(path) || parts.some(part =>
-    !part || part.startsWith(".") || /[ .]$/.test(part) || /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(part)))
-    throw Error("Use a relative path inside the workspace, without hidden or parent directories.");
-  const extension = extname(path).toLowerCase();
-  if (extension !== ".csv" && extension !== ".json") throw Error("Only CSV and JSON files are supported.");
-  return parts;
-}
-
 export async function readDataset(cwd: string, path: string, limitMiB?: number): Promise<Dataset> {
-  // Never resolve against a client-supplied root or the daemon's own cwd.
-  if (!isAbsolute(cwd) || /^[\\/]{2}/.test(cwd)) throw Error("A local workspace is required.");
-  const parts = validatePath(path.replace(/^\.([\\/])/, ""));
-  const root = await realpath(cwd);
-  if (/^[\\/]{2}/.test(root)) throw Error("A local workspace is required.");
-  const target = join(root, ...parts);
-  let file: string;
-  try { file = await realpath(target); }
-  catch { throw Error("File not found or inaccessible in this workspace."); }
-  const resolved = relative(root, file);
-  if (isAbsolute(resolved) || resolved === ".." || resolved.startsWith(".." + sep))
-    throw Error("The file resolves outside the workspace.");
-  validatePath(resolved);
-  const info = await stat(file);
-  if (!info.isFile()) throw Error("The path must point to a regular file.");
-  const maxFileMiB = fileLimitMiB.parse(limitMiB);
-  if (info.size > maxFileMiB * 1024 * 1024) throw Error("File exceeds " + maxFileMiB + " MiB.");
-  const handle = await open(file, "r");
-  try {
-    const opened = await handle.stat();
-    if (!opened.isFile() || opened.dev !== info.dev || opened.ino !== info.ino || await realpath(target) !== file)
-      throw Error("The file changed while opening. Refresh to try again.");
-    const bytes = Buffer.alloc(info.size + 1);
-    let size = 0;
-    while (size < bytes.length) {
-      const { bytesRead } = await handle.read(bytes, size, bytes.length - size, size);
-      if (!bytesRead) break;
-      size += bytesRead;
-    }
-    if (size !== info.size || (await handle.stat()).mtimeMs !== info.mtimeMs)
-      throw Error("The file changed during the read. Refresh to try again.");
-    let text: string;
-    try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, size)); }
-    catch { throw Error("Use a UTF-8 CSV or JSON file."); }
-    if (text.includes("\0")) throw Error("Expected plain-text CSV or JSON.");
-    return extname(file).toLowerCase() === ".csv" ? parseCsv(text) : parseJson(text);
-  } finally { await handle.close(); }
+  const { bytes, format } = await readWorkspaceFile(cwd, path, fileLimitMiB.parse(limitMiB) * 1024 * 1024,
+    name => /\.(csv|json)$/i.exec(name)?.[1].toLowerCase(), false);
+  let text: string;
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
+  catch { throw Error("Use a UTF-8 CSV or JSON file."); }
+  if (text.includes("\0")) throw Error("Expected plain-text CSV or JSON.");
+  return format === "csv" ? parseCsv(text) : parseJson(text);
 }

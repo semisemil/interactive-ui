@@ -87,7 +87,7 @@ export const InlineSegment = memo(function InlineSegment(props: InlineData & {
     {before ? <Markdown>{before}</Markdown> : null}
     {props.loading ? <InlineStatus colors={colors}/> : "source" in props
       ? <ProgramWithPreferences key={key} timestamp={timestamp} cardKey={key} protocol={protocol} source={props.source}
-          colors={colors} agentId={agentId} workspaceId={workspaceId} delivery={delivery} segmentId={segmentId} compact/>
+          colors={colors} hostId={hostId} agentId={agentId} workspaceId={workspaceId} delivery={delivery} segmentId={segmentId} compact/>
       : activeStreaming ? <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
           ref={node=>{if(Platform.OS==="web") (node as unknown as {setAttribute?:(name:string,value:string)=>void})?.setAttribute?.("inert","");}}>
           <ProgramWithPreferences key="streaming" source={activeStreaming} streaming colors={colors} protocol={protocol} compact/>

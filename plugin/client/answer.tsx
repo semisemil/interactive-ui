@@ -116,7 +116,9 @@ export function useAnswerProjection(plan?: AnswerPlan, saved?: AnswerHistory, pe
     return request ?? Promise.resolve(ok);
   }
   function dispatch(handler: unknown, ...args: unknown[]) {
-    void apply(handler,args);
+    // Expose the same completion as input(), after any rejected optimistic
+    // edit has requested restoration of the authoritative plan.
+    return apply(handler,args);
   }
   // Preview a continuous gesture without adding each pointer sample to
   // history. While playing, samples are real interventions before the next tick.

@@ -18,6 +18,7 @@ import { type RenderNode, childrenOf, componentName } from "../shared/answer-tre
 import type { AnswerSurface } from "./surface-context";
 import { FrameSnapshot,frameBinding,cursorFor,type Cursor } from "./play";
 import { ReplayPlot } from "./replay-plot";
+import { WorkspaceImage } from "./workspace-image";
 import { Drawing } from "./drawing";
 import { Track } from "./track";
 import { isMarkTrack } from "../shared/scene";
@@ -28,7 +29,7 @@ import { GridWindow } from "./grid-window";
 import { Intervals } from "./intervals";
 import { ScaledBoard } from "./scaled-board";
 import { Sample } from "./sample";
-import { isDesktop, hasMaterial, body, sizeStep, type Colors } from "./design";
+import { isDesktop, hasMaterial, body, type Colors } from "./design";
 import { Action, Caption, HeaderRow, ProgressTrack, useMobileLayout, WindowCaption } from "./presentation";
 import { Visual } from "./visuals";
 import { Diagram } from "./diagram";
@@ -41,7 +42,7 @@ import { RenderDiagnostic } from "./feedback";
 import { EditableRecords, Kanban } from "./work-editors";
 import { BarChart } from "./bar-chart";
 import { DetailsView, StepsView } from "./structured-views";
-import { actionPath, activeTab, componentFrame, controlledDisplay, hasActionSlot, isDetailsOpen, renderContainer, sceneResult, windowColors, type Placement } from "./answer-layout";
+import { actionPath, activeTab, componentLayout, isDetailsOpen, renderContainer, sceneResult, type Placement } from "./answer-layout";
 
 function AnswerProse({node,colors}:{node:RenderNode;colors:Colors}) {
   const text=titleText(node.props.text);
@@ -121,7 +122,7 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
   const formDestination = preferences.saving ? undefined : saved?.formDestination;
   const baseContext: Context = {
     ...context, ...submissions.selection, colors: paletteFor(activeTheme), colorsFor, ko,
-    agentId: context.preview ? undefined : surface.agentId, formDestination,
+    agentId: context.preview || surface.agentId==="gallery-preview" ? undefined : surface.agentId, formDestination,
   };
   const batchFollowUps = useFollowUps(batch?.questions, baseContext, context.pending, () => { });
   const path = renderTrailingAction && !footer ? actionPath(surface.root, attached, tabs, suppressed, details) : [];
@@ -144,12 +145,10 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
     if ((placement.hidden || node.props.hidden) && context.events?.playing(id)) hiddenPlayers.push(id);
     if (node.props.hidden===true) return null;
     const next = [...ancestors, id];
-    const single=!node.props.title && !insideWindow && type==="box"?controlledDisplay(node):undefined;
-    const owner=single && isDesktop(colorsFor(nodeStyleKey(single)))?single:undefined;
-    if(owner)node={...node,tag:"card",props:{title:owner.props.title??(ko?"컴포넌트":"Component")}};
-    const colors = windowColors(node, colorsFor(nodeStyleKey(owner??node)), insideWindow, containers);
-    if(node.preview && !ancestors.length && context.inPane && !colors.windowCaption && node.props.title===surface.title)
-      node={...node,props:{...node.props,title:""}};
+    const {node:placed,owner,colors,actionSlot,stableMount,workspaceImage,frame,sizing}=componentLayout(node,containers,{
+      colorsFor,placement,insideWindow,compact,ko,paneTitle:!ancestors.length && context.inPane ? surface.title : undefined,
+    });
+    node=placed;
     function render(child: RenderNode, childPlacement: Placement = {}) {
       const joined=owner?.id===child.id;
       if(joined)child={...child,props:{...child.props,title:""}};
@@ -157,7 +156,7 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
       function paint(item:RenderNode, bindingFor?:ResolveControl) {
         return renderNode(item, next, insideWindow || !!colors.windowCaption || scoped, {
           ...childPlacement,
-          joined: joined || scoped && ["drawing","track","plot","diagram","snapshot"].includes(item.tag),
+          joined, scoped,
           contained: scoped || childPlacement.contained,
           hidden: placement.hidden || childPlacement.hidden,
         },cursorFor(node,compContext)??cursor,bindingFor??controlResolver);
@@ -175,7 +174,7 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
       return action;
     }
     const trailing=takeAction(next,actionColors);
-    const besideContent = trailing && !placement.caption && !hasActionSlot(node, suppressed);
+    const besideContent=trailing && !actionSlot;
     const compContext = {
       ...baseContext, trailingAction: besideContent ? undefined : trailing, hidden: placement.hidden, colors,
       focusField: placement.hidden ? undefined : baseContext.focusField,
@@ -197,7 +196,10 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
       case "kanban": content = (node.props.quick as {axis?:boolean}|undefined)?.axis
         ? <ScaledBoard component={node} context={compContext}/> : <Kanban component={node} context={compContext}/>; break;
       case "diagram": content = <Diagram component={node} context={compContext} cursor={cursor}/>; break;
-      case "drawing": content=<Drawing component={node} colors={colors} events={context.events}/>;break;
+      case "image": case "drawing":
+        content = workspaceImage ? <WorkspaceImage component={node} context={compContext}/>
+          : <Drawing component={node} colors={colors} events={context.events} ko={ko}/>;
+        break;
       case "math": content=<AnswerMath tex={titleText(node.props.tex)} colors={colors}/>;break;
       case "bar": content=<ValueBar props={node.props} colors={colors}/>;break;
       case "track":
@@ -286,12 +288,12 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
         content = <Caption colors={colors}>Unsupported view: {node.tag}</Caption>;
       }
     }
-    if (besideContent) {
-      content = <HeaderRow trailing={trailing}><View style={{ flex: 1, minWidth: 0 }}>{content}</View></HeaderRow>;
+    // Moving the copy slot must not remount a pending or approved image.
+    if (besideContent || stableMount) {
+      content = <HeaderRow stable trailing={besideContent ? trailing : undefined}>
+        <View style={besideContent ? { flex: 1, minWidth: 0 } : undefined}>{content}</View>
+      </HeaderRow>;
     }
-    // Titled boxes normalize to cards. Within a window their heading is the separator.
-    const nestedHeader = insideWindow && isDesktop(colors) && type==="card" && node.props.title;
-    const frame = placement.joined || nestedHeader ? undefined : componentFrame(type, colors, !!placement.contained, compact);
     return <View key={id} collapsable={onMeasure ? false : undefined}
       ref={onMeasure ? element => {
         if (element) componentRefs.current.set(id, element);
@@ -306,8 +308,7 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
       style={[
         Platform.OS === "android" && frame && borderEdges(frame.borderWidth),
         frame, placement.stretch ? { flex: 1 } : undefined,
-        type==="grid"&&!placement.stretch ? {width:"100%",alignSelf:"flex-start",
-          maxWidth:Math.max(280,Number(node.props.cols)*sizeStep(colors,32,40,46))+(colors.windowCaption?32:0)} : undefined,
+        sizing,
       ]}>
       {content}
     </View>;

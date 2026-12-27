@@ -127,6 +127,8 @@ function __element(tag,props,values,id,targets,direct){
   if(direct)node.direct=targets.value;
   for(const k in props){
     const v=props[k];
+    // JSON drops undefined keys. Never turn an invalid source into a plain drawing.
+    if(v===undefined && tag.toLowerCase()==="drawing" && k==="src")throw Error("Missing drawing source");
     if(typeof v==="function"){
       (node.events??={})[k]=__callbacks.push(v)-1;
       delete props[k];

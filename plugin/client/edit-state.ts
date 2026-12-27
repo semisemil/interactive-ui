@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { type RenderNode, childrenOf } from "../shared/answer-tree";
+import type { SurfaceView } from "../shared/surface";
 
 // A queued placement is valid only for the same objects, binding and scale.
 // A window may have lifted the title into its caption.
@@ -39,6 +40,33 @@ export function useEditQueue() {
     tail.current = result.then(() => { }, () => { });
     return result;
   }, []);
+}
+
+// Only consecutive acknowledgements of our writes can carry an optimistic
+// edit forward. A successful independent field retry cannot repair the chain.
+type EditChain = { origin: number; expected?: number; pending: number };
+export function usePaneEditQueue(run: (action: (base: SurfaceView) => Promise<void>) => Promise<boolean>) {
+  const enqueue = useEditQueue();
+  const active = useRef<EditChain | undefined>(undefined);
+  return (origin: number, write: (base: SurfaceView, continuous: boolean) => Promise<number | undefined>) => {
+    let chain = active.current;
+    if (!chain || (origin !== chain.origin && origin !== chain.expected)) {
+      chain = active.current = { origin, expected: origin, pending: 0 };
+    }
+    chain.pending++;
+    return enqueue(async () => {
+      let ack: number | undefined;
+      const ok = await run(async base => {
+        const continuous = base.revision === chain.expected;
+        const revision = await write(base, continuous);
+        if (continuous && (revision === base.revision || revision === base.revision + 1)) ack = revision;
+      });
+      chain.expected = ok ? ack : undefined;
+      chain.pending--;
+      if (!chain.pending && active.current === chain) active.current = undefined;
+      return ok;
+    });
+  };
 }
 
 // Cache the latest acknowledged pane views and the initial (not edited) inline views separately.

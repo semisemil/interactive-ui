@@ -32,10 +32,11 @@ export const controlStackFor = (colors:Colors) => ({gap:sizeStep(colors,8,12,16)
 
 // Only the content rail can wrap. The action always retains a full hit target
 // at the top right, regardless of a title's or badge's intrinsic width.
-export function HeaderRow({children, trailing, style}: {
-  children: ReactNode; trailing?: ReactNode; style?: StyleProp<ViewStyle>;
+export function HeaderRow({children, trailing, style, stable}: {
+  children: ReactNode; trailing?: ReactNode; style?: StyleProp<ViewStyle>; stable?: boolean;
 }) {
   const content: ViewStyle = {...row, justifyContent:"space-between"};
+  if (!trailing && stable) return <View><View>{children}</View></View>;
   if (!trailing) return <View style={[content,style]}>{children}</View>;
   return <View style={[style,{flexDirection:"row",flexWrap:"nowrap",alignItems:"flex-start",gap:8}]}>
     <View style={{...content,flex:1,minWidth:0,minHeight:controlBox.minHeight,alignContent:"center"}}>{children}</View>

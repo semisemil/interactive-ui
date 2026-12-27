@@ -244,13 +244,14 @@ function scanJsxTagEnd(src: string, start: number): { end: number; selfClosing: 
 }
 
 function closeSafeAnswerPrefix(src: string, rootStart: number): string | undefined {
-  const stack: { rawTag: string; tag: string; children: number }[] = [];
+  const stack: { rawTag: string; tag: string; hasElement?: boolean }[] = [];
   let lastSafe: { end: number; rawTags: string[] } | undefined;
   let i = rootStart;
 
-  function recordSafe(end: number) {
-    if (!stack.length) return;
-    if (stack.every(item => SAFE_CONTAINERS.has(item.tag)) && stack[stack.length - 1].children > 0) {
+  function recordSafe(end: number, element = false) {
+    // Expressions and empty fragments may contribute no shapes to a drawing.
+    if (element) stack[stack.length - 1].hasElement = true;
+    if (stack.every(item => SAFE_CONTAINERS.has(item.tag) && (item.tag !== "drawing" || item.hasElement))) {
       lastSafe = { end, rawTags: stack.map(item => item.rawTag) };
     }
   }
@@ -262,7 +263,6 @@ function closeSafeAnswerPrefix(src: string, rootStart: number): string | undefin
       const next = skipBraced(src, i);
       if (next < 0) break;
       if (!isEmptyJsxExpression(src.slice(i + 1, next - 1))) {
-        stack[stack.length - 1].children++;
         recordSafe(next);
       }
       i = next;
@@ -270,24 +270,25 @@ function closeSafeAnswerPrefix(src: string, rootStart: number): string | undefin
     }
     if (ch === "<") {
       if (src[i + 1] === "/") {
+        const closed = stack[stack.length - 1];
+        if (!closed) break;
         if (src[i + 2] === ">") {
-          if (!stack.length || stack[stack.length - 1].rawTag !== "") break;
+          if (closed.rawTag !== "") break;
           stack.pop();
           i += 3;
         } else {
           const match = /^<\/([A-Za-z]\w*)\s*>/.exec(src.slice(i));
           if (!match) break;
-          if (!stack.length || stack[stack.length - 1].rawTag !== match[1]) break;
+          if (closed.rawTag !== match[1]) break;
           stack.pop();
           i += match[0].length;
         }
         if (!stack.length) return src.slice(0, i);
-        stack[stack.length - 1].children++;
-        recordSafe(i);
+        recordSafe(i, !!closed.tag || closed.hasElement);
         continue;
       }
       if (src[i + 1] === ">") {
-        stack.push({ rawTag: "", tag: "", children: 0 });
+        stack.push({ rawTag: "", tag: "" });
         i += 2;
         continue;
       }
@@ -299,10 +300,9 @@ function closeSafeAnswerPrefix(src: string, rootStart: number): string | undefin
       i = tagEnd.end;
       if (tagEnd.selfClosing) {
         if (!stack.length) return src.slice(0, i);
-        stack[stack.length - 1].children++;
-        recordSafe(i);
+        recordSafe(i, true);
       } else {
-        stack.push({ rawTag, tag: rawTag.toLowerCase(), children: 0 });
+        stack.push({ rawTag, tag: rawTag.toLowerCase() });
       }
       continue;
     }

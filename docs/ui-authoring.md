@@ -74,6 +74,34 @@ const state={notes:{}};
 
 ## Direct manipulation and time
 
+Use `image` for display only and `drawing src` for an overlay. Paths are workspace-relative PNG, JPEG, GIF or WebP files, not URLs. Each new path needs approval unless automatic loading is enabled for this host. Gallery previews and open streams never read files. Try these examples in a conversation with the corresponding files. Only the declaration and logical state travel with an answer, not image bytes, decoded dimensions or permission.
+
+The oriented image fills the surface from (0,0) at the top left to (width,height) at the bottom right. X increases rightward and Y downward. Specify both axes or omit both for 100 by 100 with a background. Positions scale independently but circles stay round. A rectangle starts at its upper left. Stroke alone leaves the interior transparent. Use a circle as a drag handle, not a rectangle. Rectangles also work without a background.
+
+```answer
+<image path="shots/home.webp" alt="상품과 주문 현황이 보이는 첫 화면"/>
+```
+
+```answer
+const state={x:50,y:50};
+<box>
+  <drawing src="maps/hall.png" label="배치도" onClick={(x,y)=>({x,y})}>
+    <circle cx={state.x} cy={state.y} r={3.5} fill="#d24b25"/>
+  </drawing>
+  <text>선택 위치: {Math.round(state.x)}, {Math.round(state.y)}</text>
+</box>
+```
+
+```answer
+const state={x:60,y:40,selected:false};
+<drawing src="shots/list.jpg" width={200} height={120} label="목록 영역">
+  <rect x={state.x-30} y={state.y-15} width={60} height={30} stroke="#0867df"
+    fill={state.selected?"#0867df44":"transparent"} label="강조 전환" onClick={()=>({selected:!state.selected})}/>
+  <circle cx={state.x} cy={state.y} r={4} label="영역 이동"
+    onDrag={(x,y)=>({x:Math.max(30,Math.min(170,x)),y:Math.max(15,Math.min(105,y))})}/>
+</drawing>
+```
+
 A drawing uses logical coordinates. A circle can handle a click, a drag with `(x,y)` or a drop with `(x,y,vx,vy)`.
 Use stable keys for moving objects. `serial` supplies a fresh numeric identity for a new object.
 Clamp each proposal to the domain of the problem.

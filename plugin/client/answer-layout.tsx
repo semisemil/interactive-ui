@@ -13,26 +13,91 @@ import { controlStackFor, HeaderRow, WindowCaption } from "./presentation";
 import { bareControls, estimateTextWidth, groupSiblings } from "./responsive";
 import { SliderColumns } from "./field-controls";
 import type { Context } from "./surface-context";
+import { nodeStyleKey } from "./theme";
 
-const windowTypes = new Set(["kanban", "box", "tabs", "card", "guidedchoice", "inputform", "table", "sample", "grid", "track", "steps"]);
-const footerTypes = new Set(["guidedchoice", "button", "inputform", "quickquestions"]);
-const headerTypes = new Set(["tabs", "table", "chart", "plot", "dataview", "diagram", "kanban", "sample", "grid", "track", "details", "steps"]);
-const unframed = new Set(["box", "row", "text", "reveal", "swatch", "metric", "tabs", "details"]);
+// Policy describes what a node can host. Theme, placement and the active
+// occurrence decide which capabilities are used for this render.
+type Rule = {
+  frame?: "bare" | "none" | "section" | "standalone";
+  caption?: boolean | "firstHeading";
+  slot?: "header" | "footer" | "submit";
+  fallback?: "children" | "controlled";
+  visit?: "children" | "activeTab" | "expanded";
+  display?: "result" | "control" | "exclude";
+  dense?: boolean;
+  separatesGroups?: boolean;
+  stableMount?: boolean;
+  workspaceImage?: boolean;
+  joinScene?: boolean;
+  gridWidth?: boolean;
+};
 
-function titledCard(component: RenderNode) {
-  return component.tag === "card" && !!titleText(component.props.title);
+const control:Rule={frame:"bare",display:"control"};
+const image:Rule={frame:"none",display:"exclude",stableMount:true,workspaceImage:true};
+const titled=(node:RenderNode)=>!!titleText(node.props.title).trim();
+const toolbar=(node:RenderNode)=>titled(node) || Array.isArray(node.props.titleChoices);
+
+const layoutRules:Record<string,Rule | ((node:RenderNode)=>Rule)>={
+  box:({props})=>props.title
+    ? {frame:"bare",caption:true,slot:"header",visit:"children"}
+    : {frame:"bare",caption:"firstHeading",fallback:"controlled",visit:"children"},
+  card:({props})=>titleText(props.title)
+    ? {frame:"section",caption:true,slot:"header",visit:"children",separatesGroups:true}
+    : {frame:"section",fallback:"children",visit:"children",separatesGroups:true},
+  row:node=>{
+    const children=childrenOf(node);
+    return {frame:"bare",visit:"children",dense:children.some(child=>child.tag==="metric"),
+      display:children.every(child=>child.tag==="metric") ? "control" : undefined};
+  },
+  reveal:{frame:"bare",fallback:"children"},
+  text:{frame:"bare"},
+  metric:{...control,dense:true},
+  checkbox:{...control,dense:true},
+  slider:{...control,dense:true},
+  swatch:{frame:"bare",display:"result"},
+  tabs:node=>({frame:"bare",caption:titled(node),slot:"header",visit:"activeTab",separatesGroups:true}),
+  details:{frame:"bare",slot:"header",visit:"expanded",separatesGroups:true},
+  steps:node=>({frame:"standalone",caption:titled(node),slot:"header"}),
+  guidedchoice:{caption:true,slot:"footer"},
+  inputform:{caption:true,slot:"footer"},
+  quickquestions:{slot:"footer"},
+  button:({props})=>props.fields || props.prompts ? {...control,slot:"submit"} : control,
+  table:{caption:true,slot:"header"},
+  grid:{...control,caption:true,slot:"header",gridWidth:true},
+  chart:{slot:"header"},
+  dataview:{slot:"header"},
+  plot:{slot:"header",joinScene:true},
+  diagram:{slot:"header",joinScene:true},
+  snapshot:{joinScene:true},
+  sample:{caption:true,slot:"header",display:"result"},
+  kanban:node=>({caption:!!node.props.quick && titled(node),
+    slot:!node.props.quick || toolbar(node) ? "header" : undefined}),
+  track:node=>({caption:titled(node),display:"result",joinScene:true,
+    slot:!(node.props.spans || isMarkTrack(node.props)) || toolbar(node) ? "header" : undefined}),
+  image,
+  drawing:({props})=>"src" in props ? {...image,joinScene:true} : {joinScene:true},
+};
+
+function layoutRule(node:RenderNode):Rule {
+  const rule=layoutRules[node.tag];
+  if(typeof rule==="function")return rule(node);
+  return rule ?? (bareControls.has(node.tag) ? control : {});
 }
 
-// A group of controls manipulating one result is one desktop window. Do
-// not combine independent sections, tabs or a column with its own heading.
-export function controlledDisplay(column:RenderNode) {
+function isResult(node:RenderNode,rule:Rule) {
+  return node.preview || node.frames || node.playError || rule.display==="result";
+}
+
+// A group of controls manipulating one result is one desktop window.
+function controlledDisplay(column:RenderNode) {
   let result:RenderNode|undefined;
   for(const item of childrenOf(column)){
-    if(item.tag==="swatch" || item.preview || item.frames || item.playError || item.tag==="sample" || item.tag==="track"){
+    const rule=layoutRule(item);
+    if(rule.display==="exclude")return;
+    if(isResult(item,rule)){
       if(result)return;
       result=item;
-    }else if(!bareControls.has(item.tag) && item.tag!=="metric" &&
-      !(item.tag==="row" && childrenOf(item).every(child=>child.tag==="metric")))return;
+    }else if(rule.display!=="control")return;
   }
   return result;
 }
@@ -53,25 +118,22 @@ export function actionPath(root: RenderNode, attached: ReadonlySet<string>,
   details: ReadonlyMap<string, boolean> = new Map()) {
   let fallback: string[] | undefined, footer: string[] | undefined;
   function visit(component: RenderNode, ancestors: string[]) {
-    const { tag:type, id } = component;
+    const {id}=component;
     if (attached.has(id) || ancestors.includes(id)) return;
     const path = [...ancestors, id];
-    if (!fallback && component.tag==="box" && component.props.title) fallback=path;
-    if (!fallback && type==="box") {
+    const rule=layoutRule(component);
+    if (!fallback && rule.fallback==="controlled") {
       const display=controlledDisplay(component);
       if(display)fallback=[...path,display.id];
     }
-    if (footerTypes.has(type) && (type!=="button" || component.props.fields || component.props.prompts) && !suppressed.has(id) && (!component.props.prompts || values(component.props.prompts).length)) footer = path;
-    if (!fallback && type !== "box" && type !== "reveal" && (type !== "card" || titledCard(component))) fallback = path;
-    if (type === "tabs") {
+    if (!fallback && !rule.fallback) fallback=path;
+    if ((rule.slot==="footer" || rule.slot==="submit") && !suppressed.has(id) &&
+        (!component.props.prompts || values(component.props.prompts).length)) footer=path;
+    if (rule.visit==="activeTab") {
       const index = (component.props.labels as string[]).indexOf(activeTab(component, tabs));
       const active = childrenOf(component)[index];
       if (active) visit(active, path);
-    } else if (type === "details") {
-      if (isDetailsOpen(component, details)) {
-        for (const child of childrenOf(component)) visit(child, path);
-      }
-    } else if (type === "box" || type === "card" || type === "row") {
+    } else if (rule.visit==="children" || (rule.visit==="expanded" && isDetailsOpen(component, details))) {
       for (const child of childrenOf(component)) visit(child,path);
     }
   }
@@ -79,23 +141,16 @@ export function actionPath(root: RenderNode, attached: ReadonlySet<string>,
   return footer ?? fallback ?? [root.id];
 }
 
-export function hasActionSlot(component: RenderNode, suppressed: ReadonlySet<string>) {
-  // Bundled questions move the copy action to their title. Wrapping the form would narrow every field.
-  const { id, tag:type } = component;
-  // Quick boards and ruler-only tracks have no toolbar to host an untitled action.
-  if ((type === "kanban" && component.props.quick) || (type === "track" && (component.props.spans || isMarkTrack(component.props)))) {
-    return !!titleText(component.props.title).trim() || Array.isArray(component.props.titleChoices);
-  }
-  return type==="box" && !!component.props.title || headerTypes.has(type) || titledCard(component) || (footerTypes.has(type) && (type !== "button" || !!(component.props.fields || component.props.prompts) && !suppressed.has(id)));
+function hasActionSlot(rule:Rule, suppressed:boolean) {
+  // Bundled questions retain their title action, but their submit button does not.
+  return rule.slot==="submit" ? !suppressed : !!rule.slot;
 }
 
-export function windowColors(component: RenderNode, palette: Colors, insideWindow: boolean, {attached}: Layout): Colors {
-  if (insideWindow || !isDesktop(palette) || !windowTypes.has(component.tag)) return palette;
-  if(component.tag==="kanban" && !component.props.quick)return palette;
-  if (component.tag === "card" && !titledCard(component)) return palette;
-  if (["steps","tabs","kanban","track"].includes(component.tag) && !titleText(component.props.title).trim()) return palette;
-  if (component.tag === "box" && !component.props.title) {
-    const children = childrenOf(component).filter(item=>!attached.has(item.id));
+function windowColors(node:RenderNode, {caption}:Rule, palette:Colors, insideWindow:boolean, {attached}:Layout) {
+  if (insideWindow || !isDesktop(palette)) return palette;
+  if (!caption) return palette;
+  if (caption==="firstHeading") {
+    const children = childrenOf(node).filter(item=>!attached.has(item.id));
     const first = children[0];
     if (first?.tag !== "text" || !titleText(first.props.text).trim() ||
         !children.some(child => child.tag !== "text")) return palette;
@@ -103,16 +158,54 @@ export function windowColors(component: RenderNode, palette: Colors, insideWindo
   return { ...palette, windowCaption: true };
 }
 
-export function componentFrame(type: string, colors: Colors, contained: boolean, compact = false) {
-  if (contained && type === "steps" && !colors.windowCaption) return undefined;
-  const bare = unframed.has(type) || bareControls.has(type);
-  if (isDesktop(colors)) return colors.windowCaption || (!bare && type !== "button") ? section(colors) : undefined;
-  if (hasMaterial(colors)) return materialSection(componentName(type)) ? section(colors, componentName(type)) : undefined;
-  if (type === "card") return section(colors);
-  return contained || compact || bare ? undefined : card(colors);
+function componentFrame(node:RenderNode, {frame,joinScene}:Rule, colors:Colors, placement:Placement, insideWindow:boolean, compact:boolean) {
+  if (placement.joined || (placement.scoped && joinScene) || frame==="none") return;
+  if (frame==="standalone" && placement.contained && !colors.windowCaption) return;
+  if (isDesktop(colors)) {
+    // Inside a window the card heading itself is the separator.
+    if (insideWindow && frame==="section" && node.props.title) return;
+    return colors.windowCaption || frame!=="bare" ? section(colors) : undefined;
+  }
+  if (hasMaterial(colors)) return materialSection(componentName(node.tag)) ? section(colors, componentName(node.tag)) : undefined;
+  if (frame==="section") return section(colors);
+  return placement.contained || compact || frame==="bare" ? undefined : card(colors);
 }
 
-export type Placement = { contained?: boolean; stretch?: boolean; hidden?: boolean; caption?: Colors; joined?:boolean };
+type NodeLayout = {
+  colorsFor:(type:string)=>Colors;
+  placement:Placement;
+  insideWindow:boolean;
+  compact:boolean;
+  ko:boolean;
+  paneTitle?:string;
+};
+
+export function componentLayout(node:RenderNode, layout:Layout,
+  {colorsFor,placement,insideWindow,compact,ko,paneTitle}:NodeLayout) {
+  let rule=layoutRule(node);
+  const single=!insideWindow && rule.fallback==="controlled" ? controlledDisplay(node) : undefined;
+  const owner=single && isDesktop(colorsFor(nodeStyleKey(single))) ? single : undefined;
+  if(owner){
+    node={...node,tag:"card",props:{title:owner.props.title??(ko?"컴포넌트":"Component")}};
+    rule=layoutRule(node);
+  }
+  const colors=windowColors(node,rule,colorsFor(nodeStyleKey(owner??node)),insideWindow,layout);
+  if(node.preview && paneTitle!==undefined && !colors.windowCaption && node.props.title===paneTitle){
+    node={...node,props:{...node.props,title:""}};
+    rule=layoutRule(node);
+  }
+  return {
+    node,owner,colors,
+    workspaceImage:rule.workspaceImage,
+    actionSlot:!!placement.caption || hasActionSlot(rule,layout.suppressed.has(node.id)),
+    stableMount:rule.stableMount,
+    frame:componentFrame(node,rule,colors,placement,insideWindow,compact),
+    sizing:rule.gridWidth && !placement.stretch ? {width:"100%",alignSelf:"flex-start",
+      maxWidth:Math.max(280,Number(node.props.cols)*sizeStep(colors,32,40,46))+(colors.windowCaption?32:0)} as const : undefined,
+  };
+}
+
+export type Placement = { contained?: boolean; stretch?: boolean; hidden?: boolean; caption?: Colors; joined?:boolean; scoped?:boolean };
 
 type Layout = {
   sizes: ReadonlyMap<string,SceneSize>;
@@ -191,13 +284,13 @@ export function renderContainer(component: RenderNode, context: Context, layout:
   const ledgerMetrics = metricColors.styleId === "ledger";
   const grouped = groupSiblings(children);
   const calculation = component.props.title || children.some(item => {
-    return item?.tag === "slider" || item?.tag === "checkbox" || item?.tag === "metric" || item?.tag==="swatch" || item?.preview || item?.frames || item?.playError || item?.tag==="sample" || item?.tag==="track" ||
-      (item?.tag === "row" && childrenOf(item).some(child=>child.tag === "metric"));
+    const rule=layoutRule(item);
+    return rule.dense || isResult(item,rule);
   });
   const gap = explicitGap ?? (calculation ? sizeStep(colors, 7, 10, 14) :
     sizeStep(colors, isCard ? 12 : 14, ledger ? 14 : colors.narrow ? 12 : isCard ? 20 : mobile ? 18 : 24, isCard ? 26 : 30));
   const bundled = (item?: RenderNode) => !!item && isQuestionItem(item) && suppressed.has(item.id);
-  const framed = (item?: RenderNode) => item?.tag === "card" || item?.tag === "tabs" || item?.tag === "details";
+  const framed = (item?: RenderNode) => item && layoutRule(item).separatesGroups;
 
   return <View style={{ gap }}>
     {title ? colors.windowCaption

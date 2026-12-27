@@ -107,6 +107,14 @@ function validateDraft(record: SurfaceRecord, draft: Pick<Draft, "componentId" |
 }
 
 export function editSurface(record: SurfaceRecord, frame: ReturnType<typeof evaluate>, input: EditInput) {
+  function finish(next?: ReturnType<typeof evaluate>) {
+    if (record.selections) {
+      next ??= evaluate(visibleProgram(record));
+      clearChangedSelections(record, [...frame.nodes.values()], [...next.nodes.values()]);
+    }
+    touch(record);
+    return {frame:next};
+  }
   const {plan}=frame;
   let validated:ReturnType<typeof evaluate>|undefined;
   const hasState = plan?.bindings.some(binding => binding.id.name === "state");
@@ -121,8 +129,7 @@ export function editSurface(record: SurfaceRecord, frame: ReturnType<typeof eval
     if (equal(record.dataModel, next.view.dataModel)) return false;
     Object.assign(record, persist({...next.program, dataModel:next.view.dataModel}));
     markConflicts(record);
-    touch(record);
-    return {frame:record.drafts.length ? undefined : reusableView(next.view)};
+    return finish(record.drafts.length ? undefined : reusableView(next.view));
   }
   const components = [...frame.nodes.values()];
   const target = frame.nodes.get(input.componentId);
@@ -186,8 +193,7 @@ export function editSurface(record: SurfaceRecord, frame: ReturnType<typeof eval
     }
     markConflicts(record);
   }
-  touch(record);
-  return {frame:validated};
+  return finish(validated);
 }
 
 export function prepareDelivery(record: SurfaceRecord, components: RenderNode[], input: SubmitInput) {

@@ -8,20 +8,26 @@ export const HoldProse = createContext<(() => () => void) | undefined>(undefined
 type KeyEvent = {key:string;repeat?:boolean;preventDefault:()=>void;stopPropagation?:()=>void};
 type Props = Pick<ViewProps, "style" | "testID" | "accessibilityRole" | "accessibilityLabel" | "accessibilityValue" | "accessibilityActions" | "onAccessibilityAction"> & {
   disabled?: boolean;
-  // A movable object follows displacement from the grab, not its new local bounds.
-  relative?: boolean;
   cursor?: "grab" | "grabbing" | "ew-resize";
   onKeyDown?: (event:KeyEvent)=>void;
   onFocus?: () => void;
   onBlur?: () => void;
-  onTap?: () => void;
   pickLabel?: string;
   onStart?: () => void;
-  onPreview: (point: Point) => void;
-  onCommit: (point: Point) => void;
   onCancel?: () => void;
   children: ReactNode;
-};
+} & ({
+  tapOnly: true;
+  relative?: false;
+  onTap: (point: Point) => void;
+} | {
+  tapOnly?: false;
+  // A movable object follows displacement from the grab, not its new local bounds.
+  relative?: boolean;
+  onTap?: (point: Point) => void;
+  onPreview: (point: Point) => void;
+  onCommit: (point: Point) => void;
+});
 
 // Paseo can consume Space on keydown. Like a native button, activate Space
 // on release and Enter on press, independently of the pointer hit test.
@@ -49,6 +55,7 @@ export function DragArea({ children, ...props }: Props) {
   const lastPoint = useRef<Point>({x:0,y:0});
   const origin = useRef<Point | null>(null);
   const grab = useRef<typeof props | null>(null);
+  const press = useRef<Point | null>(null);
   const dragged = useRef(false);
   const [grabbing,setGrabbing] = useState(false);
   const latest = useRef(props);
@@ -59,7 +66,11 @@ export function DragArea({ children, ...props }: Props) {
     release.current?.();
     release.current = undefined;
   }
-  useLayoutEffect(() => releaseProse, []);
+  useLayoutEffect(() => () => {
+    if (grab.current) grab.current.onCancel?.();
+    origin.current = grab.current = null;
+    releaseProse();
+  }, []);
   useLayoutEffect(() => {
     if (Platform.OS !== "web" || props.disabled) return;
     // Paseo listens for pointerdown on a DOM ancestor before React's delegated
@@ -77,7 +88,12 @@ export function DragArea({ children, ...props }: Props) {
     callbacks.onCancel?.();
     releaseProse();
   }
-  useLayoutEffect(() => { if (props.disabled && grab.current) cancel(); }, [props.disabled]);
+  useLayoutEffect(() => { if (props.disabled && origin.current) cancel(); }, [props.disabled]);
+  function moved(event: GestureResponderEvent) {
+    const {pageX,pageY,touches} = event.nativeEvent;
+    const start = press.current;
+    return !!start && (touches?.length > 1 || Math.hypot(pageX-start.x,pageY-start.y) >= 8);
+  }
   function point(event: GestureResponderEvent): Point {
     const { pageX, pageY } = event.nativeEvent;
     if (!Number.isFinite(pageX) || !Number.isFinite(pageY)) return lastPoint.current;
@@ -90,6 +106,7 @@ export function DragArea({ children, ...props }: Props) {
     if (!grab.current?.onTap || Math.hypot(delta.x,delta.y)>=3) dragged.current=true;
     return dragged.current;
   }
+  const activate = () => props.onTap?.({x:0.5,y:0.5});
   const content=<View pointerEvents="none" style={{flex:1,justifyContent:"center"}}>{children}</View>;
   return <View ref={track} testID={props.testID}
     onFocus={props.onFocus} onBlur={props.onBlur}
@@ -97,7 +114,7 @@ export function DragArea({ children, ...props }: Props) {
       tabIndex:props.disabled ? -1 as const : 0 as const,
       onKeyDown:(event:KeyEvent)=>{
         if(props.disabled)return;
-        if(event.key===" " && props.onTap)event.preventDefault();
+        if(event.key===" " && props.onTap){ event.stopPropagation?.(); event.preventDefault(); }
         else if(!grab.current)props.onKeyDown?.(event);
         else if(event.key==="Escape"){event.preventDefault();cancel();}
       },
@@ -105,19 +122,31 @@ export function DragArea({ children, ...props }: Props) {
         if(event.key===" " && props.onTap && !props.disabled && !grab.current)props.onKeyDown?.(event);
       },
     } : {})}
+    {...(props.tapOnly && Platform.OS==="web" ? {
+      tabIndex:props.disabled ? -1 as const : 0 as const, ...pickKeys(activate,props.disabled),
+      onClick:(e:{detail:number})=>{if(!e.detail && !props.disabled)activate();},
+    } : {})}
     style={[props.style, Platform.OS === "web" && !props.disabled ? {
-      touchAction:"none", userSelect:"none", cursor:grabbing?"grabbing":props.cursor??"grab",
+      touchAction:props.tapOnly?"pan-y":"none", userSelect:"none", cursor:props.tapOnly?"pointer":grabbing?"grabbing":props.cursor??"grab",
     } as Record<string,string> : undefined]}
-    accessible={props.onTap ? true : undefined} accessibilityRole={props.accessibilityRole} accessibilityLabel={props.accessibilityLabel}
-    accessibilityValue={props.accessibilityValue} accessibilityActions={props.accessibilityActions}
+    accessible={props.onTap || props.accessibilityActions?.length ? true : undefined} accessibilityRole={props.accessibilityRole} accessibilityLabel={props.accessibilityLabel}
+    accessibilityValue={props.accessibilityValue} accessibilityActions={props.tapOnly ? [{name:"activate"}] : props.accessibilityActions}
     aria-valuemin={props.accessibilityValue?.min} aria-valuemax={props.accessibilityValue?.max} aria-valuenow={props.accessibilityValue?.now} aria-valuetext={props.accessibilityValue?.text}
-    aria-disabled={props.disabled} accessibilityState={{ disabled: props.disabled }} onAccessibilityAction={props.onAccessibilityAction}
+    aria-disabled={props.disabled} accessibilityState={{ disabled: props.disabled }} onAccessibilityAction={props.tapOnly ?
+      e=>{if(e.nativeEvent.actionName==="activate" && !props.disabled)activate();} : props.onAccessibilityAction}
     onLayout={event => { size.current = event.nativeEvent.layout; }}
     onStartShouldSetResponder={() => !latest.current.disabled}
+    onResponderStart={event => { if (props.tapOnly && moved(event)) cancel(); }}
     onResponderGrant={event => {
-      if (Platform.OS === "web") setGrabbing(true);
-      release.current = hold?.();
+      if (!props.tapOnly) {
+        if (Platform.OS === "web") setGrabbing(true);
+        release.current = hold?.();
+      }
       const { pageX, pageY, locationX, locationY } = event.nativeEvent;
+      if (props.tapOnly) {
+        if (event.nativeEvent.touches?.length > 1) return false;
+        press.current = {x:pageX,y:pageY};
+      }
       if (latest.current.relative) {
         // Keep the original scale, selection and edit basis for the entire gesture.
         grab.current = latest.current;
@@ -132,7 +161,7 @@ export function DragArea({ children, ...props }: Props) {
       const start = { x: pageX - locationX, y: pageY - locationY };
       origin.current = start;
       latest.current.onStart?.();
-      latest.current.onPreview(point(event));
+      if (!latest.current.tapOnly) latest.current.onPreview(point(event));
       const webEvent = event.nativeEvent as typeof event.nativeEvent & { clientX?: number; clientY?: number };
       const offsetX = typeof webEvent.clientX === "number" ? pageX - webEvent.clientX : 0;
       const offsetY = typeof webEvent.clientY === "number" ? pageY - webEvent.clientY : 0;
@@ -146,23 +175,26 @@ export function DragArea({ children, ...props }: Props) {
         size.current = { width, height };
       });
       // Like PanResponder, request native parent interception be blocked on Android.
-      return true;
+      return !props.tapOnly;
     }}
     onResponderMove={event => {
       if (!origin.current) return;
+      if (props.tapOnly) { if (moved(event)) cancel(); return; }
       const delta=point(event);
-      if (isDrag(delta)) (grab.current ?? latest.current).onPreview(delta);
+      const callbacks = grab.current ?? latest.current;
+      if (!callbacks.tapOnly && isDrag(delta)) callbacks.onPreview(delta);
     }}
-    onResponderTerminationRequest={() => false}
+    onResponderTerminationRequest={() => !!props.tapOnly}
     onResponderRelease={event => {
       if (!origin.current) return;
+      if (props.tapOnly && moved(event)) { cancel(); return; }
       const final = point(event);
       const callbacks = grab.current ?? latest.current;
-      const drag = isDrag(final);
+      const drag = !callbacks.tapOnly && isDrag(final);
       grab.current = origin.current = null;
       setGrabbing(false);
       if (drag) callbacks.onCommit(final);
-      else callbacks.onTap?.();
+      else callbacks.onTap?.(final);
       releaseProse();
     }}
     onResponderTerminate={cancel}
@@ -173,11 +205,11 @@ export function DragArea({ children, ...props }: Props) {
       <div role="button" aria-label={props.pickLabel} aria-disabled={props.disabled} tabIndex={props.disabled?-1:0}
         style={{display:"flex",flexDirection:"column",justifyContent:"center",flex:1,position:"relative"}}
         onMouseDown={e=>e.preventDefault()}
-        onClick={e=>{if(!e.detail && !props.disabled)props.onTap?.();}}
-        {...pickKeys(props.onTap,props.disabled||grabbing)}>{content}</div> : content}
+        onClick={e=>{if(!e.detail && !props.disabled)activate();}}
+        {...pickKeys(activate,props.disabled||grabbing)}>{content}</div> : content}
     {/* Paseo attaches its native panel-gesture exclusion to horizontal SDK
         scrollers. Match the responder bounds without scrolling or clipping the thumb. */}
-    {Platform.OS !== "web" && !props.disabled &&
+    {Platform.OS !== "web" && !props.tapOnly && !props.disabled &&
       <ScrollView horizontal scrollEnabled={false} disableScrollViewPanResponder
         accessible={false} style={{position:"absolute",inset:0}}/>}
   </View>;

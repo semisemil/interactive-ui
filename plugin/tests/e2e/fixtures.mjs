@@ -54,6 +54,35 @@ export const titlelessStepsSource = `<steps items={[["1단계 확인","제목 �
 export const slashPromptText = 'Reply using a closed ```answer interactive UI block for this request:\ncompare A and B';
 
 export const sources = {
+  LegacyImages:['Play','Scene'].flatMap(component=>[
+    {component:'Image',path:'stream.png',alt:'Forged image'},
+    {component:'Drawing',src:'stream.png'},
+  ].map(leaf=>{
+    const play=component==='Play';
+    const fields=play?{playback:{'@path':'/playback'},initial:{n:0},next:[{n:1}]}:
+      {values:{'@path':'/s'},ranges:{x:[0,10]},mode:'apply',
+        rules:[{on:'action',target:'inc',label:'Increment',set:{x:['+','@x',1]}}]};
+    return fence('answer',JSON.stringify([{version:'1.0',createSurface:{surfaceId:'inline',
+      dataModel:play?{playback:{}}:{s:{x:2}},components:[
+        {id:'root',component,title:'Counter',...fields,children:['count','owned']},
+        {id:'count',component:'Text',text:play?'@n':'@x'},
+        {id:'owned',owner:'root',...leaf},
+      ]}}]));
+  })).join('\n\n'),
+  ImageStream:['```answer\n<image path="stream.png" alt="Streamed image"/>\n// partial','\n```\nImage finished.'],
+  ImageLeaf:fence('answer','<image path="긴이름이여러번반복되는사진파일의이름을표시하는예제입니다.png" alt="Plain image"/>'),
+  Image:fence('answer',`const state={path:"map.png",index:0,hits:0,x:25,y:75,region:0};
+<box title="Image checks">
+  <text>Hits {state.hits} region {state.region} at {Math.round(state.x)}:{Math.round(state.y)}</text>
+  <drawing src={state.path} label="Floor" onClick={(x,y)=>({hits:state.hits+1,x,y})}>
+    <rect x={-100} y={50} width={10} height={10} label="Outside" onClick={()=>({hits:99})}/>
+    <rect x={-5} y={45} width={10} height={5} label="Edge" stroke="#123456" onClick={()=>({region:state.region+1})}/>
+    <circle cx={state.x} cy={state.y} r={3.5} label="Pin" onDrag={(x,y)=>({x,y})}/>
+  </drawing>
+  <box row wrap>{["map.png","map.jpg","map.webp","map.gif","lossless.webp","animated.webp","large.webp","missing.png","broken.png","raw.webp","compressed.webp","empty.webp"].map(path=><button onClick={()=>({path})}>Open {path}</button>)}</box>
+  <button onClick={()=>({index:state.index+1,path:(state.index<24?200:400)+"-"+(state.index%8+1)+"."+["png","jpg","webp"][Math.floor(state.index/8)%3]})}>Next orientation</button>
+  <details title="Another image"><image path="map.jpg" alt="Still"/></details>
+</box>`),
   BlankNumber:fence('answer',`const state={a:"",b:"",checked:false};
     const x=Number(state.a),y=Number(state.b);
     <box>
@@ -117,6 +146,8 @@ const xs=Array.from({length:state.x===0?21:41},(_,i)=>(i-20)/10);
   Motion:fence('answer',motion),
   DetailsChoice:fence('answer',detailsChoiceSource),
   Details:fence('answer',detailsSource),
+  TableHeader:fence('answer','<table columns={["Previous approach","Updated approach"]} rows={[["Generic claims","Specific evidence"],["Repetition","Variation"],["Same tone","Different tones"],["Long text","Short text"],["Guess","Check"],["Static","Interactive"]]}/>'),
+  FollowUps:fence('answer','<button label={["Start implementation","Review security","Check budget"]}/>'),
   DetailsMarkdown:fence('answer',`<details title="Documents">
     - [DESIGN.md](file:///D:/Projects/Generative%20A2UI/DESIGN.md#L1)
     - More notes

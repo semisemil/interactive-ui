@@ -4,11 +4,12 @@ import { memo, useMemo, useRef, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import type { RenderNode } from "../shared/answer-tree";
 import type { Submission } from "../shared/surface";
-import { isWeighted, isFollowUp, fieldLines, rankChoices, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices";
+import { isWeighted, isFollowUp, fieldLines, rankChoices, selectionDefinition, type ChoiceOption, type Criterion, type SubmissionGroup } from "../shared/choices";
 import type { Destination } from "./form-delivery";
 import { useDeliveryStatus } from "./delivery-status";
 import { useDeliveryPicker } from "./delivery-picker";
 import type { BatchAction } from "./batch-state";
+import { useQuestionSelections } from "./surface-submissions";
 import type { Context } from "./surface-context";
 import { BatchActionFooter } from "./batch-submit";
 import { body, caption, heading, numeric, row, sizeStep, type Colors } from "./design";
@@ -39,10 +40,11 @@ export function useFollowUps(questions: RenderNode | undefined, context: Context
   const { ko } = context;
   const colors = questions && context.colorsFor ? context.colorsFor(questions.tag) : context.colors;
   const prompts = questions?.props.prompts as string[] | undefined;
-  const key = useMemo(()=>JSON.stringify([questions?.id,prompts]),[questions?.id,prompts]);
+  const key = selectionDefinition(questions);
   const initial = questions ? context.selections?.[questions.id]?.promptIndices : undefined;
   const [state, setState] = useState(() => ({ key, indices: initial ?? [] }));
-  const indices = state.key === key ? state.indices : [];
+  if (!context.select && state.key !== key) setState({key, indices: []});
+  const indices = context.select ? initial ?? [] : state.key === key ? state.indices : [];
   const selection = indices.length ? { promptIndices: indices } : undefined;
   const picker = prompts && <View style={{ gap: 8 }}>
     <View style={row}>
@@ -56,8 +58,8 @@ export function useFollowUps(questions: RenderNode | undefined, context: Context
       return <View key={index} style={{ maxWidth:"100%", ...(colors.narrow ? {width:"100%"} : {}) }}>
         <ChoiceControl label={prompt} accessibilityLabel={prompt} colors={colors} multiple selected={checked} disabled={disabled} onPress={() => {
           const next=checked ? indices.filter(i => i !== index) : [...indices,index].sort((a,b) => a-b);
-          setState({ key, indices: next });
-          if(questions)context.select?.(questions.id,{promptIndices:next});
+          if (questions && context.select) context.select(questions.id,{promptIndices:next});
+          else setState({ key, indices: next });
           onChange();
         }}/>
       </View>;
@@ -97,6 +99,17 @@ const ChoiceRow = memo(function ChoiceRow({ option, index, score, selected, reco
 });
 
 export function DecisionControl(props: Props) {
+  return props.context.select ? <DefinedDecision {...props}/> : <StandaloneDecision {...props}/>;
+}
+
+// Keep standalone picks above the keyed presentation, using the same
+// definition and seed validation as the surface's batch controls.
+function StandaloneDecision(props: Props) {
+  const {valid, select} = useQuestionSelections(props.components, props.context.selections);
+  return <DefinedDecision {...props} context={{...props.context, selections:valid.selections, select}}/>;
+}
+
+function DefinedDecision(props: Props) {
   const { component, components } = props;
   const definition = useMemo(()=>{
     const fields = props.group?.fields ?? (component.props.fields ?? noFields) as string[];
@@ -106,22 +119,21 @@ export function DecisionControl(props: Props) {
       const { value, ...definition } = field.props;
       return [id, field.tag, field.binding, definition];
     });
-    return JSON.stringify([component.id, component.tag, component.props.prompts, component.props.label, component.props.topic, component.props.options, component.props.criteria, component.props.basis, component.props.recommendedId, component.props.fields, component.props.fallback, fieldDefinitions,props.group]);
+    return JSON.stringify([component.id, component.tag, selectionDefinition(component), component.props.label, component.props.recommendedId,
+      component.props.fields, component.props.fallback, fieldDefinitions, props.group?.button?.id, props.group?.fields, props.group?.targets]);
   },[component,components,props.group]);
   return <Decision key={definition} {...props}/>;
 }
 
-function QuickQuestion({ prompt, context, busy, last, onSubmit }: {
-  prompt: string; last:boolean; context: Context; busy: boolean; onSubmit: (destination: Destination) => Promise<boolean>;
+function QuickQuestion({ prompt, colors, busy, destination, doneLabel, onSubmit }: {
+  prompt: string; colors: Colors; busy: boolean; destination?: Destination; doneLabel: string; onSubmit: () => Promise<boolean>;
 }) {
-  const {destination, picker, doneLabel, measureRow, actionStyle} = useDeliveryPicker(context, busy,last?context.trailingAction:undefined,"chip");
   const [sent, setSent] = useState<Destination>();
   const done = destination !== undefined && sent === destination;
-  return <View style={row} onLayout={measureRow}>
-    <Action label={prompt} style={actionStyle} chip done={done} colors={context.colors} disabled={busy || !destination || done}
-      onPress={() => { if(destination) void onSubmit(destination).then(ok => { if(ok) setSent(destination); }); }}/>
-    {done ? <DisplayText selectable accessibilityLiveRegion="polite" style={caption(context.colors)}>{doneLabel}</DisplayText> : null}
-    {picker}
+  return <View style={row}>
+    <Action label={prompt} chip done={done} colors={colors} disabled={busy || !destination || done}
+      onPress={() => { if(destination) void onSubmit().then(ok => { if(ok) setSent(destination); }); }}/>
+    {done ? <DisplayText selectable accessibilityLiveRegion="polite" style={caption(colors)}>{doneLabel}</DisplayText> : null}
   </View>;
 }
 
@@ -134,9 +146,9 @@ function Decision({ component, context, actionColors, components, group, inputs,
   const criteria = (Array.isArray(component.props.criteria) ? component.props.criteria : noCriteria) as Criterion[];
   const prompts = (Array.isArray(component.props.prompts) ? component.props.prompts : []) as string[];
   const defaults = useMemo(()=>Object.fromEntries(criteria.map(criterion => [criterion.id,criterion.weight ?? 1])),[criteria]);
-  const initial=context.selections?.[component.id];
-  const [weights, setWeights] = useState<Record<string, number>>(initial?.weights??defaults);
-  const [selected, setSelected] = useState(initial?.optionId??"");
+  const choice=context.selections?.[component.id];
+  const weights = choice?.weights ?? defaults;
+  const selected = choice?.optionId ?? "";
   const [tab, setTab] = useState("options"), [expanded, setExpanded] = useState(false);
   const { sending, sent, error, clearError, deliver } = useDeliveryStatus(ko, "single");
   const latest = useRef({ context, components }); latest.current = { context, components };
@@ -156,7 +168,8 @@ function Decision({ component, context, actionColors, components, group, inputs,
     const field = components.get(id);
     return field ? [field.id,field.tag,field.props] : null;
   })),[fields,components]);
-  const {destination:delivery, picker, doneLabel, measureRow, actionStyle} = useDeliveryPicker({...context,colors:actionColors}, sending,context.trailingAction);
+  const {destination:delivery, picker, doneLabel, measureRow, actionStyle} = useDeliveryPicker(
+    quick ? context : {...context,colors:actionColors}, sending, context.trailingAction, quick ? "chip" : "primary");
   const [showInputs,setShowInputs] = useState(false);
   const disabled = context.pending || sending;
   const followUps = useFollowUps(group?.questions, context, disabled, clearError);
@@ -165,19 +178,19 @@ function Decision({ component, context, actionColors, components, group, inputs,
   const ranking = useMemo(()=>weighted ? rankChoices(options, criteria, weights) : { scores: [], leaders: text(component.props.recommendedId) ? [text(component.props.recommendedId)] : [] },[weighted,options,criteria,weights,component.props.recommendedId]);
   const leaders = ranking.leaders;
   const selectedOption = options.find(option => option.id === selected);
-  const request = (selection?: Submission, destination = delivery) => JSON.stringify([selection ?? null, destination, context.preview, includedSignature]);
+  const request = (selection?: Submission) => JSON.stringify([selection ?? null, delivery, context.preview, includedSignature]);
   const selection: Submission | undefined = button ? followUps.selection : { optionId: selected, ...(weighted ? { weights } : {}), ...followUps.selection };
   const selectionKey = request(selection);
   const actionLabel = context.preview ? t("Preview delivery", "전달 미리보기") : delivery === "composer" ? t("Add to message", "입력창에 추가") : t("Send selection", "선택 전달");
 
-  async function submit(selection?: Submission, destination = delivery) {
-    const key = request(selection, destination);
-    if (!destination || blocked) return false;
+  async function submit(selection?: Submission) {
+    const key = request(selection);
+    if (!delivery || blocked) return false;
     // Recheck the displayed values before delivery.
     const current = latest.current;
     try { fieldLines(fields, current.components); } catch { return false; }
     if (fields.some(id => current.context.dirtyIds?.has(id))) return false;
-    return deliver(key, () => current.context.submit(group?.button?.id ?? component.id, selection, destination));
+    return deliver(key, () => current.context.submit(group?.button?.id ?? component.id, selection, delivery));
   }
 
   const notices = <>
@@ -201,17 +214,24 @@ function Decision({ component, context, actionColors, components, group, inputs,
   const choose = useMemo(() => (id: string) => {
     if(disabled)return;
     const optionId = selected === id ? undefined : id;
-    setSelected(optionId ?? "");
     latest.current.context.select?.(component.id,{optionId});
     clearError();
   },[disabled,component.id,selected]);
 
-  if (quick) return prompts.length ? <View style={{gap:6}}>
-    {colors.windowCaption?<WindowCaption colors={colors} title={t("Follow-up questions", "후속 질문")}/>:<DisplayText selectable style={heading(colors)}>{t("Follow-up questions", "후속 질문")}</DisplayText>}
-    {prompts.map((prompt,promptIndex) => <QuickQuestion key={promptIndex} prompt={prompt} last={promptIndex===prompts.length-1} context={context} busy={blocked}
-      onSubmit={destination => submit({promptIndex}, destination)}/>)}
-    {error ? <Text selectable accessibilityRole="alert" style={{ ...caption(colors), color: colors.statusDanger }}>{error}</Text> : null}
-  </View> : null;
+  if (quick) {
+    if (!prompts.length) return null;
+    const title = t("Follow-up questions", "후속 질문");
+    return <View style={{gap:6}}>
+      {colors.windowCaption ? <WindowCaption colors={colors} title={title}>{picker}</WindowCaption> :
+        <View style={row} onLayout={measureRow}>
+          <DisplayText selectable style={heading(colors)}>{title}</DisplayText>
+          {picker}
+        </View>}
+      {prompts.map((prompt,promptIndex) => <QuickQuestion key={promptIndex} prompt={prompt} colors={colors}
+        destination={delivery} doneLabel={doneLabel} busy={blocked} onSubmit={() => submit({promptIndex})}/>)}
+      {error ? <Text selectable accessibilityRole="alert" style={{ ...caption(colors), color: colors.statusDanger }}>{error}</Text> : null}
+    </View>;
+  }
 
   if (batchTargets) {
     if (externalBatch) {
@@ -244,7 +264,6 @@ function Decision({ component, context, actionColors, components, group, inputs,
 
   function changeWeights(next: Record<string,number>) {
     if(disabled)return;
-    setWeights(next);
     context.select?.(component.id,{weights:next});
     clearError();
   }

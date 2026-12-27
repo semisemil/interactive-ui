@@ -31,7 +31,8 @@ Edits in the pane leave the original reply unchanged.
 ## Data handling
 
 - **CSV and JSON:** The plugin reads files only when you load or refresh them. Loading a file doesn’t send its contents to the agent or save them in a pane. You can edit selected values in a follow-up question before sending it.
+- **Workspace images:** Review the relative path and choose Load image by default. Automatic loading transfers visible conversation images from this host to your device, including images in panes. Previews and open streams never load images. PNG, JPEG, GIF and WebP are limited to 8 MiB, 20,000 pixels per side and 20 million pixels total. The plugin does not save image contents in answers or panes or send them to the agent. Paths and your logical selections can be part of an answer.
 - **Work panes:** The Paseo daemon stores the current pane state. The agent can read ordinary inputs, but unsent form responses remain drafts.
 - **Agent provider:** The plugin adds UI instructions to the conversation and enables editing tools in pane mode. Your configured provider may receive messages you send, tool results and pane updates.
 
-**Per-file limits:** 100,000 cells and 2 MiB by default. Raise the size limit to 10 MiB in General settings.
+**CSV and JSON limits per file:** 100,000 cells and 2 MiB by default. Raise the size limit to 10 MiB in General settings.

@@ -98,10 +98,6 @@ export function ExploreTable({component,data,explore,context,plot}:{
   // Keep the open question's delivery context live without rebuilding an idle table.
   const activeQuestion=inspectable && !displayChart && selectedIndex>=0 ? question(selectedIndex) : undefined;
   const {toggleSort}=explore;
-  const table=useMemo(()=><Table literal={component.tag==="dataview"} columns={headers} rows={rows} colors={colors} ko={ko}
-    sort={sort && {...sort,column:indices.indexOf(sort.column)}} onSort={column=>toggleSort(indices[column])}
-    inspect={inspectable?{selected:selectedIndex,toggle,question:activeQuestion}:undefined}/>,
-    [component.tag,headers,rows,colors,ko,sort,indices,toggleSort,inspectable,selectedIndex,toggle,activeQuestion]);
   const count=ko?explore.rows.length+" / "+data.rows.length+"행":explore.rows.length+" of "+data.rows.length+" rows";
   const title=String(component.props.title??"").trim();
   const gap=sizeSpace(colors,4);
@@ -125,17 +121,25 @@ export function ExploreTable({component,data,explore,context,plot}:{
   const disclosure=open?(ko?"접기 ▴":"Collapse ▴"):(ko?"탐색 ▾":"Explore ▾");
   const windowTitle=colors.windowCaption && title;
   const ink=windowTitle?desktopTitle(colors).color:colors.foreground;
-  const tools=<View style={[inline,{marginLeft:"auto",flexShrink:1}]}>
+  const tools=useMemo(()=><View style={[inline,{marginLeft:"auto",flexShrink:1}]}>
     <Text selectable style={[caption(colors),numeric,{flexShrink:1},windowTitle?{color:ink}:null]}>{count}</Text>
     <MotionPressable accessibilityRole="button" accessibilityLabel={disclosure} accessibilityState={{expanded:open}} aria-expanded={open}
       onPress={()=>setOpen(!open)} style={[control,{minWidth:Platform.OS==="web"?32:44,alignItems:"center",justifyContent:"center",paddingHorizontal:sizeSpace(colors,6),
         backgroundColor:filtered?colors.accentSoft??colors.surface2:undefined}]}>
       <Text style={[caption(colors),{color:filtered?colors.accentInk??colors.accent:ink}]}>{disclosure}</Text>
     </MotionPressable>
-  </View>;
+  </View>,[colors,count,disclosure,filtered,ink,open,windowTitle]);
+  const compact=!title && component.tag==="table" && !plot && columnPages===1;
+  const headerActions=useMemo(()=>compact ?
+    <View style={inline}>{tools}{context.trailingAction}</View> : null,
+    [compact,tools,context.trailingAction,gap]);
+  const table=useMemo(()=><Table headerActions={headerActions} literal={component.tag==="dataview"} columns={headers} rows={rows} colors={colors} ko={ko}
+    sort={sort && {...sort,column:indices.indexOf(sort.column)}} onSort={column=>toggleSort(indices[column])}
+    inspect={inspectable?{selected:selectedIndex,toggle,question:activeQuestion}:undefined}/>,
+    [headerActions,component.tag,headers,rows,colors,ko,sort,indices,toggleSort,inspectable,selectedIndex,toggle,activeQuestion]);
   return <View testID="explore-table" style={sizedStyle(colors,stack)}>
-    <View style={{gap}}>
-      {windowTitle?<WindowCaption colors={colors} title={windowTitle} trailing={context.trailingAction}>{tools}</WindowCaption>:<View style={inline}>
+    {(!compact || open) && <View style={{gap}}>
+      {compact ? null : windowTitle?<WindowCaption colors={colors} title={windowTitle} trailing={context.trailingAction}>{tools}</WindowCaption>:<View style={inline}>
         <View style={{flex:1,minWidth:0}}>{title?<DisplayText selectable style={heading(colors)}>{title}</DisplayText>:null}</View>
         {plot?<Action colors={colors} label={displayChart?(ko?"표 보기":"table"):(ko?"차트 보기":"chart")} onPress={()=>setShowRows(displayChart)}/>:null}
         {tools}
@@ -170,7 +174,7 @@ export function ExploreTable({component,data,explore,context,plot}:{
           </MotionPressable>:null}
         </View>
       </View>:null}
-    </View>
+    </View>}
     {columnPages>1&&(!displayChart||open)?<View style={[row,{justifyContent:"space-between"}]}>
       <Action colors={colors} label={ko?"이전 열":"Previous columns"} disabled={!start} onPress={()=>setColumnPage(currentColumnPage-1)}/>
       <Text selectable style={[caption(colors),numeric]}>{start+1}–{end} / {data.columns.length}{ko?"열":" columns"}</Text>

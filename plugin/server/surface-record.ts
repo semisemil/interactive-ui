@@ -5,7 +5,7 @@ import { wireComponents } from "../shared/answer-projection.ts";
 import { isAnswerSource } from "../shared/authoring-source.ts";
 import { readerState } from "../shared/legacy.ts";
 import { programFields, type Backend } from "../shared/program.ts";
-import { isFollowUp, isDecision, isQuestionForm, submissionLayout } from "../shared/choices.ts";
+import { isFollowUp, isQuestionForm, selectionDefinition, selectionError, submissionLayout } from "../shared/choices.ts";
 import { readTarget, writeTarget } from "../shared/model-path.ts";
 import type { PromoteInput } from "../shared/inline.ts";
 import {
@@ -129,43 +129,24 @@ function validateSelections(components: RenderNode[], selections: PromoteInput["
   if (!selections) return;
   const byId = new Map(components.map(c => [c.id, c]));
   const { attached } = submissionLayout(byId);
-  for (const [id, { optionId, weights, promptIndex, promptIndices, answers, included }] of Object.entries(selections)) {
-    const component = byId.get(id);
-    if (promptIndex !== undefined || answers !== undefined || included !== undefined) throw Error("Cannot transfer an action");
-    if (component && isFollowUp(component) && attached.has(id)) {
-      const prompts = component.props.prompts as string[];
-      if (optionId || weights || !promptIndices || new Set(promptIndices).size !== promptIndices.length || promptIndices.some(i => i >= prompts.length))
-        throw Error("Invalid follow-up selection");
-      continue;
-    }
-    if (!component || !isDecision(component) || promptIndices ||
-      (optionId && !(component.props.options as { id: string }[]).some(option => option.id === optionId)))
-      throw Error("Invalid decision selection");
-    if (weights) {
-      const criteria = component.props.criteria as { id: string }[] | undefined;
-      if (!criteria || criteria.length !== Object.keys(weights).length || criteria.some(item => !Object.hasOwn(weights, item.id)))
-        throw Error("Invalid decision weights");
-    }
+  for (const [id, choice] of Object.entries(selections)) {
+    const node = byId.get(id);
+    const error = selectionError(node, choice);
+    if (error) throw Error(error);
+    if (node && isFollowUp(node) && !attached.has(id)) throw Error("Invalid follow-up selection");
   }
-}
-
-function selectionDefinitions(components: RenderNode[]) {
-  const { groups, batch } = submissionLayout(new Map(components.map(component => [component.id, component])));
-  const result = new Map<string, unknown>();
-  for (const component of components) {
-    if (isDecision(component)) result.set(component.id, [component.tag, component.props]);
-    const questions = groups.get(component.id)?.questions;
-    if (questions) result.set(questions.id, [component.id, component.tag, questions.props.prompts]);
-  }
-  if (batch?.questions) result.set(batch.questions.id, [batch.id, "batch", batch.questions.props.prompts]);
-  return result;
 }
 
 export function clearChangedSelections(record: SurfaceRecord, before: RenderNode[], after: RenderNode[]) {
   if (!record.selections) return;
-  const previous = selectionDefinitions(before), next = selectionDefinitions(after);
-  for (const id of Object.keys(record.selections)) {
-    if (!next.has(id) || !equal(previous.get(id), next.get(id))) delete record.selections[id];
+  const previous = new Map(before.map(c => [c.id, c]));
+  const next = new Map(after.map(c => [c.id, c]));
+  const selections = { ...record.selections };
+  for (const id of Object.keys(selections)) {
+    const node = next.get(id);
+    const key = selectionDefinition(node, next);
+    if (!key || selectionDefinition(previous.get(id), previous) !== key) delete selections[id];
   }
-  if (!Object.keys(record.selections).length) delete record.selections;
+  if (Object.keys(selections).length) record.selections = selections;
+  else delete record.selections;
 }

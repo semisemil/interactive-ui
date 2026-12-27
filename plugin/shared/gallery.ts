@@ -62,6 +62,21 @@ const bearing=225+state.x/4;
   </drawing>
   <text>{bearing}°: {bearing===270?"due west":bearing>270?"north of west":"south of west"}</text>
 </box>`},
+  {id:"workspace-image",title:"Workspace image",description:"Display a screenshot from this conversation’s workspace",source:`<image path="shots/home.webp" alt="상품과 주문 현황이 보이는 첫 화면"/>`},
+  {id:"image-point",title:"Choose a position",description:"Tap a floor plan to move a marker",source:`const state={x:50,y:50};
+<box>
+  <drawing src="maps/hall.png" label="배치도" onClick={(x,y)=>({x,y})}>
+    <circle cx={state.x} cy={state.y} r={3.5} fill="#d24b25"/>
+  </drawing>
+  <text>선택 위치: {Math.round(state.x)}, {Math.round(state.y)}</text>
+</box>`},
+  {id:"image-region",title:"Select a region",description:"Toggle a highlight or drag its center",source:`const state={x:60,y:40,selected:false};
+<drawing src="shots/list.jpg" width={200} height={120} label="목록 영역">
+  <rect x={state.x-30} y={state.y-15} width={60} height={30} stroke="#0867df"
+    fill={state.selected?"#0867df44":"transparent"} label="강조 전환" onClick={()=>({selected:!state.selected})}/>
+  <circle cx={state.x} cy={state.y} r={4} label="영역 이동"
+    onDrag={(x,y)=>({x:Math.max(30,Math.min(170,x)),y:Math.max(15,Math.min(105,y))})}/>
+</drawing>`},
   {id:"case-width",title:"Watch dimensions",description:"Move one edge and keep the dial centered",source:`const state={r:72};
 const angle=i=>i*Math.PI/6;
 <box title="Watch dimensions">

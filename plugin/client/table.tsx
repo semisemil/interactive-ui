@@ -35,7 +35,8 @@ function tableRow({content,index,label,colors,active,toggle,question,width}:RowP
 }
 const TableRow=memo(tableRow);
 
-export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspect }: Dataset & {
+export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspect, headerActions }: Dataset & {
+  headerActions?: ReactNode;
   colors: Colors;
   literal: boolean;
   ko?: boolean;
@@ -49,6 +50,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
   const mobile = useMobileLayout(), studio = colors.styleId === "studio";
   const pad = (n: number) => sizeSpace(colors, n);
   const [available, setAvailable] = useState(0);
+  const [actionWidth, setActionWidth] = useState(0);
   const style = dataStyle(colors.styleId, colors.size);
   const ledger = style.table === "grid", editorial = style.table === "document", soft = style.table === "cards", fieldwork = style.table === "rounded-header";
   // Keep column widths stable when the sort arrow moves between headings.
@@ -123,6 +125,14 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
       toggle={inspect?.toggle} question={active ? inspect.question : undefined}
       width={available ? available-frameWidth : undefined}/>;
   });
+  // Only use spare space in a left-aligned heading. Never resize data columns
+  // or put actions inside a sort button or a horizontally scrolling header.
+  const last=columns.length-1;
+  const inlineActions=!!headerActions && actionWidth>0 && last>=0 && !reflow && !numericColumn[last] &&
+    widths.reduce((total,width)=>total+width,frameWidth)<=available+1 &&
+    widths[last]>=actionWidth+pad(estimateTextWidth(visible(columns[last]))+sortWidth+24);
+  const actions=headerActions && <View style={{alignSelf:inlineActions?"center":"flex-end",maxWidth:"100%"}}
+    onLayout={event=>setActionWidth(event.nativeEvent.layout.width)}>{headerActions}</View>;
   const headers = reflow ? null : columns.map((label, index) => {
     const active = sort?.column === index;
     const direction = !active ? "" : sort?.descending ? " ↓" : " ↑";
@@ -132,6 +142,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
       accessibilityState={{ selected: active }} onPress={() => onSort(index)}
       style={({ pressed }) => [
         cellStyle(index), controlBox, { justifyContent: "center" },
+        inlineActions && index===last ? {width:widths[index]-actionWidth} : null,
         pressed || active ? { backgroundColor: colors.accentSoft ?? colors.surface1 } : undefined,
       ]}>
       <Cell style={[
@@ -144,6 +155,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
     </Pressable>;
   });
   return <View style={sizedStyle(colors, stack)} onLayout={event => setAvailable(event.nativeEvent.layout.width)}>
+    {!inlineActions && actions}
     {reflow ? (
       <View style={studio ? { ...border(colors), backgroundColor: colors.surface0 } : { gap: soft ? 6 : 0 }}>
         {page}
@@ -152,7 +164,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
       <ScrollView horizontal showsHorizontalScrollIndicator={widths.reduce((total, width) => total + width, frameWidth) > available + 1}>
         <View style={studio ? { ...border(colors), backgroundColor: colors.surface0, overflow: "hidden" }
           : ledger ? { borderWidth: 1, borderColor: colors.border, borderRadius: 2, overflow: "hidden" } : { gap: soft ? 6 : 0 }}>
-          <View style={headerStyle}>{headers}</View>
+          <View style={headerStyle}>{headers}{inlineActions && actions}</View>
           {page}
         </View>
       </ScrollView>

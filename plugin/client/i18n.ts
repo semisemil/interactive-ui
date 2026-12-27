@@ -58,6 +58,17 @@ export type SettingsCopy = {
   autoRepairLabel: string;
   autoRepairHint: string;
   filesSection: string;
+  imageLoadLabel: string;
+  imageLoadHint: string;
+  imageExplicit: string;
+  imageAuto: string;
+  loadImage: string;
+  imageLoading: string;
+  imagePreview: string;
+  imageNoAgent: string;
+  imageError: string;
+  imageRetry: string;
+
   fileLimitLabel: string;
   fileLimitHint: (defaultMiB: number) => string;
   fileLimitWarning: string;
@@ -169,6 +180,16 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     autoRepairLabel: "Automatic error repair",
     autoRepairHint: "Ask the agent once to fix a UI block if it fails to compile or validate.",
     filesSection: "Workspace files",
+    imageLoadLabel: "Workspace images",
+    imageLoadHint: "Automatic loading transfers visible conversation images from this host to your device. Up to 8 MiB per file.",
+    imageExplicit: "Load on request",
+    imageAuto: "Load automatically",
+    loadImage: "Load image",
+    imageLoading: "Loading image",
+    imagePreview: "Images are unavailable in previews.",
+    imageNoAgent: "Open in an agent conversation.",
+    imageError: "Could not load image.",
+    imageRetry: "Retry",
     fileLimitLabel: "CSV and JSON file size limit",
     fileLimitHint: size => `Default: ${size} MiB. Applies to the next load or refresh on this host. Up to 100,000 cells per file.`,
     fileLimitWarning: "Large files use more memory and may slow down the host and connected devices.",
@@ -307,6 +328,16 @@ export const settingsCopy: Record<UiLanguage, SettingsCopy> = {
     autoRepairLabel: "자동 오류 복구",
     autoRepairHint: "UI 블록에 문법이나 스키마 오류가 있으면 에이전트에 1회 자동으로 수정을 요청합니다.",
     filesSection: "작업 폴더 파일",
+    imageLoadLabel: "작업 폴더 이미지",
+    imageLoadHint: "자동으로 설정하면 이 호스트의 대화에서 표시할 이미지를 기기로 불러옵니다. 파일당 최대 8 MiB입니다.",
+    imageExplicit: "직접 불러오기",
+    imageAuto: "자동으로 불러오기",
+    loadImage: "이미지 불러오기",
+    imageLoading: "불러오는 중",
+    imagePreview: "미리보기에서는 이미지를 읽지 않습니다.",
+    imageNoAgent: "에이전트 대화에서 열어 주세요.",
+    imageError: "이미지를 불러올 수 없습니다.",
+    imageRetry: "다시 시도",
     fileLimitLabel: "CSV 및 JSON 파일 크기 제한",
     fileLimitHint: size => `기본값은 ${size} MiB입니다. 이 호스트에서 다음에 파일을 불러오거나 새로고침할 때부터 적용됩니다. 파일당 최대 10만 셀까지 불러올 수 있습니다.`,
     fileLimitWarning: "큰 파일을 불러오면 메모리 사용량이 늘고 호스트와 연결된 기기의 응답이 느려질 수 있습니다.",

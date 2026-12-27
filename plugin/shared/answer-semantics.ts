@@ -1,3 +1,4 @@
+import {imageMaxSide,imagePath} from "./image.ts";
 import {z} from "zod";
 import {jsonValue,type Json} from "./surface.ts";
 import type {AnswerNode} from "./answer.ts";
@@ -152,6 +153,7 @@ const detailsProps=z.object({title:label,open:z.boolean().default(false)}).stric
 // Answer JSX-only leaf schemas kept out of exported `schemas` so legacy
 // `catalog.ts` (`leaves`/`parser`) and `engine.ts` (`isolateLeaves`) stay untouched.
 const answerSchemas={
+  Image:z.strictObject({path:imagePath,alt:nonempty}),
   Steps:z.object({title,items:z.array(stepItem).min(1).max(24),current:z.number().int().nonnegative().optional()}).strict(),
 };
 const readerSchemas={...schemas,...savedCalls,...answerSchemas};
@@ -182,9 +184,72 @@ export function checkSceneRead(target:string,formPaths:string[]){
   if(formPaths.some(form=>pathsOverlap(form,target)))throw Error("A Scene with rules cannot read a private form: "+target);
 }
 
+const callback = z.custom(value => typeof value === "function").optional();
+const shapeCoordinate = z.number().min(-1e6).max(1e6);
+const shapeId = z.union([z.string(),z.number()]).optional();
+const identity = {key:shapeId, id:shapeId};
+const rect = z.strictObject({
+  ...identity, x:shapeCoordinate, y:shapeCoordinate, width:shapeCoordinate.positive(), height:shapeCoordinate.positive(),
+  fill:z.string().optional(), stroke:z.string().optional(), label:nonempty.optional(), onClick:callback,
+});
+const overlays = {
+  rect,
+  circle:z.strictObject({
+    ...identity, cx:shapeCoordinate, cy:shapeCoordinate, r:shapeCoordinate.nonnegative(),
+    fill:z.string().optional(), label:nonempty.optional(), onClick:callback, onDrag:callback, onDrop:callback,
+  }),
+  line:z.strictObject({
+    ...identity, x1:shapeCoordinate, y1:shapeCoordinate, x2:shapeCoordinate, y2:shapeCoordinate, stroke:z.string().optional(),
+  }),
+  label:z.strictObject({...identity, x:shapeCoordinate, y:shapeCoordinate, color:z.string().optional()}),
+};
+const axis = z.number().min(1).max(imageMaxSide).optional();
+const background = z.strictObject({src:imagePath, width:axis, height:axis, label:nonempty.optional(), onClick:callback})
+  .refine(p => (p.width === undefined) === (p.height === undefined), "Supply both drawing dimensions or neither");
+
+function checkShapes(node: AnswerNode, jsx: boolean) {
+  const { id, key, ...props } = node.props;
+  const backed = "src" in props;
+  if (backed) {
+    if (!jsx) throw Error("Image backgrounds require JSX");
+    background.parse(props);
+  }
+  for (const child of node.children) {
+    const tag = typeof child === "string" ? "" : child.tag.toLowerCase();
+    if (typeof child === "string" || !Object.hasOwn(overlays,tag)) {
+      if (backed) throw Error("Expected a drawing shape");
+      continue;
+    }
+    child.tag = tag;
+    if (!backed && tag !== "rect") continue;
+    if (child.tag === "rect" && (!jsx || "parts" in props || "layers" in props)) throw Error("Expected a JSX rectangle leaf");
+    if (child.children.some(item => child.tag !== "label" || typeof item !== "string")) throw Error("Invalid shape children");
+    overlays[child.tag as keyof typeof overlays].parse(child.props);
+  }
+}
+
+// Only the controls emitted inline by definitionPlan may bypass normal view validation.
+// User declarations can supply an owner property, but not the compiler's node role.
+function ownedControl(child:AnswerNode, owner:string, scene:boolean, inRow=false):boolean {
+  const {tag,props,children}=child;
+  if(child.styleRole!=="Chart" || props.owner!==owner || !child.id?.startsWith(owner+":"))return false;
+  if(tag==="row" && !inRow && props.command===undefined)
+    return children.length>0 && children.every(c=>typeof c!=="string" && ownedControl(c,owner,scene,true));
+  if(children.length)return false;
+  const command=props.command;
+  if(inRow){
+    if(tag==="select")return command===(scene?"axis":"speed");
+    const buttons=scene?["command","stepDown","stepUp","cancel","apply","undo"]:["first","previous","play","next"];
+    return tag==="button" && typeof command==="string" && buttons.includes(command);
+  }
+  if(scene)return tag==="text" && command==="message";
+  return tag==="snapshot" && command===undefined || tag==="input" && command==="arrays" ||
+    tag==="metric" && command==="detail" || tag==="slider" && command==="position";
+}
+
 // Resolve and validate semantic primitives on each answer snapshot. The wire
 // view is derived from these very nodes; it never provides an execution path.
-export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPaths:string[]|undefined,render:(state:Record<string,Json>)=>AnswerNode){
+export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPaths:string[]|undefined,render:(state:Record<string,Json>)=>AnswerNode,jsx:boolean){
   function visit(node:AnswerNode,path:string,scenePath?:string) {
     const {id:authorId,key,disabled:off,samples,visits,actions,...props}=node.props;
     const id=node.id??String(authorId??(key===undefined?path:path.slice(0,path.lastIndexOf(".")+1)+"key:"+key));
@@ -206,7 +271,10 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
       node.children=node.children.map((child,index)=>{
         if(typeof child==="string")return {tag:"text",id:id+"."+index,props:{text:child,literal:true},children:[child]};
         const type=componentName(child.tag);
-        if(views && child.props.owner===id)return child;
+        if(views && child.props.owner===id){
+          if(jsx || !ownedControl(child,id,!!node.scope))throw Error("Reserved answer binding");
+          return child;
+        }
         if(views && (!views.has(type)||editableProp(type,child.props)))throw Error(name+" accepts display views only");
         if(name==="Reveal" && (editableProp(type,child.props)||["Button","GuidedChoice"].includes(type)))throw Error("Reveal accepts display leaves only");
         // Repeated expressions can share a value but not an occurrence ID.
@@ -254,7 +322,8 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
     // Text and table cells can display the missing-value mark in place.
     // A numeric renderer must not coerce it to zero or keep a prior plot.
     const missing=node.missing;
-    if(missing && ["Chart","Plot","Swatch","Sample","Track","Diagram","Drawing"].includes(name) &&
+    if(name==="Image" && (!jsx || node.children.length))throw Error("Expected a JSX image leaf");
+    if(missing && ["Image","Chart","Plot","Swatch","Sample","Track","Diagram","Drawing"].includes(name) &&
       [...missing].some(field=>!["title","label","unit","note"].includes(field))){
       const title=typeof props.title==="string"?props.title:typeof props.label==="string"?props.label:"";
       const text=title?title+": \u2014":"\u2014";
@@ -264,6 +333,12 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
       node.children=[text];
       return;
     }
+    if(name==="Image"){
+      const {id,key,...attributes}=node.props;
+      Object.assign(node.props,answerSchemas.Image.parse(attributes));
+      return;
+    }
+    if(name==="Drawing")checkShapes(node,jsx);
     if(name==="Text" && props.text===undefined){
       node.props.text=node.children.filter(child=>typeof child==="string").join("");
       node.props.literal=true;

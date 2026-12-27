@@ -2,7 +2,8 @@ import { useRpc } from "@getpaseo/plugin/client";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { z } from "zod";
 import { submissionMessage } from "../shared/choices";
-import { inlineProjectRpc, promoteRpc, type PromoteInput } from "../shared/inline";
+import { inlineProjectRpc, promoteRpc } from "../shared/inline";
+import { reconcileSelections, type Picks } from "./batch-state";
 import { useAnswerProjection } from "./answer";
 import { answerNodes, type RenderNode } from "../shared/answer-tree";
 import { readTarget } from "../shared/model-path";
@@ -23,6 +24,7 @@ export type InlineProgram = {
   draft?: DraftSlot;
   protocol?: Backend;
   colors: Colors;
+  hostId?: string;
   agentId?: string;
   workspaceId?: string;
   delivery?: ReturnType<typeof useFormDelivery>;
@@ -42,7 +44,7 @@ type Draft = {
   value?: Projection;
   undo?: { id: string; basis: string; before: AnswerState; after: AnswerState };
   inputs: Map<string, Json>;
-  selections: NonNullable<PromoteInput["selections"]>;
+  picks?: Picks;
   transfer?: { key: string; operationId: string; surfaceId?: string };
   view: NonNullable<Context["inlineView"]>;
 };
@@ -62,14 +64,14 @@ export function useInlineDraft(timestamp?: Date, key?: string) {
   return draft;
 }
 
-export function useInlineSurface({ source, draft, protocol = "openui", agentId, workspaceId, delivery, colors, streaming }: InlineProgram, ko: boolean) {
+export function useInlineSurface({ source, draft, protocol = "openui", hostId, agentId, workspaceId, delivery, colors, streaming }: InlineProgram, ko: boolean) {
   const preview = !delivery;
   const { dirtyFields, setDirty } = useDirtyFields();
   const enqueue = useEditQueue();
   const project = useRpc(inlineProjectRpc);
   const promote = useRpc(promoteRpc);
   const [initial] = useState(() => draft?.current);
-  const selections = useRef<Draft["selections"]>(initial?.selections ?? Object.create(null));
+  const picks = useRef(initial?.picks);
   const transfer = useRef<Draft["transfer"]>(initial?.transfer);
   const [view] = useState<Draft["view"]>(() => initial?.view ?? { tables: new Map() });
   const cacheKey = protocol + ":" + source;
@@ -100,7 +102,7 @@ export function useInlineSurface({ source, draft, protocol = "openui", agentId, 
     if (!draft || streaming) return;
     draft.current = {
       history: live.history, value,
-      inputs, selections: selections.current, transfer: transfer.current, view, undo,
+      inputs, picks: picks.current, transfer: transfer.current, view, undo,
     };
   }, [draft, streaming, value, inputs, pending, view, undo, live.history]);
 
@@ -159,9 +161,12 @@ export function useInlineSurface({ source, draft, protocol = "openui", agentId, 
   const blocked = sceneBlocked || dirtyFields.size > 0 || inputs.size > 0;
   function copyToPane(open: (id: string) => void) {
     if (!agentId || !workspaceId || preview || blocked || busy.current) return;
-    const selected = { ...selections.current };
     void enqueue(() => run(async () => {
-      const dataModel = activeHistory.current!.current.state;
+      // An earlier queued edit may already have replaced the questions before
+      // React publishes the corresponding selection state.
+      const history = activeHistory.current!;
+      const dataModel = history.current.state;
+      const selected = picks.current ? reconcileSelections(answerNodes(history.view), picks.current).selections : {};
       const key = JSON.stringify([dataModel, selected]);
       if (transfer.current?.key !== key) transfer.current = { key, operationId: operationId() };
       const request = transfer.current;
@@ -226,7 +231,7 @@ export function useInlineSurface({ source, draft, protocol = "openui", agentId, 
     return {
       agentId: agentId ?? "gallery-preview", surfaceId: "inline-response", title: "Interactive response",
       revision: 1, presentation: "inline", deleted: false, conflicts: [], updatedAt: "",
-      root: inputs.size ? draftNode(live.root) : live.root, selections: initial?.selections,
+      root: inputs.size ? draftNode(live.root) : live.root, selections: initial?.picks?.selections,
     };
   }, [inputs, live.root, agentId, initial]);
 
@@ -249,9 +254,10 @@ export function useInlineSurface({ source, draft, protocol = "openui", agentId, 
       })),
     } : undefined,
     dirty: setDirty, anchor: () => { }, ask, change,
-    select(id, choice) {
+    syncSelections(next) {
       if (streaming) return;
-      selections.current[id] = { ...selections.current[id], ...choice };
+      picks.current = next;
+      if (draft?.current) draft.current.picks = next;
     },
     input(component, value, valid) {
       const { id, binding } = component;
@@ -272,7 +278,7 @@ export function useInlineSurface({ source, draft, protocol = "openui", agentId, 
     },
   }), [colors, pending, preview, draft, view, undo, setDirty, enqueue, streaming, source, delivery, ko, live.root]);
   const context: Context = {
-    ...editor, dirtyIds: dirtyFields, events: live.events,
+    ...editor, hostId, streaming: !!streaming, dirtyIds: dirtyFields, events: live.events,
     submit(id, selection, destination) {
       if (!surface) return Promise.resolve(false);
       return deliver(destination, () => submissionMessage([...answerNodes(surface.root).values()], id, selection));

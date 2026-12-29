@@ -98,8 +98,8 @@ export function visibleProgram(surface: SurfaceRecord) {
   return drafts.length ? withBindings(surface, drafts) : surface;
 }
 
-export function visibleNodes(surface: SurfaceRecord) {
-  return [...evaluate(visibleProgram(surface)).nodes.values()];
+export function visibleFrame(surface: SurfaceRecord) {
+  return evaluate(visibleProgram(surface));
 }
 
 export function view(surface: SurfaceRecord, frame?: ReturnType<typeof evaluate>): SurfaceView {
@@ -107,7 +107,7 @@ export function view(surface: SurfaceRecord, frame?: ReturnType<typeof evaluate>
   if (archived(surface)) return {
     ...summary(surface), components: [{ id: "root", type: "Unsupported", props: {} }], conflicts: [],
   };
-  const { nodes, plan } = frame ?? evaluate(visibleProgram(surface));
+  const { nodes, plan } = frame ?? visibleFrame(surface);
   const components=wireComponents(nodes.values());
   const conflicts = surface.drafts.filter(draft => draft.conflict).map(({ componentId, prop, value }) => {
     let serverValue: Json = null;

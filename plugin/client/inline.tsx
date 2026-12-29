@@ -73,17 +73,20 @@ export const InlineSegment = memo(function InlineSegment(props: InlineData & {
   const [readyKey, setReadyKey] = useState<string>();
 
   // Streaming can change the timestamp without changing the mounted card.
-  const key = JSON.stringify([hostId, agentId, protocol, segmentId, "source" in props && props.source]);
+  const source = "source" in props && props.source;
+  const key = useMemo(()=>JSON.stringify([hostId, agentId, protocol, segmentId, source]),[hostId,agentId,protocol,segmentId,source]);
   const activeStreaming = readyKey !== key && latchedRef.current?.source;
   // Paseo follows the end of a growing message. Reserve the first line using
   // the host's actual Markdown metrics, and defer further growth during a grab.
   const [held,setHeld]=useState<{key:string;after:string}>();
   const pinned=held?.key===key;
   const prose=pinned?held.after:after;
-  const hold=props.continuing ? ()=>{
-    setHeld({key,after});
+  const latestAfter=useRef(after);
+  useLayoutEffect(()=>{latestAfter.current=after;},[after]);
+  const hold=useMemo(()=>props.continuing ? ()=>{
+    setHeld({key,after:latestAfter.current});
     return ()=>setHeld(undefined);
-  } : undefined;
+  } : undefined,[props.continuing,key]);
   return <HoldProse.Provider value={hold}><View style={{ gap: 10 }}>
     {before ? <Markdown>{before}</Markdown> : null}
     {!props.loading && activeStreaming ? <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"

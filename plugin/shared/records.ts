@@ -16,6 +16,12 @@ export type RecordColumns=z.infer<typeof recordColumns>;
 export const recordId=z.string().min(1).max(128);
 export const recordText=z.string().max(3000);
 const fields={id:recordId,text:recordText,done:z.boolean().default(false),date:z.string(),status:z.string()};
+const cell=z.union([recordText,z.number(),z.boolean(),z.null()]);
+function rowSchema(keys:readonly (keyof typeof fields)[]){
+  return z.strictObject(Object.fromEntries(keys.map(key=>[key,fields[key]])));
+}
+// At most 16 ordered subsets of done, date and status. Never retain row data.
+const schemas=new Map<string,ReturnType<typeof rowSchema>>();
 
 export function recordIndex(columns:RecordColumns,field:string){
   if(field==="text")return 1;
@@ -32,18 +38,20 @@ export function recordItems(columns:RecordColumns,rows:Json){
   if(!Array.isArray(rows) || rows.length>200)throw Error("Expected up to 200 records");
   const width=columns.headers?.length;
   if(width!==undefined && (width<=edit.length || month))throw Error("Expected a label column before editable columns");
-  const cell=z.union([recordText,z.number(),z.boolean(),z.null()]);
   const keys=["id","text",...edit] as const;
-  const schema=z.strictObject(Object.fromEntries(keys.map(key=>[key,fields[key]])));
+  const key=edit.join(",");
+  let schema=schemas.get(key);
+  if(!schema)schemas.set(key,schema=rowSchema(keys));
   const ids=new Set<string>();
   return rows.map(row=>{
-    let compact=row;
+    let compact:Json=row;
     if(width!==undefined){
       if(!Array.isArray(row)||row.length!==width+1)
         throw Error("Expected a hidden row ID followed by "+width+" cells, ending in "+edit.join(", "));
       const start=width+1-edit.length;
       for(let i=2;i<start;i++)cell.parse(row[i]);
-      compact=[row[0],row[1],...row.slice(start)];
+      compact={id:row[0],text:row[1]};
+      for(let i=0;i<edit.length;i++)compact[edit[i]]=row[start+i];
     }
     if(Array.isArray(compact) && compact.length>keys.length)
       throw Error("Expected ["+keys.join(", ")+"]. Supply columns for additional display cells.");

@@ -143,8 +143,8 @@ export class SurfaceRepository {
         const record = activeRecord(book, input.surfaceId);
         if (record.revision !== input.expectedRevision)
           return { ...fail("Revision conflict; reapply intent to current state"), snapshot: readSnapshot(record) };
-        applyAgentChange(record, input);
-        return await this.commit(book, record, input.operationId, signature);
+        const frame = applyAgentChange(record, input);
+        return await this.commit(book, record, input.operationId, signature, false, frame);
       } catch (error) { return fail(error); }
     });
   }

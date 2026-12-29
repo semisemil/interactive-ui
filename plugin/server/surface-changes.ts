@@ -4,7 +4,7 @@ import { applyProgram, projectEvents, projectValue, editorTarget, patchState, pe
 import { findTarget, pathsOverlap, readTarget } from "../shared/model-path.ts";
 import { isQuestionForm, prepareSubmission } from "../shared/choices.ts";
 import type { EditInput, RenderInput, SubmitInput } from "../shared/surface.ts";
-import { clearChangedSelections, visibleNodes, visibleProgram, type Draft, type SurfaceRecord } from "./surface-record.ts";
+import { clearChangedSelections, visibleFrame, visibleProgram, type Draft, type SurfaceRecord } from "./surface-record.ts";
 import { equal } from "./identity.ts";
 
 function touch(record: SurfaceRecord) {
@@ -37,7 +37,7 @@ function markConflicts(record: SurfaceRecord) {
   }
   const pending = new Set(record.drafts.filter(draft => !draft.conflict));
   if (!pending.size) return;
-  try { visibleNodes(record); return; }
+  try { return visibleFrame(record); }
   catch {
     // A changed definition can invalidate an answer without moving its binding.
     // Only isolate drafts if the complete set failed. Retry dependants whenever
@@ -48,7 +48,7 @@ function markConflicts(record: SurfaceRecord) {
       remaining = pending.size;
       for (const draft of pending) {
         draft.conflict = false;
-        try { visibleNodes(record); pending.delete(draft); }
+        try { visibleFrame(record); pending.delete(draft); }
         catch { draft.conflict = true; }
       }
     } while (pending.size && pending.size < remaining);
@@ -71,6 +71,7 @@ function requiredDrafts(record: SurfaceRecord) {
 }
 
 export function applyAgentChange(record: SurfaceRecord, input: RenderInput) {
+  let frame: ReturnType<typeof evaluate> | undefined;
   if (input.operation === "delete") {
     if (input.stateEdits || input.source) throw Error("Delete cannot include changes");
     record.deleted = true;
@@ -84,7 +85,7 @@ export function applyAgentChange(record: SurfaceRecord, input: RenderInput) {
     record.dataModel = {};
   } else {
     if (!input.source && !input.stateEdits) throw Error("Update requires a source patch or stateEdits");
-    const before = visibleNodes(record);
+    const before = record.selections && visibleFrame(record).nodes;
     // Only an existing dependency on private choices may need the same
     // overlay after the patch. Do not let drafts mask an invalid new patch.
     const overlay = requiredDrafts(record);
@@ -92,10 +93,11 @@ export function applyAgentChange(record: SurfaceRecord, input: RenderInput) {
     Object.assign(record, persist(input.stateEdits ? patchState(program, input.stateEdits, overlay) : program));
     if (input.title !== undefined) record.title = input.title;
     if (input.presentation !== undefined) record.presentation = input.presentation;
-    markConflicts(record);
-    clearChangedSelections(record, before, visibleNodes(record));
+    frame = markConflicts(record) ?? visibleFrame(record);
+    if (before) clearChangedSelections(record, [...before.values()], [...frame.nodes.values()]);
   }
   touch(record);
+  return frame;
 }
 
 // Always validate through the user's actual layout. Its other drafts must not
@@ -109,7 +111,7 @@ function validateDraft(record: SurfaceRecord, draft: Pick<Draft, "componentId" |
 export function editSurface(record: SurfaceRecord, frame: ReturnType<typeof evaluate>, input: EditInput) {
   function finish(next?: ReturnType<typeof evaluate>) {
     if (record.selections) {
-      next ??= evaluate(visibleProgram(record));
+      next ??= visibleFrame(record);
       clearChangedSelections(record, [...frame.nodes.values()], [...next.nodes.values()]);
     }
     touch(record);
@@ -128,8 +130,8 @@ export function editSurface(record: SurfaceRecord, frame: ReturnType<typeof eval
     const next = restoreEdits(record, {...record.dataModel, ...input.patch});
     if (equal(record.dataModel, next.view.dataModel)) return false;
     Object.assign(record, persist({...next.program, dataModel:next.view.dataModel}));
-    markConflicts(record);
-    return finish(record.drafts.length ? undefined : reusableView(next.view));
+    const checked = markConflicts(record);
+    return finish(record.drafts.length ? checked : reusableView(next.view));
   }
   const components = [...frame.nodes.values()];
   const target = frame.nodes.get(input.componentId);
@@ -191,7 +193,7 @@ export function editSurface(record: SurfaceRecord, frame: ReturnType<typeof eval
       Object.assign(record, persist(changed));
       if(!record.drafts.length)validated=reusableView(view);
     }
-    markConflicts(record);
+    validated = markConflicts(record) ?? validated;
   }
   return finish(validated);
 }

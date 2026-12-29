@@ -1,6 +1,6 @@
 import { readOrientation } from "../shared/exif.ts";
 import { crc32 } from "node:zlib";
-import { imageFormat, imageLimit, imageMaxPixels, imageMaxSide, imageRpc, type ImageFormat } from "../shared/image.ts";
+import { imageFormat, imageLimit, imageMaxPixels, imageMaxSide, type ImageData, type ImageFormat } from "../shared/image.ts";
 import { readWorkspaceFile } from "./workspace-file.ts";
 
 type Size = { width: number; height: number };
@@ -240,8 +240,9 @@ function webp(data: Buffer) {
 
 const readers: Record<ImageFormat, (data: Buffer) => Size> = { png, jpeg, gif, webp };
 
-export async function readImage(cwd: string, path: string) {
+export async function readImage(cwd: string, path: string): Promise<ImageData> {
   const { bytes, format } = await readWorkspaceFile(cwd, path, imageLimit, imageFormat);
   const size = readers[format](bytes);
-  return imageRpc.output.parse({ ...size, uri: "data:image/" + format + ";base64," + bytes.toString("base64") });
+  // The reader bounds dimensions and bytes. Buffer emits canonical base64.
+  return { ...size, uri: "data:image/" + format + ";base64," + bytes.toString("base64") };
 }

@@ -27,10 +27,11 @@ export function useExplore(data:Dataset, linkedFilter="", initial?: TableFilters
     const result=data.rows.map((values,index)=>({index,values})).filter(item=>
       (!linkedFilter||item.values.some(value=>match(value,linkedFilter)))&&
       (!query||item.values.some(value=>match(value,query)))&&(!filter||column===undefined||match(item.values[column],filter)));
+    let collator:Intl.Collator|undefined;
     if(sort)result.sort((a,b)=>{
       const av=a.values[sort.column],bv=b.values[sort.column];
       const order=av===bv?0:av===null?-1:bv===null?1:typeof av==="number"&&typeof bv==="number"?av-bv:
-        compareDecimalText(String(av),String(bv)) ?? String(av).localeCompare(String(bv),undefined,{numeric:true});
+        compareDecimalText(String(av),String(bv)) ?? (collator??=new Intl.Collator(undefined,{numeric:true})).compare(String(av),String(bv));
       return (sort.descending?-order:order)||a.index-b.index;
     });
     return result;

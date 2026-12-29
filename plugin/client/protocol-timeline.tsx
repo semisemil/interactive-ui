@@ -17,7 +17,7 @@ export const protocolMessage=z.object({text:z.string(),phase:z.enum(["streaming"
 // closed fence, grows. Anything ambiguous goes through the full parser.
 function useTimelineMessage(text:string, phase:"streaming"|"complete") {
   const marker = text.lastIndexOf("\n```");
-  const newline = marker >= 0 ? text.indexOf("\n", marker + 4) : -1;
+  const newline = marker >= 0 && /[`\s]/.test(text[marker+4] ?? "") ? text.indexOf("\n", marker + 4) : -1;
   const tail = newline >= 0 ? text.slice(newline + 1) : "";
   const prefix = newline >= 0 && !/[`~]/.test(tail) ? text.slice(0,newline) : text;
   const parsed = useMemo(() => {
@@ -38,7 +38,9 @@ export function ProtocolTimeline(props:PluginTimelineItemProps<z.infer<typeof pr
   const agent = useTimelineAgent(props.agentId);
   const {text,phase}=props.item.data;
   const {message,trailing}=useTimelineMessage(text,phase);
-  const previewSource=useMemo(()=>streamingPreview(text,phase,agent.protocol),[text,phase,agent.protocol]);
+  const last=message?.items.at(-1)?.data;
+  const pending=last && "status" in last && last.status==="pending" ? text : undefined;
+  const previewSource=useMemo(()=>pending ? streamingPreview(pending,phase,agent.protocol) : undefined,[pending,phase,agent.protocol]);
   if(!message)return <Markdown>{text}</Markdown>;
   return <PluginPreferencesProvider><View style={{gap:16}}>
     <MessageBatchCoordinator agentId={props.agentId} colors={props.theme.colors}>

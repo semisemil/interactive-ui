@@ -46,7 +46,7 @@ import { actionPath, activeTab, componentLayout, isDetailsOpen, renderContainer,
 
 function AnswerProse({node,colors}:{node:RenderNode;colors:Colors}) {
   const text=titleText(node.props.text);
-  if(!node.props.unavailable && /\]\(|^\s*(?:[-*+>]|#{1,6}|\d+[.)])\s|^```/m.test(text))
+  if(!node.props.unavailable && /\]\(|^[^\S\r\n\u2028\u2029]*(?:[-*+>]|#{1,6}|\d+[.)])\s|^```/m.test(text))
     return <Markdown>{text}</Markdown>;
   return <DisplayText selectable literal={!!node.props.unavailable} style={body(colors)}>{text}</DisplayText>;
 }

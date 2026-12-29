@@ -24,10 +24,13 @@ export function Plot({data,context,originalValue,xLabel,trailing}:{data:PlotData
   // Series emphasis is visual only; changing it must not seek the inspector.
   const focus=typeof data.focus==="string"
     ? data.series.findIndex(series=>series.name===data.focus) : -1;
-  const signature=JSON.stringify({...data,focus:undefined});
+  const {signature,lengthsMatch,valid}=useMemo(()=>{
+    const signature=JSON.stringify({...data,focus:undefined});
+    const lengthsMatch=data.series.every(series=>series.values.length===data.labels.length&&series.values.every(value=>value===null||Number.isFinite(value)));
+    const valid=data.labels.length>0&&lengthsMatch&&data.series.some(series=>series.values.some(value=>value!==null));
+    return {signature,lengthsMatch,valid};
+  },[data]);
   useEffect(()=>{setFailure(undefined);},[signature]);
-  const lengthsMatch=data.series.every(series=>series.values.length===data.labels.length&&series.values.every(value=>value===null||Number.isFinite(value)));
-  const valid=data.labels.length>0&&data.series.length>0&&lengthsMatch&&data.series.some(series=>series.values.some(value=>value!==null));
   // Keep a matching index for duplicate labels. Follow moved points by name,
   // and clamp removed ones to a valid neighbour rather than resetting both axes.
   const active=selected ? {

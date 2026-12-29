@@ -45,6 +45,30 @@ Keep the main answer, findings and short explanations visible.
 Use `<details title="...">` (with optional `open`) only for lengthy supporting material readers can skip.
 Use `<steps title="..." items={[[title,detail,status]]}/>` for ordered flows, walkthroughs or progress (`pending`, `active`, `done`, `warn`, `bad`). Pass `current` to highlight an active step, and add `onChange={i=>({i})}` only when clicking a step should update shared state.
 `metric` supports optional `tone` (`neutral`, `info`, `good`, `warn`, `bad`) and `max` (progress meter).
+Use a standalone `mermaid` fence for a static diagram outside IUI. Inside an answer or pane, pass Mermaid source to the same `diagram` element. Pele renders the source directly, so sequence messages, branches and self-calls need no conversion to nodes or image files.
+
+```jsx
+<diagram mermaid={`sequenceDiagram
+    Customer->>Shop: Order
+    Shop->>Bank: Authorize
+    Bank-->>Shop: Approved
+    Shop-->>Customer: Confirmed`} details={{nodes:{Bank:"Checks the available credit limit."},messages:["","The shop sends a payment token, not the card number."]}}/>
+```
+
+All 33 Pele types share the same interaction. Click an item, or focus it and press Enter or Space. Select again to clear. Only authored details appear below the diagram. Add controls only for changes to the scenario itself.
+
+Use `details.nodes` for selectable items. Prefer the authored ID; a visible label also works when the ID has no entry. For example, use the task ID in Gantt, a category in XY charts, the event text in a timeline, or `Pele` for the version in an info diagram. A mark and its corresponding legend or category label select the same item.
+
+```jsx
+<diagram mermaid={`pie
+    "Direct" : 45
+    "Search" : 55`} details={{nodes:{Direct:"Includes visits with no referrer.",Search:"Excludes paid campaigns."}}}/>
+```
+
+Select a participant to highlight its messages, or select an arrow or label to highlight the message and its endpoints. Use `details.messages` in connection order, skipping notes and branch directives in sequences. Use an empty string to skip an arrow.
+
+Use one nonblank source up to 10,000 characters. Do not combine `mermaid` with graph properties. For a guided node walkthrough or switchable reachability, use `nodes` and `edges` instead.
+
 `diagram` supports `edges={[[from,to,open]]}` and `focus={{source}}`. The third edge element, `open`, is an optional boolean gate, not an edge label.
 `track` supports `spans` and `mark={{step,unit}}`; `table` supports `filter` and calendar mode `columns={{edit:["date"],month:"YYYY-MM"}}`; `kanban` supports `quick`; `grid` supports `transforms`.
 

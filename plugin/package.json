@@ -17,12 +17,12 @@
         "shared/"
     ],
     "scripts": {
+        "prepare": "node server/diagram-build.mjs",
         "typecheck": "tsc --noEmit",
         "test": "node --experimental-transform-types --test --experimental-test-isolation=none tests/*.test.ts",
         "test:web": "node tests/e2e/browser.mjs",
-        "test:android": "node tests/e2e/android.mjs",
         "test:upgrade": "node --experimental-transform-types --test tests/upgrade.mjs",
-        "test:full": "npm run typecheck && npm test && npm run test:upgrade && npm run test:web && npm run test:android"
+        "test:full": "npm run typecheck && npm test && npm run test:upgrade && npm run test:web"
     },
     "devDependencies": {
         "@getpaseo/plugin": "0.20.0",

@@ -161,6 +161,9 @@ const renderedPlay=schemas.Play.omit({next:true});
 const tabLabels=z.array(z.string().min(1)).min(1).max(12);
 const sampledPlot=schemas.Plot.extend({labels:z.union([z.string(),z.number()])});
 const visitedDiagram=schemas.Diagram.extend({focus:z.string().optional()});
+const mermaidDiagram=z.strictObject({title,mermaid:z.string().regex(/\S/),details:z.strictObject({
+  nodes:z.record(itemId,text).optional(),messages:z.array(text).optional(),
+}).optional()});
 const renderedSample=schemas.Sample.extend({markup:z.string().max(16384)});
 type SemanticName = keyof typeof readerSchemas;
 const editableProps: Readonly<Partial<Record<SemanticName,string>>> = {
@@ -323,6 +326,18 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
     // A numeric renderer must not coerce it to zero or keep a prior plot.
     const missing=node.missing;
     if(name==="Image" && (!jsx || node.children.length))throw Error("Expected a JSX image leaf");
+    if(name==="Diagram" && ("mermaid" in props || !("nodes" in props && "edges" in props))){
+      const source=typeof props.mermaid==="string"?props.mermaid:"";
+      const parsed=mermaidDiagram.safeParse(props);
+      const invalid=!parsed.success || visits!==undefined || missing?.has("mermaid");
+      node.props=invalid || source.length>10000
+        ? {title:typeof props.title==="string"?props.title:"",mermaid:source.slice(0,10000),diagramError:invalid?"invalid-input":"limit"}
+        : parsed.data;
+      if(authorId!==undefined)node.props.id=authorId;
+      if(key!==undefined)node.props.key=key;
+      if(scenePath && node.targets)node.readBindings=node.targets;
+      return;
+    }
     if(missing && ["Image","Chart","Plot","Swatch","Sample","Track","Diagram","Drawing"].includes(name) &&
       [...missing].some(field=>!["title","label","unit","note"].includes(field))){
       const title=typeof props.title==="string"?props.title:typeof props.label==="string"?props.label:"";

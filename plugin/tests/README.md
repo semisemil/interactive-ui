@@ -29,7 +29,7 @@ These limits are independent; a valid initial answer can still exceed a limit af
 
 The synchronous loader in `shared/vendor/quickjs.js` bundles WebAssembly and a JavaScript fallback of the same engine.
 Run `node plugin/scripts/build-answer-vm.mjs` after installing the pinned development dependencies to regenerate both images.
-The fallback permits testing without WebAssembly but does not establish native Android behavior.
+The fallback permits testing without WebAssembly.
 The JSX generator uses the vendored `astring` 1.9.0 ESM distribution (dist/astring.mjs) and its license; the narrow local declaration avoids pulling build-time Node types into the client bundle.
 
 ## Real Paseo web checks
@@ -40,15 +40,18 @@ Run from the repository root:
 node plugin/tests/e2e/browser.mjs Parity
 node plugin/tests/e2e/browser.mjs Desktop Math Controls Motion Streaming Persistence
 node plugin/tests/e2e/browser.mjs GeneratedLogs Lens Interference
+node plugin/tests/e2e/browser.mjs DiagramContinuity DiagramDecisions
 ```
 
-Omit the case names to run all ten web cases.
+Omit the case names to run all web cases.
 Use only the cases affected by the change.
 The runner requires an installed Paseo CLI and Playwright Chromium.
 It does not install dependencies or a browser.
 
 | Case | Public outcome |
 | --- | --- |
+| DiagramDecisions | At 360 px, each of 33 diagram types in ten light and ten dark themes has a question, target and expected evidence. Selection reveals the missing evidence without clipping; deselection restores the original text. These are authored scenarios, not model generation or human comprehension tests. |
+| DiagramContinuity | A delivery comparison keeps the selected explanation through a resize to 320 px and theme changes. Chat and the copied pane can inspect different options independently. |
 | Lens | Drag the original unedited gravitational lens answer to alignment and back. |
 | Interference | Invert phase, copy to a pane and drag the listener without changing the original chat. |
 | Parity | OpenUI, A2UI compact and answer replies show the same 5,000/10,000/15,000 km comparison. Keyboard changes update the cost and conclusion without losing focus or an unrelated text draft. The editor remains usable at 360 px. |
@@ -86,17 +89,6 @@ They use state patch callbacks, `tick`, `autoplay`, `clock.position` and the `$p
 See `e2e/fixtures.mjs` for the complete authored inputs.
 The legacy fixtures remain compact authored source pinned to the OpenUI or A2UI conversation protocol.
 
-The browser suite is not a token benchmark, Android verification, or a complete numerical-domain test suite.
+The browser suite is not a token benchmark or a complete numerical-domain test suite.
 It does not claim to verify legacy native-pane migration or all runtime resource boundaries.
 Those require their focused contract tests.
-
-## Android deferred
-
-```powershell
-node plugin/tests/e2e/android.mjs
-```
-
-This entry point reports the deferred real-device requirement and exits with code 2.
-It does not download an SDK, start an emulator or access a connected device.
-Android chat, pane, narrow-layout, gesture, font and math checks remain unverified until the separately authorized device run.
-Web results do not substitute for those checks.

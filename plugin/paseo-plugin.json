@@ -18,6 +18,7 @@
     }
   },
   "build": [
-    ["npm", "ci", "--omit=dev", "--ignore-scripts"]
+    ["npm", "ci", "--omit=dev", "--ignore-scripts"],
+    ["node", "server/diagram-build.mjs"]
   ]
 }

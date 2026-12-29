@@ -105,6 +105,16 @@ test("prefer native Markdown for images that need no UI", () => {
   assert.match(motion, /<details [^>]*><image /);
 });
 
+test("session hints distinguish standalone and embedded Mermaid diagrams", () => {
+  for (const level of proactiveLevels) for (const inline of [true, false]) {
+    const hint = buildHint(inline, level);
+    assert.match(hint, /Standalone diagrams: use a `mermaid` fence/);
+    assert.match(hint, /item ID or visible label/);
+    assert.match(hint, /diagram\(title,mermaid=.*sequenceDiagram.* OR nodes=/);
+    assert.doesNotMatch(hint, /(?:flows?|flow)\/architecture.*? -> diagram/);
+  }
+});
+
 test("session hints reserve disclosure for lengthy optional material", () => {
   for (const level of ["max", "proactive"] as const) for (const inline of [true, false]) {
     const hint = buildHint(inline, level);
@@ -143,7 +153,7 @@ test("buildHint and authoring differentiate max/proactive/conservative levels, e
   assert.doesNotMatch(panelConservative, /Before replying:/);
   assert.doesNotMatch(panelConservative, /skills specify Markdown templates/);
 
-  assert.equal(catalogVersion, 8);
+  assert.equal(catalogVersion, 11);
   for (const hint of [inlineMax,panelMax,inlineProactive,panelProactive,catalogHelp("motion")])
     assert.match(hint,/image\(path,alt\); drawing\(src\? workspace PNG\/JPEG\/GIF\/WebP/);
   for (const hint of [inlineConservative,panelConservative])
@@ -839,7 +849,7 @@ test("/iui slash command builds rewrite/prompt messages, attaches reminder only 
 
   for (const mode of ["inline","panels"]) {
     const labels = {"interactive-ui.mode":mode};
-    for (const version of [6,7,catalogVersion]) {
+    for (const version of [6,7,8,9,10,catalogVersion]) {
       const body = buildSlashIuiMessage({labels,metadata:{[catalogKey]:version}}, "show image");
       assert.equal(body?.includes("image(workspace path,alt)"),version<catalogVersion);
       assert.equal(body?.endsWith(compactAuthoringReminder(mode==="inline")),version<catalogVersion);

@@ -7,10 +7,144 @@ import {withHost} from './host.mjs';
 import {fence,sources} from './fixtures.mjs';
 import {generatedLogSources,generatedLogs} from './generated-logs.mjs';
 
+import {mermaidThemes} from './mermaid-themes.mjs';
+import {decisionSource,diagramDecisions} from './diagram-decisions.mjs';
+
 // These tests operate the real host. There is no renderer stub, injected state,
 // synthetic plugin RPC, modified stylesheet or model/network dependency.
+sources.MermaidThemes=fence('answer',`const state={ok:true};
+const result=state.ok?"승인":"거절";
+<box>
+  <input id="ok" type="checkbox" label="결제 승인" value={state.ok} onChange={ok=>({ok})}/>
+  <diagram title="결제 흐름" mermaid={\`sequenceDiagram
+    고객->>상점: 주문
+    상점->>카드사: 승인 요청
+    카드사-->>상점: \${result}
+    상점-->>고객: \${result}\`}/>
+</box>`);
+const mermaidSources=JSON.parse(readFileSync(new URL('./mermaid.json',import.meta.url),'utf8'));
+const mermaidKeys={architecture:'api',block:'a',c4:'a',cynefin:'complex',eventmodeling:'1',gantt:'a1',info:'Pele',kanban:'a',mindmap:'root',packet:'0-7',sequence:'고객',venn:'A'};
+const mermaidDetails=Object.keys(mermaidSources).map(type=>({nodes:{
+  [mermaidKeys[type]??'Alpha']:'Reviewed by the '+type+' team.',
+  Beta:'Review is still pending.',word:'A single token is required.',2026:'The first release year.',
+}}));
+sources.MermaidTypes=fence('answer',`const state={n:0};
+const examples=${JSON.stringify(Object.values(mermaidSources))};
+const facts=${JSON.stringify(mermaidDetails)};
+<box>
+  <slider label="Example" min={0} max={examples.length-1} step={1} value={state.n} onChange={n=>({n})}/>
+  <diagram mermaid={examples[state.n]} details={facts[state.n]}/>
+</box>`);
+sources.MermaidErrors=fence('answer',`const state={n:0};
+const sources=["info","","x".repeat(10001),"sequenceDiagram\\n A->>","unknown-kind","flowchart LR\\n A-->B\\n click A \\"https://example.invalid/\\"","info"];
+<box>
+  <slider label="Case" min={0} max={6} step={1} value={state.n} onChange={n=>({n})}/>
+  <text>Case {state.n} length {sources[state.n].length}</text>
+  <diagram mermaid={sources[state.n]}/>
+</box>`);
+sources.MermaidStatic=fence('answer','<diagram mermaid={'+JSON.stringify(mermaidSources.sequence)+'}/>');
+
+sources.PeleLinks=fence('answer',`<box>
+  <diagram mermaid={\`mindmap
+    root((Root))
+      One
+        Same
+      Three
+        Same\`} details={{messages:["one","two","three","four"]}}/>
+  <diagram mermaid={\`gitGraph
+    commit id: "A"
+    branch side
+    commit id: "B" type: HIGHLIGHT
+    checkout main
+    commit id: "C"
+    merge side id: "D"\`} details={{messages:["A-B","A-C","C-D","B-D"]}}/>
+  <diagram mermaid={\`sankey-beta
+A,B,5
+A,B,7\`} details={{messages:["first transfer","second transfer"]}}/>
+</box>`);
+async function peleLinks(t){
+  await open(t,'PeleLinks');
+  const root=surface(t.page).first();
+  for(const [i,expected] of [['one','two','three','four'],['A-B','B-D','A-C','C-D'],['first transfer','second transfer']].entries()){
+    const frame=root.frameLocator('iframe').nth(i);
+    const edges=frame.locator('path.pele-edge,path.pele-sankey-link');
+    await edges.first().waitFor({state:'attached'});
+    assert.equal(await edges.count(),expected.length);
+    for(const [j,detail] of expected.entries()){
+      const edge=edges.nth(j);
+      if(i===2)await edge.click();
+      else await edge.press('Enter');
+      await shown(root,detail);
+      await until(t.page,async()=>await edge.getAttribute('aria-pressed')==='true','highlight '+detail);
+      assert.equal(await frame.locator('[aria-pressed=true]').count(),1);
+      await edge.press('Space');
+      await absent(t.page,root,detail);
+      await until(t.page,async()=>await edge.getAttribute('aria-pressed')==='false','clear '+detail);
+    }
+  }
+}
 const requested=process.argv.slice(2);
-const cases={Image:workspaceImage,TopSpacing:topSpacing,BlankNumber:blankNumber,MultiChoice:multiChoice,FrameUpdates:frameUpdates,LiveDiagram:liveDiagram,Tangent:tangent,PlotControls:plotControls,Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Buttons:buttons,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs,Structured:structured,EditableTable:editableTable,TableHeader:tableHeader,FollowUps:followUps,Themes:themes,AnswerStream:answerStream,SettingsAndSlash:settingsAndSlash};
+sources.DiagramContinuity=fence('answer',`<diagram title="기한 안에 도착할 수 있는 배송 방법은?" mermaid={\`flowchart TB
+  A[출고] --> B[일반 배송]
+  A --> C[당일 배송]\`} details={{nodes:{
+  B:"영업일 기준 이틀이 걸려 내일 오전까지 도착하지 않습니다.",
+  C:"오후 2시 전에 접수하면 오늘 저녁 도착합니다. 추가 요금은 3,000원입니다."
+}}}/>`);
+async function diagramContinuity(t){
+  const {page}=t;
+  await open(t,'DiagramContinuity');
+  const root=visible(page.getByTestId(/^iui-(light|dark)$/)).first();
+  const frame=root.frameLocator('iframe');
+  const standard=frame.getByText('일반 배송',{exact:true});
+  const express=frame.getByText('당일 배송',{exact:true});
+  const first='영업일 기준 이틀이 걸려 내일 오전까지 도착하지 않습니다.';
+  const second='오후 2시 전에 접수하면 오늘 저녁 도착합니다. 추가 요금은 3,000원입니다.';
+  await standard.click();
+  await shown(root,first);
+  await root.evaluate((el,expected)=>{
+    window.lostSelection=false;
+    window.relayoutStarted=false;
+    const observer=new MutationObserver(records=>{
+      if(records.some(r=>r.attributeName==='aria-busy'&&
+        (r.oldValue==='true'||r.target.getAttribute('aria-busy')==='true')))window.relayoutStarted=true;
+      if(!el.innerText.includes(expected))window.lostSelection=true;
+    });
+    observer.observe(el,{subtree:true,childList:true,characterData:true,attributeFilter:['aria-busy'],attributeOldValue:true});
+    window.stopObserving=()=>observer.disconnect();
+  },first);
+  await page.setViewportSize({width:320,height:820});
+  await until(page,async()=>await root.evaluate(el=>el.getBoundingClientRect().width<=320),'320px layout');
+  await until(page,()=>root.evaluate(el=>window.relayoutStarted&&!el.querySelector('[aria-busy=true]')),'repaint at narrow width');
+  await frame.locator('[aria-pressed=true]').filter({hasText:'일반 배송'}).waitFor();
+  assert.equal(await page.evaluate(()=>{window.stopObserving();return window.lostSelection}),false,'resize removed the selected explanation');
+  await shown(root,first);
+  assert(await express.evaluate(el=>{
+    for(let n=el;n;n=n.parentElement)if(Number(getComputedStyle(n).opacity)<1)return false;
+    return true;
+  }),'unselected delivery label must remain readable for comparison');
+  await express.click();
+  await shown(root,second);
+  await absent(page,root,first);
+  await page.setViewportSize({width:1280,height:960});
+  for(const style of ['XP','Glass','w99']){
+    await theme(page,style);
+    await shown(root,second);
+    await frame.locator('[aria-pressed=true]').filter({hasText:'당일 배송'}).waitFor();
+  }
+  await role(root,'button',copyName).click();
+  await until(page,async()=>await surface(page).count()===2,'delivery pane');
+  const pane=surface(page).last();
+  await pane.frameLocator('iframe').getByText('일반 배송',{exact:true}).click();
+  await shown(pane,first);
+  await shown(root,second);
+  await pane.frameLocator('iframe').getByText('당일 배송',{exact:true}).click();
+  await shown(pane,second);
+  await absent(page,pane,first);
+}
+sources.DiagramDecisions=fence('answer',decisionSource);
+const cases={PeleLinks:peleLinks,SixNodes:sixNodes,PeleDetails:peleDetails,MermaidTypes:mermaidTypes,MermaidErrors:mermaidErrors,MermaidPayment:mermaidPayment,MermaidThemes:t=>mermaidThemes(t,{theme,open,allThemes,visible,until,role}),Image:workspaceImage,TopSpacing:topSpacing,BlankNumber:blankNumber,MultiChoice:multiChoice,FrameUpdates:frameUpdates,LiveDiagram:liveDiagram,Tangent:tangent,PlotControls:plotControls,Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Buttons:buttons,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs,Structured:structured,EditableTable:editableTable,TableHeader:tableHeader,FollowUps:followUps,Themes:themes,AnswerStream:answerStream,SettingsAndSlash:settingsAndSlash};
+cases.DiagramDecisions=t=>diagramDecisions(t,{open,theme,allThemes,visible,role,until,types:mermaidSources});
+cases.DiagramContinuity=diagramContinuity;
 assert(requested.every(name=>Object.hasOwn(cases,name)), 'Cases: '+Object.keys(cases).join(', '));
 const selected=requested.length?requested:Object.keys(cases);
 if(selected.includes('Interference'))sources.Interference=fence('answer',readFileSync(new URL('../fixtures/first-interference.answer',import.meta.url),'utf8').trim());
@@ -941,6 +1075,212 @@ async function frameUpdates(t){
     await until(page,async()=>await plot.locator('.mark.selected').getAttribute('data-value')===String(value),'selected mark follows reorder');
     await until(page,async()=>await node.evaluate(el=>el.isConnected && parseFloat(getComputedStyle(el).paddingLeft))===padding,'same sample node updated');
   }
+}
+
+sources.PeleDetails=fence('answer',`<box>
+  <diagram mermaid={\`sequenceDiagram
+    participant C as 고객
+    C->>S: 주문
+    Note over C,S: 처리 중
+    alt 승인
+      S-->>C: 완료
+    end\`} details={{nodes:{C:"회원과 비회원 모두 가능합니다."},messages:["","결제 후 재고를 차감합니다."]}}/>
+  <diagram mermaid={\`flowchart LR
+    A[신청] --> B[처리]\`} details={{nodes:{A:"서류를 먼저 확인하세요."}}}/>
+  <diagram mermaid={\`pie
+    "검색" : 40
+    "직접" : 60\`} details={{nodes:{검색:"광고 유입은 제외합니다."}}}/>
+  <diagram mermaid={\`xychart-beta
+    x-axis [Jan, Feb, Mar]
+    line [2, 4, 3]\`} details={{nodes:{Feb:"The short month."}}}/>
+</box>`);
+
+async function peleDetails(t){
+  await open(t,'PeleDetails');
+  const root=surface(t.page).first();
+  const sequence=root.frameLocator('iframe').first();
+  await sequence.locator('.pele-actor:not(.pele-actor-footer)').filter({hasText:'고객'}).click();
+  await shown(root,'회원과 비회원 모두 가능합니다.');
+  await sequence.locator('.pele-edge-label').filter({hasText:'완료'}).click();
+  await shown(root,'결제 후 재고를 차감합니다.');
+  await sequence.locator('.pele-message').first().click();
+  await absent(t.page,root,'결제 후 재고를 차감합니다.');
+  await root.frameLocator('iframe').nth(1).locator('.pele-node').first().click();
+  await shown(root,'서류를 먼저 확인하세요.');
+  const pie=root.frameLocator('iframe').nth(2);
+  await pie.locator('.pele-legend-item').filter({hasText:'검색'}).click();
+  await shown(root,'광고 유입은 제외합니다.');
+  const slice=pie.getByRole('button',{name:'검색',exact:true});
+  await slice.waitFor();
+  assert.equal(await slice.getAttribute('aria-pressed'),'true');
+  await slice.click();
+  await absent(t.page,root,'광고 유입은 제외합니다.');
+  const line=root.frameLocator('iframe').last();
+  await line.locator('.pele-line circle').nth(1).click();
+  await shown(root,'The short month.');
+  await line.getByText('Feb',{exact:true}).click();
+  await absent(t.page,root,'The short month.');
+}
+
+async function mermaidTypes(t){
+  const {page}=t;
+  await open(t,'MermaidTypes');
+  const root=surface(page).first();
+  const slider=role(root,'slider','Example');
+  const diagram=root.frameLocator('iframe');
+  for(const [i,type] of Object.keys(mermaidSources).entries()){
+    if(i)await slider.press('ArrowRight');
+    const svg=diagram.locator('svg.pele-'+type);
+    await svg.waitFor();
+    const label=type==='info'?'Pele':type==='sequence'?'주문':'Alpha';
+    await svg.locator('text').filter({hasText:label}).first().waitFor();
+    assert.equal(await svg.locator('a,image,script,foreignObject').count(),0,type);
+    const name=type==='sequence'?'고객':type==='cynefin'?'Complex':label;
+    const target=svg.locator('text').filter({hasText:name}).first();
+    const detail='Reviewed by the '+type+' team.';
+    const pressed=svg.locator('[role="button"][aria-pressed="true"]');
+    const paint=()=>svg.locator('*').evaluateAll(elements=>elements.map(el=>{
+      const {stroke,strokeWidth,fill,fontWeight,opacity,outline,filter}=getComputedStyle(el);
+      return [stroke,strokeWidth,fill,fontWeight,opacity,outline,filter];
+    }));
+    assert.equal(await pressed.count(),0,type);
+    await absent(page,root,detail);
+    const initial=await paint();
+    await target.click();
+    await pressed.first().waitFor();
+    assert.equal(await pressed.first().getAttribute('tabindex'),'0',type);
+    assert.ok(await pressed.first().getAttribute('aria-label'),type);
+    await shown(root,detail);
+    assert.notDeepEqual(await paint(),initial,type+' needs a visible highlight');
+    await pressed.first().press('Enter');
+    await absent(page,root,detail);
+    await pressed.first().waitFor({state:'detached'});
+    await page.keyboard.press('Space');
+    await shown(root,detail);
+    const other={timeline:'2026',railroad:'word',xychart:'Beta'}[type];
+    if(other){
+      const extra=mermaidDetails[i].nodes[other];
+      await svg.locator('text').filter({hasText:other}).first().click();
+      await shown(root,extra);
+      await absent(page,root,detail);
+      await target.click();
+      await shown(root,detail);
+      await absent(page,root,extra);
+    }
+    await (type==='xychart'?svg.locator('.pele-bars rect').first():target).click();
+    await absent(page,root,detail);
+    await pressed.first().waitFor({state:'detached'});
+  }
+  await open(t,'MermaidStatic');
+  await diagram.locator('svg.pele-sequence .pele-frame-alt').waitFor();
+  assert.equal(await root.getByRole('slider').count(),0);
+  assert.equal(await role(root,'button').count(),await role(root,'button',copyName).count());
+  assert.equal(await root.getByRole('checkbox').count(),0);
+  const outsideText=await root.innerText();
+  async function noExtraText(){
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    assert.equal(await root.innerText(),outsideText,'selection must not append a caption below the diagram');
+  }
+  const customer=diagram.locator('.pele-actor:not(.pele-actor-footer)').filter({hasText:'고객'});
+  await customer.click();
+  assert.equal(await customer.getAttribute('aria-pressed'),'true');
+  assert.equal(await diagram.locator('.pele-message.related').count(),3);
+  await noExtraText();
+  const retry=diagram.locator('.pele-edge-label').filter({hasText:'재시도'});
+  await retry.click();
+  const message=diagram.locator('.pele-message.selected');
+  assert.equal(await message.getAttribute('aria-label'),'상점 → 상점: 재시도');
+  await noExtraText();
+  await message.press('Enter');
+  await message.waitFor({state:'detached'});
+  await diagram.locator('.pele-message').first().click();
+  assert.equal(await message.getAttribute('aria-label'),'고객 → 상점: 주문');
+  await noExtraText();
+}
+
+async function mermaidErrors(t){
+  const {page}=t;
+  const requests=[];
+  page.on('request',r=>{if(r.url().includes('example.invalid'))requests.push(r.url());});
+  await open(t,'MermaidErrors');
+  const root=surface(page).first();
+  const slider=role(root,'slider','Case');
+  const svg=root.frameLocator('iframe').locator('svg.pele-info');
+  await svg.waitFor();
+  for(const [i,fragment] of ['','x'.repeat(10000),'A->>','unknown-kind','example.invalid'].entries()){
+    await slider.press('ArrowRight');
+    await shown(root,new RegExp('Case '+(i+1)+' length '+(i===1?'10001':'[0-9]+')));
+    await svg.waitFor({state:'hidden'});
+    if(fragment)await until(page,async()=>(await root.innerText()).includes(fragment),'literal error source '+i);
+    assert(!(await root.innerText()).includes('x'.repeat(10001)));
+  }
+  await slider.press('ArrowRight');
+  await svg.waitFor();
+  assert.deepEqual(requests,[]);
+}
+
+async function mermaidPayment(t){
+  const {page}=t;
+  const elsewhere=t.host.chat('Seed');
+  const workspace=await open(t,'MermaidThemes');
+  const chat=surface(page).first();
+  const pane=surface(page).last();
+  const payment=root=>role(root,'checkbox','결제 승인');
+  async function verify(root,expected){
+    const messages=root.frameLocator('iframe').locator('.pele-edge-label');
+    await messages.first().waitFor();
+    await until(page,async()=>(await messages.allTextContents()).join('|')==='주문|승인 요청|'+expected+'|'+expected,'payment replies: '+expected);
+    assert.equal(await payment(root).isChecked(),expected==='승인');
+  }
+  await verify(chat,'승인');
+  await role(chat,'group','결제 흐름').waitFor();
+  const doc=await chat.frameLocator('iframe').locator('html').elementHandle();
+  await chat.evaluate(el=>{
+    window.diagramFlash=false;
+    const watch=()=>{
+      const frame=el.querySelector('iframe');
+      if(!frame?.checkVisibility({opacityProperty:true})||/Rendering diagram|다이어그램 준비/.test(el.innerText))window.diagramFlash=true;
+      else if(window.diagramFlash===false)requestAnimationFrame(watch);
+    };
+    watch();
+  });
+  await payment(chat).press('Enter');
+  await verify(chat,'거절');
+  assert.equal(await page.evaluate(()=>{const flash=window.diagramFlash;delete window.diagramFlash;return flash;}),false);
+  assert(await doc.evaluate(el=>el.isConnected).catch(()=>false),'replaced diagram document');
+  await role(chat,'button',copyName).click();
+  await until(page,async()=>await payment(page).count()===2,'copied payment pane');
+  await verify(pane,'거절');
+  for(let i=0;i<3;i++)await payment(pane).click();
+  await verify(pane,'승인');
+  await verify(chat,'거절');
+  await page.getByTestId('sidebar-workspace-row-'+t.host.server+':'+elsewhere).click();
+  await shown(page,'Ready for a new observation.');
+  await page.getByTestId('sidebar-workspace-row-'+t.host.server+':'+workspace).click();
+  await until(page,async()=>await payment(page).count()===2,'return to payment workspace');
+  await verify(chat,'거절');
+  await verify(pane,'승인');
+  await payment(pane).click();
+  await verify(pane,'거절');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await until(page,async()=>await payment(page).count()===2,'reopened payment pane');
+  await verify(pane,'거절');
+}
+
+
+sources.SixNodes=fence('answer','<diagram nodes={[["a","모델의 판단"],["b","emeth_once: true","이 호출에만 적용됩니다."],["c","기술적 처리 가능 여부"],["d","접기 비용 판단"],["e","출력 접기"],["f","원본 유지"]]} edges={[["a","b"],["a","f"],["b","c"],["c","d"],["c","f"],["d","e"],["d","f"]]}/>');
+async function sixNodes(t){
+  await open(t,'SixNodes');
+  const root=surface(t.page).first();
+  const diagram=root.frameLocator('iframe');
+  const node=diagram.locator('.pele-node').filter({hasText:'emeth_once: true'});
+  await node.click();
+  assert.equal(await diagram.locator('.pele-node').count(),6);
+  assert.equal(await diagram.locator('.pele-edge').count(),7);
+  await shown(root,'이 호출에만 적용됩니다.');
+  assert.equal(await node.getAttribute('aria-pressed'),'true');
+  await node.click();
+  await absent(t.page,root,'이 호출에만 적용됩니다.');
 }
 
 async function liveDiagram(t){

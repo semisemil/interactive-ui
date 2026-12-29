@@ -54,7 +54,7 @@ Pane에 미리 표시한 값이나 재생 위치의 저장이 거절되면 마�
 - **전달:** 화면과 같은 선택을 표시 순서대로 일반 텍스트로 합쳐 에이전트에 보내거나 해당 채팅 초안에 덧붙인다. 웹에서는 키 입력을 구독하지 않고 마지막 타이핑이 반영된 뒤 추가 시점에 입력창을 읽는다.
 
 ## 테마 렌더링과 데이터 탐색
-<!-- am: {"id":"AM-6befcd3c-4cb9-4173-afa7-a7d63c97a835","paths":["plugin/client/answer-renderer.tsx","plugin/client/answer-layout.tsx","plugin/client/inline.tsx","plugin/client/presentation.tsx","plugin/client/form-styles.ts","plugin/client/form-controls.tsx","plugin/client/surface-context.ts","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/palette.ts","plugin/client/motion.tsx","plugin/client/data-frame.tsx","plugin/client/plot.tsx","plugin/client/diagram.tsx","plugin/server/diagram-renderer.ts","plugin/client/explore-table.tsx","plugin/client/table.tsx","plugin/client/decisions.tsx","plugin/client/finish.ts","plugin/client/materials.ts","plugin/client/desktop.ts","plugin/client/field-controls.tsx","plugin/client/axis.tsx","plugin/client/scaled-board.tsx","plugin/client/intervals.tsx","plugin/client/grid-window.tsx","plugin/client/visuals.tsx","plugin/shared/placement.ts","plugin/shared/coordinates.ts","plugin/shared/links.ts","plugin/client/frame-channel.ts","plugin/client/native-markup.ts","plugin/client/plot-document.ts","plugin/client/sample.tsx","plugin/client/answer-math.tsx","plugin/shared/number-format.ts","plugin/shared/markdown.ts","plugin/shared/answer-script.ts","plugin/client/responsive.ts","plugin/client/answer-view.tsx"],"terms":["Kanban","Track","Grid","Diagram","Swatch","축척","직접 편집","도달 가능성","간격","구간","layoutRules","복사 버튼","DataFrame","표시 정밀도","테마"]} -->
+<!-- am: {"id":"AM-6befcd3c-4cb9-4173-afa7-a7d63c97a835","paths":["plugin/client/answer-renderer.tsx","plugin/client/answer-layout.tsx","plugin/client/inline.tsx","plugin/client/presentation.tsx","plugin/client/form-styles.ts","plugin/client/form-controls.tsx","plugin/client/surface-context.ts","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/palette.ts","plugin/client/motion.tsx","plugin/client/data-frame.tsx","plugin/client/plot.tsx","plugin/client/diagram.tsx","plugin/server/diagram-renderer.ts","plugin/client/explore-table.tsx","plugin/client/table.tsx","plugin/client/decisions.tsx","plugin/client/finish.ts","plugin/client/materials.ts","plugin/client/desktop.ts","plugin/client/field-controls.tsx","plugin/client/axis.tsx","plugin/client/scaled-board.tsx","plugin/client/intervals.tsx","plugin/client/grid-window.tsx","plugin/client/visuals.tsx","plugin/shared/placement.ts","plugin/shared/coordinates.ts","plugin/shared/links.ts","plugin/client/frame-channel.ts","plugin/client/native-markup.ts","plugin/client/plot-document.ts","plugin/client/sample.tsx","plugin/client/answer-math.tsx","plugin/shared/number-format.ts","plugin/shared/markdown.ts","plugin/shared/answer-script.ts","plugin/client/responsive.ts","plugin/client/answer-view.tsx","plugin/server/diagram-build.mjs","plugin/shared/diagram.ts"],"terms":["Kanban","Track","Grid","Diagram","Swatch","축척","직접 편집","도달 가능성","간격","구간","layoutRules","복사 버튼","DataFrame","표시 정밀도","테마","Mermaid","Pele"]} -->
 
 **confirmed/current**
 
@@ -82,7 +82,15 @@ Pane에 미리 표시한 값이나 재생 위치의 저장이 거절되면 마�
 차트, 다이어그램과 `Sample`은 고정 표시 코드에 데이터를 보낸다. `native-markup.ts`는 네이티브 수식 MathML과 벡터 그림 SVG를 표시하고 요청한 글자 치수를 반환한다. [모델이 작성한 독립 문서](../decisions/ADR-0008-remove-custom-preview.md)는 실행하지 않는다.
 
 차트와 다이어그램은 자신이나 상위 탭이 숨으면 `DataFrame`만 제거한다. 재개 시 새 문서에 선택값이나 노드를 복원하되 이전 문서의 늦은 선택, 높이와 로드 오류는 무시한다.
-클라이언트는 가용 폭, 테마 팔레트와 크기를 데몬에 보내 Pele SVG와 테마, 치수를 받아 비율에 맞춰 배치하고 노드 선택을 처리한다. `Diagram`은 출발점이 있으면 열린 연결을 따라 도달 가능성을 계산한다. `diagram-renderer.ts`의 선언 순서별 연결 ID로 같은 두 노드 사이의 연결도 구별한다. 체크박스 변경 시 기존 그래프에 연결 상태를 보내 경로별 문구를 바꾼다.
+독립된 정적 그림은 Paseo의 Mermaid 블록으로 표시한다.
+채팅 UI나 Pane 안의 `Diagram`은 두 입력 형식 중 하나를 가용 폭, 테마 팔레트, 크기와 함께 데몬에 보내 Pele SVG와 테마, 치수를 받는다.
+
+두 입력 모두 `diagram-renderer.ts`의 같은 Pele 워커에서 시간과 메모리 한도 안에 렌더링한다. 설치 시 고정 버전의 Pele 배포본만 생성 파일에 담는다. 워커와 호출 측이 서로 다른 응답 형식으로 로드되지 않도록 워커 코드는 서버 모듈에 둔다. 데몬은 검증한 SVG와 연결 정보를 함께 반환한다.
+
+- `mermaid`는 시퀀스의 분기, 자기 호출과 메시지를 포함한 원문을 그대로 파싱한다. 폭이 부족하면 가로로 이동한다.
+- `nodes`와 `edges`는 순서도 입력으로 변환한다. 방향은 가용 폭에 맞추고, 같은 두 노드 사이의 연결은 선언 순서에 따른 ID로 구별한다. 출발점이 있으면 열린 연결을 따라 도달 가능성을 계산한다.
+
+`Diagram`은 33개 유형에 같은 선택 규칙을 적용한다. 항목의 ID를 우선하고 표시된 이름으로도 상세 설명을 찾는다. 시퀀스의 메시지는 주석과 분기를 제외한 화살표 순서로 식별한다. 같은 항목의 도형과 범례는 선택 상태와 키보드 초점을 공유한다. 클릭, Enter, Space로 선택하고 다시 선택하면 해제한다. 선택만 바뀌면 다시 렌더링하지 않는다. 선택한 대상에 모델이 작성한 상세 설명이 있을 때만 그림 아래에 표시한다. 입력이 바뀌면 기존 그림을 유지하다가 최신 결과로 교체하며 오류는 그림 안에 표시한다.
 
 ### 표 탐색과 수치
 

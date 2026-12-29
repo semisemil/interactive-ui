@@ -226,6 +226,14 @@ const rows=[["2026-12-10","Review"],["2026-12-18","Release"]];
   <kanban title="Release board" columns={["To do","In progress","Done"]} items={state.cards} onChange={cards=>({cards})}/>
   <table title="Milestones" columns={{edit:["date"],month:"2026-12"}} rows={state.events} onChange={events=>({events})}/>
 </box>`},
+  {id:"mermaid-pie",title:"Traffic sources",description:"Select a slice or legend entry to inspect its definition",source:`<diagram mermaid={\`pie
+    "Direct" : 45
+    "Search" : 55\`} details={{nodes:{Direct:"Includes visits with no referrer.",Search:"Excludes paid campaigns."}}}/>`},
+  {id:"mermaid",title:"Payment sequence",description:"Select participants and messages directly",source:`<diagram mermaid={\`sequenceDiagram
+    Customer->>Shop: Order
+    Shop->>Bank: Authorize
+    Bank-->>Shop: Approved
+    Shop-->>Customer: Confirmed\`} details={{nodes:{Bank:"Checks the available credit limit."},messages:["","The shop sends a payment token, not the card number."]}}/>`},
   {id:"diagram",title:"Flow diagram",description:"Explore a directed graph and inspect incoming and outgoing connections",source:`<diagram title="Build flow" nodes={[["a","Requirements","Define a measurable acceptance condition."],["b","Design","Choose an interface."],["c","Implementation","Connect data, UI and interactions."],["d","Tests","Verify the result independently."],["e","Release","Publish after both branches finish."]]} edges={[["a","b"],["b","c"],["b","d"],["c","e"],["d","e"]]}/>`},
   {id:"diagram-ko",title:"Multilingual diagram",description:"Korean and English labels in a flowchart",source:`<diagram title="배포 흐름" nodes={[["a","사용자 요구사항 분석"],["b","설계 및 구현"],["c","품질 검증 및 사용자 리뷰"],["d","Release"]]} edges={[["a","b"],["b","c"],["c","d"]]}/>`},
   {id:"forms",title:"Interactive controls",description:"Choice and calculator previews; nothing is sent",source:`const state={selected:{},quantity:4};

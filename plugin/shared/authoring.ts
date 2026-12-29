@@ -21,10 +21,9 @@ const state={note:""};
 \`\`\``;
 
 const flowExample=`\`\`\`answer
-<box title="Login">
-<diagram nodes={[["in","Request","POST /login"],["auth","Verify","bcrypt"],["ok","Session","Set cookie"]]} edges={[["in","auth"],["auth","ok"]]}/>
-<steps items={[["Request","5/min","done"],["Verify","401 on failure (login.ts:22)","active"],["Session","30 days","pending"]]}/>
-</box>
+<diagram title="Which delivery meets tomorrow's deadline?" mermaid={\`flowchart TB
+  Ship --> A[Standard]
+  Ship --> B[Express]\`} details={{nodes:{A:"Two business days: too late.",B:"Arrives today if ordered before 2pm; costs $3 extra."}}}/>
 \`\`\``;
 
 const lines = {
@@ -35,7 +34,7 @@ const lines = {
   form: 'inputform(id,title,fields={[[id,label,type,required,options]]},answers={state.a},onChange={a=>({a})}); a:{} private.',
   guided: '2-5 choices: guidedchoice(id,topic,options={[[id,title,nonemptyDetail]]},fields,recommendedId? ID or {{criteria:[[id,title,weight0to5]],basis:"..."}} with options=[[id,title,detail,[score1,score2]]] (1-5 per criterion)).',
   data: 'table(title,columns,rows,filter; read-only: one cell per column, no ID; editable fields="done" or "date status": [hiddenId,label,...cells,...fields], headers omit ID, editable cells last, calendar columns={{edit:["date"],month:"YYYY-MM"}}, rows={state.rows} onChange={rows=>({rows})}); kanban(title,columns,items,onChange,quick={{filter,order,axis,notes,sizes,limit,unit}}); dataview(title,path,x,series,kind,filter); bar(label,value,max); chart(title,labels,values,unit); plot(title,kind,labels,series={[[name,values]]},unit; line/stacked/scatter/heatmap)',
-  visual: 'diagram(title,nodes={[[id,text,detail]]},edges={[[from,to,open]]},focus={{source}}; open: optional boolean gate, not label); grid(label,rows,cols,value,onChange,transforms); track(title,min,max,mark={{at}|{from,to}|{step,unit}},spans,onChange); swatch(title,rgb); sample(markup,styles={{fontSize:14}})',
+  visual: 'diagram(title,mermaid={`sequenceDiagram\\nA->>B: Hi`},details={{nodes:{A:"..."},messages:["..."]}} (extra facts by item ID or visible label / arrow order) OR nodes={[[id,text,detail]]},edges={[[from,to,open]]},focus={{source}}; open: optional boolean gate, not label); grid(label,rows,cols,value,onChange,transforms); track(title,min,max,mark={{at}|{from,to}|{step,unit}},spans,onChange); swatch(title,rgb); sample(markup,styles={{fontSize:14}})',
   drawing: imageRule + "image(path,alt); drawing(src? workspace PNG/JPEG/GIF/WebP,width,height both or omit for 100x100 with src,label,onClick={(x,y)=>...}; rect(x,y,width,height,fill,stroke,label,onClick),circle(key,label,cx,cy,r,fill,onClick,onDrag,onDrop(x,y,vx,vy)),line(x1,y1,x2,y2,stroke),label(x,y)).",
   drawingCompact: imageRule + "image(workspace path,alt); drawing(src? default 100x100,width,height,label,onClick(x,y); rect(x,y,width,height,fill,stroke,label,onClick),circle(cx,cy,r,onDrag,onDrop(x,y,vx,vy)),line,label).",
   motion: "const tick=dt=>({...}) patches at 30Hz; {} stops. Starts unless const autoplay=false; no added controls. serial: fresh ID. Commands: {$play:!clock.running},{$seek:0},{$step:1|-1}; clock.position/last/time.",
@@ -82,7 +81,7 @@ export function compactAuthoringReminder(inline: boolean) {
 const catalogExampleIds: Record<string, readonly string[]> = {
   basics: ["step", "exploration"],
   controls: ["decision", "compare", "knowledge-check", "input-tabs"],
-  data: ["plots", "diagram", "network", "intervals", "packing"],
+  data: ["plots", "mermaid", "mermaid-pie", "diagram", "network", "intervals", "packing"],
   motion: ["case-width", "boss", "workspace-image", "image-point", "image-region"],
   pane: ["work", "planning"],
 };

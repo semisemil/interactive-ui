@@ -95,13 +95,13 @@ export const sources = {
   MultiChoice:fence('answer',`const state={note:''};
   <box>
     <tabs labels={["Scope","Unit","Order"]}>
-      <guidedchoice id="scope" topic="Scope" options={[["a","Shared","One setup"],["b","Separate","Per page"]]}/>
+      <guidedchoice id="root" topic="Scope" options={[["a","Shared","One setup"],["b","Separate","Per page"]]}/>
       <guidedchoice id="unit" topic="Unit" options={[["a","Percent","Ratio"],["b","Count","Total"]]}/>
       <guidedchoice id="order" topic="Order" options={[["a","Dashboard","First page"],["b","Overview","Second page"]]}/>
     </tabs>
     <box title="Requests">
       <input id="note" label="수정할 부분 (선택)" type="textarea" value={state.note} onChange={note=>({note})}/>
-      <button label="Build mockup" fields={["scope","unit","order","note"]}/>
+      <button label="Build mockup" fields={["root","unit","order","note"]}/>
     </box>
   </box>`)+'\n\n'+fence('answer',`<box>
     <guidedchoice id="release" topic="Deployment" options={[["a","Staging","Preview"],["b","Production","Live"]]}/>

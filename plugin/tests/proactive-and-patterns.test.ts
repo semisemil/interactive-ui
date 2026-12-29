@@ -648,6 +648,36 @@ test("repair leaves valid layouts, repeated topics and private inputs alone", ()
     '<button label="Other" fields={["city","day"]}/></box>'),null);
 });
 
+test("explicit IDs take precedence over generated paths but must be unique", () => {
+  const render = (source:string) => {
+    const program = compileProgram(createProgram(source));
+    return answerNodes(program.render(program.initial, 0));
+  };
+  const nodes = render(`<box>
+    <box id="section">Intro<text>Body</text><text key="end">End</text></box>
+    {["root","section.0","section.1","section.key:end"].map(id=><box id={id}/>)}
+  </box>`);
+  for (const id of ["root","section.0","section.1","section.key:end"])
+    assert.equal(nodes.get(id)?.props.id, id);
+  assert.throws(() => render('<box id="root"><text id="root">Duplicate</text></box>'), /duplicate component ID: root/);
+});
+
+test("a single submit includes all 14 question tabs and the shared note", () => {
+  const ids = Array.from({length:14}, (_, i) => "q" + (i + 1));
+  const questions = ids.map(id =>
+    `<guidedchoice id="${id}" topic="${id}" options={[["a","Yes","Include"],["b","No","Exclude"]]}/>`).join("");
+  const program = compileProgram(createProgram(`const state={note:"Shared"};
+    <box>
+      <tabs labels={${JSON.stringify(ids)}}>${questions}</tabs>
+      <input id="note" label="Note" type="textarea" value={state.note} onChange={note=>({note})}/>
+      <box><button id="send" label="Send" fields={${JSON.stringify([...ids,"note"])}}/></box>
+    </box>`));
+  const nodes = answerNodes(program.render(program.initial, 0));
+  const answers = Object.fromEntries(ids.map((id,i) => [id,{optionId:i%2 ? "b" : "a"}]));
+  assert.equal(submissionMessage([...nodes.values()], "send", {answers}),
+    [...ids.map((id,i) => `${id}: ${i%2 ? "No" : "Yes"}.`), "Note: Shared"].join("\n\n"));
+});
+
 test("nested submit uses named questions in display order and excludes private notes", () => {
   const program = compileProgram(createProgram(`const state={note:"Shared",privateNote:"Private"};
     <box>

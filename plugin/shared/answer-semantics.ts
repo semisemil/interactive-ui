@@ -158,7 +158,7 @@ const answerSchemas={
 };
 const readerSchemas={...schemas,...savedCalls,...answerSchemas};
 const renderedPlay=schemas.Play.omit({next:true});
-const tabLabels=z.array(z.string().min(1)).min(1).max(12);
+const tabLabels=z.array(z.string().min(1)).min(1);
 const sampledPlot=schemas.Plot.extend({labels:z.union([z.string(),z.number()])});
 const visitedDiagram=schemas.Diagram.extend({focus:z.string().optional()});
 const mermaidDiagram=z.strictObject({title,mermaid:z.string().regex(/\S/),details:z.strictObject({
@@ -252,10 +252,19 @@ function ownedControl(child:AnswerNode, owner:string, scene:boolean, inRow=false
 
 // Resolve and validate semantic primitives on each answer snapshot. The wire
 // view is derived from these very nodes; it never provides an execution path.
-export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPaths:string[]|undefined,render:(state:Record<string,Json>)=>AnswerNode,jsx:boolean){
+export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPaths:string[]|undefined,render:(state:Record<string,Json>)=>AnswerNode,jsx:boolean,reservedIds:ReadonlySet<string>){
+  // Keep existing paths unless an explicit ID claims one. Escaped IDs have no
+  // dots, so they cannot collide with another parent's generated child paths.
+  function generatedId(path:string,key?:unknown){
+    if(key!==undefined)path=path.slice(0,path.lastIndexOf(".")+1)+"key:"+key;
+    if(!reservedIds.has(path))return path;
+    let id="auto:"+path.replaceAll("%","%25").replaceAll(".","%2E");
+    while(reservedIds.has(id))id="~"+id;
+    return id;
+  }
   function visit(node:AnswerNode,path:string,scenePath?:string) {
     const {id:authorId,key,disabled:off,samples,visits,actions,...props}=node.props;
-    const id=node.id??String(authorId??(key===undefined?path:path.slice(0,path.lastIndexOf(".")+1)+"key:"+key));
+    const id=node.id??(authorId!=null?String(authorId):generatedId(path,key));
     node.id=id;
     if(props.owner!==undefined||props.command!==undefined)throw Error("Reserved answer binding");
     let name=componentName(node.tag);
@@ -272,7 +281,7 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
     node.tag=answerTag(name);
     function descendants(views?:Set<string>) {
       node.children=node.children.map((child,index)=>{
-        if(typeof child==="string")return {tag:"text",id:id+"."+index,props:{text:child,literal:true},children:[child]};
+        if(typeof child==="string")return {tag:"text",id:generatedId(id+"."+index),props:{text:child,literal:true},children:[child]};
         const type=componentName(child.tag);
         if(views && child.props.owner===id){
           if(jsx || !ownedControl(child,id,!!node.scope))throw Error("Reserved answer binding");

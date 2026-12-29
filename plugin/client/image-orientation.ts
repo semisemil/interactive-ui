@@ -1,6 +1,10 @@
 import { readOrientation } from "../shared/exif.ts";
 
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const crcByte = Uint32Array.from({length:256},(_,value)=>{
+  for(let i=0;i<8;i++)value=(value>>>1)^((value&1)?0xedb88320:0);
+  return value;
+});
 
 // Chromium handles JPEG and PNG but ignores WebP orientation. Native
 // decoders vary. For those paths neutralize the orientation byte on a local
@@ -20,26 +24,34 @@ export function displayImage(uri: string, web: boolean) {
     const i = start + Math.floor(p*4/3);
     return ((sextet(i)*64 + sextet(i+1)) >>> (4-2*(p%3))) & 255;
   }
-  function patch(p:number, value:number) {
-    const i = start + Math.floor(p*4/3), shift = 4-2*(p%3);
-    const bits = ((sextet(i)*64 + sextet(i+1)) & ~(255<<shift)) | (value<<shift);
-    uri = uri.slice(0,i)+alphabet[bits>>6]+alphabet[bits&63]+uri.slice(i+2);
-  }
   const word = (p:number) => byte(p)*256+byte(p+1);
   const matches = (p:number,s:string) => [...s].every((c,i)=>byte(p+i)===c.charCodeAt(0));
   function normalize(t:number,end:number) {
     const {orientation,offset} = readOrientation(end-t,i=>byte(t+i));
     if (orientation===1) return original;
+    // Consecutive bytes can share a sextet. Accumulate edits in byte order
+    // instead of rebuilding the full data URI for every checksum byte.
+    const edits = new Map<number,number>();
+    function patch(p:number,value:number) {
+      const i=start+Math.floor(p*4/3), shift=4-2*(p%3);
+      const bits=(((edits.get(i)??sextet(i))*64+sextet(i+1)) & ~(255<<shift)) | (value<<shift);
+      edits.set(i,bits>>6);
+      edits.set(i+1,bits&63);
+    }
     patch(t+offset,1);
     if (png) {
-      let crc = -1;
-      for(let i=t-4;i<end;i++){
-        crc ^= byte(i);
-        for(let j=0;j<8;j++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
-      }
-      for(let j=0;j<4;j++)patch(end+j,(~crc>>>(24-8*j))&255);
+      // The server verified the original PNG CRC. For equal-length chunks
+      // initial/final XORs cancel; only the changed byte contributes a delta.
+      let delta=orientation^1;
+      for(let i=t+offset;i<end;i++)delta=(delta>>>8)^crcByte[delta&255];
+      for(let j=0;j<4;j++)patch(end+j,byte(end+j)^((delta>>>(24-8*j))&255));
     }
-    return {uri,orientation};
+    let result="",cursor=0;
+    for(const [i,value] of edits){
+      result+=uri.slice(cursor,i)+alphabet[value];
+      cursor=i+1;
+    }
+    return {uri:result+uri.slice(cursor),orientation};
   }
   // The server validated chunk structure and bounds. Stop as soon as
   // metadata can no longer occur in the format being displayed.

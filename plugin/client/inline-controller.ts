@@ -8,14 +8,14 @@ import { useAnswerProjection } from "./answer";
 import { answerNodes, type RenderNode } from "../shared/answer-tree";
 import { readTarget } from "../shared/model-path";
 import { itemEdit } from "../shared/records";
-import type { AnswerState } from "../shared/answer";
+import type { AnswerPlan, AnswerState } from "../shared/answer";
 import type { AnswerHistory } from "../shared/answer-history";
 import type { Backend } from "../shared/program";
 import type { Json } from "../shared/surface";
 import type { Colors } from "./design";
 import { editingBasis, rememberView, useDirtyFields, useEditQueue } from "./edit-state";
 import type { Destination, useFormDelivery } from "./form-delivery";
-import { errorText, operationId } from "./requests";
+import { errorText, operationId, shareRender } from "./requests";
 import type { Context, AnswerSurface } from "./surface-context";
 
 export type InlineProgram = {
@@ -31,10 +31,10 @@ export type InlineProgram = {
   delivery?: ReturnType<typeof useFormDelivery>;
 };
 
-type Projection = Exclude<z.infer<typeof inlineProjectRpc.output>, {sourceError: string}>;
-
-// Only the initial projection of a completed block is shareable across replies.
-const previews = new Map<string, Projection>();
+// Cards hydrate their own history from the plan. Do not retain the legacy
+// component tree or a second copy of plan.initial after checking diagnostics.
+const previews = new Map<string, AnswerPlan>();
+const projecting = new Map<string, Promise<z.infer<typeof inlineProjectRpc.output>>>();
 const STREAM_THROTTLE_MS = 200;
 
 // Paseo 0.20 rebuilds the timeline when switching between phone and desktop
@@ -42,7 +42,7 @@ const STREAM_THROTTLE_MS = 200;
 // A weak key lets discarded rows go and never equates two dates by milliseconds.
 type Draft = {
   history?: AnswerHistory;
-  value?: Projection;
+  plan?: AnswerPlan;
   undo?: { id: string; basis: string; before: AnswerState; after: AnswerState };
   inputs: Map<string, Json>;
   picks?: Picks;
@@ -76,9 +76,9 @@ export function useInlineSurface({ source, draft, protocol = "openui", hostId, a
   const transfer = useRef<Draft["transfer"]>(initial?.transfer);
   const [view] = useState<Draft["view"]>(() => initial?.view ?? { tables: new Map() });
   const cacheKey = protocol + ":" + source;
-  const [value, setValue] = useState<Projection | undefined>(() => streaming ? undefined : (initial?.value ?? previews.get(cacheKey)));
+  const [plan, setPlan] = useState(() => streaming ? undefined : (initial?.plan ?? previews.get(cacheKey)));
   const [undo, setUndo] = useState<Draft["undo"]>(initial?.undo);
-  const live = useAnswerProjection(value?.plan, !streaming && initial?.value === value ? initial?.history : undefined, undefined, undefined, Boolean(streaming));
+  const live = useAnswerProjection(plan, !streaming && initial?.plan === plan ? initial?.history : undefined, undefined, undefined, Boolean(streaming));
   const activeHistory = useRef(live.history);
   useLayoutEffect(() => { activeHistory.current = live.history; }, [live.history]);
   const [inputs, setInputs] = useState<Draft["inputs"]>(() => initial?.inputs ?? new Map());
@@ -102,22 +102,24 @@ export function useInlineSurface({ source, draft, protocol = "openui", hostId, a
   useLayoutEffect(() => {
     if (!draft || streaming) return;
     draft.current = {
-      history: live.history, value,
+      history: live.history, plan,
       inputs, picks: picks.current, transfer: transfer.current, view, undo,
     };
-  }, [draft, streaming, value, inputs, pending, view, undo, live.history]);
+  }, [draft, streaming, plan, inputs, pending, view, undo, live.history]);
 
   useEffect(() => {
-    if (streaming || value) return;
+    if (streaming || plan) return;
     let active = true;
     setLoadError(undefined);
+    const key = JSON.stringify([hostId,agentId,!!provisional])+cacheKey;
+    const request = () => shareRender(projecting,key,()=>project({source,protocol}));
     async function load() {
       let result;
       try {
-        result = await project({ source, protocol });
+        result = await request();
       } catch {
         if (!active || provisional) return;
-        try { result = await project({ source, protocol }); }
+        try { result = await request(); }
         catch (error) {
           if (active) setLoadError({message: errorText(error), transport: true});
           return;
@@ -130,12 +132,12 @@ export function useInlineSurface({ source, draft, protocol = "openui", hostId, a
       }
       if (result.components.some(node => node.type === "RenderError")) {
         if (provisional) return;
-      } else rememberView(previews, cacheKey, result);
-      setValue(result);
+      } else rememberView(previews, cacheKey, result.plan);
+      setPlan(result.plan);
     }
     void load();
     return () => { active = false; };
-  }, [project, source, protocol, cacheKey, retry, value, streaming, provisional]);
+  }, [project, source, protocol, cacheKey, retry, plan, streaming, provisional, hostId, agentId]);
 
   useEffect(() => {
     if (!streaming || !source || projectedKey.current === cacheKey) return;
@@ -146,7 +148,7 @@ export function useInlineSurface({ source, draft, protocol = "openui", hostId, a
       lastStreamAt.current = Date.now();
       inFlight.current = true;
       void project({ source, protocol }).then(result => {
-        if (streamingRef.current && !("sourceError" in result) && !result.components.some(node => node.type === "RenderError")) setValue(result);
+        if (streamingRef.current && !("sourceError" in result) && !result.components.some(node => node.type === "RenderError")) setPlan(result.plan);
       }, () => {
         // Streaming partial compile failures keep the last valid preview silently.
       }).finally(() => {
@@ -169,10 +171,20 @@ export function useInlineSurface({ source, draft, protocol = "openui", hostId, a
     };
   }, [project, source, protocol, cacheKey, streaming]);
 
-  async function run(work: () => Promise<void>) {
+  async function run(work: () => Promise<void> | void) {
     if (streaming || busy.current) return false;
-    busy.current = true; setPending(true); setFailure(undefined);
-    try { await work(); return true; }
+    busy.current = true;
+    setFailure(undefined);
+    try {
+      // Local history edits finish synchronously. Only disable the whole card
+      // when delivery or a pane copy actually has an outstanding request.
+      const request = work();
+      if (request) {
+        setPending(true);
+        await request;
+      }
+      return true;
+    }
     catch (error) { setFailure(errorText(error)); return false; }
     finally { busy.current = false; setPending(false); }
   }
@@ -205,7 +217,7 @@ export function useInlineSurface({ source, draft, protocol = "openui", hostId, a
     });
   }
   const ask: Context["ask"] = (question, destination) => deliver(destination, () => question);
-  const change: Context["change"] = (edit, basis) => enqueue(() => run(async () => {
+  const change: Context["change"] = (edit, basis) => enqueue(() => run(() => {
     const history = activeHistory.current!;
     const nodes = answerNodes(history.view);
     const id = edit.componentId, target = nodes.get(id);
@@ -263,7 +275,7 @@ export function useInlineSurface({ source, draft, protocol = "openui", hostId, a
     },
     sceneUndo: undo && undo.after === live.history?.current.state ? {
       id: undo.id, basis: undo.basis,
-      restore: () => enqueue(() => run(async () => {
+      restore: () => enqueue(() => run(() => {
         // Identity also catches an intervening edit that later returned to the same values.
         if (activeHistory.current?.current.state !== undo.after)
           throw Error(ko ? "내용이 바뀌어 되돌릴 수 없습니다." : "The content changed. Cannot undo this edit.");

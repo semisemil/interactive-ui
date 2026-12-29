@@ -1,6 +1,6 @@
 import type {RenderNode} from "../shared/answer-tree.ts";
 import { z } from "zod";
-import { createProgram, editorTarget, persist, evaluate, readDeclarations, restoreEdits, withBindings } from "../shared/engine.ts";
+import { prepareProgram, editorTarget, persist, evaluate, readDeclarations, restoreEdits, reusableView, withBindings } from "../shared/engine.ts";
 import { wireComponents } from "../shared/answer-projection.ts";
 import { isAnswerSource } from "../shared/authoring-source.ts";
 import { readerState } from "../shared/legacy.ts";
@@ -27,21 +27,27 @@ export const recordSchema = z.object({
 });
 export type SurfaceRecord = z.infer<typeof recordSchema>;
 
-export function createSurface(agentId: string, input: RenderInput, protocol?: Backend): SurfaceRecord {
+export function createSurface(agentId: string, input: RenderInput, protocol?: Backend) {
+  return prepareSurface(agentId, input, protocol).record;
+}
+
+export function prepareSurface(agentId: string, input: RenderInput, protocol?: Backend) {
   if (!input.title || !input.source || input.expectedRevision !== undefined || input.stateEdits)
     throw Error("Create requires title/source and no expectedRevision");
-  const program = createProgram(input.source, protocol, input.surfaceId);
-  return {
+  const {program,frame} = prepareProgram(input.source, protocol, input.surfaceId);
+  const record: SurfaceRecord = {
     ...persist(program), agentId, surfaceId: input.surfaceId, title: input.title, presentation: input.presentation ?? "inline",
     revision: 1, deleted: false, updatedAt: new Date().toISOString(), drafts: [],
   };
+  return {record,frame};
 }
 
-export function copySurface(input: PromoteInput, surfaceId: string, protocol?: Backend): SurfaceRecord {
+export function copySurface(input: PromoteInput, surfaceId: string, protocol?: Backend) {
   const { agentId, source, dataModel, selections } = input;
-  const program = createProgram(source, protocol, surfaceId, true, dataModel);
-  const original = [...evaluate(program).nodes.values()];
-  const { program: current, edits, view:live } = restoreEdits(program, dataModel);
+  const {program,frame} = prepareProgram(source, protocol, surfaceId, true, dataModel);
+  const published = frame ?? evaluate(program);
+  const original = [...published.nodes.values()];
+  const { program: current, edits, view:live } = restoreEdits(program, dataModel, published);
   validateSelections([...live.nodes.values()], selections);
   const title = original.map(c => c.props.title || c.props.topic || (c.tag==="text" && c.props.bold ? c.props.text : undefined))
     .find(value => typeof value === "string" && value.trim()) ?? original.find(c=>c.props.label)?.props.label;
@@ -58,7 +64,7 @@ export function copySurface(input: PromoteInput, surfaceId: string, protocol?: B
     record.drafts.push({ componentId: id, prop, target, baseValue, value, version: 1, conflict: false });
     writeTarget(record.dataModel, target, baseValue);
   }
-  return record;
+  return {record,frame:record.drafts.length ? undefined : reusableView(live)};
 }
 
 export function summary(surface: SurfaceSummary): SurfaceSummary {

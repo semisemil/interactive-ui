@@ -41,15 +41,27 @@ function readMessage(text:string,mode:"streaming"|"complete"|"source") {
   const after=lines.slice(cursor).join("\n").trim();
   const last=items.at(-1);
   if(last)last.after=[prose,after].filter(Boolean).join("\n\n");
-  return {items,before:prose,after};
+  return {items,before:prose,after,lines,block:blocks.at(-1)!};
 }
+
+export type PendingBlock={kind:"answer"|"inline";body:string};
 
 export function openUiTimeline(text:string,phase:"streaming"|"complete",_protocol?:"openui"|"a2ui") {
   const message=readMessage(text,phase);
   if(!message)return;
-  const {items,before,after}=message;
-  if(items.length)return {items:items.map(data=>({type:"plugin" as const,kind:"inline-openui",version:1,data}))};
-  return {items:before||after?[{type:"plugin" as const,kind:"pane-prose",version:1,data:{before,after}}]:[]};
+  const {items,before,after,lines,block}=message;
+  const last=items.at(-1);
+  const closed=!!last && "source" in last && block.kind!=="pane" && block.end===lines.length-1;
+  // Only complete lines of the current open block can affect a preview.
+  // Keep that prefix local to the timeline, never in a card's data.
+  let pending:PendingBlock|undefined;
+  if(phase==="streaming" && block.kind!=="pane" && block.end===undefined && block.start<lines.length-2){
+    const marker=block.kind==="answer"?"```answer":"```openui-lang";
+    if(lines[block.start].trim()===marker)pending={kind:block.kind,body:lines.slice(block.start+1,-1).join("\n")};
+  }
+  return {closed,pending,items:items.length
+    ? items.map(data=>({type:"plugin" as const,kind:"inline-openui",version:1,data}))
+    : before||after?[{type:"plugin" as const,kind:"pane-prose",version:1,data:{before,after}}]:[]};
 }
 
 // Source readers only consume complete programs, retaining unclaimed text verbatim.

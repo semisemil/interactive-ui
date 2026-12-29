@@ -40,9 +40,10 @@ export function Sample({component,context}:{component:RenderNode;context:Context
   const {tree,styles}=component.props;
   const [height,setHeight]=useState(48);
   const [error,setError]=useState("");
+  const signature=JSON.stringify([tree,styles]);
   const content=useMemo(()=>({tree,foreground:colors.foreground,dark:colors.dark,
     styles:Object.entries(styles as Record<string,Json>).map(([name,value])=>sampleStyle(name,value)),
-  }),[tree,styles,colors.foreground,colors.dark]);
+  }),[signature,colors.foreground,colors.dark]);
   if(hidden)return null;
   return <View style={{gap:4}}>
     {(colors.windowCaption||trailingAction) && <Title value={ko?"컴포넌트":"Component"} colors={colors} trailing={trailingAction}/>}

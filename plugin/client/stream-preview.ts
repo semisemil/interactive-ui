@@ -1,4 +1,4 @@
-import { openUiFences } from "../shared/pane-fence.ts";
+import { openUiTimeline, type PendingBlock } from "../shared/inline.ts";
 import { findRoot, joinCallLines } from "../shared/root.ts";
 
 const SAFE_CONTAINERS = new Set(["box", "details", "drawing", ""]);
@@ -321,29 +321,20 @@ function closeSafeAnswerPrefix(src: string, rootStart: number): string | undefin
 
 // A preview is visual only. The server still validates the entire candidate;
 // this gate avoids RPCs for every token and never invents missing JS logic.
-export function streamingPreview(text: string, phase: "streaming" | "complete", protocol: "openui" | "a2ui") {
+export function streamingPreview(text: string | PendingBlock, phase: "streaming" | "complete", protocol: "openui" | "a2ui") {
   if (phase !== "streaming") return;
-  if (!text.includes("```openui-lang") && !text.includes("```answer")) return;
-  const lines = text.split(/\r?\n/);
-  const block = openUiFences(lines).at(-1);
-  if (!block || block.end !== undefined) return;
+  const block = typeof text==="string" ? openUiTimeline(text,phase)?.pending : text;
+  if (!block) return;
   if (block.kind === "inline") {
-    if (protocol !== "openui" || lines[block.start].trim() !== "```openui-lang") return;
-    const body = lines.slice(block.start + 1);
-    body.pop();
-    const source = body.join("\n").trim();
+    if (protocol !== "openui") return;
+    const source = block.body.trim();
     if (!source || source.length > 61440 || source.startsWith("<")) return;
     if (findRoot(joinCallLines(source)) !== undefined) return source;
     return;
   }
-  if (block.kind === "answer") {
-    if (lines[block.start].trim() !== "```answer") return;
-    const body = lines.slice(block.start + 1);
-    body.pop();
-    const source = body.join("\n").trimEnd();
-    if (!source || source.length > 61440) return;
-    const rootStart = findJsxRoot(source);
-    if (rootStart < 0) return;
-    return closeSafeAnswerPrefix(source, rootStart);
-  }
+  const source = block.body.trimEnd();
+  if (!source || source.length > 61440) return;
+  const rootStart = findJsxRoot(source);
+  if (rootStart < 0) return;
+  return closeSafeAnswerPrefix(source, rootStart);
 }

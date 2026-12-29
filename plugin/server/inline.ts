@@ -15,11 +15,7 @@ export function projectInline(input: InlineProjectInput) {
   checkSize(input);
   const {source,dataModel,edit,protocol}=inlineProjectRpc.input.parse(input);
   const original=prepareDisplay(source,protocol==="a2ui"?"inline":undefined,dataModel);
-  // Key order is observable in JavaScript. Compatibility scenes still need
-  // restoreEdits to check their translation constraints.
-  const unchanged=dataModel && original.view.plan.root.type==="Script" &&
-    JSON.stringify(dataModel)===JSON.stringify(original.program.dataModel);
-  const {program,view}=dataModel && !unchanged ? restoreEdits(original.program,dataModel)
+  const {program,view}=dataModel ? restoreEdits(original.program,dataModel,reusableView(original.view))
     : {program:original.program,view:storedView(original)};
   let result=view;
   if (edit) {

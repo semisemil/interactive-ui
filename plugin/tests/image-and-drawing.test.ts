@@ -201,6 +201,17 @@ test("PNG, JPEG before and after SOF, still and animated WebP: both byte orders,
   }
 });
 
+test("PNG orientation changes preserve adjacent bytes across base64 boundaries",()=>{
+  for(const padding of [0,1,2,65536]){
+    const tail=Buffer.alloc(padding,0x7b);
+    const file=(orientation:number)=>png(chunk("eXIf",cat(tiff(orientation,false),tail)));
+    const uri="data:image/png;base64,"+file(6).toString("base64");
+    const display=displayImage(uri,false);
+    assert.equal(display.orientation,6);
+    assert.deepEqual(Buffer.from(display.uri.split(",")[1],"base64"),file(1));
+  }
+});
+
 test("PNG chunks, CRC, bounded TIFF, duplicate tags and exact byte and pixel ceilings",async t=>{
   const {read}=await workspace(t);
   const meta=chunk("eXIf",tiff(6)), bad=Buffer.from(meta);
@@ -779,6 +790,23 @@ test("React image and overlay lifecycle",async t=>{
     assert.equal(backgrounds().length,1);
     assert.equal(tree.root.findAllByType("rect").length,1);
     assert.equal(targets().length,1);
+  });
+  await t.test("native labels stay inside a resized drawing at unchanged coordinates",async t=>{
+    native.Platform.OS="android";
+    t.after(()=>{native.Platform.OS="web";});
+    const view=(height:number)=>createElement(Drawing,{colors,component:renderSource(
+      '<drawing width={100} height={'+height+'}><label x={50} y={95}>End</label></drawing>')});
+    let tree:any;
+    await act(async()=>{tree=renderer.create(view(100));});
+    t.after(async()=>{await act(async()=>tree.unmount());});
+    await act(async()=>tree.root.findByProps({testID:"iui-drawing"}).props.onLayout({nativeEvent:{layout:{width:100}}}));
+    const bottom=()=>{
+      const {top,lineHeight}=tree.root.findByProps({testID:"iui-shape-1"}).props.style.at(-1);
+      return top+lineHeight;
+    };
+    assert.equal(bottom(),100);
+    await act(async()=>tree.update(view(96)));
+    assert.equal(bottom(),96);
   });
   for(const platform of ["web","android"])await t.test(platform+" paints resolved rectangle fills and strokes",async t=>{
     native.Platform.OS=platform;

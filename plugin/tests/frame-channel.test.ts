@@ -8,6 +8,8 @@ test("a frame replays the latest content on ready and rejects events from an ear
   const receive=(message:unknown)=>channel.receive(message,value=>events.push(value));
   const first={labels:["a","b"]},second={labels:["c","d"]};
   channel.update("plot",first,{row:0});
+  channel.update("plot",first,{row:0});
+  assert.equal(sent.length,1);
   channel.update("plot",first,{row:1});
   assert.deepEqual(sent[1],{revision:1,selection:{row:1}});
   receive({revision:1,value:"same page"});

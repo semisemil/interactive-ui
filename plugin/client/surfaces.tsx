@@ -44,7 +44,7 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
   ViewerProps & { reconnect: () => void }) {
   const {ko,paneLocation,preferences} = useUiPreferences();
   const colors = chromeColors(theme.colors,preferences.status==="ready"?preferences.values:undefined);
-  const controller = useSurface(hostId,agentId,surfaceId,minimumRevision);
+  const controller = useSurface(hostId,agentId,surfaceId,minimumRevision,retired || reference);
   const { surface, pending, failure, ready } = controller;
   const {dirtyFields,setDirty} = useDirtyFields();
   const [layoutFailure,setLayoutFailure] = useState<string>();

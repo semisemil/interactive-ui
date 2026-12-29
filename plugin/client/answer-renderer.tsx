@@ -44,12 +44,11 @@ import { BarChart } from "./bar-chart";
 import { DetailsView, StepsView } from "./structured-views";
 import { actionPath, activeTab, componentLayout, isDetailsOpen, renderContainer, sceneResult, type Placement } from "./answer-layout";
 
-function AnswerProse({node,colors}:{node:RenderNode;colors:Colors}) {
-  const text=titleText(node.props.text);
-  if(!node.props.unavailable && /\]\(|^[^\S\r\n\u2028\u2029]*(?:[-*+>]|#{1,6}|\d+[.)])\s|^```/m.test(text))
+const AnswerProse=memo(function AnswerProse({text,unavailable,colors}:{text:string;unavailable:boolean;colors:Colors}) {
+  if(!unavailable && /\]\(|^[^\S\r\n\u2028\u2029]*(?:[-*+>]|#{1,6}|\d+[.)])\s|^```/m.test(text))
     return <Markdown>{text}</Markdown>;
-  return <DisplayText selectable literal={!!node.props.unavailable} style={body(colors)}>{text}</DisplayText>;
-}
+  return <DisplayText selectable literal={unavailable} style={body(colors)}>{text}</DisplayText>;
+});
 
 export type SurfaceOverrides = {
   themeOverride?: ThemeId; accentOverride?: AccentSetting; secondaryAccentOverride?: SecondaryAccentSetting;
@@ -264,7 +263,7 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
         const result=(item:RenderNode)=>type==="text"
           ? (node.props.bold || node.props.italic || node.props.size || node.props.color ||
             node.children.some(child=>typeof child!=="string")) ? <RichText node={node} colors={colors}/> :
-            <AnswerProse node={item} colors={colors}/>
+            <AnswerProse text={titleText(item.props.text)} unavailable={!!item.props.unavailable} colors={colors}/>
           : <Visual component={item} colors={colors} size={size}/>;
         content = type==="text" && placement.caption
           ? <WindowCaption colors={placement.caption} title={titleText(node.props.text)} trailing={trailing}/>

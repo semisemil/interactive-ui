@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Platform, Text, View } from "react-native";
 import type { RenderNode } from "../shared/answer-tree";
 import type { Context } from "./surface-context";
@@ -36,7 +36,7 @@ type Target = {
   key:string; label:string; box:Box; onClick:unknown;
   move?:{x:number; y:number; onDrag:unknown; onDrop:unknown};
 };
-type Overlay = { x:number; y:number; target?:Target } & (
+type Overlay = { x:number; y:number } & (
   | {kind:"rect"; width:number; height:number; fill:string; stroke?:string}
   | {kind:"circle"; radius:number; fill:string}
   | {kind:"line"; x2:number; y2:number; stroke:string}
@@ -53,6 +53,7 @@ function projectOverlays(children:RenderNode["children"], colors:Colors, ko:bool
   const projectX=(x:number)=>x===logical.width ? width : x*scaleX;
   const projectY=(y:number)=>y===logical.height ? height : y*scaleY;
   const shapes:Overlay[]=[];
+  const targets:Target[]=[];
   const color=(value:unknown,fallback:string)=>paintColor(answerColor(value,fallback),colors);
   let region=0;
   for(const [index,node] of children.entries()){
@@ -71,8 +72,8 @@ function projectOverlays(children:RenderNode["children"], colors:Colors, ko:bool
         const fill=color(p.fill,stroke ? "transparent" : colors.accent);
         const box=onClick && hitBox(x,y,w,h,width,height);
         const label=p.label ?? (ko?"영역 ":"Region ")+region;
-        shapes.push({kind:"rect",x,y,width:w,height:h,fill,stroke,
-          target:box ? {key,box,label,onClick} : undefined});
+        shapes.push({kind:"rect",x,y,width:w,height:h,fill,stroke});
+        if(box)targets.push({key,box,label,onClick});
         break;
       }
       case "circle":{
@@ -82,8 +83,8 @@ function projectOverlays(children:RenderNode["children"], colors:Colors, ko:bool
         const box=(onClick || onDrag || onDrop) && circleHitBox(x,y,radius,width,height);
         const label=String(p.label ?? p.id ?? "Object");
         const move=onDrag || onDrop ? {x:cx,y:cy,onDrag,onDrop} : undefined;
-        shapes.push({kind:"circle",x,y,radius,fill:color(p.fill,colors.accent),
-          target:box ? {key,box,label,onClick,move} : undefined});
+        shapes.push({kind:"circle",x,y,radius,fill:color(p.fill,colors.accent)});
+        if(box)targets.push({key,box,label,onClick,move});
         break;
       }
       case "line":{
@@ -97,7 +98,17 @@ function projectOverlays(children:RenderNode["children"], colors:Colors, ko:bool
         break;
     }
   }
-  return {shapes,scaleX,scaleY};
+  return {shapes,targets,scaleX,scaleY};
+}
+
+function samePaint(a:Overlay,b:Overlay){
+  if(a.x!==b.x || a.y!==b.y)return false;
+  switch(a.kind){
+    case "rect":return b.kind==="rect" && a.width===b.width && a.height===b.height && a.fill===b.fill && a.stroke===b.stroke;
+    case "circle":return b.kind==="circle" && a.radius===b.radius && a.fill===b.fill;
+    case "line":return b.kind==="line" && a.x2===b.x2 && a.y2===b.y2 && a.stroke===b.stroke;
+    case "label":return b.kind==="label" && a.text===b.text && a.color===b.color;
+  }
 }
 
 const strokeWidth=3;
@@ -212,15 +223,27 @@ export function DrawingOverlay({node,colors,events,ko=false,width,height,size,im
   const padX=Math.max(0,(MIN_HIT_TARGET-size.width)/2),padY=Math.max(0,(MIN_HIT_TARGET-size.height)/2);
   const surface=image ? {left:padX,top:padY,width:size.width,height:size.height} : {inset:0};
   const lineHeight=Math.min(26,Math.max(16,size.width/24));
-  const id=(i:number)=>"iui-shape-"+(layerCount+i+1);
+  // Reuse only the previous paint. Hit regions and callbacks are always fresh.
+  const prior=useRef<{colors:Colors; size:Size; image:boolean; layerCount:number; shapes:Overlay[]; paint:ReactNode[]}|undefined>(undefined);
+  const last=prior.current;
+  const reuse=last && last.colors===colors && last.size.width===size.width && last.size.height===size.height &&
+    last.image===image && last.layerCount===layerCount;
+  const paint=projection?.shapes.map((shape,i)=>{
+    if(reuse && last.shapes[i] && samePaint(shape,last.shapes[i]))return last.paint[i];
+    const id="iui-shape-"+(layerCount+i+1);
+    return Platform.OS==="web" ? vector(shape,id,lineHeight*0.72) : nativeShape(shape,id,colors,lineHeight,size,image);
+  });
+  useLayoutEffect(()=>{
+    prior.current=projection && paint ? {colors,size,image,layerCount,shapes:projection.shapes,paint} : undefined;
+  });
   return <>
     <View pointerEvents="none" style={{position:"absolute",...surface,overflow:"hidden",
       ...(!image && {borderRadius:controlRadius(colors)}),
       ...(!image && !layerCount && {backgroundColor:colors.surface0})}}>
       {projection && (Platform.OS==="web" ? <svg width="100%" height="100%" viewBox={"0 0 "+size.width+" "+size.height}
         style={{position:"absolute",inset:0,overflow:"hidden",userSelect:"none"}}>
-        {projection.shapes.map((shape,i)=>vector(shape,id(i),lineHeight*0.72))}
-      </svg> : projection.shapes.map((shape,i)=>nativeShape(shape,id(i),colors,lineHeight,size,image)))}
+        {paint}
+      </svg> : paint)}
     </View>
     {projection && events && <>
       {node.props.onClick ? <DragArea tapOnly accessibilityLabel={String(node.props.label ?? node.props.src?.split(/[\\/]/).at(-1) ?? "drawing")} accessibilityRole="button"
@@ -228,9 +251,7 @@ export function DrawingOverlay({node,colors,events,ko=false,width,height,size,im
         style={{position:"absolute",...surface}}><View/></DragArea> : null}
       <View pointerEvents="box-none" style={{position:"absolute",left:image?0:-padX,top:image?0:-padY,
           width:size.width+2*padX,height:size.height+2*padY}}>
-        {projection.shapes.map(({target})=>{
-          if(!target)return null;
-          const {key,box,label,onClick,move}=target;
+        {projection.targets.map(({key,box,label,onClick,move})=>{
           return move ? <CircleTarget key={key} move={move} onClick={onClick} events={events} label={label} box={box}
             padX={padX} padY={padY} width={width} height={height} scaleX={projection.scaleX} scaleY={projection.scaleY}/> :
             <TapTarget key={key} label={label} box={box} padX={padX} padY={padY}

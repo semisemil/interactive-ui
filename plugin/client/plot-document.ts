@@ -50,9 +50,12 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false,l
     return {text,markup};
   };
   const labels=data.labels.map(field),names=data.series.map(series=>field(series.name)),unit=field(data.unit??"");
-  const compact=new Intl.NumberFormat(ko?"ko-KR":"en-US",{notation:"compact",maximumSignificantDigits:3});
+  let compact:Intl.NumberFormat|undefined;
   const format=(value:number)=>{
-    if(Math.abs(value)>=1e6&&Math.abs(value)<1e18)return compact.format(value);
+    if(Math.abs(value)>=1e6&&Math.abs(value)<1e18){
+      compact??=new Intl.NumberFormat(ko?"ko-KR":"en-US",{notation:"compact",maximumSignificantDigits:3});
+      return compact.format(value);
+    }
     return Math.abs(value)>=1e18||value!==0&&Math.abs(value)<0.001 ? value.toExponential(2) : displayValue(Number(value.toPrecision(4)));
   };
   const heat=data.kind==="heatmap",grouped=data.kind==="bar";
@@ -92,7 +95,7 @@ export function plotDocument(data:PlotData,colors:Colors,width:number,ko=false,l
   const mark=(row:number,series:number,shape:string)=>{
     const value=reading(data.series[series].values[row]);
     const description=labels[row].text+", "+names[series].text+": "+value+(unit.text?" "+unit.text:"");
-    return `<g class="mark" tabindex="0" role="button" data-row="${row}" data-series="${series}"${dim(series)} data-value="${escape(value)}" aria-label="${escape(description)}">${shape}</g>`;
+    return `<g class="mark" tabindex="0" role="button" aria-pressed="false" data-row="${row}" data-series="${series}"${dim(series)} data-value="${escape(value)}" aria-label="${escape(description)}">${shape}</g>`;
   };
   const content:string[]=[];
   if(!heat) {
@@ -181,7 +184,7 @@ text{fill:${escape(colors.foregroundMuted)};font:${font}px system-ui;font-varian
 <div role="tooltip" hidden></div><script>${frameScript(`
 const graph=document.querySelector('svg'),tip=document.querySelector('[role=tooltip]');
 const template=document.querySelector('template'),fields=template.content.children;
-let active,points=[],drawing,tooltipFields,layout;
+let active,selected,points=[],drawing,tooltipFields,layout;
 function show(node,event){
   if(active!==node){
     active?.classList.remove('active');
@@ -242,14 +245,17 @@ function update(next,value){
     if(drawing!==next.drawing){
       drawing=next.drawing;
       graph.innerHTML=drawing;
+      selected=undefined;
       points=Array.from(graph.querySelectorAll('circle.hit'));
     }
   }
-  for(const node of graph.querySelectorAll('.mark')){
-    const selected=Number(node.dataset.row)===value.row&&Number(node.dataset.series)===value.series;
-    node.classList.toggle('selected',selected);
-    node.setAttribute('aria-pressed',String(selected));
-  }
+  const mark=graph.querySelector('.mark[data-row="'+Number(value.row)+'"][data-series="'+Number(value.series)+'"]');
+  if(selected===mark)return;
+  selected?.classList.remove('selected');
+  selected?.setAttribute('aria-pressed','false');
+  selected=mark;
+  selected?.classList.add('selected');
+  selected?.setAttribute('aria-pressed','true');
 }
 `)}</script>`;
   const layout={viewBox:`0 0 ${w} ${h}`,rows:labels.length,line:data.kind==="line",left,right:w-right,top,bottom:h-bottom,

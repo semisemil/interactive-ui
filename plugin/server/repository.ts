@@ -10,7 +10,7 @@ import { fingerprint, sha256 } from "./identity.ts";
 import {PaneStore,type PaneChange} from "./pane-store.ts";
 import { AgentQueue } from "./storage.ts";
 import {
-  archived, visibleProgram, checkSize, copySurface, createSurface, readSnapshot, view, type SurfaceRecord,
+  archived, visibleProgram, checkSize, copySurface, prepareSurface, readSnapshot, view, type SurfaceRecord,
 } from "./surface-record.ts";
 import { acknowledgeDelivery, applyAgentChange, editSurface, prepareDelivery } from "./surface-changes.ts";
 
@@ -119,9 +119,9 @@ export class SurfaceRepository {
         const signature = fingerprint("promote", input);
         const prior = previousResult(book, operationId, signature);
         if (prior) return prior;
-        const record = copySurface(parsed, surfaceId, protocol);
+        const {record,frame} = copySurface(parsed, surfaceId, protocol);
         if (book.record) throw Error("Surface ID already exists");
-        return await this.commit(book, record, operationId, signature);
+        return await this.commit(book, record, operationId, signature, false, frame);
       } catch (error) { return fail(error); }
     });
   }
@@ -137,8 +137,8 @@ export class SurfaceRepository {
         if (prior) return prior;
         if (input.operation === "create") {
           if (book.record) throw Error("Surface ID already exists");
-          const record = createSurface(agentId, input, protocol);
-          return await this.commit(book, record, input.operationId, signature, record.presentation === "pane");
+          const {record,frame} = prepareSurface(agentId, input, protocol);
+          return await this.commit(book, record, input.operationId, signature, record.presentation === "pane", frame);
         }
         const record = activeRecord(book, input.surfaceId);
         if (record.revision !== input.expectedRevision)

@@ -6,7 +6,9 @@ export function frameChannel(post:(message:object)=>void) {
   return {
     update(document:string,next:object,cursor?:object) {
       const changed=content!==next || html!==document;
-      if(!changed && selection===cursor)return;
+      // Projections recreate JSON-only cursor arrays even on unrelated input.
+      // Keep content identity as the revision boundary for pending events.
+      if(!changed && (selection===cursor || JSON.stringify(selection)===JSON.stringify(cursor)))return;
       html=document;
       content=next;
       selection=cursor;

@@ -1,4 +1,4 @@
-import type {Json,StateEdit} from "./surface.ts";
+import type {Json,RenderInput,StateEdit} from "./surface.ts";
 import {findTarget,rebaseInputLists,writeTarget} from "./model-path.ts";
 import {programFields,type Backend,type Program,type SavedProgram,type State} from "./program.ts";
 import {readerState} from "./legacy.ts";
@@ -73,20 +73,25 @@ export function evaluate(program:Snapshot){
   const root=compiled.render(compiled.initial,1);
   const nodes=answerNodes(root);
   const dataModel={...compiled.initial};
+  let hasLists=false;
   for(const control of nodes.values()){
-    if(control.binding && control.props.items && control.editable?.includes("items"))writeTarget(dataModel,control.binding,control.props.items);
+    if(!control.binding || !control.props.items || !control.editable?.includes("items"))continue;
+    hasLists=true;
+    writeTarget(dataModel,control.binding,control.props.items);
   }
   const snapshot=programFields.dataModel.parse(dataModel);
-  return {nodes,dataModel:snapshot,plan:{...compiled.plan,initial:snapshot}};
+  // Compare exactly what the script sees, including key order. A positional
+  // table usually writes back the same rows; a compact list can change shape.
+  const normalized=hasLists && !sameScriptInput(compiled.plan,compiled.initial,snapshot);
+  return {nodes,dataModel:snapshot,plan:{...compiled.plan,initial:snapshot},normalized};
 }
 
-// Editable lists can turn compact rows into named records after rendering.
-// Callbacks and calculations must see the stored shape, not the compact rows.
+function sameScriptInput(plan:AnswerPlan,left:State,right:State){
+  return plan.root.type==="Script" && JSON.stringify(left)===JSON.stringify(right);
+}
+
 export function reusableView(view:ReturnType<typeof evaluate>){
-  for(const node of view.nodes.values()){
-    if(node.binding && node.editable?.includes("items"))return undefined;
-  }
-  return view;
+  return view.normalized ? undefined : view;
 }
 function cleanSource(raw:string):string {
   const source=raw.trim();
@@ -145,7 +150,9 @@ function projectEdit(program:EditedProgram, previous:State) {
 }
 
 // Inline RPCs carry a fixed source and the live data, not an edit history.
-export function restoreEdits(original:SavedProgram,dataModel:State) {
+export function restoreEdits(original:SavedProgram,dataModel:State,initial?:ReturnType<typeof evaluate>) {
+  if(initial && sameScriptInput(initial.plan,original.dataModel,dataModel))
+    return {program:editable(original),edits:[],view:initial};
   const keys=Object.keys(original.dataModel);
   // An inline snapshot from before expansion has no private UI fields.
   // Never fill in missing authored state, including ordinary Scene values.
@@ -244,8 +251,13 @@ function applyPatch(previous:SavedProgram|undefined,patch:string,a2uiId?:string,
 }
 
 export function createProgram(source:string,backend:Backend="openui",surfaceId?:string,copy=false,inlineState?:State){
-  const {program}=prepareDisplay(source,backend==="a2ui"?(surfaceId??"inline"):undefined,inlineState);
-  return surfaceId&&(program.runtime||isA2ui(program.source))?attachDocument(program,surfaceId,copy):program;
+  return prepareProgram(source,backend,surfaceId,copy,inlineState).program;
+}
+
+export function prepareProgram(source:string,backend:Backend="openui",surfaceId?:string,copy=false,inlineState?:State){
+  const {program,view}=prepareDisplay(source,backend==="a2ui"?(surfaceId??"inline"):undefined,inlineState);
+  if(surfaceId&&(program.runtime||isA2ui(program.source)))return {program:attachDocument(program,surfaceId,copy)};
+  return {program,frame:reusableView(view)};
 }
 
 // Never recover an edit: a partial update would overwrite previously good work.
@@ -348,6 +360,19 @@ function addedItem(editors:RenderNode[],item:NonNullable<StateEdit["item"]>){
 }
 
 export function patchState(saved:SavedProgram,edits:readonly StateEdit[],overlay?:readonly BoundEdit[]){
+  return projectState(saved,edits,overlay).program;
+}
+
+// Only the last operation's view can describe the stored result of a relayout
+// and field edits sent together.
+export function prepareUpdate(saved:SavedProgram,{source,stateEdits}:Pick<RenderInput,"source"|"stateEdits">,overlay?:readonly BoundEdit[]){
+  const layout=source ? applyPatch(saved,cleanSource(source),undefined,overlay) : undefined;
+  if(stateEdits)return projectState(layout?.program??saved,stateEdits,overlay);
+  if(!layout)throw Error("Update requires a source patch or stateEdits");
+  return layout;
+}
+
+function projectState(saved:SavedProgram,edits:readonly StateEdit[],overlay?:readonly BoundEdit[]){
   const program=restoreForPatch(saved,overlay);
   const dataModel=structuredClone(program.dataModel);
   let editors:RenderNode[]|undefined;
@@ -411,5 +436,6 @@ export function patchState(saved:SavedProgram,edits:readonly StateEdit[],overlay
       throw Error("A Scene with rules accepts only events");
   }
   const next={...program,dataModel};
-  return {...next,dataModel:projectPatch(next,overlay).dataModel};
+  const view=projectPatch(next,overlay);
+  return {program:{...next,dataModel:view.dataModel},view};
 }

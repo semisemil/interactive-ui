@@ -1,4 +1,5 @@
-import { useRef, type ReactNode } from "react";
+import { useCommitted } from "./edit-state";
+import { memo, useRef, type ReactNode } from "react";
 import { Platform, View, type HostInstance, type ViewStyle } from "react-native";
 import type { RenderNode } from "../shared/answer-tree";
 import { plainText } from "../shared/markdown";
@@ -130,96 +131,99 @@ export function StepsView({
     : items.findIndex(item => item.status === "active");
   const interactive = mode === "controlled" || mode === "free";
   const stepDisabled = context.pending || (mode === "controlled" && node.props.disabled === true);
-  const control = controlBoxFor(colors);
-  const desktop = isDesktop(colors);
   const title = titleText(node.props.title).trim();
-  const badgeRadius = desktop ? (colors.styleId === "winxp" ? 3 : 0) : colors.styleId === "ledger" ? 2 : 11;
-
-  function selectStep(index: number) {
+  const select=useCommitted((index:number)=>{
     if (mode === "controlled") void context.change({ componentId: node.id, prop: "current", value: index });
     else if (mode === "free") onLocalFocus(index === activeIndex ? -1 : index);
-  }
+  });
 
   return (
     <View style={{ gap: sizeStep(colors, 8, 10, 12), minWidth: 0 }}>
       {title ? <Title value={title} colors={colors} trailing={trailingAction}/> : null}
       <View style={{ gap: sizeStep(colors, 2, 3, 4), minWidth: 0 }}>
-        {items.map((item, index) => {
-          const selected = activeIndex === index;
-          const badge = item.status
-            ? (() => {
-                const { tone, shape } = statusVisual(item.status);
-                return (
-                  <View style={{ width: 22, height: 22, alignItems: "center", justifyContent: "center" }}>
-                    <StatusGlyph colors={colors} tone={tone} shape={shape}/>
-                  </View>
-                );
-              })()
-            : (
-              <View style={{
-                width: 22, height: 22, borderRadius: badgeRadius, alignItems: "center", justifyContent: "center",
-                backgroundColor: selected ? colors.accent : colors.surface2,
-                borderWidth: 1, borderColor: selected ? colors.accentBorder ?? colors.accent : colors.border,
-                ...(desktop ? desktopPanel(colors, selected ? "selected" : "well") : {}),
-              }}>
-                <DisplayText accessible={false} style={{
-                  ...numeric, fontSize: sizeStep(colors, 11, 12, 13), fontWeight: "700",
-                  color: selected ? (desktop ? colors.foreground : contrastForeground(colors.accent)) : colors.foregroundMuted,
-                }}>{String(index + 1)}</DisplayText>
-              </View>
-            );
-
-          const rowContent = (
-            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: sizeStep(colors, 8, 10, 12), flex: 1, minWidth: 0 }}>
-              <View style={{ width: 22, alignItems: "center", alignSelf: "stretch" }}>
-                {badge}
-                {index < items.length - 1 ? (
-                  <View accessible={false} style={{
-                    width: 1.5, flex: 1, minHeight: 8, marginTop: 4,
-                    backgroundColor: selected ? colors.accentBorder ?? colors.accent : colors.border,
-                  }}/>
-                ) : null}
-              </View>
-              <View style={{ flex: 1, minWidth: 0, gap: 2, paddingTop: 1 }}>
-                <DisplayText selectable={!interactive} style={[body(colors), { fontWeight: selected ? "700" : "600", color: colors.foreground }]}>
-                  {item.title}
-                </DisplayText>
-                {item.detail ? (
-                  <DisplayText selectable={!interactive} style={caption(colors)}>{item.detail}</DisplayText>
-                ) : null}
-              </View>
-            </View>
-          );
-
-          const rowStyle: ViewStyle = {
-            minHeight: control.minHeight,
-            borderRadius: controlRadius(colors),
-            paddingHorizontal: sizeStep(colors, 3, 4, 6),
-            paddingVertical: sizeStep(colors, 3, 4, 6),
-            backgroundColor: selected ? (colors.accentSoft ?? colors.surface2) : "transparent",
-            borderWidth: 1,
-            borderColor: selected ? (colors.accentBorder ?? colors.border) : "transparent",
-            ...(selected && desktop ? desktopPanel(colors, "selected") : {}),
-          };
-
-          const step = !interactive ? <View style={rowStyle}>{rowContent}</View> : (
-            <MotionPressable
-              disabled={stepDisabled}
-              accessibilityRole="button"
-              accessibilityLabel={`${index + 1}. ${plainText(item.title)}`}
-              accessibilityState={{ selected, disabled: stepDisabled }}
-              pressedStyle={desktop ? desktopPanel(colors, "selected") : { opacity: 0.8 }}
-              onPress={() => selectStep(index)}
-              style={[rowStyle, stepDisabled && !context.pending ? { opacity: 0.55 } : undefined]}
-            >
-              {rowContent}
-            </MotionPressable>
-          );
-          return <WithTrailingAction key={index} trailing={!title && index === 0 ? trailingAction : undefined}>
-            {step}
-          </WithTrailingAction>;
-        })}
+        {items.map((item,index)=><WithTrailingAction key={index} trailing={!title && index===0 ? trailingAction : undefined}>
+          <StepRow {...item} index={index} last={index===items.length-1} selected={activeIndex===index}
+            colors={colors} interactive={interactive} stepDisabled={stepDisabled} pending={context.pending} select={select}/>
+        </WithTrailingAction>)}
       </View>
     </View>
   );
 }
+
+const StepRow=memo(function StepRow({title,detail,status,index,last,selected,colors,interactive,stepDisabled,pending,select}:StepRowItem & {
+  index:number; last:boolean; selected:boolean; colors:Colors; interactive:boolean; stepDisabled:boolean; pending:boolean;
+  select:{current:(index:number)=>void};
+}){
+  const control = controlBoxFor(colors);
+  const desktop = isDesktop(colors);
+  const badgeRadius = desktop ? (colors.styleId === "winxp" ? 3 : 0) : colors.styleId === "ledger" ? 2 : 11;
+  const badge = status
+    ? (() => {
+        const { tone, shape } = statusVisual(status);
+        return (
+          <View style={{ width: 22, height: 22, alignItems: "center", justifyContent: "center" }}>
+            <StatusGlyph colors={colors} tone={tone} shape={shape}/>
+          </View>
+        );
+      })()
+    : (
+      <View style={{
+        width: 22, height: 22, borderRadius: badgeRadius, alignItems: "center", justifyContent: "center",
+        backgroundColor: selected ? colors.accent : colors.surface2,
+        borderWidth: 1, borderColor: selected ? colors.accentBorder ?? colors.accent : colors.border,
+        ...(desktop ? desktopPanel(colors, selected ? "selected" : "well") : {}),
+      }}>
+        <DisplayText accessible={false} style={{
+          ...numeric, fontSize: sizeStep(colors, 11, 12, 13), fontWeight: "700",
+          color: selected ? (desktop ? colors.foreground : contrastForeground(colors.accent)) : colors.foregroundMuted,
+        }}>{String(index + 1)}</DisplayText>
+      </View>
+    );
+
+  const rowContent = (
+    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: sizeStep(colors, 8, 10, 12), flex: 1, minWidth: 0 }}>
+      <View style={{ width: 22, alignItems: "center", alignSelf: "stretch" }}>
+        {badge}
+        {!last ? (
+          <View accessible={false} style={{
+            width: 1.5, flex: 1, minHeight: 8, marginTop: 4,
+            backgroundColor: selected ? colors.accentBorder ?? colors.accent : colors.border,
+          }}/>
+        ) : null}
+      </View>
+      <View style={{ flex: 1, minWidth: 0, gap: 2, paddingTop: 1 }}>
+        <DisplayText selectable={!interactive} style={[body(colors), { fontWeight: selected ? "700" : "600", color: colors.foreground }]}>
+          {title}
+        </DisplayText>
+        {detail ? (
+          <DisplayText selectable={!interactive} style={caption(colors)}>{detail}</DisplayText>
+        ) : null}
+      </View>
+    </View>
+  );
+
+  const rowStyle: ViewStyle = {
+    minHeight: control.minHeight,
+    borderRadius: controlRadius(colors),
+    paddingHorizontal: sizeStep(colors, 3, 4, 6),
+    paddingVertical: sizeStep(colors, 3, 4, 6),
+    backgroundColor: selected ? (colors.accentSoft ?? colors.surface2) : "transparent",
+    borderWidth: 1,
+    borderColor: selected ? (colors.accentBorder ?? colors.border) : "transparent",
+    ...(selected && desktop ? desktopPanel(colors, "selected") : {}),
+  };
+
+  return !interactive ? <View style={rowStyle}>{rowContent}</View> : (
+    <MotionPressable
+      disabled={stepDisabled}
+      accessibilityRole="button"
+      accessibilityLabel={`${index + 1}. ${plainText(title)}`}
+      accessibilityState={{ selected, disabled: stepDisabled }}
+      pressedStyle={desktop ? desktopPanel(colors, "selected") : { opacity: 0.8 }}
+      onPress={() => select.current(index)}
+      style={[rowStyle, stepDisabled && !pending ? { opacity: 0.55 } : undefined]}
+    >
+      {rowContent}
+    </MotionPressable>
+  );
+});

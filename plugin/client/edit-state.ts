@@ -1,6 +1,14 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { type RenderNode, childrenOf } from "../shared/answer-tree";
 import type { SurfaceView } from "../shared/surface";
+
+// A memoized control can outlive the projection that supplied its callbacks.
+// Never dispatch into a speculative render that React has not committed.
+export function useCommitted<T>(value:T) {
+  const latest=useRef(value);
+  useLayoutEffect(()=>{latest.current=value;},[value]);
+  return latest;
+}
 
 // A queued placement is valid only for the same objects, binding and scale.
 // A window may have lifted the title into its caption.
@@ -45,10 +53,11 @@ export function useEditQueue() {
 // Only consecutive acknowledgements of our writes can carry an optimistic
 // edit forward. A successful independent field retry cannot repair the chain.
 type EditChain = { origin: number; expected?: number; pending: number };
-export function usePaneEditQueue(run: (action: (base: SurfaceView) => Promise<void>) => Promise<boolean>) {
+export type PaneSnapshot = Omit<SurfaceView,"components">;
+export function usePaneEditQueue(run: (action: (base: PaneSnapshot) => Promise<void>) => Promise<boolean>) {
   const enqueue = useEditQueue();
   const active = useRef<EditChain | undefined>(undefined);
-  return (origin: number, write: (base: SurfaceView, continuous: boolean) => Promise<number | undefined>) => {
+  return (origin: number, write: (base: PaneSnapshot, continuous: boolean) => Promise<number | undefined>) => {
     let chain = active.current;
     if (!chain || (origin !== chain.origin && origin !== chain.expected)) {
       chain = active.current = { origin, expected: origin, pending: 0 };

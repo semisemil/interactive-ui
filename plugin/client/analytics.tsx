@@ -94,28 +94,36 @@ function DatasetExplorer({component,data,context}:{component:RenderNode;data:Dat
   const linkedFilter=typeof component.props.filter==="string"?component.props.filter:"";
   const explore=useExplore(data,linkedFilter);
   const xName=typeof component.props.x==="string"?component.props.x:data.columns[0];
-  const columnIndex=new Map(data.columns.map((name,index)=>[name,index]));
-  const x=columnIndex.get(xName)??-1;
-  const selected=Array.isArray(component.props.series)?component.props.series as string[]:data.columns.filter((_,index)=>
-    index!==x && data.rows.some(values=>decimalNumber(values[index])!==undefined) &&
-    data.rows.every(values=>values[index]===null||values[index]===""||decimalNumber(values[index])!==undefined));
-  const indices=selected.map(name=>columnIndex.get(name)??-1);
+  const seriesNames=Array.isArray(component.props.series)?component.props.series as string[]:undefined;
+  const seriesKey=JSON.stringify(seriesNames);
+  // Column inference depends on the loaded file, never on which rows match a filter.
+  const {x,selected,indices}=useMemo(()=>{
+    const columnIndex=new Map(data.columns.map((name,index)=>[name,index]));
+    const x=columnIndex.get(xName)??-1;
+    const selected=seriesNames??data.columns.filter((_,index)=>
+      index!==x && data.rows.some(values=>decimalNumber(values[index])!==undefined) &&
+      data.rows.every(values=>values[index]===null||values[index]===""||decimalNumber(values[index])!==undefined));
+    return {x,selected,indices:selected.map(name=>columnIndex.get(name)??-1)};
+  },[data,xName,seriesKey]);
   const requestedKind=component.props.kind??"line";
   const kind=kinds.includes(requestedKind as PlotKind)?requestedKind as PlotKind:"line";
-  const scatterX=kind==="scatter"?explore.rows.map(item=>decimalNumber(item.values[x])):undefined;
-  const labels=scatterX?.every(value=>typeof value==="number")?scatterX:explore.rows.map(({values})=>
-    typeof values[x]==="number"?values[x]:String(values[x]??"—"));
-  let missing=0, inexact=0;
-  const fits=fitsPlotFrame(labels,selected);
-  const series=!fits?[]:selected.map((name,si)=>({
-    name,values:explore.rows.map(({values})=>{
-      const number=decimalNumber(values[indices[si]]);
-      if(typeof number==="number")return number;
-      if(number==="inexact")inexact++;else missing++;
-      return null;
-    }),
-  }));
-  const plot:PlotData={title:String(component.props.title??"Data"),kind,labels,series};
+  const title=String(component.props.title??"Data");
+  const {plot,fits,missing,inexact,inexactX}=useMemo(()=>{
+    const scatterX=kind==="scatter"?explore.rows.map(item=>decimalNumber(item.values[x])):undefined;
+    const labels=scatterX?.every(value=>typeof value==="number")?scatterX:explore.rows.map(({values})=>
+      typeof values[x]==="number"?values[x]:String(values[x]??"—"));
+    let missing=0, inexact=0;
+    const fits=fitsPlotFrame(labels,selected);
+    const series=!fits?[]:selected.map((name,si)=>({
+      name,values:explore.rows.map(({values})=>{
+        const number=decimalNumber(values[indices[si]]);
+        if(typeof number==="number")return number;
+        if(number==="inexact")inexact++;else missing++;
+        return null;
+      }),
+    }));
+    return {plot:{title,kind,labels,series},fits,missing,inexact,inexactX:scatterX?.includes("inexact")};
+  },[explore.rows,x,selected,indices,kind,title]);
   function originalValue(row:number, series:number) {
     const cell=explore.rows[row]?.values[indices[series]];
     return decimalNumber(cell)==="inexact"?String(cell):undefined;
@@ -123,13 +131,13 @@ function DatasetExplorer({component,data,context}:{component:RenderNode;data:Dat
   const error=x<0?(ko?"X축 열을 찾지 못했습니다: ":"X column not found: ")+xName:
     indices.some(index=>index<0)?(ko?"열을 찾지 못했습니다: ":"Series column not found: ")+selected[indices.findIndex(index=>index<0)]:
     !fits ? ko?"차트에 표시할 계열이나 라벨이 너무 많아 원본 표를 표시합니다.":"The series or labels are too large for one chart. Showing the original table.":
-    inexact && missing+inexact===labels.length*series.length ? ko?"정밀도 손실 없이 그릴 수 있는 값이 없어 원본을 표로 표시합니다.":"No values can be plotted without losing precision. The table shows the original values.":
+    inexact && missing+inexact===plot.labels.length*plot.series.length ? ko?"정밀도 손실 없이 그릴 수 있는 값이 없어 원본을 표로 표시합니다.":"No values can be plotted without losing precision. The table shows the original values.":
     !selected.length?ko?"숫자 열이 없습니다. 표시할 수치 열을 지정하세요.":"No numeric series found. Specify numeric column names.":undefined;
   return <View style={sizedStyle(context.colors,stack)}>
     {linkedFilter?<Text selectable style={caption(context.colors)}>{ko?"연결된 필터: ":"Linked filter: "}{linkedFilter}</Text>:null}
     {error?<Text selectable style={[caption(context.colors),{color:context.colors.statusWarning}]}>{error}</Text>:null}
     <ExploreTable component={component} data={data} explore={explore} context={context} plot={error?undefined:<View style={sizedStyle(context.colors,stack)}>
-      {scatterX?.includes("inexact")?<Text selectable style={[caption(context.colors),{color:context.colors.statusWarning}]}>{ko?"정밀도 손실을 피하려고 X축을 숫자 간격 대신 원본 라벨 순서로 표시합니다.":"To avoid losing precision, the X axis uses the original labels in row order instead of numeric spacing."}</Text>:null}
+      {inexactX?<Text selectable style={[caption(context.colors),{color:context.colors.statusWarning}]}>{ko?"정밀도 손실을 피하려고 X축을 숫자 간격 대신 원본 라벨 순서로 표시합니다.":"To avoid losing precision, the X axis uses the original labels in row order instead of numeric spacing."}</Text>:null}
       {inexact>0?<Text selectable style={[caption(context.colors),{color:context.colors.statusWarning}]}>{ko?"정밀도 손실을 막기 위해 값 "+inexact+"개를 그래프에서 제외했습니다. 표에서 원본을 확인하세요.":inexact+" values omitted to avoid losing precision. See the table for the original values."}</Text>:null}
       {missing>0?<Text selectable style={caption(context.colors)}>{ko?"누락되거나 숫자가 아닌 값 "+missing+"개는 비워 둡니다.":missing+" missing or nonnumeric series values are shown as gaps."}</Text>:null}
       <Plot data={plot} context={context} originalValue={originalValue} xLabel={xName}/>

@@ -1,10 +1,10 @@
 import { plainText } from "../shared/markdown";
 import { DisplayText } from "./display-text";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Text, TextInput, View } from "react-native";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import type { Context } from "./surface-context";
-import { useDirtyFields } from "./edit-state";
+import { useCommitted, useDirtyFields } from "./edit-state";
 import { operationId } from "./requests";
 import { values, record, titleText } from "./component-values";
 import { Table } from "./table";
@@ -50,20 +50,24 @@ function useFieldDirty(key: string, dirty: boolean, report: Context["dirty"]) {
 }
 
 function EditField({ fieldKey, value, label, save, context, componentId, validate, dateInput }: {
-  fieldKey: string; value: string; label: string; context: Context; componentId: string;
+  fieldKey: string; value: string; label: string; componentId: string;
+  context: Pick<Context,"colors"|"ko"|"pending"|"focusField"|"anchor"|"dirty">;
   save: (value: string) => Promise<boolean>; validate?: (value: string) => string | undefined; dateInput?: boolean;
 }) {
-  const [draft, setDraft] = useState(value);
-  const initial = useRef(value);
-  const dirty = draft !== initial.current;
+  // The saved value can be identical after normalization. Dropping the local
+  // edit must update the cell even when its row does not render again.
+  const [edit, setEdit] = useState<{ initial: string; draft: string }>();
+  const draft = edit?.draft ?? value;
+  const dirty = !!edit;
   const invalid = validate?.(draft);
-  const conflict = dirty && value !== initial.current;
+  const conflict = dirty && value !== edit.initial;
   const saveLabel = conflict ? (context.ko ? "내 값 유지" : "Keep my value") : (context.ko ? "저장" : "Save");
-  const localDirty = useRef(dirty);
-  localDirty.current = dirty;
-  useEffect(() => {
-    if (!localDirty.current) { initial.current = value; setDraft(value); }
-  }, [value]);
+  function setDraft(next: string) {
+    setEdit(current => {
+      const initial = current?.initial ?? value;
+      return next === initial ? undefined : { initial, draft: next };
+    });
+  }
   useFieldDirty(fieldKey, dirty, context.dirty);
   const focus = {
     autoFocus: context.focusField === fieldKey,
@@ -90,12 +94,10 @@ function EditField({ fieldKey, value, label, save, context, componentId, validat
           accessibilityLabel={context.ko ? label + " " + saveLabel : saveLabel + (conflict ? " for " : " ") + label}
           onPress={async () => {
             if (!await save(draft)) return;
-            initial.current = draft;
-            setDraft(draft);
-            context.dirty(fieldKey, false);
+            setEdit(current => current === edit ? undefined : current);
           }} />
         <Action label={conflict ? (context.ko ? "최신 값 사용" : "Use latest") : (context.ko ? "되돌리기" : "Reset")} colors={context.colors} disabled={context.pending}
-          onPress={() => { initial.current = value; setDraft(value); }} />
+          onPress={() => setEdit(undefined)} />
       </View> : null}
     </View>
   );
@@ -132,33 +134,55 @@ export function EditableRecords(props:EditorProps) {
     : <RecordRows {...props} edit={edit} statuses={columns?.statuses}/>;
 }
 
+// A save disables the editors, not the labels and layout of every row.
+type CellContext=Pick<Context,"colors"|"ko"|"pending"|"focusField"|"anchor"|"dirty"|"change">;
+const TableEditor=createContext<CellContext | null>(null);
+
+function TableInput({componentId,itemId,field,label,value,editable}:{
+  componentId:string;itemId:string;field:string;label:string;value:Scalar;editable:boolean;
+}) {
+  const editor=useContext(TableEditor)!;
+  const save=(value:Json)=>editor.change({componentId,prop:"items",itemId,field,value});
+  const disabled=!editable || editor.pending;
+  const mark=useMemo(()=>field==="done" && <ChoiceIndicator styles={formStyle(editor.colors)} selected={!!value} multiple lineHeight={20}/>,
+    [field,editor.colors,value]);
+  if(field==="done")return <MotionPressable accessibilityRole="checkbox" accessibilityLabel={plainText(label)}
+    aria-checked={!!value} accessibilityState={{checked:!!value,disabled}}
+    disabled={disabled} onPress={()=>{editor.anchor({componentId});void save(!value);}}
+    style={[controlBoxFor(editor.colors),{justifyContent:"center",alignItems:"center",minWidth:44}]}>
+    {mark}
+  </MotionPressable>;
+  return <EditField fieldKey={componentId+":"+itemId+":"+field} componentId={componentId} context={editor} label={label}
+    value={String(value)} dateInput={field==="date"} save={save}/>;
+}
+
 function EditableTable({component,context,headers,edit}:EditorProps & {headers:string[];edit:RecordColumns["edit"]}){
-  const {colors,ko}=context;
+  const {colors,ko,pending,focusField}=context;
   const items=component.props.items as Scalar[][];
-  const data=useMemo(()=>({columns:headers,rows:items.map(row=>row.slice(1))}),[headers,items]);
+  // These are validated scalar rows, including hidden IDs. Reuse the sort
+  // and column measurements when a different control changes the answer.
+  const signature=JSON.stringify([headers,edit,items]);
+  const data=useMemo(()=>({columns:headers,fields:edit,items,rows:items.map(row=>row.slice(1))}),[signature]);
   const {rows,sort,toggleSort}=useExplore(data);
-  const editable=component.editable?.includes("items");
+  const editable=component.editable?.includes("items")===true;
+  const componentId=component.id;
+  const latest=useCommitted(context);
+  const editor=useMemo<CellContext>(()=>({
+    colors,ko,pending,focusField,
+    anchor:target=>latest.current.anchor(target),
+    dirty:(key,value)=>latest.current.dirty(key,value),
+    change:edit=>latest.current.change(edit),
+  }),[colors,ko,pending,focusField]);
+  const editCell=useCallback((itemId:string,field:string,label:string,value:Scalar)=>
+    editable || field==="done" ? <TableInput key={componentId+":"+itemId+":"+field} componentId={componentId}
+      itemId={itemId} field={field} label={label} value={value} editable={editable}/> : null,[componentId,editable]);
+  const table=useMemo(()=><Table columns={data.columns} fields={data.fields} rows={rows.map(row=>row.values)}
+    itemIds={rows.map(row=>String(data.items[row.index][0]))} editCell={editCell}
+    sort={sort} onSort={toggleSort} colors={colors} ko={ko} literal={false}/>,
+    [data,rows,editCell,sort,toggleSort,colors,ko]);
   return <View style={controlStackFor(colors)}>
     <HeaderRow trailing={context.trailingAction}><Title value={component.props.title} colors={colors}/></HeaderRow>
-    <Table columns={headers} fields={edit} rows={rows.map(row=>row.values)} sort={sort} onSort={toggleSort} colors={colors} ko={ko} literal={false}
-      editCell={(index,column)=>{
-        const field=edit[column-headers.length+edit.length];
-        if(!field)return null;
-        const itemId=String(items[rows[index].index][0]);
-        const value=rows[index].values[column];
-        const label=headers[column]+": "+rows[index].values[0];
-        const save=(value:Json)=>context.change({componentId:component.id,prop:"items",itemId,field,value});
-        if(field==="done")return <MotionPressable accessibilityRole="checkbox" accessibilityLabel={plainText(label)}
-          aria-checked={!!value} accessibilityState={{checked:!!value,disabled:!editable || context.pending}}
-          disabled={!editable || context.pending} onPress={()=>{context.anchor({componentId:component.id});void save(!value);}}
-          style={[controlBoxFor(colors),{justifyContent:"center",alignItems:"center",minWidth:44}]}>
-          <ChoiceIndicator styles={formStyle(colors)} selected={!!value} multiple lineHeight={20}/>
-        </MotionPressable>;
-        if(!editable)return null;
-        const key=component.id+":"+itemId+":"+field;
-        return <EditField key={key} fieldKey={key} componentId={component.id} context={context} label={label}
-          value={String(value)} dateInput={field==="date"} save={save}/>;
-      }}/>
+    <TableEditor.Provider value={editor}>{table}</TableEditor.Provider>
   </View>;
 }
 

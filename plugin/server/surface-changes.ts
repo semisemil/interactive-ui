@@ -1,6 +1,6 @@
 import type {RenderNode} from "../shared/answer-tree.ts";
 import {itemEdit} from "../shared/records.ts";
-import { applyProgram, projectEvents, projectValue, editorTarget, patchState, persist, evaluate, restoreEdits, reusableView, withBindings } from "../shared/engine.ts";
+import { prepareUpdate, projectEvents, projectValue, editorTarget, persist, evaluate, restoreEdits, reusableView, withBindings } from "../shared/engine.ts";
 import { findTarget, pathsOverlap, readTarget } from "../shared/model-path.ts";
 import { isQuestionForm, prepareSubmission } from "../shared/choices.ts";
 import type { EditInput, RenderInput, SubmitInput } from "../shared/surface.ts";
@@ -84,16 +84,15 @@ export function applyAgentChange(record: SurfaceRecord, input: RenderInput) {
     delete record.generated;
     record.dataModel = {};
   } else {
-    if (!input.source && !input.stateEdits) throw Error("Update requires a source patch or stateEdits");
     const before = record.selections && visibleFrame(record).nodes;
     // Only an existing dependency on private choices may need the same
     // overlay after the patch. Do not let drafts mask an invalid new patch.
-    const overlay = requiredDrafts(record);
-    const program = input.source ? applyProgram(record, input.source, undefined, overlay) : record;
-    Object.assign(record, persist(input.stateEdits ? patchState(program, input.stateEdits, overlay) : program));
+    const {program,view} = prepareUpdate(record, input, requiredDrafts(record));
+    Object.assign(record, persist(program));
     if (input.title !== undefined) record.title = input.title;
     if (input.presentation !== undefined) record.presentation = input.presentation;
-    frame = markConflicts(record) ?? visibleFrame(record);
+    frame = record.drafts.length ? markConflicts(record) : reusableView(view);
+    frame ??= visibleFrame(record);
     if (before) clearChangedSelections(record, [...before.values()], [...frame.nodes.values()]);
   }
   touch(record);

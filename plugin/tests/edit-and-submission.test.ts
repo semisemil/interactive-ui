@@ -37,6 +37,72 @@ const questions=`const state={replace:false,rename:false,criteria:false,n:0};
   <button id="follow" label={[state.replace?"Ask B":"Ask A"]}/>
 </box>`;
 
+test("sorted table edits use the latest pane and the displayed row ID",async t=>{
+  reactTest(t);
+  const {renderer,load,native,colors}=testClient({});
+  Reflect.deleteProperty(native,"Animated");
+  const {EditableRecords}=load("../client/work-editors");
+  const source=`const state={rows:[["b","Beta",false],["a","Alpha",false]]};
+    <table id="tasks" columns={["Task","Done"]} fields="done" rows={state.rows} onChange={rows=>({rows})}/>`;
+  const program=hydrateAnswer(projectInline({source}).plan!);
+  const writes:unknown[]=[];
+  function view(revision:number,pending=false){
+    const context={colors,pending,anchor:()=>{},change:async (edit:unknown)=>{writes.push({revision,edit});return true;}};
+    return createElement(EditableRecords,{component:program.render(program.initial,revision),context});
+  }
+  let tree:any;
+  await act(async()=>{tree=renderer.create(view(1));});
+  t.after(async()=>{await act(async()=>tree.unmount());});
+  await act(async()=>{controlProps(tree,"Sort by Task").onPress();});
+  await act(async()=>{tree.update(view(2));});
+  await act(async()=>{controlProps(tree,"Done: Alpha").onPress();});
+  assert.deepEqual(writes,[{revision:2,edit:{componentId:"tasks",prop:"items",itemId:"a",field:"done",value:true}}]);
+  await act(async()=>{tree.update(view(2,true));});
+  assert.equal(controlProps(tree,"Done: Beta").disabled,true);
+});
+
+test("saving a normalized table cell clears its draft even when the row is unchanged",async t=>{
+  reactTest(t);
+  const source=`const state={saves:0,rows:[["a","Alpha","old"]]};
+    <box><text>Saved {state.saves}</text>
+      <table columns={["Task","Status"]} fields="status" rows={state.rows}
+        onChange={rows=>rows[0][2]==="reject" ? {unknown:true} :
+          {saves:state.saves+1,rows:rows.map(([id,name,status])=>[id,name,status.toLowerCase()])}}/>
+    </box>`;
+  const {renderer,load,native,colors}=testClient({useRpc:()=>async()=>projectInline({source})});
+  Reflect.set(native,"TextInput","TextInput");
+  Reflect.deleteProperty(native,"Animated");
+  const {useInlineSurface}=load("../client/inline-controller");
+  const {AnswerRenderer}=load("../client/answer-renderer");
+  let card:any,tree:any;
+  function App(){
+    card=useInlineSurface({source,colors,agentId:"a",hostId:"h"},false);
+    return card.surface?createElement(AnswerRenderer,{surface:card.surface,context:card.context}):null;
+  }
+  await act(async()=>{tree=renderer.create(createElement(App));});
+  t.after(async()=>{await act(async()=>tree.unmount());});
+  const input=()=>tree.root.findByType("TextInput").props;
+  const save=async(text:string)=>{
+    await act(async()=>input().onChangeText(text));
+    assert.equal(card.blocked,true);
+    await act(async()=>controlProps(tree,"Save Status: Alpha").onPress());
+  };
+  await save("OLD");
+  assert.equal(card.surface.root.children[0].props.text,"Saved 1");
+  assert.equal(card.blocked,false);
+  assert.equal(tree.root.findAllByType("Pressable").some((node:any)=>
+    ["Save Status: Alpha","Reset"].includes(node.props.accessibilityLabel)),false);
+  assert.equal(input().value,"old");
+  await save("reject");
+  assert.equal(card.blocked,true);
+  assert.equal(input().value,"reject");
+  assert.equal(card.surface.root.children[0].props.text,"Saved 1");
+  await save("NEW");
+  assert.equal(input().value,"new");
+  assert.equal(card.surface.root.children[0].props.text,"Saved 2");
+  assert.equal(card.blocked,false);
+});
+
 test("one selection state drives the screen, footer and cross-block report",async t=>{
   reactTest(t);
   const {renderer,load,native,colors}=testClient({});
@@ -125,6 +191,32 @@ const single=`const state={n:0};
   <button id="follow" label={[state.n===1?"Ask B":"Ask A"]}/>
 </box>`;
 
+test("concurrent copies share an initial request, not edits or callbacks",async t=>{
+  reactTest(t);
+  const source=`const state={n:1,delta:0};<box>
+    <slider id="n" label="Units" value={state.n} onChange={n=>({n:n+state.delta})}/>
+    <slider id="delta" label="Offset" value={state.delta} onChange={delta=>({delta})}/>
+    <text>{state.n}</text></box>`;
+  let requests=0;
+  const project=async()=>{requests++;return projectInline({source});};
+  const {renderer,load,native,colors}=testClient({useRpc:()=>project});
+  Reflect.deleteProperty(native,"Animated");
+  const {useInlineSurface}=load("../client/inline-controller");
+  const {AnswerRenderer}=load("../client/answer-renderer");
+  const cards:any[]=[];
+  function Card({index}:{index:number}){
+    const card=cards[index]=useInlineSurface({source,colors,agentId:"a",hostId:index===2?"other":"host"},false);
+    return card.surface?createElement(AnswerRenderer,{surface:card.surface,context:card.context}):null;
+  }
+  let tree:any;
+  await act(async()=>{tree=renderer.create([0,1,2].map(index=>createElement(Card,{key:index,index})));});
+  t.after(async()=>{await act(async()=>tree.unmount());});
+  assert.equal(requests,2);
+  await act(async()=>{assert.equal(await cards[0].context.change({componentId:"delta",prop:"value",value:3}),true);});
+  await act(async()=>{controlProps(tree,"Increase Units by 1").onPress();});
+  assert.deepEqual(cards.map(card=>answerNodes(card.surface.root).get("n")!.props.value),[5,1,1]);
+});
+
 test("a closed block recovers from a failed preview and transient final RPC without manual retry",async t=>{
   reactTest(t);
   const source='<text>Recovered after completion</text>';
@@ -208,6 +300,31 @@ test("pane copy checks the actual queued view",async t=>{
       assert.doesNotMatch(submissionMessage([...nodes.values()],"q",reopened.selections!.q),/Ask B/);
     }
   });
+});
+
+test("a timeline link tracks its pane title without starting a second playback clock",async t=>{
+  reactTest(t);
+  let watch:(event:{surface:SurfaceView})=>void;
+  const {renderer,load,colors}=testClient({
+    useAgent:()=>undefined,usePaseo:()=>({}),useRpc:()=>()=>{},
+    useSubscription:(_:unknown,__:unknown,callback:typeof watch)=>{watch=callback;return {status:"ready"};},
+  });
+  const {SurfaceTimeline}=load("../client/surfaces");
+  const source='const state={n:0};const tick=dt=>({n:state.n+1});<text>Time {state.n}</text>';
+  const surface:SurfaceView={agentId:"a",surfaceId:"clock",revision:1,title:"Clock",presentation:"pane",updatedAt:"",
+    deleted:false,conflicts:[],components:[],plan:projectInline({source}).plan};
+  const view=(presentation:string)=>createElement(SurfaceTimeline,{host:{id:"host"},theme:{colors},agentId:"a",
+    item:{data:{surfaceId:"clock",revision:1,presentation}}});
+  const timer=t.mock.method(globalThis,"setInterval");
+  let tree:any;
+  await act(async()=>{tree=renderer.create(view("pane"));});
+  t.after(async()=>{await act(async()=>tree.unmount());});
+  await act(async()=>watch({surface}));
+  await act(async()=>watch({surface:{...surface,revision:2,title:"New title"}}));
+  assert.match(JSON.stringify(tree.toJSON()),/New title/);
+  assert.equal(timer.mock.callCount(),0);
+  await act(async()=>tree.update(view("inline")));
+  assert.equal(timer.mock.callCount(),1);
 });
 
 test("cached pane receives authoritative removals without erasing new local choices",async t=>{

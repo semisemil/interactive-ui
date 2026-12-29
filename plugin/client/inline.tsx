@@ -5,6 +5,7 @@ import { Platform, Text, View } from "react-native";
 import { usePluginPreferences, useUiPreferences, PluginPreferencesProvider } from "./preferences";
 import { MotionPressable } from "./motion";
 import { HoldProse } from "./drag-area";
+import { useCommitted } from "./edit-state";
 import { HoverTip } from "./hover-tip";
 import { captionFaceSize, controlBox } from "./presentation";
 import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
@@ -81,8 +82,7 @@ export const InlineSegment = memo(function InlineSegment(props: InlineData & {
   const [held,setHeld]=useState<{key:string;after:string}>();
   const pinned=held?.key===key;
   const prose=pinned?held.after:after;
-  const latestAfter=useRef(after);
-  useLayoutEffect(()=>{latestAfter.current=after;},[after]);
+  const latestAfter=useCommitted(after);
   const hold=useMemo(()=>props.continuing ? ()=>{
     setHeld({key,after:latestAfter.current});
     return ()=>setHeld(undefined);

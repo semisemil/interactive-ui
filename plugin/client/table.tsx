@@ -9,6 +9,7 @@ import { controlBox, useMobileLayout } from "./presentation";
 import { dataStyle } from "./data-styles";
 import { estimateTextWidth, tableColumnWidths } from "./responsive";
 import { plainText } from "../shared/markdown";
+import { equalCells } from "./component-values";
 import { DisplayText } from "./display-text";
 import type { Dataset } from "../shared/dataset";
 
@@ -16,11 +17,10 @@ export type Sort = { column: number; descending: boolean };
 
 type RowProps = {
   content: ReactNode; index: number; label: string; colors: Colors; active: boolean;
-  toggle?: (index:number)=>void; question?: ReactNode; width?: number;
+  toggle: (index:number)=>void; question?: ReactNode; width?: number;
 };
 
 function tableRow({content,index,label,colors,active,toggle,question,width}:RowProps) {
-  if (!toggle) return <View>{content}</View>;
   return <View>
     <Pressable accessibilityRole="button" aria-expanded={active} accessibilityState={{ expanded: active, selected: active }}
       accessibilityLabel={label} onPress={() => toggle(index)}
@@ -35,10 +35,78 @@ function tableRow({content,index,label,colors,active,toggle,question,width}:RowP
 }
 const TableRow=memo(tableRow);
 
-export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspect, headerActions, editCell, fields }: Dataset & {
+type Cells = Dataset["rows"][number];
+type EditCell = (id:string, field:string, label:string, value:Cells[number])=>ReactNode;
+
+function cellStyle(colors:Colors, mobile:boolean, width:number, right:boolean, index:number) {
+  const style=dataStyle(colors.styleId,colors.size);
+  const ledger=style.table==="grid";
+  return {
+    width,
+    ...(Platform.OS === "web" ? { wordBreak: "keep-all", overflowWrap: "anywhere" } : {}),
+    paddingHorizontal:sizeSpace(colors,mobile?4:ledger?6:8), paddingVertical:style.rowPadding,
+    textAlign:right ? "right" as const : "left" as const,
+    ...(ledger && index > 0 ? { borderLeftWidth: 1, borderLeftColor: colors.border } : {}),
+  };
+}
+
+// Fresh projections contain fresh arrays. Compare only the visible row, its
+// stable edit target and the layout shared by every row, never event source.
+const RowCells=memo(function RowCells({cells,first,columns,colors,mobile,reflow,widths,numericColumn,literal,itemId,fields,editCell}:{
+  cells:Cells; first:boolean; columns:string[]; colors:Colors; mobile:boolean; reflow:boolean;
+  widths:number[]; numericColumn:boolean[]; literal:boolean; itemId?:string; fields?:string[]; editCell?:EditCell;
+}) {
+  const format=literal?sourceValue:displayValue;
+  const Cell=literal?Text:DisplayText;
+  const style=dataStyle(colors.styleId,colors.size).table;
+  const soft=style==="cards";
+  function editor(column:number) {
+    const field=fields?.[column-columns.length+fields.length];
+    if(field && itemId && editCell)return editCell(itemId,field,columns[column]+": "+cells[0],cells[column]);
+  }
+  if(reflow){
+    const pad=(n:number)=>sizeSpace(colors,n);
+    const card=colors.styleId==="studio" ? { ...(!first ? divider(colors) : {}), padding: pad(10) }
+      : soft ? { ...(hasMaterial(colors) ? materialInset(colors) : { backgroundColor: colors.surface0 }), borderRadius: 10, padding: pad(10) }
+      : first ? {paddingBottom:pad(10)} : {...divider(colors),paddingVertical:pad(10)};
+    return <View style={{ ...card, gap: pad(5) }}>
+      <Cell selectable style={[heading(colors), style==="rounded-header" ? { backgroundColor: colors.surface2, borderRadius: 6, padding: 6 } : undefined]}>
+        {format(cells[0])}
+      </Cell>
+      {columns.slice(1).map((label, i) => (
+        <View key={i} style={{ flexDirection: "row", gap: 12, alignItems: "baseline", justifyContent: "space-between" }}>
+          <Cell selectable style={[caption(colors), { width: "28%" }]}>{displayValue(label)}</Cell>
+          {editor(i+1) ?? <Cell selectable style={[body(colors), numeric, { textAlign: numericColumn[i + 1] ? "right" : "left", flex: 1, minWidth: 0 }]}>
+            {format(cells[i + 1])}
+          </Cell>}
+        </View>
+      ))}
+    </View>;
+  }
+  return <View style={{
+    flexDirection: "row",
+    ...(soft ? { backgroundColor: colors.surface1, borderRadius: 10, ...(hasMaterial(colors) ? materialInset(colors) : {}) }
+      : first ? {} : divider(colors)),
+  }}>
+    {cells.map((cell,column)=>{
+      const input=editor(column);
+      if(input)return <View key={column} style={{width:widths[column],justifyContent:"center"}}>{input}</View>;
+      return <Cell selectable key={column}
+        style={[body(colors),numeric,cellStyle(colors,mobile,widths[column],numericColumn[column],column),style==="document" && !column ? {fontWeight:"700"} : undefined]}>
+        {format(cell)}
+      </Cell>;
+    })}
+  </View>;
+},(a,b)=>a.first===b.first && a.colors===b.colors && a.mobile===b.mobile && a.reflow===b.reflow &&
+  a.literal===b.literal && a.itemId===b.itemId && a.editCell===b.editCell && equalCells(a.cells,b.cells) &&
+  equalCells(a.columns,b.columns) && equalCells(a.widths,b.widths) && equalCells(a.numericColumn,b.numericColumn) &&
+  (a.fields===b.fields || !!a.fields && !!b.fields && equalCells(a.fields,b.fields)));
+
+export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspect, headerActions, editCell, fields, itemIds }: Dataset & {
   headerActions?: ReactNode;
-  fields?: readonly string[];
-  editCell?: (row:number,column:number)=>ReactNode;
+  fields?: string[];
+  itemIds?: string[];
+  editCell?: EditCell;
   colors: Colors;
   literal: boolean;
   ko?: boolean;
@@ -46,7 +114,6 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
   onSort: (column: number) => void;
   inspect?: { selected: number; toggle: (index: number) => void; question: ReactNode };
 }) {
-  const format = literal ? sourceValue : displayValue;
   const visible = literal ? sourceValue : (value: unknown) => plainText(displayValue(value));
   const Cell = literal ? Text : DisplayText;
   const mobile = useMobileLayout(), studio = colors.styleId === "studio";
@@ -85,54 +152,15 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
     borderBottomWidth: soft ? 0 : editorial ? 2 : 1, borderBottomColor: editorial ? seriesColor(colors, 0) : colors.border,
     ...headerBand(colors),
   };
-  const cellStyle = (index: number) => ({
-    width: widths[index],
-    ...(Platform.OS === "web" ? { wordBreak: "keep-all", overflowWrap: "anywhere" } : {}),
-    paddingHorizontal: pad(mobile ? 4 : ledger ? 6 : 8), paddingVertical: style.rowPadding,
-    textAlign: numericColumn[index] ? "right" as const : "left" as const,
-    ...(ledger && index > 0 ? { borderLeftWidth: 1, borderLeftColor: colors.border } : {})
-  });
-
-  // Selecting a row or opening the tools changes chrome, not the cell tree.
-  const contents=useMemo(()=>reflow
-    ? rows.map((cells, index) => {
-      const card = studio ? { ...(index ? divider(colors) : {}), padding: pad(10) }
-        : soft ? { ...(hasMaterial(colors) ? materialInset(colors) : { backgroundColor: colors.surface0 }), borderRadius: 10, padding: pad(10) }
-        : index ? { ...divider(colors), paddingVertical: pad(10) } : { paddingBottom: pad(10) };
-      return <View style={{ ...card, gap: pad(5) }}>
-        <Cell selectable style={[heading(colors), fieldwork ? { backgroundColor: colors.surface2, borderRadius: 6, padding: 6 } : undefined]}>
-          {format(cells[0])}
-        </Cell>
-        {columns.slice(1).map((label, i) => (
-          <View key={i} style={{ flexDirection: "row", gap: 12, alignItems: "baseline", justifyContent: "space-between" }}>
-            <Cell selectable style={[caption(colors), { width: "28%" }]}>{displayValue(label)}</Cell>
-            {editCell?.(index,i+1) ?? <Cell selectable style={[body(colors), numeric, { textAlign: numericColumn[i + 1] ? "right" : "left", flex: 1, minWidth: 0 }]}>
-              {format(cells[i + 1])}
-            </Cell>}
-          </View>
-        ))}
-      </View>;
-    })
-    : rows.map((cells, index) => <View style={{
-        flexDirection: "row",
-        ...(soft ? { backgroundColor: colors.surface1, borderRadius: 10, ...(hasMaterial(colors) ? materialInset(colors) : {}) }
-          : index ? divider(colors) : {}),
-      }}>
-        {cells.map((cell, column) => {
-          const editor=editCell?.(index,column);
-          if(editor)return <View key={column} style={{width:widths[column],justifyContent:"center"}}>{editor}</View>;
-          return <Cell selectable key={column}
-            style={[body(colors), numeric, cellStyle(column), editorial && column === 0 ? { fontWeight: "700" } : undefined]}>
-            {format(cell)}
-          </Cell>;
-        })}
-      </View>),
-    [rows, columns, reflow, widths, numericColumn, colors, mobile, literal, editCell]);
-  const page=contents.map((content,index)=>{
-    const active=inspect?.selected===index;
-    return <TableRow key={index} content={content} index={index} colors={colors} active={active}
+  const contents=useMemo(()=>rows.map((cells,index)=>
+    <RowCells key={itemIds?.[index] ?? index} cells={cells} first={index===0} columns={columns} colors={colors} mobile={mobile} reflow={reflow}
+      widths={widths} numericColumn={numericColumn} literal={literal} itemId={itemIds?.[index]} fields={fields} editCell={editCell}/>),
+    [rows,columns,colors,mobile,reflow,widths,numericColumn,literal,itemIds,fields,editCell]);
+  const page=!inspect ? contents : contents.map((content,index)=>{
+    const active=inspect.selected===index;
+    return <TableRow key={itemIds?.[index] ?? index} content={content} index={index} colors={colors} active={active}
       label={(ko ? "행 선택: " : "Select row: ") + visible(rows[index][0])}
-      toggle={inspect?.toggle} question={active ? inspect.question : undefined}
+      toggle={inspect.toggle} question={active ? inspect.question : undefined}
       width={available ? available-frameWidth : undefined}/>;
   });
   // Only use spare space in a left-aligned heading. Never resize data columns
@@ -151,7 +179,7 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
       accessibilityLabel={(ko ? "정렬: " : "Sort by ") + visible(label) + order}
       accessibilityState={{ selected: active }} onPress={() => onSort(index)}
       style={({ pressed }) => [
-        cellStyle(index), controlBox, { justifyContent: "center" },
+        cellStyle(colors,mobile,widths[index],numericColumn[index],index), controlBox, { justifyContent: "center" },
         inlineActions && index===last ? {width:widths[index]-actionWidth} : null,
         pressed || active ? { backgroundColor: colors.accentSoft ?? colors.surface1 } : undefined,
       ]}>

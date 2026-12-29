@@ -10,15 +10,15 @@ import { errorText, operationId } from "./requests";
 import type { Edit } from "./surface-context";
 import { prepareSubmission } from "../shared/choices";
 import { useFormDelivery, type Destination } from "./form-delivery";
-import { editingBasis, rememberView, usePaneEditQueue } from "./edit-state";
+import { editingBasis, rememberView, usePaneEditQueue, type PaneSnapshot } from "./edit-state";
 
-function fields(surface:SurfaceView) {
+function fields(surface:PaneSnapshot) {
   if (!surface.plan) return [];
   const program=hydrateAnswer(surface.plan);
   return [...answerNodes(program.render(program.initial,1)).values()];
 }
 
-function readField(surface: SurfaceView, edit: Edit): Json | undefined {
+function readField(surface: PaneSnapshot, edit: Edit): Json | undefined {
   const component=fields(surface).find(item => item.id === edit.componentId);
   const value=component?.props[edit.prop];
   // Equal empty answers do not identify a question. Include the complete
@@ -40,20 +40,22 @@ function readField(surface: SurfaceView, edit: Edit): Json | undefined {
 }
 
 type OptimisticEdit = { restore: () => void; lostAt?: number };
-const recentSurfaces = new Map<string, SurfaceView>();
-export function useSurface(hostId: string, agentId: string, surfaceId: string, minimumRevision = 0) {
+const recentSurfaces = new Map<string, PaneSnapshot>();
+export function useSurface(hostId: string, agentId: string, surfaceId: string, minimumRevision = 0, reference = false) {
   const enqueue = usePaneEditQueue(run);
   const delivery = useFormDelivery(agentId);
   const key = JSON.stringify([hostId, agentId, surfaceId]);
-  const [initial] = useState(() => { const cached = recentSurfaces.get(key); return cached && cached.revision >= minimumRevision ? cached : undefined; });
+  const [surface, setSurface] = useState(() => {
+    const cached = recentSurfaces.get(key);
+    return cached && cached.revision >= minimumRevision ? cached : undefined;
+  });
   const get = useRpc(getRpc);
   const edit = useRpc(editRpc);
   const submit = useRpc(submitRpc);
-  const [surface, setSurface] = useState<SurfaceView | undefined>(initial);
   const [ready, setReady] = useState(false);
   const [failure, setFailure] = useState<string>();
   const [pending, setPending] = useState(false);
-  const current = useRef<SurfaceView | undefined>(initial);
+  const current = useRef(surface);
   const optimistic = useRef<OptimisticEdit | undefined>(undefined);
   const [uncertain] = useState(() => new WeakMap<Edit | {patch:AnswerState}, { request: EditInput; rebased: boolean }>());
   const busy = useRef(false);
@@ -69,9 +71,10 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
     if (!current.current || value.revision >= current.current.revision) {
       setReady(true);
       if (current.current?.revision === value.revision) return;
-      current.current = value;
-      rememberView(recentSurfaces, key, value);
-      setSurface(value);
+      const {components,...snapshot}=value;
+      current.current = snapshot;
+      rememberView(recentSurfaces, key, snapshot);
+      setSurface(snapshot);
     }
   }, [agentId, surfaceId, key]);
 
@@ -99,7 +102,7 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
     accept(event.surface);
   });
 
-  async function run(action: (latest: SurfaceView) => Promise<void>): Promise<boolean> {
+  async function run(action: (latest: PaneSnapshot) => Promise<void>): Promise<boolean> {
     if (!mounted.current || !ready || !current.current || busy.current) return false;
     busy.current = true;
     setPending(true);
@@ -127,13 +130,13 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
     const intent: OptimisticEdit | undefined = restore ? { restore } : undefined;
     if (intent) optimistic.current = intent;
     return enqueue(origin.revision, async (base, continuous) => {
-      const matches = (view: SurfaceView) => {
+      const matches = (view: PaneSnapshot) => {
         const items=fields(view);
         return "componentId" in input && basis === editingBasis(items.find(c => c.id === input.componentId),items);
       };
       if (base.deleted || ("events" in input && !basis) || (basis && !matches(base)))
         throw Error("The placement changed. Review it before applying.");
-      const canRebase = (view: SurfaceView) => {
+      const canRebase = (view: PaneSnapshot) => {
         if ("patch" in input || ("resolve" in input && input.resolve)) return false;
         if (basis) return matches(view);
         const before = readField(origin, input);
@@ -205,7 +208,9 @@ export function useSurface(hostId: string, agentId: string, surfaceId: string, m
     return run(async () => { setFailure(await delivery.deliver(question, destination)); });
   }
 
-  const live = useAnswerProjection(surface?.plan, undefined,
+  // A timeline link watches the title and deletion state, but must not run
+  // a second copy of the pane's script or start its own playback clock.
+  const live = useAnswerProjection(reference || surface?.deleted ? undefined : surface?.plan, undefined,
     (patch,restore)=>change({patch}, undefined, restore),
     (componentId,value,restore)=>change({componentId,prop:"playback",value}, undefined, restore));
   const view = useMemo(() => surface && {...surface,root:live.root}, [surface, live.root]);

@@ -1,3 +1,4 @@
+import { useCommitted } from "./edit-state";
 import { sliderText } from "../shared/number-format";
 import { plainText } from "../shared/markdown";
 import { DisplayText } from "./display-text";
@@ -123,7 +124,7 @@ export function SliderColumns({sliders,children}:{sliders:RenderNode[];children:
 
 function SliderControl({ field, value, disabled, colors, onChange, onEditing, onDrag, ko }: { field: Field; value: Json | undefined; disabled: boolean; colors: Colors; onChange: (value: Json) => void; onDrag?: (value?: number) => void; onEditing?: (editing: boolean) => void; ko?: boolean }) {
   const min = field.min ?? 0, step = field.step ?? 1;
-  const grid = sliderGrid(min, field.max ?? 100, step);
+  const grid = useMemo(()=>sliderGrid(min,field.max??100,step),[min,field.max,step]);
   const {max, snap} = grid;
   const current = typeof value === "number" ? value : min;
   const [preview, setPreview] = useState(current), [dragging, setDragging] = useState(false);
@@ -135,7 +136,8 @@ function SliderControl({ field, value, disabled, colors, onChange, onEditing, on
   const labelWidth = Math.max(sizeStep(colors, 96, 108, 128), Math.min(width / 3, columns.label + 8));
   const digitWidth = sizeStep(colors, 8, 9, 10);
   const bound = Math.max(sizeStep(colors, 24, 28, 32), columns.digits * digitWidth);
-  const valueWidth = Math.max(36, Math.max(columns.value,sliderText(shown,step).length) * digitWidth + 8);
+  const shownText=sliderText(shown,step);
+  const valueWidth = Math.max(36, Math.max(columns.value,shownText.length) * digitWidth + 8);
   // Reserve the thumb margins and a usable drag distance before placing everything in one row.
   const inline = width >= labelWidth + 2 * (bound + target) + valueWidth + 172;
   function adjust(direction: number) {
@@ -169,14 +171,29 @@ function SliderControl({ field, value, disabled, colors, onChange, onEditing, on
     {inline && rail}
     <View style={[row,{flexWrap:"nowrap",gap:4,maxWidth:"100%"}]}>
       <Action compact label="−" accessibilityLabel={ko?field.label+" "+step+" 감소":"Decrease "+field.label+" by "+step} colors={colors} disabled={disabled||shown<=min} onPress={() => adjust(-1)}/>
-      <DisplayText selectable style={{color:colors.foreground,fontVariant:["tabular-nums"],fontWeight:"600",textAlign:"center",width:valueWidth,flexShrink:1}}>{sliderText(shown,step)}</DisplayText>
+      <DisplayText selectable style={{color:colors.foreground,fontVariant:["tabular-nums"],fontWeight:"600",textAlign:"center",width:valueWidth,flexShrink:1}}>{shownText}</DisplayText>
       <Action compact label="+" accessibilityLabel={ko?field.label+" "+step+" 증가":"Increase "+field.label+" by "+step} colors={colors} disabled={disabled||shown>=max} onPress={() => adjust(1)}/>
     </View>
     {!inline && rail}
   </View>;
 }
 
-export function FieldControl({ field, value, disabled, colors, onChange, error, onFocus, autoFocus, onEditing, onDrag, ko }: { field: Field; value: Json | undefined; disabled: boolean; colors: Colors; onChange: (value: Json) => void; error?: string; onFocus?: () => void; autoFocus?: boolean; onDrag?: (value?: number) => void; onEditing?: (editing: boolean) => void; ko?: boolean }) {
+type FieldProps = {
+  field:Field; value:Json|undefined; disabled:boolean; colors:Colors; error?:string; autoFocus?:boolean; ko?:boolean;
+  onChange:(value:Json)=>void; onFocus?:()=>void; onDrag?:(value?:number)=>void; onEditing?:(editing:boolean)=>void;
+};
+
+export function FieldControl(props:FieldProps) {
+  const latest=useCommitted(props);
+  const {field,value,disabled,colors,error,autoFocus,ko}=props;
+  const definition=JSON.stringify(field);
+  return useMemo(()=><FieldInput field={field} value={value} disabled={disabled} colors={colors} error={error} autoFocus={autoFocus} ko={ko}
+    onChange={next=>latest.current.onChange(next)} onFocus={()=>latest.current.onFocus?.()}
+    onDrag={next=>latest.current.onDrag?.(next)} onEditing={active=>latest.current.onEditing?.(active)}/>,
+    [definition,value,disabled,colors,error,autoFocus,ko,latest]);
+}
+
+function FieldInput({ field, value, disabled, colors, onChange, error, onFocus, autoFocus, onEditing, onDrag, ko }: FieldProps) {
   const styles = formStyle(colors);
   const mobile = useMobileLayout();
   const [focused,setFocused] = useState(false);

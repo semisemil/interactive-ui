@@ -4,6 +4,9 @@ import {mkdtemp,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {SurfaceRepository} from "../server/repository.ts";
+import {createSurface,readSnapshot} from "../server/surface-record.ts";
+import {applyAgentChange} from "../server/surface-changes.ts";
+import {applyDisplay,patchState,project} from "../shared/engine.ts";
 import {projectInline} from "../server/inline.ts";
 import {registerAgentHooks} from "../server/agent.ts";
 import type {Component,Result,SurfaceView} from "../shared/surface.ts";
@@ -11,6 +14,17 @@ import type {Component,Result,SurfaceView} from "../shared/surface.ts";
 function surface(result:Result):SurfaceView {assert.equal(result.ok,true,result.error);assert.ok(result.surface);return result.surface;}
 function control(view:{components:Component[]},type:string):Component {const item=view.components.find(item=>item.type===type);assert.ok(item,`Missing ${type}`);return item;}
 async function workspace(t:any){const root=await mkdtemp(join(tmpdir(),"answer-contract-"));t.after(()=>rm(root,{recursive:true,force:true}));return {root,repo:new SurfaceRepository(root)};}
+test("the standalone patch and pane helpers still return a projectable program and an editable record",()=>{
+  const source='const state={n:1};<text>Count {state.n}</text>';
+  const program=patchState(applyDisplay(source),[{state:"n",value:2}]);
+  assert.equal(control(project(program),"Text").props.text,"Count 2");
+  const pane=createSurface("owner",{operation:"create",operationId:"start",surfaceId:"card",title:"Card",source});
+  applyAgentChange(pane,{operation:"update",operationId:"update",surfaceId:"card",expectedRevision:1,
+    source:'const state={n:0};<text>New {state.n}</text>',stateEdits:[{state:"n",value:3}]});
+  assert.equal(readSnapshot(pane).revision,2);
+  assert.equal(control(project(pane),"Text").props.text,"New 3");
+});
+
 test("inline calculations and handlers see the stored shape of compact table rows",()=>{
   const source=`const state={rows:[["x","A",false]],n:0};
     <box>
@@ -44,6 +58,21 @@ test("editable table keeps display columns and positional calculations across pa
     {state:"rows",op:"remove",itemId:"a"},
   ]}));
   assert.deepEqual(updated.plan!.initial.rows,[["b","Deploy","Ready",true],["c","Publish","Internal only",true]]);
+});
+
+test("a positional table that overrides its binding must render the stored rows",async t=>{
+  const {repo}=await workspace(t);
+  const source=`const state={rows:[["a","Before",false]]};
+    <box><text>{state.rows[0][1]}</text>
+    <table columns={["Task","Done"]} fields="done" rows={state.rows}
+      {...{rows:[["a","After",false]]}} onChange={rows=>({rows})}/></box>`;
+  const projected=projectInline({source});
+  assert.equal(control(projected,"Text").props.text,"After");
+  const created=surface(await repo.mutate("owner",{operation:"create",surfaceId:"tasks",operationId:"create",title:"Tasks",source}));
+  assert.equal(control(created,"Text").props.text,"After");
+  const copied=surface(await repo.promote({agentId:"owner",operationId:"copy",source,dataModel:projected.dataModel}));
+  assert.equal(control(copied,"Text").props.text,"After");
+  assert.deepEqual(copied.plan!.initial.rows,[["a","After",false]]);
 });
 
 test("editable table maps trailing fields without changing display cells",()=>{

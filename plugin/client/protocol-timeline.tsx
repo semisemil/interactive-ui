@@ -4,7 +4,6 @@ import {Markdown} from "@getpaseo/plugin/client/ui";
 import {View} from "react-native";
 import {z} from "zod";
 import {openUiTimeline} from "../shared/inline";
-import {openUiFences} from "../shared/pane-fence";
 import {PluginPreferencesProvider} from "./preferences";
 import {InlineSegment, useTimelineAgent} from "./inline";
 import {MessageBatchCoordinator} from "./batch-submit";
@@ -20,17 +19,9 @@ function useTimelineMessage(text:string, phase:"streaming"|"complete") {
   const newline = marker >= 0 && /[`\s]/.test(text[marker+4] ?? "") ? text.indexOf("\n", marker + 4) : -1;
   const tail = newline >= 0 ? text.slice(newline + 1) : "";
   const prefix = newline >= 0 && !/[`~]/.test(tail) ? text.slice(0,newline) : text;
-  const parsed = useMemo(() => {
-    const message = openUiTimeline(prefix,phase);
-    const last = message?.items.at(-1);
-    if (!last || !("source" in last.data)) return {message, closed:false};
-    const lines = prefix.split(/\r?\n/);
-    const block = openUiFences(lines).at(-1);
-    const closed = (block?.kind === "inline" || block?.kind === "answer") && block.end === lines.length-1;
-    return {message, closed};
-  }, [prefix, phase]);
-  if (prefix === text) return {message:parsed.message, trailing:""};
-  if (parsed.closed) return {message:parsed.message, trailing:tail.replace(/\r\n/g,"\n").trim()};
+  const message = useMemo(() => openUiTimeline(prefix,phase), [prefix, phase]);
+  if (prefix === text) return {message, trailing:""};
+  if (message?.closed) return {message, trailing:tail.replace(/\r\n/g,"\n").trim()};
   return {message:openUiTimeline(text,phase), trailing:""};
 }
 
@@ -38,9 +29,9 @@ export function ProtocolTimeline(props:PluginTimelineItemProps<z.infer<typeof pr
   const agent = useTimelineAgent(props.agentId);
   const {text,phase}=props.item.data;
   const {message,trailing}=useTimelineMessage(text,phase);
-  const last=message?.items.at(-1)?.data;
-  const pending=last && "status" in last && last.status==="pending" ? text : undefined;
-  const previewSource=useMemo(()=>pending ? streamingPreview(pending,phase,agent.protocol) : undefined,[pending,phase,agent.protocol]);
+  const pending=message?.pending;
+  const previewSource=useMemo(()=>pending ? streamingPreview(pending,phase,agent.protocol) : undefined,
+    [pending?.kind,pending?.body,phase,agent.protocol]);
   if(!message)return <Markdown>{text}</Markdown>;
   return <PluginPreferencesProvider><View style={{gap:16}}>
     <MessageBatchCoordinator agentId={props.agentId} colors={props.theme.colors}>

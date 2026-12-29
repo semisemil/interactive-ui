@@ -1,6 +1,7 @@
 import {frameScript} from "./frame-channel";
 import type { RenderNode } from "../shared/answer-tree";
-import { useEffect,useId,useMemo,useState } from "react";
+import { useEffect,useId,useMemo,useRef,useState } from "react";
+import { shareRender } from "./requests";
 import { Platform,Pressable,Text,View } from "react-native";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { useRpc } from "@getpaseo/plugin/client";
@@ -15,6 +16,7 @@ import { DataFrame } from "./data-frame";
 import { DisplayText } from "./display-text";
 
 type DiagramProps={component:RenderNode;context:Context;cursor?:Cursor};
+const rendering=new Map<string,Promise<DiagramRenderResult>>();
 
 function renderOptions(colors:Context["colors"],width:number) {
   const palette={surface0:colors.surface0,surface1:colors.surface1,surface2:colors.primarySoft??colors.surface2,
@@ -51,6 +53,7 @@ export function Diagram({component,context,cursor}:DiagramProps) {
   const destinations=visits?new Set(visits):undefined;
   const sourceId=useId();
   const render=useRpc(diagramRpc);
+  const queue=useRef<{active:number;next?:()=>void}>({active:0}).current;
   const [width,setWidth]=useState(0);
   const [result,setResult]=useState<{request:string;geometry:string;value:DiagramRenderResult}>();
   const geometry=mermaid??JSON.stringify(input);
@@ -61,16 +64,26 @@ export function Diagram({component,context,cursor}:DiagramProps) {
     if(!request||hidden||value)return;
     let current=true;
     async function load() {
+      queue.active++;
       try {
-        const response=await render(JSON.parse(request));
+        const key=JSON.stringify([context.hostId,context.agentId])+request;
+        const response=await shareRender(rendering,key,()=>render(JSON.parse(request)));
         if(current)setResult({request,geometry,value:diagramRenderResult.parse(response)});
       } catch {
         if(current)setResult({request,geometry,value:{error:{code:"transport"}}});
+      } finally {
+        queue.active--;
+        const next=queue.next;
+        queue.next=undefined;
+        next?.();
       }
     }
-    void load();
-    return ()=>{current=false;};
-  },[request,geometry,hidden,render,value,result]);
+    // Allow a new layout to overtake a slow one, but don't fill the worker
+    // queue with layouts that a later slider move has already superseded.
+    if(queue.active<2)void load();
+    else queue.next=load;
+    return ()=>{current=false; if(queue.next===load)queue.next=undefined;};
+  },[request,geometry,hidden,render,value,result,context.hostId,context.agentId,queue]);
   const error:{code:DiagramErrorCode;line?:number;column?:number}|undefined=streaming?undefined:
     diagramError?{code:diagramError}:value&&"error" in value?value.error:undefined;
   const image=result&&"svg" in result.value?result.value:undefined;

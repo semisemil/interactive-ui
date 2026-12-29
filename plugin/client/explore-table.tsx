@@ -16,7 +16,11 @@ export type { Dataset } from "../shared/dataset";
 export type Scalar = Dataset["rows"][number][number];
 
 
-const match=(value:Scalar|undefined,query:string)=>sourceValue(value).toLocaleLowerCase().includes(query.toLocaleLowerCase())||String(value??"").toLocaleLowerCase().includes(query.toLocaleLowerCase());
+function match(value:Scalar|undefined,query:string) {
+  // A numeric cell is searchable both as written and with grouping commas.
+  if(typeof value==="number" && !query.includes(","))return String(value).includes(query);
+  return sourceValue(value).toLocaleLowerCase().includes(query);
+}
 
 export function useExplore(data:Dataset, linkedFilter="", initial?: TableFilters) {
   const [query,setQuery]=useState(initial?.query ?? "");
@@ -24,9 +28,14 @@ export function useExplore(data:Dataset, linkedFilter="", initial?: TableFilters
   const [filter,setFilter]=useState(initial?.filter ?? "");
   const [sort,setSort]=useState<Sort | undefined>(initial?.sort);
   const rows=useMemo(()=>{
-    const result=data.rows.map((values,index)=>({index,values})).filter(item=>
-      (!linkedFilter||item.values.some(value=>match(value,linkedFilter)))&&
-      (!query||item.values.some(value=>match(value,query)))&&(!filter||column===undefined||match(item.values[column],filter)));
+    const linked=linkedFilter.toLocaleLowerCase(), search=query.toLocaleLowerCase(), field=filter.toLocaleLowerCase();
+    const result:{index:number;values:Scalar[]}[]=[];
+    data.rows.forEach((values,index)=>{
+      if(linked && !values.some(value=>match(value,linked)))return;
+      if(search && !values.some(value=>match(value,search)))return;
+      if(field && column!==undefined && !match(values[column],field))return;
+      result.push({index,values});
+    });
     let collator:Intl.Collator|undefined;
     if(sort)result.sort((a,b)=>{
       const av=a.values[sort.column],bv=b.values[sort.column];

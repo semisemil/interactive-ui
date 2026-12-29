@@ -30,7 +30,9 @@ function format(value:unknown,decimal:(value:number)=>string):string {
   if(value===null||value===undefined)return "—";
   if(typeof value!=="number"||!Number.isFinite(value))return String(value);
   const raw=decimal(value);
-  if(raw.includes("e"))return raw;
-  const [whole,fraction]=raw.split(".");
-  return whole.replace(/\B(?=(\d{3})+(?!\d))/g,",")+(fraction===undefined?"":"."+fraction);
+  if(raw.length<=3 || raw.includes("e"))return raw;
+  const dot=raw.indexOf(".");
+  const end=dot<0?raw.length:dot;
+  if(end<=(raw[0]==="-"?4:3))return raw;
+  return raw.slice(0,end).replace(/\B(?=(\d{3})+(?!\d))/g,",")+raw.slice(end);
 }

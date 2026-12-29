@@ -68,28 +68,28 @@ export function useFollowUps(questions: RenderNode | undefined, context: Context
   return { picker, selection, key };
 }
 
-const ChoiceRow = memo(function ChoiceRow({ option, index, score, selected, recommended, tied, disabled, colors, ko, onPress }: {
-  option: ChoiceOption; index: number; score?: number; selected: boolean; recommended: boolean; tied: boolean; disabled: boolean; colors: Colors; ko: boolean; onPress: (id:string) => void;
+const ChoiceRow = memo(function ChoiceRow({ id, title, detail, index, score, selected, recommended, tied, disabled, colors, ko, onPress }: {
+  id: string; title: string; detail: string; index: number; score?: number; selected: boolean; recommended: boolean; tied: boolean; disabled: boolean; colors: Colors; ko: boolean; onPress: (id:string) => void;
 }) {
   const styles = formStyle(colors);
   const titleStyle = styles.choiceText(selected);
   const recommendation = recommended ? ko ? tied ? "공동 1위" : "추천" : tied ? "Joint first" : "Recommended" : "";
   const scoreText = score === undefined ? "" : score.toFixed(2) + " / 5";
-  return <MotionPressable accessibilityRole="radio" accessibilityLabel={[plainText(option.title) + ". " + plainText(option.detail), recommendation, scoreText].filter(Boolean).join(" ")}
-    accessibilityState={{ checked: selected, disabled }} aria-checked={selected} disabled={disabled} onPress={()=>onPress(option.id)}
+  return <MotionPressable accessibilityRole="radio" accessibilityLabel={[plainText(title) + ". " + plainText(detail), recommendation, scoreText].filter(Boolean).join(" ")}
+    accessibilityState={{ checked: selected, disabled }} aria-checked={selected} disabled={disabled} onPress={()=>onPress(id)}
     style={[controlBoxFor(colors), styles.choice(selected,index), {flexDirection:"row",alignItems:"flex-start",gap:sizeStep(colors,8,10,12)}]}>
     {colors.styleId==="ledger" ? <DisplayText style={[styles.detailText,numeric,{lineHeight:titleStyle.lineHeight}]}>{String(index+1).padStart(2,"0")}</DisplayText> : null}
     {colors.styleId!=="glass" && <ChoiceIndicator styles={styles} selected={selected} lineHeight={Number(titleStyle.lineHeight)}/>}
     <View style={{flex:1,minWidth:0,gap:5}}>
       <View style={[row,{rowGap:4}]}>
-        <DisplayText selectable style={[titleStyle,{flexShrink:1},disabled && !selected && styles.disabledText]}>{option.title}</DisplayText>
+        <DisplayText selectable style={[titleStyle,{flexShrink:1},disabled && !selected && styles.disabledText]}>{title}</DisplayText>
         {recommendation ? <View style={styles.badge}>
           {styles.badgeDot ? <View style={{width:5,height:5,borderRadius:3,backgroundColor:colors.accentSecondary??styles.ink}}/> : null}
           <DisplayText selectable style={styles.badgeText}>{recommendation}</DisplayText>
         </View> : null}
         {scoreText ? <DisplayText selectable style={[styles.chipText(true),numeric,{marginLeft:"auto"}]}>{scoreText}</DisplayText> : null}
       </View>
-      <DisplayText selectable style={styles.detailText}>{option.detail}</DisplayText>
+      <DisplayText selectable style={styles.detailText}>{detail}</DisplayText>
       {score !== undefined ? <View accessible={false} style={[styles.track,{marginTop:4,overflow:"hidden"}]}>
         <MotionFill percent={score*20} style={{...styles.track,backgroundColor:styles.ink}}/>
       </View> : null}
@@ -306,7 +306,7 @@ function Decision({ component, context, actionColors, components, group, inputs,
       </MotionDisclosure> : null}
     </MotionDisclosure> : null}
     <View accessibilityRole="radiogroup" accessibilityLabel={plainText(text(component.props.topic))} style={styles.list}>
-      {options.map((option,index) => <ChoiceRow index={index} key={option.id} option={option} colors={colors} ko={ko} score={comparing ? ranking.scores[index] : undefined}
+      {options.map((option,index) => <ChoiceRow index={index} key={option.id} id={option.id} title={option.title} detail={option.detail} colors={colors} ko={ko} score={comparing ? ranking.scores[index] : undefined}
         selected={selected === option.id} recommended={leaders.includes(option.id)} tied={leaders.length > 1} disabled={disabled} onPress={choose}/>)}
     </View>
     {selectedOption ? <DisplayText selectable accessibilityLiveRegion="polite" style={[caption(colors),{fontSize:12,fontWeight:"500"}]}>✓  {t("My selection: ", "내 선택: ") + selectedOption.title}</DisplayText> : null}

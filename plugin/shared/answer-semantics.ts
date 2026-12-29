@@ -150,9 +150,12 @@ const stepItem=z.union([
   z.tuple([label,stepDetail,stepStatus]),
 ]);
 const detailsProps=z.object({title:label,open:z.boolean().default(false)}).strict();
+const inputOptions=z.array(z.union([nonempty,z.tuple([nonempty,nonempty])])).min(1);
 // Answer JSX-only leaf schemas kept out of exported `schemas` so legacy
 // `catalog.ts` (`leaves`/`parser`) and `engine.ts` (`isolateLeaves`) stay untouched.
 const answerSchemas={
+  Select:schemas.Select.extend({options:inputOptions}),
+  MultiSelect:schemas.MultiSelect.extend({options:inputOptions}),
   Image:z.strictObject({path:imagePath,alt:nonempty}),
   Steps:z.object({title,items:z.array(stepItem).min(1).max(24),current:z.number().int().nonnegative().optional()}).strict(),
 };

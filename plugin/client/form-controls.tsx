@@ -153,7 +153,7 @@ export function StandaloneInput({ component, context, control }: { component: Re
   const { props } = component;
   const field = {
     id: component.id, label: String(props.label ?? ""), type: fieldTypes[componentName(component.tag)], required: false, hint: "",
-    options: (props.options ?? []) as string[], min: props.min as number | undefined,
+    options: props.options ?? [], min: props.min as number | undefined,
     max: props.max as number | undefined, step: props.step as number | undefined, lineLimit: props.lineLimit as number | undefined,
   };
   function error(value: Json): string | undefined {

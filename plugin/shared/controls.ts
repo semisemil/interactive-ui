@@ -6,6 +6,11 @@ import type { Json } from "./surface.ts";
 
 export const controlNames = ["TextInput", "TextArea", "NumberInput", "DatePicker", "Checkbox", "Select", "MultiSelect", "Slider", "Grid"] as const;
 
+export type InputOption = string | [value:string, label:string];
+export function optionPair(option:InputOption): [string,string] {
+  return typeof option==="string" ? [option,option] : option;
+}
+
 export function numberDraft(text: string): string | number {
   // A trailing decimal point is still being edited, even if Number accepts it.
   if (/\.(?:[eE]|$)/.test(text.trim())) return text;
@@ -47,9 +52,13 @@ export function validControl(type: string, props: Record<string, Json>): boolean
     case "DatePicker": return typeof value === "string" && (!value || isIsoDate(value));
     case "Checkbox": return typeof value === "boolean";
     case "Select": case "MultiSelect": {
-      if (!Array.isArray(options) || !options.length || !options.every(item => typeof item === "string") || !uniqueLabels(options)) return false;
-      if (type === "Select") return typeof value === "string" && (!value || options.includes(value));
-      return Array.isArray(value) && new Set(value).size === value.length && value.every(item => typeof item === "string" && options.includes(item));
+      if (!Array.isArray(options) || !options.length || !options.every((item):item is InputOption =>
+        typeof item==="string" || Array.isArray(item) && item.length===2 && item.every(part=>typeof part==="string"))) return false;
+      const pairs=options.map(optionPair);
+      const values=new Set(pairs.map(([key])=>key));
+      if (values.size!==pairs.length || !uniqueLabels(pairs.map(([,label])=>label))) return false;
+      if (type === "Select") return typeof value === "string" && (!value || values.has(value));
+      return Array.isArray(value) && new Set(value).size === value.length && value.every(item => typeof item === "string" && values.has(item));
     }
     case "Slider": {
       if (typeof value !== "number" || typeof min !== "number" || typeof max !== "number" || typeof step !== "number" ||

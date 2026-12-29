@@ -1,5 +1,5 @@
 import {componentName,childrenOf,type RenderNode} from "./answer-tree.ts";
-import { validControl } from "./controls.ts";
+import { optionPair, validControl, type InputOption } from "./controls.ts";
 import { answerText, formMessage } from "./forms.ts";
 import { plainText } from "./markdown.ts";
 import type { ChoiceSubmission, Json, Submission } from "./surface.ts";
@@ -98,7 +98,12 @@ export function fieldLines(fields: string[], components: ReadonlyMap<string, Ren
   return fields.map(id => {
     const field = components.get(id);
     if (!field || !validControl(componentName(field.tag), field.props)) throw Error("Expected a named input: " + id);
-    const { label, value } = field.props;
+    const { label, options } = field.props;
+    let { value } = field.props;
+    if (field.tag==="select" || field.tag==="multiselect") {
+      const labels=new Map((options as InputOption[]).map(optionPair));
+      value=Array.isArray(value) ? value.map(key=>labels.get(key)) : labels.get(value) ?? "";
+    }
     return plainText(String(label)) + ": " + answerText(componentName(field.tag), value);
   });
 }

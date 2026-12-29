@@ -37,6 +37,46 @@ const questions=`const state={replace:false,rename:false,criteria:false,n:0};
   <button id="follow" label={[state.replace?"Ask B":"Ask A"]}/>
 </box>`;
 
+test("select and multiselect keep option values in state and submit visible labels",async t=>{
+  reactTest(t);
+  const source=`const state={mode:"edit",tags:["CSV"]};
+    <box>
+      <input id="mode" type="select" label="Mode" options={[["edit","Edit"],["code","Implement"]]} value={state.mode} onChange={mode=>({mode})}/>
+      <input id="tags" type="multiselect" label="Tags" options={["CSV",["auth","Sign in"]]} value={state.tags} onChange={tags=>({tags})}/>
+      <button id="send" label="Submit" fields={["mode","tags"]}/>
+    </box>`;
+  const {renderer,load,native,colors}=testClient({useRpc:()=>async()=>projectInline({source})});
+  Reflect.deleteProperty(native,"Animated");
+  const {useInlineSurface}=load("../client/inline-controller");
+  const {AnswerRenderer}=load("../client/answer-renderer");
+  let card:any,tree:any;
+  function App(){
+    card=useInlineSurface({source,colors,agentId:"a",hostId:"h"},false);
+    return card.surface?createElement(AnswerRenderer,{surface:card.surface,context:card.context}):null;
+  }
+  await act(async()=>{tree=renderer.create(createElement(App));});
+  t.after(async()=>{await act(async()=>tree.unmount());});
+  const nodes=()=>answerNodes(card.surface.root);
+  const press=async(label:string)=>act(async()=>controlProps(tree,label).onPress());
+  await press("Mode: Implement");
+  await press("Tags: Sign in");
+  assert.equal(nodes().get("mode")!.props.value,"code");
+  assert.deepEqual(nodes().get("tags")!.props.value,["CSV","auth"]);
+  assert.equal(submissionMessage([...nodes().values()],"send"),"Submit\nMode: Implement\nTags: CSV, Sign in");
+  await press("Tags: Sign in");
+  assert.deepEqual(nodes().get("tags")!.props.value,["CSV"]);
+});
+
+test("select rejects ambiguous options, malformed pairs and labels used as values",()=>{
+  const project=(options:unknown[],value="x")=>projectInline({source:
+    `<input type="select" label="Mode" options={${JSON.stringify(options)}} value={${JSON.stringify(value)}}/>`});
+  project(["x","y"]);
+  assert.throws(()=>project([["x","Edit"],"x"]));
+  assert.throws(()=>project([["x","Edit"],["y","**Edit**"]]));
+  assert.throws(()=>project([["x","Edit","extra"]]));
+  assert.throws(()=>project([["x","Edit"]],"Edit"));
+});
+
 test("sorted table edits use the latest pane and the displayed row ID",async t=>{
   reactTest(t);
   const {renderer,load,native,colors}=testClient({});

@@ -9,7 +9,7 @@ import type { RenderNode } from "../shared/answer-tree";
 import type { Json } from "../shared/surface";
 import type { FormField } from "../shared/forms";
 import { isIsoDate } from "../shared/date";
-import { numberDraft } from "../shared/controls";
+import { numberDraft, optionPair, type InputOption } from "../shared/controls";
 import { decimalNumber, sliderGrid } from "../shared/decimal";
 import { glassBorder, materialFill, materialPanel, caption, row, sizeStep, type Colors } from "./design";
 import { formStyle } from "./form-styles";
@@ -21,7 +21,7 @@ import { DragArea } from "./drag-area";
 import { estimateTextWidth } from "./responsive";
 
 
-type Field = Omit<FormField, "id" | "type"> & { type: FormField["type"] | "slider"; min?: number; max?: number; step?: number; lineLimit?:number };
+type Field = Omit<FormField, "id" | "type" | "options"> & { type: FormField["type"] | "slider"; options:InputOption[]; min?: number; max?: number; step?: number; lineLimit?:number };
 
 export function ChoiceIndicator({ selected, multiple = false, styles, lineHeight }: {
   selected: boolean; multiple?: boolean; styles: ReturnType<typeof formStyle>; lineHeight: number;
@@ -197,7 +197,8 @@ function FieldInput({ field, value, disabled, colors, onChange, error, onFocus, 
   const styles = formStyle(colors);
   const mobile = useMobileLayout();
   const [focused,setFocused] = useState(false);
-  const columns = field.options.length>=5 && field.options.every(option=>plainText(option).length<=8)?3:2;
+  const options = field.options.map(optionPair);
+  const columns = options.length>=5 && options.every(([,label])=>plainText(label).length<=8)?3:2;
   const stringValue = value === undefined || value === null ? "" : String(value);
   const [numberText, setNumberText] = useState(stringValue);
   // Keep the spelling while typing: replacing "10.0" with "10" turns the
@@ -212,9 +213,9 @@ function FieldInput({ field, value, disabled, colors, onChange, error, onFocus, 
     {field.type!=="checkbox" && field.type!=="slider" && field.type!=="date" ? <DisplayText selectable style={styles.label}>{label}</DisplayText> : null}
     {field.hint ? <DisplayText selectable style={caption(colors)}>{field.hint}</DisplayText> : null}
     {field.type === "checkbox" ? <ChoiceControl label={label} accessibilityLabel={field.label} colors={colors} multiple selected={value===true} disabled={disabled} onPress={() => onChange(value!==true)}/> :
-      field.type === "select" || field.type === "multiselect" ? <View style={styles.options} accessibilityRole={field.type==="select"?"radiogroup":undefined} accessibilityLabel={plainText(field.label)}>{field.options.map(option => {
+      field.type === "select" || field.type === "multiselect" ? <View style={styles.options} accessibilityRole={field.type==="select"?"radiogroup":undefined} accessibilityLabel={plainText(field.label)}>{options.map(([option,optionLabel]) => {
         const selected = field.type==="select" ? value===option : Array.isArray(value)&&value.includes(option);
-        return <ChoiceControl key={option} columns={mobile?columns:undefined} label={option} colors={colors} multiple={field.type==="multiselect"} accessibilityLabel={field.label+": "+option} selected={selected} disabled={disabled}
+        return <ChoiceControl key={option} columns={mobile?columns:undefined} label={optionLabel} colors={colors} multiple={field.type==="multiselect"} accessibilityLabel={field.label+": "+optionLabel} selected={selected} disabled={disabled}
           onPress={() => onChange(field.type==="select" ? option : selected ? (Array.isArray(value)?value.filter(item => item!==option):[]) : [...(Array.isArray(value)?value:[]),option])}/>;
       })}</View> : field.type === "slider" ? <SliderControl field={field} value={value} disabled={disabled} colors={colors} onChange={onChange} onEditing={onEditing} onDrag={onDrag} ko={ko}/> :
       field.type === "date" ? <DateControl value={stringValue} label={field.label} required={field.required} disabled={disabled} colors={colors} onChange={onChange} onFocus={onFocus} autoFocus={autoFocus} ko={ko}/> :

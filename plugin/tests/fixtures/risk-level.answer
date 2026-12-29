@@ -1,0 +1,21 @@
+const state={kind:"code",correct:0,fit:0,test:0,contract:0,scale:false,irreversible:false};
+const risks=[Number(state.correct),Number(state.fit),Number(state.test),Number(state.contract)];
+const high=risks.filter(x=>x===2).length;
+const moderate=risks.filter(x=>x===1).length;
+const level=state.irreversible||high>=2?3:high>=1||moderate>=2||state.scale?2:state.kind==="edit"&&moderate===0?0:1;
+const names=["Small","Medium","Large","XLarge"];
+const reasons=state.irreversible?"복구하기 어려운 변경이므로 최상위 판단이 필요합니다.":high>=2?"여러 고위험 요소가 동시에 존재합니다.":high>=1?"하나 이상의 고위험 요소가 있습니다.":moderate>=2?"여러 위험 요소가 결합되어 있습니다.":state.scale?"여러 구현 단계의 조정과 독립 검증이 필요합니다.":level===0?"변경 방법이 확정되어 있고 결과 확인이 쉽습니다.":"일반적인 구현과 검증을 수행할 수 있는 수준입니다.";
+const options=[["0","낮음"],["1","보통"],["2","높음"]];
+<box gap={3}>
+  <input type="select" label="작업 유형" value={state.kind} options={[["edit","명시적 편집 / 단순 조회"],["code","코드 구현 / 분석"]]} onChange={kind=>({kind})}/>
+  <input type="select" label="정확성 위험" value={String(state.correct)} options={options} onChange={correct=>({correct})}/>
+  <input type="select" label="아키텍처 충돌 위험" value={String(state.fit)} options={options} onChange={fit=>({fit})}/>
+  <input type="select" label="검증의 어려움" value={String(state.test)} options={options} onChange={test=>({test})}/>
+  <input type="select" label="보안 및 계약 영향" value={String(state.contract)} options={options} onChange={contract=>({contract})}/>
+  <input type="checkbox" label="여러 구현 단계 또는 독립 검증이 필요함" value={state.scale} onChange={scale=>({scale})}/>
+  <input type="checkbox" label="중대한 변경이며 복구하기 어려움" value={state.irreversible} onChange={irreversible=>({irreversible})}/>
+  <metric title="추천 모델 등급" value={names[level]} tone={level>=2?"warn":"good"}/>
+  <text>{reasons}</text>
+  <text bold={true}>{"실행 방식: "+(state.scale?"상위 Worker가 작업을 분해하고 조정":"단일 Worker")}</text>
+  <text>{"검토 방식: "+["결과 확인","자동 테스트 및 필요시 경량 리뷰","독립 리뷰","독립 리뷰 및 주요 위험 재검증"][level]}</text>
+</box>

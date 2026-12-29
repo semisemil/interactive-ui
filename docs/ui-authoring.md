@@ -144,7 +144,9 @@ const state={tasks:[{id:"build",text:"Build",done:false},{id:"check",text:"Verif
 <table title="Tasks" fields="done" rows={state.tasks} onChange={tasks=>({tasks})}/>
 ```
 
-Editable tables use rows with a stable `id`, `text` and the fields listed in `fields`.
+Read-only tables use one cell per column. Do not prepend a hidden ID.
+Editable tables with headers use `[hiddenId,label,...displayCells,...editableFields]`. Omit the ID from the headers.
+Editable tables without headers use rows with a stable `id`, `text` and the fields listed in `fields`.
 For example, `fields="date status"` adds an ISO date and a status.
 A row can also start as an array in that order. Edits use named fields.
 

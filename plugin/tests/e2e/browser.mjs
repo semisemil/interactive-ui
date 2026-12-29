@@ -10,7 +10,7 @@ import {generatedLogSources,generatedLogs} from './generated-logs.mjs';
 // These tests operate the real host. There is no renderer stub, injected state,
 // synthetic plugin RPC, modified stylesheet or model/network dependency.
 const requested=process.argv.slice(2);
-const cases={Image:workspaceImage,TopSpacing:topSpacing,BlankNumber:blankNumber,MultiChoice:multiChoice,FrameUpdates:frameUpdates,LiveDiagram:liveDiagram,Tangent:tangent,PlotControls:plotControls,Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Buttons:buttons,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs,Structured:structured,TableHeader:tableHeader,FollowUps:followUps,Themes:themes,AnswerStream:answerStream,SettingsAndSlash:settingsAndSlash};
+const cases={Image:workspaceImage,TopSpacing:topSpacing,BlankNumber:blankNumber,MultiChoice:multiChoice,FrameUpdates:frameUpdates,LiveDiagram:liveDiagram,Tangent:tangent,PlotControls:plotControls,Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Buttons:buttons,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs,Structured:structured,EditableTable:editableTable,TableHeader:tableHeader,FollowUps:followUps,Themes:themes,AnswerStream:answerStream,SettingsAndSlash:settingsAndSlash};
 assert(requested.every(name=>Object.hasOwn(cases,name)), 'Cases: '+Object.keys(cases).join(', '));
 const selected=requested.length?requested:Object.keys(cases);
 if(selected.includes('Interference'))sources.Interference=fence('answer',readFileSync(new URL('../fixtures/first-interference.answer',import.meta.url),'utf8').trim());
@@ -630,6 +630,23 @@ async function topSpacing({page,host}){
       await page.setViewportSize({width:1280,height:900});
     }
   }
+}
+
+async function editableTable(t){
+  const {page}=t;
+  await open(t,'EditableTable');
+  const root=surface(page).first();
+  await text(root,'Needs evidence').waitFor();
+  await role(root,'button',/^Sort by Task/).click();
+  const check=role(root,'checkbox','Done: Review');
+  await check.click();
+  await text(root,'2/2').waitFor();
+  assert(await check.isChecked());
+  await page.setViewportSize({width:390,height:840});
+  await check.click();
+  await text(root,'1/2').waitFor();
+  assert(await role(root,'checkbox','Done: Deploy').isChecked());
+  await text(root,'Needs evidence').waitFor();
 }
 
 async function tableHeader(t){

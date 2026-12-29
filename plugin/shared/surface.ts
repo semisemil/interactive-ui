@@ -43,8 +43,8 @@ export const surfaceSchema = z.object({
 export const summarySchema = surfaceSchema.pick({agentId:true,surfaceId:true,title:true,revision:true,presentation:true,deleted:true,updatedAt:true});
 export const surfaceKey = z.object({agentId:agentIdSchema,surfaceId:surfaceIdSchema});
 // Only the bound editor knows the order and types of the optional columns.
-const itemRow=z.tuple([recordId,recordText],z.union([z.boolean(),z.string()]))
-  .refine(row=>row.length<=5,"Too many record fields");
+const itemRow=z.tuple([recordId,recordText],z.union([z.boolean(),z.string(),z.number(),z.null()]))
+  .refine(row=>row.length<=21,"Expected a row ID and at most 20 cells");
 export const stateEditSchema=z.object({
   state:z.string().regex(/^\$?[A-Za-z_][A-Za-z0-9_]*$/),
   op:z.enum(["set","add","remove"]).optional(),

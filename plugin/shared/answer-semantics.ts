@@ -350,7 +350,7 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
     }
     if(name==="Math"||name==="Bar"||name==="Unsupported"||name==="Drawing"&&!props.parts)return;
     if(name==="Table" && typeof props.fields==="string"){
-      props.columns={edit:props.fields.trim().split(/\s+/).filter(Boolean)};
+      props.columns={...(Array.isArray(props.columns)?{headers:props.columns}:{}),edit:props.fields.trim().split(/\s+/).filter(Boolean)};
       delete props.fields;
     }
     const type=name as SemanticName;
@@ -389,7 +389,7 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
         sampleStyle(name,typeof expr==="string"&&!expr.startsWith("@")||typeof expr==="number"?expr:0);
       }
     }
-    // Edits and saved state use named fields regardless of the author's notation.
+    // Headerless lists use named records; labeled tables retain their row order.
     const columns=itemColumns.get(type);
     let projectedType:string=type;
     let prop=mutable;

@@ -146,6 +146,9 @@ const xs=Array.from({length:state.x===0?21:41},(_,i)=>(i-20)/10);
   Motion:fence('answer',motion),
   DetailsChoice:fence('answer',detailsChoiceSource),
   Details:fence('answer',detailsSource),
+  EditableTable:fence('answer',`const state={rows:[["a","Review","Needs evidence",false],["b","Deploy","Ready",true]]};
+    <box><text>{state.rows.filter(r=>r[3]).length+"/2"}</text>
+    <table columns={["Task","Notes","Done"]} fields="done" rows={state.rows} onChange={rows=>({rows})}/></box>`),
   TableHeader:fence('answer','<table columns={["Previous approach","Updated approach"]} rows={[["Generic claims","Specific evidence"],["Repetition","Variation"],["Same tone","Different tones"],["Long text","Short text"],["Guess","Check"],["Static","Interactive"]]}/>'),
   FollowUps:fence('answer','<button label={["Start implementation","Review security","Check budget"]}/>'),
   DetailsMarkdown:fence('answer',`<details title="Documents">

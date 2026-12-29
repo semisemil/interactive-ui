@@ -4,6 +4,7 @@ import { hydrateAnswer, type AnswerState } from "../shared/answer";
 import { useRpc, useSubscription } from "@getpaseo/plugin/client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { editRpc, getRpc, submitRpc, watchRpc, type EditInput, type Json, type Submission, type SurfaceView } from "../shared/surface";
+import { recordIndex } from "../shared/records";
 import { record } from "./component-values";
 import { errorText, operationId } from "./requests";
 import type { Edit } from "./surface-context";
@@ -26,6 +27,11 @@ function readField(surface: SurfaceView, edit: Edit): Json | undefined {
     return [component.tag,component.binding ?? null,component.editable ?? [],component.props];
   if ("events" in edit || !edit.itemId) return value;
   if (!Array.isArray(value)) return undefined;
+  if(component?.props.columns?.headers && edit.field && component.binding && component.editable?.includes(edit.prop)){
+    const row=value.find(row=>Array.isArray(row)&&row[0]===edit.itemId);
+    const index=recordIndex(component.props.columns,edit.field);
+    return Array.isArray(row)&&index>0 ? [component.tag,component.binding,index,row[index]] : undefined;
+  }
   const item = value.map(record).find(row => row.id === edit.itemId);
   // Reordering or editing a sibling field is safe; a different binding,
   // missing row or revoked editor is not the same cell.

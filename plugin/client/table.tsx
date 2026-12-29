@@ -35,8 +35,10 @@ function tableRow({content,index,label,colors,active,toggle,question,width}:RowP
 }
 const TableRow=memo(tableRow);
 
-export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspect, headerActions }: Dataset & {
+export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspect, headerActions, editCell, fields }: Dataset & {
   headerActions?: ReactNode;
+  fields?: readonly string[];
+  editCell?: (row:number,column:number)=>ReactNode;
   colors: Colors;
   literal: boolean;
   ko?: boolean;
@@ -57,16 +59,20 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
   const sortWidth = mobile ? 17 : 22;
   const { size } = colors;
   const { preferred, floors, numericColumn } = useMemo(() => {
+    const minimum=columns.map((_,index)=>{
+      const field=fields?.[index-columns.length+fields.length];
+      return field==="date" ? 184 : field==="status" ? 144 : field==="done" ? 44 : 0;
+    });
     const preferred = columns.map((label, index) => {
       const header = estimateTextWidth(visible(label)) + sortWidth;
       const content = Math.max(header, ...rows.map(r => estimateTextWidth(visible(r[index]))));
-      return sizeSpace({ size }, Math.min(220, Math.max(mobile ? 44 : 64, content + (mobile ? 12 : 20))));
+      return Math.max(minimum[index],sizeSpace({ size }, Math.min(220, Math.max(mobile ? 44 : 64, content + (mobile ? 12 : 20)))));
     });
     const numericColumn = columns.map((_, index) => rows.length > 0 && rows.every(r => typeof r[index] === "number"));
-    const floors = preferred.map((width, i) => numericColumn[i] ? width : Math.min(width,
-      sizeSpace({ size }, Math.max(120, estimateTextWidth(visible(columns[i])) + sortWidth + 20))));
+    const floors = preferred.map((width, i) => numericColumn[i] ? width : Math.max(minimum[i], Math.min(width,
+      sizeSpace({ size }, Math.max(120, estimateTextWidth(visible(columns[i])) + sortWidth + 20)))));
     return { preferred, floors, numericColumn };
-  }, [columns, rows, sortWidth, mobile, size, literal]);
+  }, [columns, rows, sortWidth, mobile, size, literal, fields]);
   const frameWidth = ledger || studio ? 2 : 0;
   const widths = useMemo(()=>tableColumnWidths(preferred, numericColumn, available - frameWidth, floors),
     [preferred, numericColumn, available, frameWidth, floors]);
@@ -100,9 +106,9 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
         {columns.slice(1).map((label, i) => (
           <View key={i} style={{ flexDirection: "row", gap: 12, alignItems: "baseline", justifyContent: "space-between" }}>
             <Cell selectable style={[caption(colors), { width: "28%" }]}>{displayValue(label)}</Cell>
-            <Cell selectable style={[body(colors), numeric, { textAlign: numericColumn[i + 1] ? "right" : "left", flex: 1, minWidth: 0 }]}>
+            {editCell?.(index,i+1) ?? <Cell selectable style={[body(colors), numeric, { textAlign: numericColumn[i + 1] ? "right" : "left", flex: 1, minWidth: 0 }]}>
               {format(cells[i + 1])}
-            </Cell>
+            </Cell>}
           </View>
         ))}
       </View>;
@@ -112,12 +118,16 @@ export function Table({ columns, rows, colors, literal, ko, sort, onSort, inspec
         ...(soft ? { backgroundColor: colors.surface1, borderRadius: 10, ...(hasMaterial(colors) ? materialInset(colors) : {}) }
           : index ? divider(colors) : {}),
       }}>
-        {cells.map((cell, column) => <Cell selectable key={column}
-          style={[body(colors), numeric, cellStyle(column), editorial && column === 0 ? { fontWeight: "700" } : undefined]}>
-          {format(cell)}
-        </Cell>)}
+        {cells.map((cell, column) => {
+          const editor=editCell?.(index,column);
+          if(editor)return <View key={column} style={{width:widths[column],justifyContent:"center"}}>{editor}</View>;
+          return <Cell selectable key={column}
+            style={[body(colors), numeric, cellStyle(column), editorial && column === 0 ? { fontWeight: "700" } : undefined]}>
+            {format(cell)}
+          </Cell>;
+        })}
       </View>),
-    [rows, columns, reflow, widths, numericColumn, colors, mobile, literal]);
+    [rows, columns, reflow, widths, numericColumn, colors, mobile, literal, editCell]);
   const page=contents.map((content,index)=>{
     const active=inspect?.selected===index;
     return <TableRow key={index} content={content} index={index} colors={colors} active={active}

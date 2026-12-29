@@ -25,6 +25,37 @@ test("inline calculations and handlers see the stored shape of compact table row
   assert.equal(control(changed,"Text").props.text,"B");
 });
 
+test("editable table keeps display columns and positional calculations across pane saves",async t=>{
+  const {root,repo}=await workspace(t);
+  const source=`const state={rows:[["a","Review","Needs evidence",false],["b","Deploy","Ready",true]]};
+    <box><text>{state.rows.filter(r=>r[3]).length+"/2"}</text>
+    <table id="tasks" columns={["Task","Notes","Done"]} fields="done" rows={state.rows} onChange={rows=>({rows})}/></box>`;
+  const created=surface(await repo.mutate("owner",{operation:"create",surfaceId:"tasks",operationId:"create",title:"Tasks",source}));
+  assert.equal(control(created,"Text").props.text,"1/2");
+  const edit={componentId:"tasks",prop:"items",field:"done",itemId:"a",value:true};
+  surface(await repo.edit({agentId:"owner",surfaceId:"tasks",operationId:"check",expectedRevision:1,...edit}));
+  const saved=surface(await new SurfaceRepository(root).get("owner","tasks"));
+  assert.equal(control(saved,"Text").props.text,"2/2");
+  assert.deepEqual(saved.plan!.initial.rows,[["a","Review","Needs evidence",true],["b","Deploy","Ready",true]]);
+  assert.equal(control(projectInline({source,edit}),"Text").props.text,"2/2");
+  const updated=surface(await repo.mutate("owner",{operation:"update",surfaceId:"tasks",operationId:"patch",expectedRevision:2,stateEdits:[
+    {state:"rows",op:"add",item:["c","Publish","Internal only",false]},
+    {state:"rows",itemId:"c",field:"done",value:true},
+    {state:"rows",op:"remove",itemId:"a"},
+  ]}));
+  assert.deepEqual(updated.plan!.initial.rows,[["b","Deploy","Ready",true],["c","Publish","Internal only",true]]);
+});
+
+test("editable table maps trailing fields without changing display cells",()=>{
+  const source=`const state={rows:[["a","Review",5,null,"2026-12-28","pending",false]]};
+    <table id="t" columns={["Task","Points","Notes","Date","Status","Done"]} fields="date status done"
+      rows={state.rows} onChange={rows=>({rows})}/>`;
+  const edit={componentId:"t",prop:"items",field:"status",itemId:"a",value:"ready"};
+  assert.deepEqual(projectInline({source,edit}).dataModel.rows,[["a","Review",5,null,"2026-12-28","ready",false]]);
+  assert.throws(()=>projectInline({source:source.replace("5,null","5")}),/hidden row ID/);
+  assert.throws(()=>projectInline({source,edit:{...edit,field:"id"}}));
+});
+
 test("inline restoration preserves observable key order and edited values",()=>{
   const source='const state={a:1,b:2};<text>{Object.keys(state).join("")+state.b}</text>';
   for(const [dataModel,expected] of [[{a:1,b:2},"ab2"],[{b:2,a:1},"ba2"],[{a:1,b:4},"ab4"]] as const){

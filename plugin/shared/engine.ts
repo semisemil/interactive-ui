@@ -3,7 +3,7 @@ import {findTarget,rebaseInputLists,writeTarget} from "./model-path.ts";
 import {programFields,type Backend,type Program,type SavedProgram,type State} from "./program.ts";
 import {readerState} from "./legacy.ts";
 import {itemColumns,parser,schemas} from "./catalog.ts";
-import {recordColumns,recordItems} from "./records.ts";
+import {recordColumns,recordItems,recordIndex} from "./records.ts";
 import {componentCalls,explicitRoot,joinCallLines} from "./root.ts";
 import {compileAnswer,hydrateAnswer,isAnswerSource,type AnswerPlan} from "./answer.ts";
 import {answerNodes,viewsOf,componentName,type RenderNode} from "./answer-tree.ts";
@@ -342,7 +342,7 @@ function addedItem(editors:RenderNode[],item:NonNullable<StateEdit["item"]>){
   // A shared list may have several views, but a tuple needs one column order.
   const [columns,...others]=editors.map(c=>recordColumns.parse(c.tag==="table"
     ? c.props.columns : {edit:itemColumns.get(componentName(c.tag))?.slice(2),month:c.props.month}));
-  if(!columns || Array.isArray(item) && others.some(other=>other.edit.join()!==columns.edit.join()))
+  if(!columns || Array.isArray(item) && others.some(other=>other.edit.join()!==columns.edit.join() || other.headers?.length!==columns.headers?.length))
     throw Error("Adding an item requires an unambiguous item schema");
   return recordItems(columns,[item])[0];
 }
@@ -351,6 +351,10 @@ export function patchState(saved:SavedProgram,edits:readonly StateEdit[],overlay
   const program=restoreForPatch(saved,overlay);
   const dataModel=structuredClone(program.dataModel);
   let editors:RenderNode[]|undefined;
+  const editorsFor=(target:string)=>{
+    editors??=[...projectPatch(program,overlay).nodes.values()].filter(c=>c.editable?.includes("items"));
+    return editors.filter(c=>c.binding===target);
+  };
   const targetForName=(name:string)=>Object.hasOwn(program.dataModel,name.replace(/^\$/,""))?name.replace(/^\$/,""):normalizeStateName(name);
   for(const edit of edits){
     const target=targetForName(edit.state);
@@ -363,18 +367,18 @@ export function patchState(saved:SavedProgram,edits:readonly StateEdit[],overlay
     const list=dataModel[target];
     if(!Object.hasOwn(dataModel,target)||!Array.isArray(list))throw Error("Unknown item state "+target);
     const op=edit.op??(edit.item!==undefined&&edit.itemId===undefined&&edit.field===undefined?"add":"set");
+    const columns=op!=="add" && list.some(Array.isArray) ? editorsFor(target).find(c=>c.props.columns?.headers)?.props.columns : undefined;
     if(op==="add"){
       if(!edit.item||edit.itemId!==undefined||edit.field!==undefined||edit.value!==undefined)throw Error("State add edit requires item");
       // Normalize before any later edits by ID, without projecting a partial batch.
-      editors??=[...projectPatch(program,overlay).nodes.values()].filter(c=>c.editable?.includes("items"));
-      const item=addedItem(editors.filter(c=>c.binding===target),edit.item);
+      const item=addedItem(editorsFor(target),edit.item);
       dataModel[target]=[...list,item];
     }else if(op==="remove"){
       if(!edit.itemId||edit.field!==undefined||edit.value!==undefined||edit.item!==undefined)throw Error("State remove edit requires itemId");
       const next=list.slice();
       for(let i=list.length-1;i>=0;i--){
         const item=list[i];
-        if(!item||typeof item!=="object"||Array.isArray(item)||item.id!==edit.itemId)continue;
+        if(!item||typeof item!=="object"||(Array.isArray(item)?!columns||item[0]!==edit.itemId:item.id!==edit.itemId))continue;
         next.splice(i,1);
         program.inputLists=rebaseInputLists(program.inputLists,target+"/"+i,true);
       }
@@ -385,6 +389,13 @@ export function patchState(saved:SavedProgram,edits:readonly StateEdit[],overlay
       if(!itemId||!field||!["text","done","date","status"].includes(field)||value===undefined||edit.item!==undefined)throw Error("State set edit requires itemId, field, and value");
       let found=false;
       dataModel[target]=list.map((item,index)=>{
+        if(columns && Array.isArray(item) && item[0]===itemId){
+          const column=recordIndex(columns,field);
+          if(found||column<1)throw Error("Invalid item field "+field);
+          found=true;
+          program.inputLists=rebaseInputLists(program.inputLists,target+"/"+index+"/"+column);
+          return item.with(column,value);
+        }
         if(!item||typeof item!=="object"||Array.isArray(item)||item.id!==itemId)return item;
         if(found||!Object.hasOwn(item,field))throw Error("Invalid item field "+field);
         found=true;

@@ -105,6 +105,15 @@ function assertSelectableAlternatives(body:string,label:string){
   assert.doesNotMatch(relevant,/\b(?:must|always|use)\s+(?:the\s+)?(?:<guidedchoice|GuidedChoice\b)/i,`${label}: describe the selectable outcome without prescribing one fixed component`);
 }
 
+test("table hints distinguish display rows from editable rows",()=>{
+  for(const inline of [true,false])for(const level of proactiveLevels){
+    const hint=buildHint(inline,level).match(/table\(title,columns,rows[^)]*/)?.[0]??"";
+    assert.match(hint,/read-only: one cell per column, no ID/i);
+    assert.match(hint,/editable fields=.*\[hiddenId,label,\.\.\.cells,\.\.\.fields\]/);
+    assert.doesNotMatch(hint,/with columns use \[hiddenId/);
+  }
+});
+
 test("new authoring guidance preserves selectable-choice intent without requiring a fixed widget",async()=>{
   const guide=await readFile(new URL("../../docs/ui-authoring.md",import.meta.url),"utf8");
   assertSelectableAlternatives(guide,"Authoring guide");

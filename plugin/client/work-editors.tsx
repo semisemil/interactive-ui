@@ -7,6 +7,8 @@ import type { Context } from "./surface-context";
 import { useDirtyFields } from "./edit-state";
 import { operationId } from "./requests";
 import { values, record, titleText } from "./component-values";
+import { Table } from "./table";
+import { useExplore, type Scalar } from "./explore-table";
 import type { RecordColumns } from "../shared/records";
 import type { RenderNode } from "../shared/answer-tree";
 import type { Json } from "../shared/surface";
@@ -122,11 +124,42 @@ const BooleanRow = memo(CheckRow);
 export function EditableRecords(props:EditorProps) {
   const {props:values}=props.component;
   const columns = values.columns as RecordColumns | undefined;
+  if(columns?.headers)return <EditableTable {...props} headers={columns.headers} edit={columns.edit}/>;
   const month=columns?.month ?? values.month;
   if(month)return <DatedGrid {...props} initialMonth={String(month)} />;
   const edit=columns?.edit ?? ["date","status"];
   return edit.length===1 && edit[0]==="done" ? <CheckRows {...props}/>
     : <RecordRows {...props} edit={edit} statuses={columns?.statuses}/>;
+}
+
+function EditableTable({component,context,headers,edit}:EditorProps & {headers:string[];edit:RecordColumns["edit"]}){
+  const {colors,ko}=context;
+  const items=component.props.items as Scalar[][];
+  const data=useMemo(()=>({columns:headers,rows:items.map(row=>row.slice(1))}),[headers,items]);
+  const {rows,sort,toggleSort}=useExplore(data);
+  const editable=component.editable?.includes("items");
+  return <View style={controlStackFor(colors)}>
+    <HeaderRow trailing={context.trailingAction}><Title value={component.props.title} colors={colors}/></HeaderRow>
+    <Table columns={headers} fields={edit} rows={rows.map(row=>row.values)} sort={sort} onSort={toggleSort} colors={colors} ko={ko} literal={false}
+      editCell={(index,column)=>{
+        const field=edit[column-headers.length+edit.length];
+        if(!field)return null;
+        const itemId=String(items[rows[index].index][0]);
+        const value=rows[index].values[column];
+        const label=headers[column]+": "+rows[index].values[0];
+        const save=(value:Json)=>context.change({componentId:component.id,prop:"items",itemId,field,value});
+        if(field==="done")return <MotionPressable accessibilityRole="checkbox" accessibilityLabel={plainText(label)}
+          aria-checked={!!value} accessibilityState={{checked:!!value,disabled:!editable || context.pending}}
+          disabled={!editable || context.pending} onPress={()=>{context.anchor({componentId:component.id});void save(!value);}}
+          style={[controlBoxFor(colors),{justifyContent:"center",alignItems:"center",minWidth:44}]}>
+          <ChoiceIndicator styles={formStyle(colors)} selected={!!value} multiple lineHeight={20}/>
+        </MotionPressable>;
+        if(!editable)return null;
+        const key=component.id+":"+itemId+":"+field;
+        return <EditField key={key} fieldKey={key} componentId={component.id} context={context} label={label}
+          value={String(value)} dateInput={field==="date"} save={save}/>;
+      }}/>
+  </View>;
 }
 
 function CheckRows({ component, context }: EditorProps) {

@@ -69,3 +69,8 @@
 <!-- am: {"id":"AM-index-9fd6725e9c89e8536bc75353"} -->
 
 [ADR-0014: 작업공간 이미지는 독립 표시와 그림 배경으로 제공하고 조작은 공통 도형으로 구성한다](ADR-0014-composable-workspace-images.md) — accepted
+
+## ADR-0015: 질문 배치와 제출 범위를 모델이 명시한다
+<!-- am: {"id":"AM-index-47e784eb28c7509a30ee64fd"} -->
+
+[ADR-0015: 질문 배치와 제출 범위를 모델이 명시한다](ADR-0015-explicit-question-groups.md) — accepted

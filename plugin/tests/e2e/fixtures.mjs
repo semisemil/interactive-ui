@@ -99,8 +99,10 @@ export const sources = {
       <guidedchoice id="unit" topic="Unit" options={[["a","Percent","Ratio"],["b","Count","Total"]]}/>
       <guidedchoice id="order" topic="Order" options={[["a","Dashboard","First page"],["b","Overview","Second page"]]}/>
     </tabs>
-    <input id="note" label="수정할 부분 (선택)" type="textarea" value={state.note} onChange={note=>({note})}/>
-    <button label="Build mockup" fields={["scope","unit","order","note"]}/>
+    <box title="Requests">
+      <input id="note" label="수정할 부분 (선택)" type="textarea" value={state.note} onChange={note=>({note})}/>
+      <button label="Build mockup" fields={["scope","unit","order","note"]}/>
+    </box>
   </box>`)+'\n\n'+fence('answer',`<box>
     <guidedchoice id="release" topic="Deployment" options={[["a","Staging","Preview"],["b","Production","Live"]]}/>
     <button label="Deploy separately" fields={["release"]}/>

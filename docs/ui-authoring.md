@@ -38,7 +38,8 @@ Give each question a distinct topic that makes sense in the submitted message, s
 For independent submissions, use separate boxes with their own tabs, inputs and button.
 Explicit question submissions stay separate even across multiple answer blocks in the same message.
 The renderer does not create tabs from adjacent choices.
-With auto-repair enabled, the agent can receive feedback about missing tab panels, ambiguous topics or omitted fields after generation.
+A button inside a nested box can reference questions from the same answer block. Omit private notes from its fields.
+Auto-repair reports invalid blocks, not layout preferences, repeated topics or intentionally excluded inputs.
 
 Keep the main answer, findings and short explanations visible.
 Use `<details title="...">` (with optional `open`) only for lengthy supporting material readers can skip.
@@ -81,12 +82,14 @@ const state={notes:{}};
 
 ## Direct manipulation and time
 
-Use `image` for display only and `drawing src` for an overlay. Paths are workspace-relative PNG, JPEG, GIF or WebP files, not URLs. Each new path needs approval unless automatic loading is enabled for this host. Gallery previews and open streams never read files. Try these examples in a conversation with the corresponding files. Only the declaration and logical state travel with an answer, not image bytes, decoded dimensions or permission.
+For a standalone image, use Markdown such as `![Home screen](shots/home.webp)` outside IUI whenever the host can display it.
+
+Use `image` inside a disclosure or tab, or when Markdown cannot display the file. Use `drawing src` for an overlay. IUI paths are workspace-relative PNG, JPEG, GIF or WebP files, not URLs. Each new path needs approval unless automatic loading is enabled for this host. Gallery previews and open streams never read files. Try these examples in a conversation with the corresponding files. Only the declaration and logical state travel with an answer, not image bytes, decoded dimensions or permission.
 
 The oriented image fills the surface from (0,0) at the top left to (width,height) at the bottom right. X increases rightward and Y downward. Specify both axes or omit both for 100 by 100 with a background. Positions scale independently but circles stay round. A rectangle starts at its upper left. Stroke alone leaves the interior transparent. Use a circle as a drag handle, not a rectangle. Rectangles also work without a background.
 
 ```answer
-<image path="shots/home.webp" alt="상품과 주문 현황이 보이는 첫 화면"/>
+<details title="첫 화면 보기"><image path="shots/home.webp" alt="상품과 주문 현황이 보이는 첫 화면"/></details>
 ```
 
 ```answer

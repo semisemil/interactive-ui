@@ -150,6 +150,10 @@ function buildLayout(byId: ReadonlyMap<string, RenderNode>) {
   const attached = new Set<string>();
   const bundled = new Set<string>();
   const batchQuestionCandidates: RenderNode[] = [];
+  const childIds = new Set<string>();
+  for (const item of byId.values()) for(const child of childrenOf(item))childIds.add(child.id);
+  const roots = [...byId.values()].filter(item => !childIds.has(item.id));
+  const questionsInOrder = displayOrder(roots, byId, attached).filter(isQuestionItem);
   for (const parent of byId.values()) {
     if (!parent.children?.length || parent.tag === "tabs") continue;
     const children = childrenOf(parent);
@@ -164,15 +168,17 @@ function buildLayout(byId: ReadonlyMap<string, RenderNode>) {
           !displayOrder(children, byId, new Set()).some(item => item !== button && isSubmitButton(item))) {
         ids = reachable.map(item => item.id);
       }
-      const refs = reachable.filter(item => ids.includes(item.id));
+      // Explicit question IDs belong to the answer, not the button’s visual container.
+      // Follow-up chips still obey their local tabs/details boundary.
+      const items = questionsInOrder.filter(item => ids.includes(item.id));
+      const questions = reachable.filter(item => isFollowUp(item) && ids.includes(item.id));
+      const refs = [...items, ...questions];
       if (!refs.length) continue;
       distinct(ids, "Included field IDs");
-      const items = refs.filter(isQuestionItem);
-      const questions = refs.filter(isFollowUp);
       if (questions.length > 1 || refs.some(item => attached.has(item.id) || groups.has(item.id) || bundled.has(item.id)))
         throw Error("A decision or question list can belong to only one submit group");
       const inputs = ids.filter(id => !refs.some(item => item.id === id));
-      if (items.length === 1 && isDecision(items[0])) {
+      if (items.length === 1 && isDecision(items[0]) && reachable.includes(items[0])) {
         const primary = items[0];
         const fields = [...new Set([...primary.props.fields as string[], ...inputs])];
         groups.set(primary.id, { questions: questions[0], button, fields });
@@ -187,7 +193,11 @@ function buildLayout(byId: ReadonlyMap<string, RenderNode>) {
         if (questions.length) attached.add(questions[0].id);
       }
     }
-    // Existing, unambiguous sibling pairs work without a new button or new syntax.
+  }
+  // Resolve explicit targets before inferring sibling pairs in any container.
+  for (const parent of byId.values()) {
+    if (!parent.children?.length || parent.tag === "tabs") continue;
+    const children = childrenOf(parent);
     const remaining = children.filter(item => !attached.has(item.id) && !bundled.has(item.id));
     const questions = remaining.filter(isFollowUp);
     const targets = remaining.filter(item => isQuestionItem(item) || isSubmitButton(item));
@@ -204,9 +214,6 @@ function buildLayout(byId: ReadonlyMap<string, RenderNode>) {
   }
 
   // Collect unbundled question items in display order for implicit multi-question submission.
-  const childIds = new Set<string>();
-  for (const item of byId.values()) for(const child of childrenOf(item))childIds.add(child.id);
-  const roots = [...byId.values()].filter(item => !childIds.has(item.id));
   const ordered = displayOrder(roots, byId, attached);
   const candidates = ordered.filter(item => isQuestionItem(item) && !bundled.has(item.id));
 

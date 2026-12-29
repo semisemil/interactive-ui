@@ -62,7 +62,7 @@ const bearing=225+state.x/4;
   </drawing>
   <text>{bearing}°: {bearing===270?"due west":bearing>270?"north of west":"south of west"}</text>
 </box>`},
-  {id:"workspace-image",title:"Workspace image",description:"Display a screenshot from this conversation’s workspace",source:`<image path="shots/home.webp" alt="상품과 주문 현황이 보이는 첫 화면"/>`},
+  {id:"workspace-image",title:"Workspace image",description:"Reveal a workspace screenshot on demand",source:`<details title="첫 화면 보기"><image path="shots/home.webp" alt="상품과 주문 현황이 보이는 첫 화면"/></details>`},
   {id:"image-point",title:"Choose a position",description:"Tap a floor plan to move a marker",source:`const state={x:50,y:50};
 <box>
   <drawing src="maps/hall.png" label="배치도" onClick={(x,y)=>({x,y})}>

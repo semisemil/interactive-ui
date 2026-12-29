@@ -25,7 +25,7 @@ Paseo가 하단을 따라가면 한 줄에도 조작부가 움직이므로 마�
 `preferences.tsx`는 메시지나 Pane 경계에서 설정과 번역을 읽어 카드와 컨트롤에 공유한다. 설정값이 같으면 버전이나 저장 함수가 바뀌어도 다시 그리지 않되 최신 함수로 저장한다. 설정 화면과 구독을 분리해 답변 전달 코드가 설정 미리보기를 거쳐 렌더러를 다시 불러오지 않게 한다.
 
 ## Pane 편집 순서와 메시지 전달
-<!-- am: {"id":"AM-8265e5fc-83f3-4dfb-952e-f71d484d7c8e","paths":["plugin/client/edit-state.ts","plugin/client/inline-controller.ts","plugin/client/surface-controller.ts","plugin/client/work-editors.tsx","plugin/client/surface-submissions.ts","plugin/client/batch-state.ts","plugin/client/batch-submit.tsx","plugin/client/form-delivery.ts","plugin/shared/choices.ts","plugin/client/placement-edit.tsx","plugin/client/decisions.tsx","plugin/client/surface-context.ts","plugin/client/answer.tsx","plugin/server/surface-changes.ts","plugin/server/surface-record.ts","plugin/client/surfaces.tsx"],"terms":["확정 전 비교","편집 취소","편집 충돌","editingBasis","usePaneEditQueue","질문 선택","selectionDefinition","묶음 제출"]} -->
+<!-- am: {"id":"AM-8265e5fc-83f3-4dfb-952e-f71d484d7c8e","paths":["plugin/client/edit-state.ts","plugin/client/inline-controller.ts","plugin/client/surface-controller.ts","plugin/client/work-editors.tsx","plugin/client/surface-submissions.ts","plugin/client/batch-state.ts","plugin/client/batch-submit.tsx","plugin/client/form-delivery.ts","plugin/shared/choices.ts","plugin/client/placement-edit.tsx","plugin/client/decisions.tsx","plugin/client/surface-context.ts","plugin/client/answer.tsx","plugin/server/surface-changes.ts","plugin/server/surface-record.ts","plugin/client/surfaces.tsx"],"terms":["확정 전 비교","편집 취소","편집 충돌","editingBasis","usePaneEditQueue","질문 선택","selectionDefinition","묶음 제출","부분 제출"]} -->
 
 **confirmed/current**
 
@@ -46,12 +46,12 @@ Pane에 미리 표시한 값이나 재생 위치의 저장이 거절되면 마�
 
 ### 선택과 제출
 
-`shared/choices.ts`에서 선택은 버전이 아니라 질문 정의에 속한다. 선택형은 ID, 주제, 선택지, 평가 기준과 근거를, 묶음에 연결된 후속 질문은 ID와 문구 목록을 비교한다. 질문 변경이나 삭제 시 선택을 버린다.
-`surface-submissions.ts`의 `useQuestionSelections`와 `batch-state.ts`는 복원값을 검증하고 직접 선택과 해제를 우선한다. `decisions.tsx`의 표시와 제출, 여러 블록 집계에 같은 선택을 쓴다. 폼 저장 중 선택이 바뀌면 이전 묶음을 보내지 않는다. Pane 복사 때 `inline-controller.ts`는 대기 편집을 반영한 화면에서 선택을 재검증한다.
+선택은 화면 버전이 아니라 질문 정의에 속한다. 선택형은 ID, 주제, 선택지, 평가 기준과 근거로, 후속 질문은 ID와 문구 목록으로 구분한다. 질문이 바뀌거나 삭제되면 선택을 버린다. 복원값보다 직접 선택과 해제를 우선하며 Pane 복사 시 대기 편집을 반영해 다시 검증한다.
 
-`shared/choices.ts`는 질문과 입력을 묶어 답변을 일반 텍스트로 바꾼다. 제출 버튼이 맨 끝의 대상 없는 하나뿐이면 연결 가능한 질문이 둘 이상이고 후속 질문 묶음이 최대 하나일 때 함께 제출한다. 명시한 버튼, 카드 내 묶음과 여러 블록 제출은 같은 준비 상태를 쓴다. 질문 제출 버튼을 명시한 블록은 다른 블록과 합치지 않는다. 카드별 답변 수와 필수 입력 누락을 확인하고 메시지 내 공동 제출은 표시 순서로 합친다.
-
-답변과 후속 질문은 에이전트에 보내거나 채팅 초안에 덧붙인다. 카드는 키 입력을 구독하지 않고 추가 시에만 해당 에이전트의 입력창을 조회한다. 웹에서는 미전송 문장을 보존하려고 마지막 타이핑 반영 후 읽는다.
+- **범위:** 제출 버튼은 같은 답변 블록의 질문을 ID로 지정한다. 하위 상자는 배치일 뿐이다. 후속 질문은 탭과 세부 정보 경계를 넘지 않는다. 질문 제출 버튼이 있는 블록은 다른 블록과 합치지 않는다.
+- **기본 묶음:** 대상 없는 단일 제출 버튼이 맨 끝에 있으면 연결 가능한 질문이 둘 이상이고 후속 질문 묶음이 최대 하나일 때 함께 제출한다.
+- **부분 제출:** 답한 질문이 하나 이상이면 미응답 질문과 빈 폼은 건너뛴다. 작성 중인 폼의 필수값 누락, 유효하지 않은 값이나 미확정 입력은 제출을 막는다. 폼 저장 중 선택이 바뀌면 이전 묶음을 보내지 않는다.
+- **전달:** 화면과 같은 선택을 표시 순서대로 일반 텍스트로 합쳐 에이전트에 보내거나 해당 채팅 초안에 덧붙인다. 웹에서는 키 입력을 구독하지 않고 마지막 타이핑이 반영된 뒤 추가 시점에 입력창을 읽는다.
 
 ## 테마 렌더링과 데이터 탐색
 <!-- am: {"id":"AM-6befcd3c-4cb9-4173-afa7-a7d63c97a835","paths":["plugin/client/answer-renderer.tsx","plugin/client/answer-layout.tsx","plugin/client/inline.tsx","plugin/client/presentation.tsx","plugin/client/form-styles.ts","plugin/client/form-controls.tsx","plugin/client/surface-context.ts","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/palette.ts","plugin/client/motion.tsx","plugin/client/data-frame.tsx","plugin/client/plot.tsx","plugin/client/diagram.tsx","plugin/server/diagram-renderer.ts","plugin/client/explore-table.tsx","plugin/client/table.tsx","plugin/client/decisions.tsx","plugin/client/finish.ts","plugin/client/materials.ts","plugin/client/desktop.ts","plugin/client/field-controls.tsx","plugin/client/axis.tsx","plugin/client/scaled-board.tsx","plugin/client/intervals.tsx","plugin/client/grid-window.tsx","plugin/client/visuals.tsx","plugin/shared/placement.ts","plugin/shared/coordinates.ts","plugin/shared/links.ts","plugin/client/frame-channel.ts","plugin/client/native-markup.ts","plugin/client/plot-document.ts","plugin/client/sample.tsx","plugin/client/answer-math.tsx","plugin/shared/number-format.ts","plugin/shared/markdown.ts","plugin/shared/answer-script.ts","plugin/client/responsive.ts","plugin/client/answer-view.tsx"],"terms":["Kanban","Track","Grid","Diagram","Swatch","축척","직접 편집","도달 가능성","간격","구간","layoutRules","복사 버튼","DataFrame","표시 정밀도","테마"]} -->
@@ -62,18 +62,18 @@ Pane에 미리 표시한 값이나 재생 위치의 저장이 거절되면 마�
 
 ### 배치와 복사
 
-`answer-layout.tsx`의 `layoutRules`는 요소별 테두리, 제목, 복사 위치, 탐색할 자식과 묶음 기준을 정한다. `componentLayout`은 테마와 중첩 위치를 반영한다. `actionPath`는 활성 탭과 펼친 내용만 따라가며 묶음 제출로 숨긴 버튼은 건너뛴다.
+테마와 중첩 위치에 따라 배치와 복사 위치를 정한다. 활성 탭과 펼친 내용만 탐색하고 묶음 제출로 숨긴 버튼은 건너뛴다.
 
 작업 패널을 쓸 수 있는 대화에서는 답변 UI 블록마다 `작업 패널에 복사` 버튼을 하나 둔다. 제목이나 제출 줄에 자리가 없으면 본문 옆에 둔다. 공통 렌더러는 보이는 제목이나 제출 영역의 테마를 전달한다. 별도 설정이 없으면 기본 테마, 선택지에 `Button`을 연결하면 제출 버튼과 전송 방식 선택기처럼 `Button` 테마를 쓴다. 여러 블록의 일괄 제출로 그 줄이 숨으면 제목 테마를 따른다.
 `<image>`와 `<drawing src>`는 별도 창 없이 `Chart` 테마를 쓰며 버튼 이동에도 같은 표시 위치의 [이미지 요청과 승인](#작업공간-이미지-요청과-도형-투영)을 유지한다.
 
-`paneCopyStyle`은 테마별 모양과 누른 상태를, `PromoteAction`은 공통 아이콘과 입력을 맡는다. 정사각형 입력 영역과 버튼은 모바일 44/32dp, 웹과 데스크톱 32/28px다. XP와 w99는 제목 표시줄에 맞춰 버튼만 각각 26dp, 22px로 줄인다.
+복사 버튼은 테마별 외형과 공통 입력 영역을 분리한다. XP와 w99의 좁은 제목 표시줄에서도 버튼만 줄이고 터치 영역은 유지한다.
 
 ### 탭과 전환
 
 초안과 데이터 선택을 위해 비활성 패널도 유지한다. 모바일에서는 숨겨도 내부 스크롤의 부모 뷰를 바꾸지 않는다. 메시지 높이, 터치와 화면 읽기에는 현재 패널만 포함한다. 떠나는 패널 안에서만 포커스를 풀어 숨은 입력을 막는다.
 
-안드로이드에서 탭이나 테마 전환 중 한쪽 테두리 두께를 제거하면 그라데이션을 그리다 앱이 종료될 수 있다. `finish.ts`의 `borderEdges`는 네이티브 그라데이션을 그리거나 일반 입력란과 버튼 테두리로 돌아갈 때 네 변 두께를 숫자로 정한다. XP 탭 위쪽은 선택 시 3dp, 해제 후 그라데이션 복귀 시 1dp다. 안드로이드 테마 전환 시 이전 테두리가 글자를 가리지 않도록 표시줄만 다시 그리고 선택한 탭과 입력값을 가진 패널은 유지한다.
+안드로이드에서는 그라데이션 전환 중 한쪽 테두리 두께가 빠지면 앱이 종료될 수 있다. 네 변의 두께를 항상 숫자로 지정한다. 테마 전환 시 이전 테두리가 글자를 가리지 않도록 표시줄만 다시 그리고 패널과 입력값은 유지한다.
 시스템 동작 줄이기 설정은 공유 구독하며 미확인 또는 켜짐이면 누르기와 펼치기 등 전환을 애니메이션 없이 표시한다.
 
 ### 표시 문서와 그래프
@@ -86,7 +86,7 @@ Pane에 미리 표시한 값이나 재생 위치의 저장이 거절되면 마�
 
 ### 표 탐색과 수치
 
-`Table`과 `DataView`의 탐색을 펼치면 전체 검색, 정렬과 필터 메뉴가 한 줄에 나온다. 필터 열을 골라야 열 입력란이 생기며 좁으면 선택기와 함께 다음 줄로 옮긴다. 열 필터 해제 시 전체 검색어와 정렬을, 접을 때 정렬과 필터를 유지한다. XP와 w99의 독립 표는 제목 표시줄에 행 수와 탐색 버튼을 두고 긴 제목에는 도구 묶음을 줄바꿈하되 복사 터치 영역을 유지한다.
+`Table`과 `DataView`는 열을 선택한 뒤에만 열 필터 입력을 표시한다. 열 필터 해제 시 전체 검색과 정렬을, 탐색을 접을 때 정렬과 필터를 유지한다. 좁은 화면에서는 필터와 제목 도구를 줄바꿈해 복사 터치 영역을 확보한다.
 
 `ExploreTable`은 전체 데이터에 검색, 필터와 정렬을 적용한 뒤 표시할 행과 열을 고른다. `Table`은 선택 데이터와 폭에 따라 표나 행별 카드로 그린다. 카드와 차트는 열별 버튼 대신 메뉴에서 정렬 열과 방향을 고른다. 표는 열 제목으로도 정렬하며 정렬 중인 열에만 방향 화살표를 보인다.
 

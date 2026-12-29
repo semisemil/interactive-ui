@@ -175,6 +175,14 @@
       "order": 200,
       "verified_at": null,
       "source_revision": null
+    },
+    {
+      "id": "ADR-0015",
+      "path": "decisions/ADR-0015-explicit-question-groups.md",
+      "kind": "decision",
+      "order": 210,
+      "verified_at": null,
+      "source_revision": null
     }
   ]
 }

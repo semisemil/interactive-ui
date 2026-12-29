@@ -60,11 +60,11 @@ Paseo 0.20 이상이 필요하다.
 [Pane 저장과 요청 순서](#pane-저장과-요청-순서)는 편집과 제출이 공유한다.
 
 ## 화면 설정과 세션 지침의 소유권
-<!-- am: {"id":"AM-2e2395cd-27af-4c09-9981-e9635d52f649","paths":["plugin/client/preferences.tsx","plugin/client/general-settings.tsx","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/session-mode.tsx","plugin/shared/session-mode.ts","plugin/shared/authoring.ts","plugin/server/agent.ts","plugin/server/session.ts","plugin/client/slash-command.ts","plugin/shared/image.ts","plugin/server/rpc.ts","plugin/shared/authoring-source.ts","plugin/shared/gallery.ts"],"terms":["proactiveUi","/iui","적극성","imageLoadMode","catalogVersion"]} -->
+<!-- am: {"id":"AM-2e2395cd-27af-4c09-9981-e9635d52f649","paths":["plugin/client/preferences.tsx","plugin/client/general-settings.tsx","plugin/client/appearance-settings.tsx","plugin/client/theme.ts","plugin/client/session-mode.tsx","plugin/shared/session-mode.ts","plugin/shared/authoring.ts","plugin/server/agent.ts","plugin/server/session.ts","plugin/client/slash-command.ts","plugin/shared/image.ts","plugin/server/rpc.ts","plugin/shared/authoring-source.ts","plugin/shared/gallery.ts"],"terms":["proactiveUi","/iui","적극성","imageLoadMode","catalogVersion","자동 탭"]} -->
 
 **confirmed/current**
 
-기기별로 표시 언어, Pane 위치, 답변 전달 위치, 컴포넌트별 테마와 크기, 강조색과 기본 테마(Fieldwork, Ledger, Paseo, Editorial, Soft, Studio, Aurora, Glass, XP, w99)를 저장한다. 보조색은 직접 지정하거나 기본 강조색에서 자동 생성한다.
+표시 언어, Pane 위치, 답변 전달 위치, 기본 테마, 컴포넌트별 테마와 크기, 강조색은 기기별로 저장한다. 보조색은 직접 지정하거나 기본 강조색에서 생성한다.
 
 `client/general-settings.tsx`의 `imageLoadMode`는 호스트별 [이미지 읽기 시점](04-context.md#작업공간-이미지-표시와-도형-합성) 설정이다. 두 모드의 데몬 검사는 같다.
 
@@ -76,22 +76,26 @@ Paseo 0.20 이상이 필요하다.
 | `proactive` | 비교, 계산, 흐름 설명, 선택과 입력은 UI 우선. 짧은 설명은 글 |
 | `conservative` | 글이 기본. 사용자 요청이나 직접 조작이 분명히 필요할 때 UI |
 
-선택 질문이 여러 개면 모델이 제출 단위별로 탭을 작성한다. 탭마다 주제가 구분되는 질문 하나를 두고 탭 아래에 공통 입력과 전체 대상 ID를 명시한 제출 버튼을 둔다.
+사용자가 지정한 배치를 우선한다. 기본은 제출 단위별로 모델이 작성한 탭이다. 질문마다 맥락을 구분하고 공통 입력은 탭 밖에 둔다. 제출 대상은 ID로 명시하고 개인 메모는 제외한다.
 
-UI 활성 시 `client/slash-command.ts`는 `/iui`로 직전 답변이나 현재 주제 재구성을, `/iui <질문>`으로 새 `answer` 작성을 요청한다. 새 대화 메타데이터에 `shared/authoring-source.ts`의 카탈로그 버전 `8`을 기록한다. 누락이나 불일치 때만 `/iui`에 이미지 경로와 도형을 포함한 짧은 작성 지침을 붙인다.
+엔진은 인접한 질문을 자동 탭으로 바꾸지 않는다.
 
-`server/session.ts`는 패널 모드에서 호스트가 허용한 읽기와 쓰기 도구만 등록해 지침에 나열한다. 등록은 시스템 지침 추가 가능 여부 및 답변의 패널 명령 처리와 독립적이다.
+UI가 켜져 있으면 `/iui`는 직전 답변이나 주제를 재구성하고 `/iui <질문>`은 새 답변을 요청한다. 새 대화에 기록한 카탈로그 버전이 없거나 현재 버전과 다를 때만 작성 지침을 덧붙인다.
+
+패널 모드는 호스트가 허용한 도구만 등록하고 안내한다. 도구 등록은 시스템 지침 추가나 패널 명령 처리와 독립적이다.
+
+[ADR-0015](decisions/ADR-0015-explicit-question-groups.md)
 
 ## 완료된 인라인 답변의 자동 오류 복구
-<!-- am: {"id":"AM-3fc5e68c-6fe7-435c-98d2-b0e05eb5fa6b","paths":["plugin/server/agent.ts","plugin/server/repair.ts","plugin/shared/session-mode.ts","plugin/shared/pane-fence.ts"],"terms":["autoRepair","RepairTracker"]} -->
+<!-- am: {"id":"AM-3fc5e68c-6fe7-435c-98d2-b0e05eb5fa6b","paths":["plugin/server/agent.ts","plugin/server/repair.ts","plugin/shared/session-mode.ts","plugin/shared/pane-fence.ts"],"terms":["autoRepair","RepairTracker","자동 수정","자동 복구"]} -->
 
 **confirmed/current**
 
-데몬은 전경의 최상위 에이전트가 턴을 완료하면 `agent.turn.after`에서 호스트의 `autoRepair` 설정(기본 켜짐)을 읽는다. `server/agent.ts`는 플러그인 재로드로 세션 캐시가 비었을 때 Paseo에서 에이전트를 다시 조회한다. 보관되거나 백그라운드인 대화와 UI를 끈 대화는 제외하고 라벨과 메타데이터에서 모드와 프로토콜을 복원한다.
+Auto Repair는 기존 UI를 직접 고치지 않는다. 데몬이 같은 에이전트에게 `[interactive-ui-repair]`로 시작하는 별도 메시지를 보내 수정한 `answer` 블록만 요청한다.
 
-`server/repair.ts`는 채팅 전용과 패널 모드 모두에서 닫힌 인라인 블록만 검증한다. [공통 블록 경계](#인라인과-지속-작업물의-분리)에 따라 알림 속 예시, 미완성 블록과 별도로 처리하는 `openui-pane`은 제외한다. 선택 질문이 여러 개인 `answer`는 탭 배치, 제출 그룹 안의 주제 중복, 제출 대상에서 빠진 질문과 공통 텍스트 입력도 검사한다. 렌더러가 탭이나 전송 대상을 추측해 바꾸지 않는다. 스키마 오류는 필드 경로와 메시지로 정리한다. 블록마다 공백을 정리한 진단을 240자까지 담아 실패한 블록 번호와 함께 한 요청으로 묶는다. 수정한 `answer` 블록만 반환하도록 요청하며, 같은 에이전트가 대기 중인지 다시 확인한 뒤 `activeTurnBehavior: "queue"`로 전송한다.
-
-새 사용자 입력이나 다른 턴이 이어졌으면 보내지 않는다. 메모리의 `RepairTracker`는 에이전트와 턴별로 중복 시도를 막는다. 복구 요청으로 시작한 턴은 대화 기록의 `[interactive-ui-repair]` 표식으로 구별해 다시 수정을 요청하지 않는다.
+- **대상:** 호스트의 `autoRepair`가 켜져 있고(기본값) UI를 사용하는 전경 최상위 에이전트가 턴을 완료한 경우다. 보관된 대화는 제외한다. 재로드로 캐시가 비면 Paseo의 라벨과 메타데이터에서 모드와 프로토콜을 복원한다.
+- **오류:** 채팅 전용과 패널 모드 모두 [완결된 인라인 블록](#인라인과-지속-작업물의-분리)의 해석과 검증 실패만 다룬다. 알림 속 예시와 `openui-pane`은 제외한다. 탭 생략, 주제 반복, 입력 제외는 오류가 아니다. [작성 권장 사항과 오류의 구분](decisions/ADR-0015-explicit-question-groups.md)을 따른다.
+- **전송:** 실패한 블록 번호와 진단(스키마 오류는 필드 경로 포함)을 한 요청으로 묶는다. 이후 사용자 입력이나 다른 턴이 없고 에이전트가 대기 중일 때만 큐에 넣는다. `RepairTracker`는 에이전트와 턴별 중복 요청을 막고, 메시지 표식은 복구 턴의 재요청을 막는다.
 
 ## Pane 저장과 요청 순서
 <!-- am: {"id":"AM-c6681e27-a6bf-4e63-b78b-e8c41d3eb924","paths":["plugin/server/repository.ts","plugin/server/storage.ts","plugin/server/operation-ledger.ts","plugin/server/pane-store.ts"],"terms":["패널 저장","요청 기록","저장소 복원"]} -->

@@ -96,6 +96,15 @@ test("proactiveUi 3-level enum, legacy coercion, and settings schema strip retir
   assert.equal(sessionProactive({}, {}, "invalid"), "max");
 });
 
+test("prefer native Markdown for images that need no UI", () => {
+  for (const level of proactiveLevels) for (const inline of [true, false]) {
+    assert.ok(buildHint(inline, level).includes("Use Markdown ![alt](path) for standalone images."));
+  }
+  const motion = catalogHelp("motion");
+  assert.doesNotMatch(motion, /```answer\s*<image /);
+  assert.match(motion, /<details [^>]*><image /);
+});
+
 test("session hints reserve disclosure for lengthy optional material", () => {
   for (const level of ["max", "proactive"] as const) for (const inline of [true, false]) {
     const hint = buildHint(inline, level);
@@ -540,7 +549,7 @@ test("wrapper literals in fenced Markdown and JSX cannot suppress real answers",
   }
 });
 
-test("repair identifies split decisions and ambiguous submissions without changing history", () => {
+test("repair leaves valid layouts, repeated topics and private inputs alone", () => {
   const repair = (source:string) => buildRepairMessage({entries:[{turnId:"t",item:{type:"assistant_message",text:
     '```answer\nconst state={note:""};\n<box>'+source+'</box>\n```'}}]}, "t", "openui");
   const questions = ["scope","time"].map(id =>
@@ -549,11 +558,12 @@ test("repair identifies split decisions and ambiguous submissions without changi
   const note = '<input id="note" label="Note" type="textarea" value={state.note} onChange={note=>({note})}/>';
   const submit = '<button label="Send" fields={["scope","time","note"]}/>';
   assert.equal(repair(tabs+note+submit),null);
-  assert.match(repair(questions+note+submit)!, /tabs/);
-  assert.match(repair(tabs+'<box>'+note+'<button label="Send" fields={["note"]}/></box>')!, /scope.*time/);
-  assert.match(repair(tabs+note+'<button label="Send" fields={["scope","time"]}/>')!, /note/);
-  assert.match(repair(tabs+note)!, /note/);
-  assert.match(repair(tabs.replace('topic="time"','topic="scope"')+note+submit)!, /unique/);
+  assert.equal(repair(questions+note+submit),null);
+  assert.equal(repair(tabs+'<box>'+note+'<button label="Send" fields={["note"]}/></box>'),null);
+  assert.equal(repair(tabs+note+'<button label="Send" fields={["scope","time"]}/>'),null);
+  assert.equal(repair(tabs+note),null);
+  assert.equal(repair(tabs.replace('topic="time"','topic="scope"')+note+submit),null);
+  assert.match(repair(tabs+submit)!, /Expected a named input: note/);
   assert.equal(repair('<box>'+tabs+note+submit+'</box><box>'+tabs.replaceAll("scope","city").replaceAll("time","day")+
     '<button label="Other" fields={["city","day"]}/></box>'),null);
 });
@@ -568,6 +578,25 @@ test("server autoRepair builds targeted repair once, enforces all guards, and cl
   };
   const msg = buildRepairMessage(brokenTurn, "t1", "openui");
   assert.ok(msg && msg.startsWith(REPAIR_MARKER));
+test("nested submit uses named questions in display order and excludes private notes", () => {
+  const program = compileProgram(createProgram(`const state={note:"Shared",privateNote:"Private"};
+    <box>
+      <tabs labels={["Place","Meal"]}>
+        <guidedchoice id="place" topic="Place" options={[["a","Hall","Large"],["b","Room","Small"]]}/>
+        <guidedchoice id="meal" topic="Meal" options={[["a","Buffet","Hot"],["b","Lunchbox","Cold"]]}/>
+      </tabs>
+      <box title="Requests">
+        <input id="private" label="Personal" type="textarea" value={state.privateNote} onChange={privateNote=>({privateNote})}/>
+        <input id="note" label="Note" type="textarea" value={state.note} onChange={note=>({note})}/>
+        <button id="send" label="Send" fields={["meal","note","place"]}/>
+      </box>
+    </box>`));
+  const nodes = answerNodes(program.render(program.initial, 0));
+  assert.equal(submissionLayout(nodes).batch, undefined);
+  assert.equal(submissionMessage([...nodes.values()], "send", {answers:{place:{optionId:"a"},meal:{optionId:"b"}}}),
+    "Place: Hall.\n\nMeal: Lunchbox.\n\nNote: Shared");
+});
+
   assert.match(msg, /Block #1:/);
   const numberRepair = (value: string) => buildRepairMessage({
     entries: [{ turnId: "t1", item: { type: "assistant_message", text:

@@ -60,6 +60,37 @@ test("editable table keeps display columns and positional calculations across pa
   assert.deepEqual(updated.plan!.initial.rows,[["b","Deploy","Ready",true],["c","Publish","Internal only",true]]);
 });
 
+test("shared positional edits use the field's column regardless of table order",()=>{
+  for(const order of [["done","date done"],["date done","done"]]){
+    const tables=order.map(fields=>`<table fields="${fields}" columns={["Task","Date","Done"]} rows={state.rows} onChange={rows=>({rows})}/>`);
+    const program=applyDisplay(`const state={rows:[["a","Task","2026-01-01",false]]};<box>${tables.join("")}</box>`);
+    const updated=patchState(program,[
+      {state:"rows",itemId:"a",field:"date",value:"2026-03-03"},
+      {state:"rows",itemId:"a",field:"done",value:true},
+    ]);
+    assert.deepEqual(updated.dataModel.rows,[["a","Task","2026-03-03",true]]);
+  }
+});
+
+test("conflicting shared column positions reject the entire pane update in either order",async t=>{
+  const {root,repo}=await workspace(t);
+  for(const order of [["status","status date"],["status date","status"]]){
+    const tables=order.map(fields=>`<table fields="${fields}" columns={["Task","Middle","Last"]} rows={state.rows} onChange={rows=>({rows})}/>`);
+    const source=`const state={rows:[["a","Task","2026-01-01","2026-02-02"]]};<box>${tables.join("")}</box>`;
+    const surfaceId=order[0];
+    surface(await repo.mutate("owner",{operation:"create",operationId:"create-"+surfaceId,surfaceId,title:"Tasks",source}));
+    const result=await repo.mutate("owner",{operation:"update",operationId:"edit-"+surfaceId,surfaceId,expectedRevision:1,stateEdits:[
+      {state:"rows",itemId:"a",field:"text",value:"Changed"},
+      {state:"rows",itemId:"a",field:"status",value:"2026-03-03"},
+    ]});
+    assert.equal(result.ok,false);
+    assert.match(result.error!,/Ambiguous item field status/);
+    const saved=surface(await new SurfaceRepository(root).get("owner",surfaceId));
+    assert.equal(saved.revision,1);
+    assert.deepEqual(saved.plan!.initial.rows,[["a","Task","2026-01-01","2026-02-02"]]);
+  }
+});
+
 test("a positional table that overrides its binding must render the stored rows",async t=>{
   const {repo}=await workspace(t);
   const source=`const state={rows:[["a","Before",false]]};

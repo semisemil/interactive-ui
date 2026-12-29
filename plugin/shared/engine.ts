@@ -392,7 +392,7 @@ function projectState(saved:SavedProgram,edits:readonly StateEdit[],overlay?:rea
     const list=dataModel[target];
     if(!Object.hasOwn(dataModel,target)||!Array.isArray(list))throw Error("Unknown item state "+target);
     const op=edit.op??(edit.item!==undefined&&edit.itemId===undefined&&edit.field===undefined?"add":"set");
-    const columns=op!=="add" && list.some(Array.isArray) ? editorsFor(target).find(c=>c.props.columns?.headers)?.props.columns : undefined;
+    const tables=op!=="add" && list.some(Array.isArray) ? editorsFor(target).filter(c=>c.props.columns?.headers) : [];
     if(op==="add"){
       if(!edit.item||edit.itemId!==undefined||edit.field!==undefined||edit.value!==undefined)throw Error("State add edit requires item");
       // Normalize before any later edits by ID, without projecting a partial batch.
@@ -403,7 +403,7 @@ function projectState(saved:SavedProgram,edits:readonly StateEdit[],overlay?:rea
       const next=list.slice();
       for(let i=list.length-1;i>=0;i--){
         const item=list[i];
-        if(!item||typeof item!=="object"||(Array.isArray(item)?!columns||item[0]!==edit.itemId:item.id!==edit.itemId))continue;
+        if(!item||typeof item!=="object"||(Array.isArray(item)?!tables.length||item[0]!==edit.itemId:item.id!==edit.itemId))continue;
         next.splice(i,1);
         program.inputLists=rebaseInputLists(program.inputLists,target+"/"+i,true);
       }
@@ -414,9 +414,13 @@ function projectState(saved:SavedProgram,edits:readonly StateEdit[],overlay?:rea
       if(!itemId||!field||!["text","done","date","status"].includes(field)||value===undefined||edit.item!==undefined)throw Error("State set edit requires itemId, field, and value");
       let found=false;
       dataModel[target]=list.map((item,index)=>{
-        if(columns && Array.isArray(item) && item[0]===itemId){
-          const column=recordIndex(columns,field);
-          if(found||column<1)throw Error("Invalid item field "+field);
+        if(tables.length && Array.isArray(item) && item[0]===itemId){
+          // A pane patch names the field, not the table. Ignore display-only
+          // views and require every editor of that field to agree on its slot.
+          const positions=new Set(tables.map(c=>recordIndex(c.props.columns,field)).filter(i=>i>0));
+          if(positions.size>1)throw Error("Ambiguous item field "+field);
+          const [column]=positions;
+          if(found||column===undefined)throw Error("Invalid item field "+field);
           found=true;
           program.inputLists=rebaseInputLists(program.inputLists,target+"/"+index+"/"+column);
           return item.with(column,value);

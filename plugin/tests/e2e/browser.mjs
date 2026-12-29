@@ -1536,8 +1536,18 @@ async function buttons(t){
         await toggle.click();
         assert.deepEqual((await buttonFace(root,'Locked')).face,selected.face,name+' disabled selection');
         for(const [title,cell] of [['Channel','Chat'],['Status','Ready']]){
-          const a=await role(root,'button','Sort by '+title).boundingBox(),b=await text(root,cell).boundingBox();
-          assert(Math.abs(a.x-b.x)<1&&Math.abs(a.width-b.width)<1,name+' misaligned '+title);
+          const sort=role(root,'button','Sort by '+title);
+          const a=await sort.boundingBox(),b=await text(root,cell).boundingBox();
+          let right=a.x+a.width;
+          if(title==='Status'){
+            // The last column shares its heading with the row count and Explore.
+            const tools=await sort.evaluate(el=>el.nextElementSibling?.getBoundingClientRect().toJSON());
+            if(tools){
+              assert(Math.abs(right-tools.x)<1 && Math.abs(a.y+a.height/2-tools.y-tools.height/2)<4,name+' detached table tools');
+              right=tools.right;
+            }
+          }
+          assert(Math.abs(a.x-b.x)<1&&Math.abs(right-b.x-b.width)<1,name+' misaligned '+title);
         }
         await toggle.click();
       }

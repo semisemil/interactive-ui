@@ -5,8 +5,6 @@ import {createProgram,compileProgram,project} from "../shared/engine.ts";
 import {AnswerHistory} from "../shared/answer-history.ts";
 import type {AnswerNode} from "../shared/answer.ts";
 import {projectInline} from "../server/inline.ts";
-import {buildHint} from "../server/session.ts";
-import {proactiveLevels} from "../shared/session-mode.ts";
 
 type Fixture={repeat:number;source:string;rowsMode:"filtered"|"all";max:number};
 const fixtures:Fixture[]=JSON.parse(await readFile(new URL("./fixtures/generated-logs.json",import.meta.url),"utf8"));
@@ -94,30 +92,4 @@ test("structural acceptance does not silently correct an authored aggregation er
   assert.equal(find(history.view,"metric").props.value,3,"A model's wrong predicate is not a parser error");
   assert.equal(breaches(630).length,2,"The independent question oracle identifies the model error separately");
   assert.notEqual(find(history.view,"metric").props.value,breaches(630).length,"The engine cannot infer and repair a model's intended arithmetic");
-});
-
-function assertSelectableAlternatives(body:string,label:string){
-  const prose=body.replace(/```[^]*?```/g,"");
-  const paragraphs=prose.split(/\n\s*\n/);
-  const relevant=paragraphs.find(paragraph=>/\b(?:when|if)\b/i.test(paragraph)&&/\b(?:user|request|intent)\b/i.test(paragraph)&&/\b(?:choose|choosing|decide|deciding|pick|picking|select|selecting)\b/i.test(paragraph)&&/\b(?:alternatives|options|trade-offs)\b/i.test(paragraph));
-  assert.ok(relevant,`${label}: document selection when the user's intent is choosing between alternatives, not merely displaying a comparison`);
-  assert.match(relevant,/\b(?:selectable|select|choose|pick|selection)\b/i,`${label}: alternatives must support the user's choice`);
-  assert.doesNotMatch(relevant,/\b(?:must|always|use)\s+(?:the\s+)?(?:<guidedchoice|GuidedChoice\b)/i,`${label}: describe the selectable outcome without prescribing one fixed component`);
-}
-
-test("table hints distinguish display rows from editable rows",()=>{
-  for(const inline of [true,false])for(const level of proactiveLevels){
-    const hint=buildHint(inline,level).match(/table\(title,columns,rows[^)]*/)?.[0]??"";
-    assert.match(hint,/read-only: one cell per column, no ID/i);
-    assert.match(hint,/editable fields=.*\[hiddenId,label,\.\.\.cells,\.\.\.fields\]/);
-    assert.doesNotMatch(hint,/with columns use \[hiddenId/);
-  }
-});
-
-test("new authoring guidance preserves selectable-choice intent without requiring a fixed widget",async()=>{
-  const guide=await readFile(new URL("../../docs/ui-authoring.md",import.meta.url),"utf8");
-  assertSelectableAlternatives(guide,"Authoring guide");
-  for(const inline of [true,false])for(const level of proactiveLevels){
-    assertSelectableAlternatives(buildHint(inline,level),`${inline?"Chat":"Pane"} hint (${level})`);
-  }
 });

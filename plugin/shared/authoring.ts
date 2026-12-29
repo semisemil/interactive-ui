@@ -9,14 +9,16 @@ const cost=state.n*10;
 \`\`\``;
 
 const choiceExample=`\`\`\`answer
-const state={note:""};
+const state={reason:"",count:1,note:""};
 <box>
-<tabs labels={["Scope","Timing"]}>
+<tabs labels={["Scope","Timing","People","Context"]}>
   <guidedchoice id="s" topic="Scope" options={[["a","Pilot","10%"],["b","Full","Everyone"]]} recommendedId="a"/>
   <guidedchoice id="t" topic="Timing" options={[["a","Today","Immediate"],["b","Friday","After review"]]}/>
+  <input id="n" label="How many people?" type="number" value={state.count} onChange={count=>({count})}/>
+  <input id="r" label="What matters most?" type="textarea" value={state.reason} onChange={reason=>({reason})}/>
 </tabs>
-<input id="n" label="Notes" type="textarea" value={state.note} onChange={note=>({note})}/>
-<button label="Submit" fields={["s","t","n"]}/>
+<input id="note" label="Notes" type="text" value={state.note} onChange={note=>({note})}/>
+<box><button label="Submit" fields={["s","t","n","r","note"]}/></box>
 </box>
 \`\`\``;
 
@@ -29,8 +31,10 @@ const flowExample=`\`\`\`answer
 const lines = {
   rules: "Sync JS + one JSX root or bare JSX. Read-only const state initializes once; calculations rerun; callbacks return patches to existing keys. No imports/hooks/randomness/system time/host access.",
   display: "box(gap,row,wrap,title); text(color,size,bold,italic; Markdown ok); math(tex); metric(title,value,note,tone,max; neutral/info/good/warn/bad); tabs(title,labels; 1 child/label); details(title,open); steps(title,items={[[title,detail,status]]},current,onChange; pending/active/done/warn/bad). Braces for non-strings.",
+  questions: "When asking the user, first identify each independently answerable value, including optional ones. For 2+ values this turn, even across unrelated subjects, use ONE closed `answer` block. One tab per value, not per subject. Split compound labels: a name or role and a duration need two controls, never one text field.\n" +
+    "Make answering tap-first. If you can offer 2-5 useful options (purpose, preferences, ranges, timing), use guidedchoice, not typing. Use number for exact quantities. Only ask for text if options cannot capture that single fact. Give each tab a short label and distinct question. After </tabs> put optional shared notes and ONE <box><button .../></box> footer listing all intended IDs in fields except private notes. No extra questions in notes or prose. Honor explicit user format/layout requests.",
   choiceRule: "When the user wants to choose, make options selectable to apply or submit. Comparison alone needs no selection.",
-  controls: "input(id,label,type,value required,onChange to edit,options,lineLimit; text/textarea/number/checkbox/date/select/multiselect); slider(id,label,min,max,step,value,onChange); button(onClick+children local; label+fields={[\"id\"]} submit; label={[\"Q1\",\"Q2\"]} follow-ups). Honor explicit layout requests. Otherwise use tabs for 2+ choice questions, not stacked selects or inputform. One box per submission: one guidedchoice per tab (short labels, distinct contextual topics), then shared inputs and one submit listing all intended question/form/input IDs (exclude private notes). Keep conditional labels, children and fields in sync.",
+  controls: "input(id,label,type,value required,onChange to edit,options,lineLimit; text/textarea/number/checkbox/date/select/multiselect); slider(id,label,min,max,step,value,onChange); button(onClick+children local; label+fields={[\"id\"]} submit; label={[\"Q1\",\"Q2\"]} follow-ups). Initialize EVERY input key in const state, including optional notes. Bind value and onChange to that key. Keep conditional labels, children and fields in sync.",
   form: 'inputform(id,title,fields={[[id,label,type,required,options]]},answers={state.a},onChange={a=>({a})}); a:{} private.',
   guided: '2-5 choices: guidedchoice(id,topic,options={[[id,title,nonemptyDetail]]},fields,recommendedId? ID or {{criteria:[[id,title,weight0to5]],basis:"..."}} with options=[[id,title,detail,[score1,score2]]] (1-5 per criterion)).',
   data: 'table(title,columns,rows,filter; read-only: one cell per column, no ID; editable fields="done" or "date status": [hiddenId,label,...cells,...fields], headers omit ID, editable cells last, calendar columns={{edit:["date"],month:"YYYY-MM"}}, rows={state.rows} onChange={rows=>({rows})}); kanban(title,columns,items,onChange,quick={{filter,order,axis,notes,sizes,limit,unit}}); dataview(title,path,x,series,kind,filter); bar(label,value,max); chart(title,labels,values,unit); plot(title,kind,labels,series={[[name,values]]},unit; line/stacked/scatter/heatmap)',
@@ -47,6 +51,7 @@ const lines = {
 
 const groups = (proactive: ProactiveLevel = defaultProactiveUi) => ({
   basics: [
+    lines.questions,
     calcExample,
     proactive !== "conservative" && choiceExample,
     proactive === "max" && flowExample,
@@ -67,6 +72,7 @@ export function authoring(inline: boolean, proactive: ProactiveLevel = defaultPr
 export function compactAuthoringReminder(inline: boolean) {
   return [
     "Write a closed `answer` fence.",
+    lines.questions,
     lines.rules,
     lines.display,
     lines.controls,
@@ -97,6 +103,6 @@ export function catalogHelp(group?:string, fallback?:string) {
       name==="pane"
         ? '```openui-pane\n'+JSON.stringify([item!.id,item!.title])+'\n'+item!.source+'\n```'
         : '```answer\n'+item!.source+'\n```');
-    return [...sectionLines,...(name==="controls" && !all && !requested?.includes("basics") ? [choiceExample] : []),...examples];
+    return [...sectionLines,...(name==="controls" && !all && !requested?.includes("basics") ? [lines.questions,choiceExample] : []),...examples];
   }).filter(Boolean).join("\n");
 }

@@ -13,7 +13,7 @@ import { errorText } from "./requests";
 import { useDirtyFields } from "./edit-state";
 import { useSurface } from "./surface-controller";
 import { canAutoOpen, openSurface, qualifiedSurfacePanelId, surfacePanelId } from "./auto-open";
-import { body, card, caption, heading, row, sectionTitle } from "./design";
+import { body, card, caption, heading, row, sectionTitle, sizeSpace } from "./design";
 import { Action, StatusPill } from "./presentation";
 import { chromeColors, type PaneLocation } from "./theme";
 
@@ -86,7 +86,12 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
   const editable=!isReference && ready && !disconnected;
   const status=surface.deleted?"Deleted":pending?"Saving":!ready?"Refreshing":disconnected?"Disconnected":undefined;
   const indicator=status && <StatusPill colors={colors} label={status} tone={surface.deleted||disconnected?"warn":"info"}/>;
-  return <View style={{backgroundColor:colors.surface0,...(tab?{}:card(colors)),gap:14}}>
+  const frame = tab ? undefined : card(colors);
+  if (reference && frame) {
+    frame.paddingVertical = sizeSpace(colors,4);
+    if (frame.padding != null) frame.paddingHorizontal = sizeSpace(colors,8);
+  }
+  return <View style={{backgroundColor:colors.surface0,...frame,gap:14}}>
     <View style={[row,{justifyContent:"space-between"}]}>
       <View style={[{flex:1,minWidth:120,gap:2},editable&&{flexDirection:"row",alignItems:"center",minHeight:32}]}>
         <DisplayText style={[sectionTitle(colors),editable&&{flex:1,minWidth:0}]}>{surface.title}</DisplayText>
@@ -134,7 +139,7 @@ function TimelineWithWorkspace(props: PluginTimelineItemProps<TimelineData> & { 
     <Action colors={colors} label={ko?"패널 열기":"Open pane"} onPress={()=>{try{openSurface(workspaceLayout,agentId,item.data.surfaceId,paneLocation);setOpenError(undefined);}catch(error){setOpenError(errorText(error));}}}/>
     {openError?<Notice text={openError} colors={colors}/>:null}
   </View>;
-  return <View style={{marginVertical:6}}>
+  return <View style={{marginVertical:item.data.presentation==="pane"?0:6}}>
     <SurfaceViewer theme={theme} hostId={host.id} agentId={agentId} surfaceId={item.data.surfaceId}
       minimumRevision={item.data.revision} retired={item.data.retired} reference={item.data.presentation === "pane"} workspaceLayout={workspaceLayout}/>
   </View>;

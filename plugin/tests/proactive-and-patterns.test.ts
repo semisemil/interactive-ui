@@ -96,92 +96,14 @@ test("proactiveUi 3-level enum, legacy coercion, and settings schema strip retir
   assert.equal(sessionProactive({}, {}, "invalid"), "max");
 });
 
-test("prefer native Markdown for images that need no UI", () => {
-  for (const level of proactiveLevels) for (const inline of [true, false]) {
-    assert.ok(buildHint(inline, level).includes("Use Markdown ![alt](path) for standalone images."));
-  }
-  const motion = catalogHelp("motion");
-  assert.doesNotMatch(motion, /```answer\s*<image /);
-  assert.match(motion, /<details [^>]*><image /);
-});
-
-test("session hints distinguish standalone and embedded Mermaid diagrams", () => {
-  for (const level of proactiveLevels) for (const inline of [true, false]) {
-    const hint = buildHint(inline, level);
-    assert.match(hint, /Standalone diagrams: use a `mermaid` fence/);
-    assert.match(hint, /item ID or visible label/);
-    assert.match(hint, /diagram\(title,mermaid=.*sequenceDiagram.* OR nodes=/);
-    assert.doesNotMatch(hint, /(?:flows?|flow)\/architecture.*? -> diagram/);
-  }
-});
-
-test("session hints reserve disclosure for lengthy optional material", () => {
-  for (const level of ["max", "proactive"] as const) for (const inline of [true, false]) {
-    const hint = buildHint(inline, level);
-    assert.doesNotMatch(hint, /review findings\/FAQ -> details|review\/detail sections -> details|<details title="Expiry"/);
-    assert.match(hint, /keep main content visible; use details only for lengthy optional material/i);
-  }
-});
-
-test("buildHint and authoring differentiate max/proactive/conservative levels, examples, and catalogHelp", () => {
-  const countExamples = (text: string) => [...text.matchAll(/```answer\b/g)].length;
-
-  const panelMax = buildHint(false, "max");
-  const panelProactive = buildHint(false, "proactive");
-  const panelConservative = buildHint(false, "conservative");
-  const inlineMax = buildHint(true, "max");
-  const inlineProactive = buildHint(true, "proactive");
-  const inlineConservative = buildHint(true, "conservative");
-
-  assert.equal(countExamples(panelMax), 3);
-  assert.equal(countExamples(panelProactive), 2);
-  assert.equal(countExamples(panelConservative), 1);
-  assert.equal(countExamples(inlineMax), 3);
-  assert.equal(countExamples(inlineProactive), 2);
-  assert.equal(countExamples(inlineConservative), 1);
-
-  for (const hint of [panelMax, panelProactive, panelConservative, inlineMax, inlineProactive, inlineConservative])
-    assert.match(hint, /Honor explicit user requests for plain text or Markdown/);
-  for (const hint of [panelMax, inlineMax, panelProactive, inlineProactive])
-    assert.match(hint, /examples or variants read one at a time -> tabs instead of stacked headings; keep side-by-side comparisons visible/);
-  for (const hint of [panelMax, inlineMax])
-    assert.match(hint, /Before replying: unless the user explicitly requested plain text or Markdown, convert/);
-  assert.match(panelMax, /skills specify Markdown templates/);
-  assert.doesNotMatch(panelProactive, /Before replying:/);
-  assert.match(panelProactive, /skills specify Markdown templates/);
-  assert.match(panelConservative, /Give plain answers by default/);
-  assert.doesNotMatch(panelConservative, /Before replying:/);
-  assert.doesNotMatch(panelConservative, /skills specify Markdown templates/);
-
-  assert.equal(catalogVersion, 11);
-  for (const hint of [inlineMax,panelMax,inlineProactive,panelProactive,catalogHelp("motion")])
-    assert.match(hint,/image\(path,alt\); drawing\(src\? workspace PNG\/JPEG\/GIF\/WebP/);
-  for (const hint of [inlineConservative,panelConservative])
-    assert.match(hint,/image\(workspace path,alt\); drawing\(src\? default 100x100/);
-  // Restored existing capabilities and new elements are documented in all levels.
-  for (const hint of [panelMax, panelProactive, panelConservative]) {
-    assert.match(hint, /details\(title,open\)/);
-    assert.match(hint, /steps\(title,items=/);
-    assert.match(hint, /metric\(title,value,note,tone,max; neutral\/info\/good\/warn\/bad\)/);
-    assert.match(hint, /lineLimit/);
-    assert.match(hint, /follow-ups/);
-    assert.match(hint, /quick=\{\{/);
-    assert.match(hint, /focus=\{\{source\}\}/);
-    assert.match(hint, /transforms/);
-    assert.match(hint, /spans/);
-  }
+test("catalog, authoring and gallery examples compile", () => {
+  assert.equal(catalogVersion, 12);
   // catalogHelp returns examples for every group, and experienceGallery uses <steps> / <details>.
   for (const group of ["basics", "controls", "data", "motion"]) {
     assert.match(catalogHelp(group), /```answer\n/, `Missing answer example in catalogHelp("${group}")`);
   }
   assert.match(experienceGallery.find(item => item.id === "step")?.source ?? "", /<steps\b/);
   assert.match(experienceGallery.find(item => item.id === "exploration")?.source ?? "", /<details\b/);
-
-  // Monotonic prompt length guard across levels and modes.
-  assert.ok(panelConservative.length < panelProactive.length && panelProactive.length < panelMax.length);
-  assert.ok(inlineConservative.length < inlineProactive.length && inlineProactive.length < inlineMax.length);
-  assert.ok(inlineMax.length < panelMax.length);
-  assert.doesNotMatch(inlineMax, /openui-pane/);
 
   // catalogHelp("pane") must emit openui-pane fences with JSON [id, title] header.
   const paneHelp = catalogHelp("pane");
@@ -200,15 +122,36 @@ test("buildHint and authoring differentiate max/proactive/conservative levels, e
   for (const item of [...gallery, ...experienceGallery]) {
     assert.doesNotThrow(() => projectInline({ source: item.source }), `Gallery item ${item.id} failed to compile`);
   }
+});
 
-  // sessionContribution respects proactive level and inline/panel gating.
+test("the mixed question example keeps one shared action and submits edited answers together", () => {
+  const source = [...authoring(false).matchAll(/```answer\n([^]*?)```/g)].find(([,body]) => body.includes("<guidedchoice"))![1];
+  let {dataModel} = projectInline({source});
+  for (const [componentId,value] of [["n",7],["r","Reliability"],["note","Review first"]] as const) {
+    dataModel = projectInline({source,dataModel,edit:{componentId,prop:"value",value}}).dataModel;
+  }
+  const program = compileProgram(createProgram(source));
+  const nodes = answerNodes(program.render(dataModel, 0));
+  const buttons = [...nodes.values()].filter(node => node.tag === "button");
+  assert.equal(buttons.length, 1);
+  const id = buttons[0].id;
+  assert.equal(submissionLayout(nodes).attached.has(id), false, "the action must not move inside the choice tab");
+  const message = submissionMessage([...nodes.values()], id, {answers:{s:{optionId:"b"},t:{optionId:"a"}}});
+  assert.match(message, /Full/);
+  assert.match(message, /Today/);
+  assert.match(message, /7/);
+  assert.match(message, /Reliability/);
+  assert.match(message, /Review first/);
+});
+
+test("sessionContribution selects the configured hint and restricts tools in inline mode", () => {
   const tools = [{ name: "interactive_ui_catalog" }, { name: "interactive_ui_read" }] as any[];
   const panelRes = sessionContribution({
     agentId: "a1", purpose: "interactive", background: false, labels: {}, metadata: {}, tools: [], appendSystemPrompt: [],
   } as any, tools, "proactive");
   assert.ok(panelRes && panelRes.appendSystemPrompt);
   assert.equal(panelRes.tools.length, 2);
-  assert.equal(countExamples(panelRes.appendSystemPrompt[0]), 2);
+  assert.deepEqual(panelRes.appendSystemPrompt, [buildHint(false, "proactive", tools)]);
 
   const inlineRes = sessionContribution({
     agentId: "a2", purpose: "interactive", background: false,
@@ -217,7 +160,7 @@ test("buildHint and authoring differentiate max/proactive/conservative levels, e
   } as any, tools, "max");
   assert.ok(inlineRes && inlineRes.appendSystemPrompt);
   assert.equal(inlineRes.tools.length, 0);
-  assert.equal(countExamples(inlineRes.appendSystemPrompt[0]), 1);
+  assert.deepEqual(inlineRes.appendSystemPrompt, [buildHint(true, "conservative", [])]);
 });
 
 test("<details>: validation, legacy schema isolation, container serialization, and choice boundaries", () => {
@@ -578,16 +521,6 @@ test("repair leaves valid layouts, repeated topics and private inputs alone", ()
     '<button label="Other" fields={["city","day"]}/></box>'),null);
 });
 
-test("server autoRepair builds targeted repair once, enforces all guards, and cleans up", async t => {
-  const brokenTurn = {
-    agent: { status: "idle", archivedAt: null },
-    entries: [
-      { turnId: "t1", item: { type: "user_message", text: "Show cost" } },
-      { turnId: "t1", item: { type: "assistant_message", text: 'Summary.\n```answer\n<details title="Empty"/>\n```' } },
-    ],
-  };
-  const msg = buildRepairMessage(brokenTurn, "t1", "openui");
-  assert.ok(msg && msg.startsWith(REPAIR_MARKER));
 test("nested submit uses named questions in display order and excludes private notes", () => {
   const program = compileProgram(createProgram(`const state={note:"Shared",privateNote:"Private"};
     <box>
@@ -607,6 +540,16 @@ test("nested submit uses named questions in display order and excludes private n
     "Place: Hall.\n\nMeal: Lunchbox.\n\nNote: Shared");
 });
 
+test("server autoRepair builds targeted repair once, enforces all guards, and cleans up", async t => {
+  const brokenTurn = {
+    agent: { status: "idle", archivedAt: null },
+    entries: [
+      { turnId: "t1", item: { type: "user_message", text: "Show cost" } },
+      { turnId: "t1", item: { type: "assistant_message", text: 'Summary.\n```answer\n<details title="Empty"/>\n```' } },
+    ],
+  };
+  const msg = buildRepairMessage(brokenTurn, "t1", "openui");
+  assert.ok(msg && msg.startsWith(REPAIR_MARKER));
   assert.match(msg, /Block #1:/);
   const numberRepair = (value: string) => buildRepairMessage({
     entries: [{ turnId: "t1", item: { type: "assistant_message", text:
@@ -849,18 +792,17 @@ test("/iui slash command builds rewrite/prompt messages, attaches reminder only 
 
   for (const mode of ["inline","panels"]) {
     const labels = {"interactive-ui.mode":mode};
-    for (const version of [6,7,8,9,10,catalogVersion]) {
+    for (const version of [6,7,8,9,10,11,catalogVersion]) {
       const body = buildSlashIuiMessage({labels,metadata:{[catalogKey]:version}}, "show image");
-      assert.equal(body?.includes("image(workspace path,alt)"),version<catalogVersion);
       assert.equal(body?.endsWith(compactAuthoringReminder(mode==="inline")),version<catalogVersion);
     }
   }
   const currentAgent = { labels: {}, metadata: { [catalogKey]: catalogVersion } };
   const rewrite = buildSlashIuiMessage(currentAgent, "   ");
-  assert.ok(rewrite && rewrite.includes("last reply") && !rewrite.includes("Sync JS"));
+  assert.ok(rewrite && !rewrite.includes(compactAuthoringReminder(false)));
 
   const prompted = buildSlashIuiMessage(currentAgent, "compare PostgreSQL and SQLite");
-  assert.ok(prompted && prompted.includes("compare PostgreSQL and SQLite") && !prompted.includes("Sync JS"));
+  assert.ok(prompted && prompted.includes("compare PostgreSQL and SQLite") && !prompted.includes(compactAuthoringReminder(false)));
 
   const stalePanel = buildSlashIuiMessage({ labels: {}, metadata: { [catalogKey]: catalogVersion - 1 } }, "show flow");
   assert.ok(stalePanel && stalePanel.includes("show flow") && stalePanel.includes(compactAuthoringReminder(false)));

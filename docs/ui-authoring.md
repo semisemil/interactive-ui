@@ -32,11 +32,14 @@ Use `map`, `filter`, `reduce` and conditionals to express relationships instead 
 Use `input` for ordinary state. The types are `text`, `textarea`, `number`, `date`, `checkbox`, `select` and `multiselect`.
 Supply a string array in `options` for a selection. Use `lineLimit` on a `textarea` to set the maximum characters per line.
 A button with an `onClick` callback changes local state. An explicit submission button with `label` and `fields` refers to question and input IDs instead. Pass a string array to `label` (such as `<button label={["Rollback plan?","Metrics to watch?"]}/>`) to offer one-click follow-up prompt chips.
-Ask related questions in one `answer` block, with one `guidedchoice` per tab and shared inputs below the tabs.
-List the question and input IDs in a single submit button's `fields`.
+When asking the user two or more questions in one turn, use one `answer` block even if the topics are unrelated, unless the user requests another format or layout.
+Split the request into answers that can change independently. Give each its own tab, even within a single topic.
+For example, ask for a headcount with a number input, a location with a text input and a preferred time with selectable options.
+Offer `guidedchoice` options for preferences and common alternatives. Use `input` with a state value and `onChange` for exact numbers or a single open answer.
+Include optional questions in the block. Do not collect several answers in a notes field or ask for more details in prose.
+Below the tabs, place shared inputs and a single submit button in its own `box`. This keeps the button visible on every tab even when only one question uses `guidedchoice`.
+List all intended question and input IDs in the button's `fields`.
 Give each question a distinct topic that makes sense in the submitted message, such as “Seoul venue” and “Busan venue”. Keep tab labels short.
-For independent submissions, use separate boxes with their own tabs, inputs and button.
-Explicit question submissions stay separate even across multiple answer blocks in the same message.
 The renderer does not create tabs from adjacent choices.
 A button inside a nested box can reference questions from the same answer block. Omit private notes from its fields.
 Auto-repair reports invalid blocks, not layout preferences, repeated topics or intentionally excluded inputs.

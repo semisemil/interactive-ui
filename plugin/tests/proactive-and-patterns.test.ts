@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { z } from "zod";
 import {
   defaultAutoRepair,
   defaultProactiveUi,
@@ -25,6 +26,7 @@ import { answerNodes, componentName } from "../shared/answer-tree.ts";
 import { projectInline } from "../server/inline.ts";
 import { SurfaceRepository } from "../server/repository.ts";
 import { buildRepairMessage, maybeRepairTurn, REPAIR_MARKER, RepairTracker } from "../server/repair.ts";
+import { paneCommand } from "../server/declarative.ts";
 import { registerAgentHooks } from "../server/agent.ts";
 import { streamingPreview } from "../client/stream-preview.ts";
 import { openUiTimeline } from "../shared/inline.ts";
@@ -97,16 +99,21 @@ test("proactiveUi 3-level enum, legacy coercion, and settings schema strip retir
 });
 
 test("catalog, authoring and gallery examples compile", () => {
-  assert.equal(catalogVersion, 12);
+  assert.equal(catalogVersion, 13);
   // catalogHelp returns examples for every group, and experienceGallery uses <steps> / <details>.
   for (const group of ["basics", "controls", "data", "motion"]) {
     assert.match(catalogHelp(group), /```answer\n/, `Missing answer example in catalogHelp("${group}")`);
   }
   assert.match(experienceGallery.find(item => item.id === "step")?.source ?? "", /<steps\b/);
   assert.match(experienceGallery.find(item => item.id === "exploration")?.source ?? "", /<details\b/);
+  // Rare features offloaded from the core prompt remain documented in full in catalogHelp.
+  assert.match(catalogHelp("controls"), /inputform\b.*criteria/s);
+  assert.match(catalogHelp("data"), /kanban\b.*dataview\b.*grid\b.*track\b.*swatch\b.*sample\b/s);
+  assert.match(catalogHelp("motion"), /drawing\(.*const tick=/s);
 
-  // catalogHelp("pane") must emit openui-pane fences with JSON [id, title] header.
+  // catalogHelp("pane") must emit openui-pane fences with JSON [id, title] header and document delete.
   const paneHelp = catalogHelp("pane");
+  assert.match(paneHelp, /Delete pane: \[id,expectedRevision,"-"\]/);
   const paneBlocks = [...paneHelp.matchAll(/```openui-pane\n([^\n]+)\n([^]*?)```/g)];
   assert.ok(paneBlocks.length >= 2, "Expected pane examples in catalogHelp('pane')");
   for (const [, header, body] of paneBlocks) {
@@ -115,9 +122,11 @@ test("catalog, authoring and gallery examples compile", () => {
     assert.doesNotThrow(() => projectInline({ source: body.trim() }));
   }
 
-  // Every built-in example in authoring("max") and every gallery/experience item compiles cleanly.
-  for (const [, body] of authoring(false, "max").matchAll(/```answer\n([^]*?)```/g)) {
-    assert.doesNotThrow(() => projectInline({ source: body.trim() }));
+  // Every built-in example in authoring("max") and conservative stub compiles cleanly.
+  for (const level of ["max", "conservative"] as const) {
+    for (const [, body] of authoring(false, level).matchAll(/```answer\n([^]*?)```/g)) {
+      assert.doesNotThrow(() => projectInline({ source: body.trim() }));
+    }
   }
   for (const item of [...gallery, ...experienceGallery]) {
     assert.doesNotThrow(() => projectInline({ source: item.source }), `Gallery item ${item.id} failed to compile`);
@@ -127,7 +136,7 @@ test("catalog, authoring and gallery examples compile", () => {
 test("the mixed question example keeps one shared action and submits edited answers together", () => {
   const source = [...authoring(false).matchAll(/```answer\n([^]*?)```/g)].find(([,body]) => body.includes("<guidedchoice"))![1];
   let {dataModel} = projectInline({source});
-  for (const [componentId,value] of [["n",7],["r","Reliability"],["note","Review first"]] as const) {
+  for (const [componentId,value] of [["n",7],["note","Review first"]] as const) {
     dataModel = projectInline({source,dataModel,edit:{componentId,prop:"value",value}}).dataModel;
   }
   const program = compileProgram(createProgram(source));
@@ -136,21 +145,19 @@ test("the mixed question example keeps one shared action and submits edited answ
   assert.equal(buttons.length, 1);
   const id = buttons[0].id;
   assert.equal(submissionLayout(nodes).attached.has(id), false, "the action must not move inside the choice tab");
-  const message = submissionMessage([...nodes.values()], id, {answers:{s:{optionId:"b"},t:{optionId:"a"}}});
+  const message = submissionMessage([...nodes.values()], id, {answers:{s:{optionId:"b"}}});
   assert.match(message, /Full/);
-  assert.match(message, /Today/);
   assert.match(message, /7/);
-  assert.match(message, /Reliability/);
   assert.match(message, /Review first/);
 });
 
-test("sessionContribution selects the configured hint and restricts tools in inline mode", () => {
-  const tools = [{ name: "interactive_ui_catalog" }, { name: "interactive_ui_read" }] as any[];
+test("sessionContribution selects the configured hint, exposes read-only catalog in inline mode, and handles tool-disabled hosts", () => {
+  const tools = [{ name: "interactive_ui_catalog" }, { name: "interactive_ui_list" }, { name: "interactive_ui_read" }] as any[];
   const panelRes = sessionContribution({
     agentId: "a1", purpose: "interactive", background: false, labels: {}, metadata: {}, tools: [], appendSystemPrompt: [],
   } as any, tools, "proactive");
   assert.ok(panelRes && panelRes.appendSystemPrompt);
-  assert.equal(panelRes.tools.length, 2);
+  assert.equal(panelRes.tools.length, 3);
   assert.deepEqual(panelRes.appendSystemPrompt, [buildHint(false, "proactive", tools)]);
 
   const inlineRes = sessionContribution({
@@ -159,8 +166,128 @@ test("sessionContribution selects the configured hint and restricts tools in inl
     metadata: {}, tools: [], appendSystemPrompt: [],
   } as any, tools, "max");
   assert.ok(inlineRes && inlineRes.appendSystemPrompt);
-  assert.equal(inlineRes.tools.length, 0);
-  assert.deepEqual(inlineRes.appendSystemPrompt, [buildHint(true, "conservative", [])]);
+  assert.deepEqual(inlineRes.tools.map(t => t.name), ["interactive_ui_catalog"]);
+  assert.deepEqual(inlineRes.appendSystemPrompt, [buildHint(true, "conservative", [tools[0]])]);
+  assert.match(inlineRes.appendSystemPrompt[0], /interactive_ui_catalog/);
+  assert.doesNotMatch(inlineRes.appendSystemPrompt[0], /openui-pane|kanban|const tick=/);
+
+  // When tools are disabled by the host, hints must not tell the model to call interactive_ui_catalog.
+  for (const level of ["max", "conservative"] as const) {
+    const noToolsRes = sessionContribution({
+      agentId: "a3", purpose: "interactive", background: false,
+      labels: { "interactive-ui.proactive": level }, metadata: {}, tools: [], appendSystemPrompt: [],
+      capabilities: { tools: false, disabledTools: [], appendSystemPrompt: true },
+    } as any, tools, "max");
+    assert.ok(noToolsRes && noToolsRes.appendSystemPrompt);
+    assert.equal(noToolsRes.tools.length, 0);
+    assert.doesNotMatch(noToolsRes.appendSystemPrompt[0], /interactive_ui_catalog/);
+    assert.match(noToolsRes.appendSystemPrompt[0], /```answer\n/);
+  }
+});
+
+test("declarative pane delete works end-to-end and interactive_ui_render is excluded from default tools", async t => {
+  // Tuple and JSON object delete commands parse cleanly; malformed delete is rejected.
+  assert.deepEqual(
+    paneCommand('```openui-pane\n["plan",2,"-"]\n```', "turn-del-1"),
+    { operation: "delete", surfaceId: "plan", expectedRevision: 2, operationId: paneCommand('```openui-pane\n["plan",2,"-"]\n```', "turn-del-1")!.operationId, presentation: "pane" },
+  );
+  assert.equal(
+    paneCommand('```openui-pane\n{"operation":"delete","surfaceId":"plan","expectedRevision":2}\n```', "turn-del-2")?.operation,
+    "delete",
+  );
+  assert.throws(() => paneCommand('```openui-pane\n["plan",2,"-"]\n<text>extra</text>\n```', "turn-del-bad"));
+  assert.throws(() => paneCommand('```openui-pane\n["plan","bad","-"]\n```', "turn-del-bad2"));
+
+  const { repo } = await tempRepo(t);
+  const hooks = new Map<string, Function>();
+  let proactiveSetting = "max";
+  const server = {
+    registerSettings() {
+      return { read: async () => ({ status: "ready", values: { proactiveUi: proactiveSetting, defaultMode: "panels", autoRepair: false } }) };
+    },
+    addHook(name: string, fn: Function) { hooks.set(name, fn); return () => {}; },
+  };
+  const stop = registerAgentHooks(server as any, repo, { notify() {}, settle: async () => {}, tryPublish: async () => true } as any);
+  t.after(() => { if (typeof stop === "function") stop(); });
+
+  // agent.create.before records catalogVersion only for non-conservative sessions.
+  const maxCreated = await hooks.get("agent.create.before")!({ request: { config: {}, metadata: {} } });
+  assert.equal(maxCreated.metadata[catalogKey], catalogVersion);
+  proactiveSetting = "conservative";
+  const conservativeCreated = await hooks.get("agent.create.before")!({ request: { config: {}, metadata: {} } });
+  assert.equal(conservativeCreated.metadata[catalogKey], undefined);
+  proactiveSetting = "max";
+
+  // agent.open.before omits interactive_ui_render and keeps total prompt + tool budget within cap.
+  const opened = await hooks.get("agent.open.before")!({
+    request: { agentId: "pane-del-agent", purpose: "interactive", background: false, labels: {}, metadata: {}, tools: [], appendSystemPrompt: [] },
+  });
+  const toolNames = opened.tools.map((tool: { name: string }) => tool.name);
+  assert.deepEqual(toolNames, ["interactive_ui_catalog", "interactive_ui_list", "interactive_ui_read"]);
+  assert.equal(toolNames.includes("interactive_ui_render"), false);
+
+  // Prompt and tool schema size guardrails calibrated to o200k_base (<= 1,250 tok total for max + panels).
+  const serializedTools = JSON.stringify(opened.tools.map((tool: { name: string; description: string; input: z.ZodType }) => ({
+    name: tool.name,
+    description: tool.description,
+    schema: z.toJSONSchema(tool.input),
+  })));
+  assert.ok(serializedTools.length <= 1050, `Tool schema budget exceeded: ${serializedTools.length} chars`);
+  assert.ok(buildHint(false, "max").length <= 3900, `max + panels prompt exceeded budget: ${buildHint(false, "max").length} chars`);
+  assert.ok(buildHint(true, "max").length <= 3650, `max + inline prompt exceeded budget: ${buildHint(true, "max").length} chars`);
+  assert.ok(buildHint(false, "proactive").length <= 3900, `proactive + panels prompt exceeded budget: ${buildHint(false, "proactive").length} chars`);
+  assert.ok(buildHint(false, "conservative").length <= 750, `conservative + panels stub exceeded budget: ${buildHint(false, "conservative").length} chars`);
+  assert.ok(buildHint(true, "conservative").length <= 650, `conservative + inline stub exceeded budget: ${buildHint(true, "conservative").length} chars`);
+  assert.doesNotMatch(buildHint(false, "max"), /```openui-pane/, "pane creation syntax should stay in catalog when tools are enabled");
+  assert.match(buildHint(false, "max", []), /```openui-pane/, "tool-disabled fallback should retain inline pane example");
+
+  // End-to-end declarative create -> interactive_ui_read editSyntax -> delete -> stale delete failure.
+  const appendedFailures: unknown[] = [];
+  const makeCtx = (turnId: string, text: string) => ({
+    paseo: {
+      agents: {
+        ref: () => ({
+          timeline: {
+            refetch: async () => ({ agent: { status: "idle", archivedAt: null }, entries: [{ turnId, item: { type: "assistant_message", text } }] }),
+            append: async (item: unknown) => { appendedFailures.push(item); },
+          },
+          refresh: async () => ({ agent: { status: "idle", archivedAt: null, background: false, labels: {}, metadata: {} } }),
+        }),
+      },
+    },
+  });
+
+  await hooks.get("agent.turn.after")!({
+    turnId: "t-create",
+    agent: { id: "pane-del-agent", background: false, labels: {}, metadata: {}, parentAgentId: null },
+    outcome: { kind: "completed" },
+  }, makeCtx("t-create", '```openui-pane\n["plan","Tasks"]\nconst state={tasks:[["a","Draft",false]]};\n<table title="Tasks" fields="done" rows={state.tasks} onChange={tasks=>({tasks})}/>\n```'));
+  assert.equal((await repo.get("pane-del-agent", "plan")).surface?.deleted, false);
+
+  const readTool = opened.tools.find((tool: { name: string }) => tool.name === "interactive_ui_read");
+  const readResult = await readTool.execute({ surfaceId: "plan" }, { agent: { id: "pane-del-agent" } });
+  const readPayload = JSON.parse(readResult.text);
+  assert.equal(readPayload.surfaceId, "plan");
+  assert.equal(readPayload.revision, 1);
+  assert.match(readPayload.editSyntax, /Delete: \[id,rev,"-"\]/);
+
+  await hooks.get("agent.turn.after")!({
+    turnId: "t-delete",
+    agent: { id: "pane-del-agent", background: false, labels: {}, metadata: {}, parentAgentId: null },
+    outcome: { kind: "completed" },
+  }, makeCtx("t-delete", '```openui-pane\n["plan",1,"-"]\n```'));
+  const deleted = await repo.get("pane-del-agent", "plan");
+  assert.equal(deleted.surface?.deleted, true);
+  assert.equal(deleted.surface?.revision, 2);
+  assert.equal(appendedFailures.length, 0);
+
+  // Deleting an already-deleted pane reports a declarative pane failure cleanly.
+  await hooks.get("agent.turn.after")!({
+    turnId: "t-delete-again",
+    agent: { id: "pane-del-agent", background: false, labels: {}, metadata: {}, parentAgentId: null },
+    outcome: { kind: "completed" },
+  }, makeCtx("t-delete-again", '```openui-pane\n["plan",2,"-"]\n```'));
+  assert.equal(appendedFailures.length, 1);
 });
 
 test("<details>: validation, legacy schema isolation, container serialization, and choice boundaries", () => {
@@ -811,4 +938,9 @@ test("/iui slash command builds rewrite/prompt messages, attaches reminder only 
   const staleInline = buildSlashIuiMessage({ labels: { "interactive-ui.mode": "inline" }, metadata: {} }, "");
   assert.ok(staleInline && staleInline.includes(compactAuthoringReminder(true)));
   assert.doesNotMatch(staleInline, /openui-pane/);
+
+  // Conservative sessions get the lightweight stub, so /iui appends compact syntax even at current catalogVersion.
+  const conservativeAgent = { labels: { "interactive-ui.proactive": "conservative" }, metadata: { [catalogKey]: catalogVersion } };
+  const conservativeIui = buildSlashIuiMessage(conservativeAgent, "chart this");
+  assert.ok(conservativeIui && conservativeIui.includes("chart this") && conservativeIui.endsWith(compactAuthoringReminder(false)));
 });

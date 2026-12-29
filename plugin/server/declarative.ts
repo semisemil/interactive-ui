@@ -80,13 +80,15 @@ export function parsePaneBlock(block: NonNullable<ReturnType<typeof paneFence>["
     if (typeof version === "string") {
       if (!source || rows.length) throw Error("Pane creation requires a title and source");
       raw = { operation: "create", surfaceId, title: version, source };
+    } else if (rows.length === 1 && rows[0] === "-") {
+      if (!Number.isInteger(version) || source) throw Error("Pane delete requires a revision and no source");
+      raw = { operation: "delete", surfaceId, expectedRevision: version };
     } else {
       if (!Number.isInteger(version) || (!rows.length && !source)) throw Error("Pane update requires a revision and changes");
       raw = { operation: "update", surfaceId, expectedRevision: version, ...(source ? { source } : { stateEdits: rows.map(parsePaneEdit) }) };
     }
   } else raw = JSON.parse(body);
   const input = renderInput.parse({ ...raw, operationId: declarativeId(turnId), presentation: "pane" });
-  if (input.operation === "delete") throw Error("Declarative delete is not supported");
   if(input.source)checkAuthoring(input.source);
   return input;
 }

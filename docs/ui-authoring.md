@@ -205,6 +205,7 @@ For example, insert approval before publication while keeping the completed buil
 ```
 
 Remove a row with `["tasks","-","publish"]`. Set an ordinary state field with `["speed",30]`.
+To delete a pane, use `[id,expectedRevision,"-"]` with no body (for example `["launch",2,"-"]`).
 To change a layout, follow the ID and revision header with the full updated JSX program. Retain state keys and IDs for unchanged inputs.
 An existing state key keeps its current value, not the initializer in the replacement layout.
 

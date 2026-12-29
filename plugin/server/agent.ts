@@ -1,39 +1,25 @@
 import { z } from "zod";
 import { defineAgentTool, type PluginHandlerContext, type PluginServerContext } from "@getpaseo/plugin/server";
 import { catalogGroups, catalogHelp } from "../shared/catalog.ts";
-import { catalogKey, catalogVersion, checkAuthoring } from "../shared/authoring-source.ts";
+import { paneEditHint } from "../shared/authoring.ts";
+import { catalogKey, catalogVersion } from "../shared/authoring-source.ts";
 import { paneFence } from "../shared/pane-fence.ts";
 import type { Backend } from "../shared/program.ts";
-import { defaultAutoRepair, defaultProactiveUi, isInlineOnly, sessionPreferences, sessionProtocol, withDefaultMode } from "../shared/session-mode.ts";
-import { renderInput, surfaceIdSchema, type Result } from "../shared/surface.ts";
+import { defaultAutoRepair, defaultProactiveUi, isInlineOnly, sessionPreferences, sessionProactive, sessionProtocol, withDefaultMode } from "../shared/session-mode.ts";
+import { surfaceIdSchema, type RenderInput, type Result } from "../shared/surface.ts";
 import { declarativeId, parsePaneBlock } from "./declarative.ts";
 import { projectionError, type TimelineProjection } from "./projection.ts";
 import { maybeRepairTurn, RepairTracker, type TurnHistory } from "./repair.ts";
 import type { SurfaceRepository } from "./repository.ts";
 import { sessionContribution } from "./session.ts";
 
-function concise(result: Result, pending = false) {
-  if (!result.ok) {
-    const text = result.snapshot ? JSON.stringify({ error: result.error, ...result.snapshot }) : result.error ?? "Surface operation failed";
-    return { isError: true, text };
-  }
-  if (!result.surface) return { text: "OK" };
-  const { surfaceId, title, revision, presentation, deleted } = result.surface;
-  return { text: JSON.stringify({ surfaceId, title, revision, presentation, deleted, ...(pending ? { timeline: "pending" } : {}) }) };
-}
-
 const toolFailure = (error: unknown) => ({ isError: true, text: projectionError(error) });
 
-// Advertise the envelope only. The pipe validates every edit before execution.
-const renderToolInput = renderInput.extend({
-  surfaceId: z.string(), operationId: z.string(), expectedRevision: z.number().optional(),
-  title: z.string().optional(), source: z.string().optional(), stateEdits: z.array(z.unknown()).optional(),
-}).pipe(renderInput);
 const readInput = z.object({ surfaceId: surfaceIdSchema, declarations: z.array(z.string().min(1).max(128)).min(1).max(16).optional() });
 
 const catalogTool = defineAgentTool({
   name: "interactive_ui_catalog",
-  description: "Answer JSX examples and syntax; group=full for all.",
+  description: "Answer JSX syntax/examples (group or full).",
   input: z.object({ group: z.string().optional() }),
   execute({ group }) {
     try {
@@ -65,46 +51,31 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
   });
   const read = defineAgentTool({
     name: "interactive_ui_read",
-    description: "Committed source or state and revision. Optional declaration names.",
+    description: "Pane source/state, revision, edit syntax.",
     input: z.object({surfaceId:z.string(), declarations:z.array(z.string()).optional()}).pipe(readInput),
     async execute({ surfaceId, declarations }, { agent }) {
       try {
         const value = await repository.read(agent.id, surfaceId, declarations);
-        return value ? { text: JSON.stringify(value) } : { isError: true, text: "Surface not found" };
+        return value ? { text: JSON.stringify({ ...value, editSyntax: paneEditHint }) } : { isError: true, text: "Surface not found" };
       } catch (error) {
         return toolFailure(error);
       }
     },
   });
-  const render = defineAgentTool({
-    name: "interactive_ui_render",
-    description: "Fallback. Unique operationId; create:title,source (answer JSX); else expectedRevision. Edits:{state,value} or item set/add/remove.",
-    input: renderToolInput,
-    async execute(input, { agent, paseo }) {
-      try {
-        if (input.source) checkAuthoring(input.source);
-        const session = await resolveSession(paseo, agent.id);
-        const result = await applyChanges(agent.id, input, session);
-        if (!result.ok || !result.surface) return concise(result);
-        const posted = await projection.tryPublish(paseo, result.surface, turns.get(agent.id) ?? null, input.operationId);
-        return concise(result, !posted);
-      } catch (error) {
-        return toolFailure(error);
-      }
-    },
-  });
-
   server.addHook("agent.create.before", async ({ request }) => {
     if (request.config.internal) return;
     const settings = await preferences.read();
     if (settings.status !== "ready") throw Error("Interactive UI session settings: " + settings.error);
     const next = withDefaultMode(request, settings.values.defaultMode);
-    return { ...next, metadata: { ...next.metadata, [catalogKey]: catalogVersion } };
+    const proactive = sessionProactive({}, next.metadata ?? {}, settings.values.proactiveUi);
+    return proactive === "conservative"
+      ? next
+      : { ...next, metadata: { ...next.metadata, [catalogKey]: catalogVersion } };
   });
   server.addHook("agent.open.before", async ({ request }) => {
     const settings = await preferences.read();
     const proactive = settings.status === "ready" ? settings.values.proactiveUi : defaultProactiveUi;
-    const result = sessionContribution(request, [catalogTool, list, read, render], proactive);
+    const result = sessionContribution(request, [catalogTool, list, read], proactive);
     // A pane fence is part of the assistant message. It needs no tool call.
     if (result) {
       sessions.set(request.agentId, {
@@ -141,7 +112,7 @@ export function registerAgentHooks(server: PluginServerContext, repository: Surf
     }
   }
 
-  function applyChanges(agentId: string, input: z.infer<typeof renderInput>, session = sessions.get(agentId) ?? undefined) {
+  function applyChanges(agentId: string, input: RenderInput, session = sessions.get(agentId) ?? undefined) {
     if (!session || session.inline) throw Error("Work panes are disabled for this conversation");
     return repository.mutate(agentId, input, session.protocol);
   }

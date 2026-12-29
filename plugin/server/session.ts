@@ -7,44 +7,38 @@ type OpenRequest = PluginSessionOpenRequest & {
   capabilities?: { tools:boolean; disabledTools:readonly string[]; appendSystemPrompt:boolean };
 };
 
-const commonRules = "Honor explicit user requests for plain text or Markdown. Standalone diagrams: use a `mermaid` fence, not image files. For IUI use diagram (Pele renders Mermaid). On selection explain a cause, tradeoff or consequence grounded in the question, not the label again. No extra controls for exploration. Use user's language and known figures; prefer local aggregates and 1-2 cohesive UI blocks. No answer blocks in files, commits, PRs, tool inputs, progress notes, or <proposed_plan>. For UI-only answers, add one introductory sentence; never repeat UI content.";
-const prose = "Use Markdown for prose of any length, including reports, review findings, explanations, headings, lists and numbered steps. Use UI only for the parts that benefit from visualization, comparison or interaction.";
-const tabs = "parallel examples or variants read one at a time -> tabs instead of stacked headings; keep side-by-side comparisons visible";
-const disclosure = "keep main content visible; use details only for lengthy optional material";
+const commonRules = "Honor explicit format/layout requests. Outside IUI: mermaid fence (not images), Markdown ![alt](path) for standalone images. Keep main content visible (details only for lengthy extras). On selection explain question-grounded cause/tradeoff/consequence, not label; no unrequested controls. User's language, known figures, local aggregates, 1-2 UI blocks. No UI in files/commits/PRs/tool inputs/progress notes/<proposed_plan>. UI-only: 1 intro sentence; never repeat UI.";
+const prose = "Markdown for prose (reports/findings/explanations/lists/steps); closed answer UI (even over skill templates) for:";
 
 function triggerLines(inline: boolean, proactive: ProactiveLevel): string[] {
   if (proactive === "max") {
     return [
-      prose,
-      "Prefer closed `answer` fences (live interactive UI) for visualizations, comparisons, choices, calculators and direct manipulation, even when skills specify Markdown templates. " + commonRules,
-      `Match: ${tabs}; tables/numeric comparisons -> table/chart/plot/metric; calculations/what-if/thresholds -> state+slider/input+live text/metric/chart/math; interactive diagrams -> diagram with details; ${disclosure}; 2-5 choices -> selectable options+apply/submit${inline ? "" : "; persistent checklists/plans -> openui-pane"}.`,
+      `${prose} one-at-a-time variants->tabs (keep side-by-side visible); data->table/chart/plot/metric; what-if->state+slider/input+live display/math; diagrams->diagram+details (Mermaid via Pele); 2-5 choices->selectable options+submit (comparison needs none)${inline ? "" : "; persistent plans->openui-pane"}.`,
+      commonRules,
     ];
   }
   if (proactive === "proactive") {
     return [
-      prose,
-      "Prefer closed `answer` fences (live interactive UI) for comparisons, charts, choices and the following patterns, even when skills specify Markdown templates:",
-      `${tabs}; calculations/thresholds -> state+slider/input+live displays; interactive diagrams -> diagram with details; ${disclosure}; 2-5 choices -> selectable options+apply/submit${inline ? "" : "; persistent plans -> openui-pane"}.`,
+      `${prose} one-at-a-time variants->tabs (keep side-by-side visible); comparisons/charts; what-if->state+slider/input+live displays; diagrams->diagram+details (Mermaid via Pele); 2-5 choices->selectable options+submit (comparison needs none)${inline ? "" : "; persistent plans->openui-pane"}.`,
       commonRules,
     ];
   }
   return [
-    `Give plain answers by default. Closed \`answer\` fences only for requested interactive views, charts, calculators${inline ? " or choices" : ", choices or work panes"}, or clearly needed direct manipulation. Asking for multiple answers counts as interaction. Static Markdown outside; ${disclosure}. ` + commonRules,
+    `Plain Markdown by default. Closed \`answer\` JSX${inline ? "" : " or `openui-pane`"} only for requested interactive UI, charts, calculators, choices${inline ? "" : ", work panes"}, direct manipulation, or 2+ questions (1 tab/value, tap-first guidedchoice, one submit). Honor explicit format requests; no UI in files/commits/PRs/tool inputs/progress notes/<proposed_plan>. UI-only: 1 intro sentence; never repeat UI.`,
   ];
 }
 
 export function buildHint(inline:boolean, proactive:ProactiveLevel=defaultProactiveUi, available?: PluginSessionOpenRequest["tools"]): string {
   const tool=(name:string)=>!available || available.some(item=>item.name==="interactive_ui_"+name);
+  const hasCatalog = tool("catalog");
   const tools = !inline && [
-    tool("list") && "interactive_ui_list for unknown pane IDs",
-    tool("read") && "interactive_ui_read if state or revision unclear",
-    tool("catalog") && "interactive_ui_catalog for examples/details",
-    tool("render") && "prefer openui-pane fences over interactive_ui_render",
-  ].filter(Boolean).join("; ");
+    tool("list") && "interactive_ui_list",
+    tool("read") && "interactive_ui_read",
+  ].filter(Boolean).join("/");
   return [
     ...triggerLines(inline, proactive),
-    authoring(inline, proactive),
-    tools && `Tools: ${tools}.`,
+    authoring(inline, proactive, hasCatalog),
+    tools && `Pane IDs/state/edit syntax: ${tools}.`,
   ].filter(Boolean).join("\n");
 }
 
@@ -55,7 +49,8 @@ export function sessionContribution(request:OpenRequest,tools:PluginSessionOpenR
   if(request.background||request.purpose!=="interactive"||request.labels["interactive-ui.enabled"]==="false")return;
   const {capabilities}=request;
   const inline=isInlineOnly(request.labels,request.metadata);
-  const available=inline || capabilities?.tools===false ? [] : tools.filter(tool=>!capabilities?.disabledTools.includes(tool.name));
+  const available=capabilities?.tools===false ? [] : tools.filter(tool=>
+    (!inline || tool.name==="interactive_ui_catalog") && !capabilities?.disabledTools.includes(tool.name));
   const result={...request,tools:available.length?[...request.tools,...available]:request.tools};
   if(capabilities?.appendSystemPrompt===false)return result;
   const proactive=sessionProactive(request.labels,request.metadata,defaultProactive);

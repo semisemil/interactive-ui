@@ -35,7 +35,8 @@ function surfaceLayout(components: Map<string,RenderNode>, disableBatch: boolean
       for (const child of trailing) attached.add(child);
     });
   }
-  return { components, roots, ordered, groups, attached, bundled, batch, inputs };
+  const explicitSubmit = [...groups.values()].some(group => group.button && (group.targets || attached.has(group.button.id)));
+  return { components, roots, ordered, groups, attached, bundled, batch, inputs, explicitSubmit };
 }
 
 type Layout = ReturnType<typeof surfaceLayout>;
@@ -134,7 +135,7 @@ export function useQuestionSelections(components: ReadonlyMap<string,RenderNode>
 }
 
 export function useSurfaceSubmissions(surface: AnswerSurface, context: Context, ko: boolean, options: BatchOptions) {
-  const { disableBatch = false, externalBatch = false, onBatchReport } = options;
+  const { disableBatch = false, onBatchReport } = options;
   const components = answerNodes(surface.root);
   const {valid, select} = useQuestionSelections(components, surface.selections, surface.revision);
   const validSelections = valid.selections;
@@ -151,10 +152,12 @@ export function useSurfaceSubmissions(surface: AnswerSurface, context: Context, 
   const items = useMemo(()=>[...components.values()], [components]);
   const dirtyIds = useMemo(() => pendingControls(items, context.dirtyIds), [items, context.dirtyIds]);
   const layout = useMemo(() => surfaceLayout(components, disableBatch), [components, disableBatch]);
-  const includeSingles = !disableBatch && (externalBatch || !!onBatchReport);
+  // Cross-block aggregation must not replace an authored submission boundary.
+  const externalBatch = !layout.explicitSubmit && !!options.externalBatch;
+  const includeSingles = !disableBatch && !layout.explicitSubmit && (externalBatch || !!onBatchReport);
   const answers = useMemo(() => questionUnits(layout, includeSingles).map(unit => inspectUnit(unit, layout, validSelections, dirtyIds, ko)),
     [layout, includeSingles, validSelections, dirtyIds, ko]);
-  useSegmentReport(items, disableBatch ? [] : answers, onBatchReport);
+  useSegmentReport(items, disableBatch || layout.explicitSubmit ? [] : answers, onBatchReport);
 
   const answeredIds = new Set<string>(), incompleteFormIds = new Set<string>();
   const buttons = new Map<string, BatchAction>();
@@ -199,7 +202,7 @@ export function useSurfaceSubmissions(surface: AnswerSurface, context: Context, 
     return completed.size ? completed : undefined;
   }
   return {
-    layout, suppressed, completedTabs, buttons, footer,
+    layout, suppressed, completedTabs, buttons, footer, externalBatch,
     selection: { selections: validSelections, select, dirtyIds }, registerSaver, incompleteFormIds,
   };
 }

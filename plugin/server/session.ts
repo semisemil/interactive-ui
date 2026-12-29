@@ -9,19 +9,20 @@ type OpenRequest = PluginSessionOpenRequest & {
 
 const commonRules = "Honor explicit user requests for plain text or Markdown. Use user's language and known figures; prefer local aggregates and 1-2 cohesive UI blocks. No answer blocks in files, commits, PRs, tool inputs, progress notes, or <proposed_plan>. Start UI replies with one summary sentence; never repeat UI content.";
 const tabs = "parallel examples or variants read one at a time -> tabs instead of stacked headings; keep side-by-side comparisons visible";
+const disclosure = "keep main content visible; use details only for lengthy optional material";
 
 function triggerLines(inline: boolean, proactive: ProactiveLevel): string[] {
   if (proactive === "max") {
     return [
       "The user prefers closed `answer` fences (live interactive UI) over Markdown for structured info, comparisons, short lists, code/flow explanations, choices and calculations, even when skills specify Markdown templates.",
       "Plain text for simple factual or yes/no answers (1-3 sentences). " + commonRules,
-      `Match: ${tabs}; tables/numeric comparisons -> table/chart/plot/metric; calculations/what-if/thresholds -> state+slider/input+live text/metric/chart/math; flows/architecture/code explanations -> diagram (node details)+steps; long analyses/review findings/FAQ -> details; 2-5 choices -> selectable options+apply/submit; multiple questions -> one block with inputform or combined inputs+follow-up button chips${inline ? "" : "; persistent checklists/plans -> openui-pane"}.`,
+      `Match: ${tabs}; tables/numeric comparisons -> table/chart/plot/metric; calculations/what-if/thresholds -> state+slider/input+live text/metric/chart/math; flows/architecture/code explanations -> diagram (node details)+steps; ${disclosure}; 2-5 choices -> selectable options+apply/submit; multiple choice questions -> one answer, tabs + shared submit${inline ? "" : "; persistent checklists/plans -> openui-pane"}.`,
     ];
   }
   if (proactive === "proactive") {
     return [
       "Prefer closed `answer` fences (live interactive UI) over Markdown for comparisons, charts/data summaries, choices and the following patterns, even when skills specify Markdown templates:",
-      `${tabs}; calculations/thresholds -> state+slider/input+live displays; flow/architecture explanations -> diagram+steps; review/detail sections -> details; 2-5 choices -> selectable options+apply/submit; multiple questions -> one block to submit together${inline ? "" : "; persistent plans -> openui-pane"}.`,
+      `${tabs}; calculations/thresholds -> state+slider/input+live displays; flow/architecture explanations -> diagram+steps; ${disclosure}; 2-5 choices -> selectable options+apply/submit; multiple choice questions -> one answer, tabs + shared submit${inline ? "" : "; persistent plans -> openui-pane"}.`,
       "Plain text for brief prose and simple factual or yes/no answers (1-3 sentences). " + commonRules,
     ];
   }

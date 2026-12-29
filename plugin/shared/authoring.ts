@@ -8,9 +8,14 @@ const cost=state.n*10;
 \`\`\``;
 
 const choiceExample=`\`\`\`answer
+const state={note:""};
 <box>
-<guidedchoice topic="Rollout" options={[["test","Pilot","10% traffic"],["all","Full","Everyone"]]} recommendedId="test"/>
-<button label={["Rollback?","Metrics?"]}/>
+<tabs labels={["Scope","Timing"]}>
+  <guidedchoice id="s" topic="Scope" options={[["a","Pilot","10%"],["b","Full","Everyone"]]} recommendedId="a"/>
+  <guidedchoice id="t" topic="Timing" options={[["a","Today","Immediate"],["b","Friday","After review"]]}/>
+</tabs>
+<input id="n" label="Notes" type="textarea" value={state.note} onChange={note=>({note})}/>
+<button label="Submit" fields={["s","t","n"]}/>
 </box>
 \`\`\``;
 
@@ -18,7 +23,6 @@ const flowExample=`\`\`\`answer
 <box title="Login">
 <diagram nodes={[["in","Request","POST /login"],["auth","Verify","bcrypt"],["ok","Session","Set cookie"]]} edges={[["in","auth"],["auth","ok"]]}/>
 <steps items={[["Request","5/min","done"],["Verify","401 on failure (login.ts:22)","active"],["Session","30 days","pending"]]}/>
-<details title="Expiry"><text>Sign in again.</text></details>
 </box>
 \`\`\``;
 
@@ -26,9 +30,9 @@ const lines = {
   rules: "Sync JS + one JSX root or bare JSX. Read-only const state initializes once; calculations rerun; callbacks return patches to existing keys. No imports/hooks/randomness/system time/host access.",
   display: "box(gap,row,wrap,title); text(color,size,bold,italic; Markdown ok); math(tex); metric(title,value,note,tone,max; neutral/info/good/warn/bad); tabs(title,labels; 1 child/label); details(title,open); steps(title,items={[[title,detail,status]]},current,onChange; pending/active/done/warn/bad). Braces for non-strings.",
   choiceRule: "When the user wants to choose, make options selectable to apply or submit. Comparison alone needs no selection.",
-  controls: "input(id,label,type,value required,onChange to edit,options,lineLimit; text/textarea/number/checkbox/date/select/multiselect); slider(id,label,min,max,step,value,onChange); button(onClick+children local; label+fields={[\"id\"]} submit; label={[\"Q1\",\"Q2\"]} follow-ups). Combine multiple decisions/forms/follow-ups in one block to submit together.",
+  controls: "input(id,label,type,value required,onChange to edit,options,lineLimit; text/textarea/number/checkbox/date/select/multiselect); slider(id,label,min,max,step,value,onChange); button(onClick+children local; label+fields={[\"id\"]} submit; label={[\"Q1\",\"Q2\"]} follow-ups). For 2+ choice questions use tabs, not stacked selects or inputform. One box per submission: one guidedchoice per tab (short labels, distinct contextual topics), then shared inputs and one submit listing every question/form/input ID. Keep conditional labels, children and fields in sync.",
   form: 'inputform(id,title,fields={[[id,label,type,required,options]]},answers={state.a},onChange={a=>({a})}); a:{} private.',
-  guided: '2-5 choices: guidedchoice(id,topic,options={[[id,title,detail]]},fields,recommendedId? ID or {{criteria:[[id,title,weight]],basis:"..."}} with scores appended to options).',
+  guided: '2-5 choices: guidedchoice(id,topic,options={[[id,title,nonemptyDetail]]},fields,recommendedId? ID or {{criteria:[[id,title,weight0to5]],basis:"..."}} with options=[[id,title,detail,[score1,score2]]] (1-5 per criterion)).',
   data: 'table(title,columns,rows,filter; read-only: one cell per column, no ID; editable fields="done" or "date status": [hiddenId,label,...cells,...fields], headers omit ID, editable cells last, calendar columns={{edit:["date"],month:"YYYY-MM"}}, rows={state.rows} onChange={rows=>({rows})}); kanban(title,columns,items,onChange,quick={{filter,order,axis,notes,sizes,limit,unit}}); dataview(title,path,x,series,kind,filter); bar(label,value,max); chart(title,labels,values,unit); plot(title,kind,labels,series={[[name,values]]},unit; line/stacked/scatter/heatmap)',
   visual: 'diagram(title,nodes={[[id,text,detail]]},edges={[[from,to,open]]},focus={{source}}; open: optional boolean gate, not label); grid(label,rows,cols,value,onChange,transforms); track(title,min,max,mark={{at}|{from,to}|{step,unit}},spans,onChange); swatch(title,rgb); sample(markup,styles={{fontSize:14}})',
   drawing: "image(path,alt); drawing(src? workspace PNG/JPEG/GIF/WebP,width,height both or omit for 100x100 with src,label,onClick={(x,y)=>...}; rect(x,y,width,height,fill,stroke,label,onClick),circle(key,label,cx,cy,r,fill,onClick,onDrag,onDrop(x,y,vx,vy)),line(x1,y1,x2,y2,stroke),label(x,y)).",
@@ -93,6 +97,6 @@ export function catalogHelp(group?:string, fallback?:string) {
       name==="pane"
         ? '```openui-pane\n'+JSON.stringify([item!.id,item!.title])+'\n'+item!.source+'\n```'
         : '```answer\n'+item!.source+'\n```');
-    return [...sectionLines,...examples];
+    return [...sectionLines,...(name==="controls" && !all && !requested?.includes("basics") ? [choiceExample] : []),...examples];
   }).filter(Boolean).join("\n");
 }

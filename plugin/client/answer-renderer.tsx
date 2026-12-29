@@ -80,9 +80,8 @@ function AnswerRenderer({ surface, context, onMeasure, compact = false, themeOve
       context.inlineView.steps = steps;
     }
   }, [context.inlineView, tabs, details, steps]);
-  const { externalBatch = false } = batchOptions;
   const submissions = useSurfaceSubmissions(surface, context, ko, batchOptions);
-  const { layout, suppressed, footer } = submissions;
+  const { layout, suppressed, footer, externalBatch } = submissions;
   const { components, groups, attached, batch, inputs } = layout;
   const sizes=useMemo(()=>sceneSizes(components),[components]);
   const saved = preferences.status === "ready" ? preferences.values : undefined;

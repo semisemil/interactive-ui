@@ -96,6 +96,14 @@ test("proactiveUi 3-level enum, legacy coercion, and settings schema strip retir
   assert.equal(sessionProactive({}, {}, "invalid"), "max");
 });
 
+test("session hints reserve disclosure for lengthy optional material", () => {
+  for (const level of ["max", "proactive"] as const) for (const inline of [true, false]) {
+    const hint = buildHint(inline, level);
+    assert.doesNotMatch(hint, /review findings\/FAQ -> details|review\/detail sections -> details|<details title="Expiry"/);
+    assert.match(hint, /keep main content visible; use details only for lengthy optional material/i);
+  }
+});
+
 test("buildHint and authoring differentiate max/proactive/conservative levels, examples, and catalogHelp", () => {
   const countExamples = (text: string) => [...text.matchAll(/```answer\b/g)].length;
 
@@ -126,7 +134,7 @@ test("buildHint and authoring differentiate max/proactive/conservative levels, e
   assert.doesNotMatch(panelConservative, /Before replying:/);
   assert.doesNotMatch(panelConservative, /skills specify Markdown templates/);
 
-  assert.equal(catalogVersion, 7);
+  assert.equal(catalogVersion, 8);
   for (const hint of [inlineMax,panelMax,inlineProactive,panelProactive,catalogHelp("motion")])
     assert.match(hint,/image\(path,alt\); drawing\(src\? workspace PNG\/JPEG\/GIF\/WebP/);
   for (const hint of [inlineConservative,panelConservative])
@@ -532,6 +540,24 @@ test("wrapper literals in fenced Markdown and JSX cannot suppress real answers",
   }
 });
 
+test("repair identifies split decisions and ambiguous submissions without changing history", () => {
+  const repair = (source:string) => buildRepairMessage({entries:[{turnId:"t",item:{type:"assistant_message",text:
+    '```answer\nconst state={note:""};\n<box>'+source+'</box>\n```'}}]}, "t", "openui");
+  const questions = ["scope","time"].map(id =>
+    `<guidedchoice id="${id}" topic="${id}" options={[["a","Alpha","First"],["b","Beta","Second"]]}/>`).join("");
+  const tabs = `<tabs labels={["Scope","Time"]}>${questions}</tabs>`;
+  const note = '<input id="note" label="Note" type="textarea" value={state.note} onChange={note=>({note})}/>';
+  const submit = '<button label="Send" fields={["scope","time","note"]}/>';
+  assert.equal(repair(tabs+note+submit),null);
+  assert.match(repair(questions+note+submit)!, /tabs/);
+  assert.match(repair(tabs+'<box>'+note+'<button label="Send" fields={["note"]}/></box>')!, /scope.*time/);
+  assert.match(repair(tabs+note+'<button label="Send" fields={["scope","time"]}/>')!, /note/);
+  assert.match(repair(tabs+note)!, /note/);
+  assert.match(repair(tabs.replace('topic="time"','topic="scope"')+note+submit)!, /unique/);
+  assert.equal(repair('<box>'+tabs+note+submit+'</box><box>'+tabs.replaceAll("scope","city").replaceAll("time","day")+
+    '<button label="Other" fields={["city","day"]}/></box>'),null);
+});
+
 test("server autoRepair builds targeted repair once, enforces all guards, and cleans up", async t => {
   const brokenTurn = {
     agent: { status: "idle", archivedAt: null },
@@ -784,10 +810,10 @@ test("/iui slash command builds rewrite/prompt messages, attaches reminder only 
 
   for (const mode of ["inline","panels"]) {
     const labels = {"interactive-ui.mode":mode};
-    for (const version of [6,7]) {
+    for (const version of [6,7,catalogVersion]) {
       const body = buildSlashIuiMessage({labels,metadata:{[catalogKey]:version}}, "show image");
-      assert.equal(body?.includes("image(workspace path,alt)"),version===6);
-      assert.equal(body?.endsWith(compactAuthoringReminder(mode==="inline")),version===6);
+      assert.equal(body?.includes("image(workspace path,alt)"),version<catalogVersion);
+      assert.equal(body?.endsWith(compactAuthoringReminder(mode==="inline")),version<catalogVersion);
     }
   }
   const currentAgent = { labels: {}, metadata: { [catalogKey]: catalogVersion } };

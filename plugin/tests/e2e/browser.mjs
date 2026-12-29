@@ -1067,20 +1067,38 @@ async function multiChoice(t){
   await open(t,'MultiChoice');
   const root=surface(t.page).first();
   await shown(root,'Build mockup');
-  for(const label of ['Shared','Percent','Dashboard']){
+  const other=surface(t.page).last();
+  await role(other,'radio',/^Staging[.]/).click();
+  await shown(other,'Deploy separately');
+  assert.equal(await role(root,'button','Delivery').count(),1,'one shared delivery picker');
+  await t.page.setViewportSize({width:390,height:900});
+  const tab=name=>role(root,'tab',new RegExp('^'+name)).click();
+  assert.equal(await role(root,'radio',/^Percent[.]/).count(),0);
+  for(const [name,label] of [['Scope','Shared'],['Unit','Percent'],['Order','Dashboard']]){
+    await tab(name);
     await role(root,'radio',new RegExp('^'+label+'[.]')).click();
   }
   await shown(root,/All 3 answered|3 \/ 3 답변 완료/);
   assert.equal(await role(root,'button','Build mockup').count(),1);
   assert.equal(await text(root,/^(Send all|Add all to message|모두 전달|모두 입력창에 추가)$/).count(),0);
   const percent=role(root,'radio',/^Percent[.]/);
+  await tab('Unit');
   await percent.click();
   await shown(root,'Build mockup (2/3)');
   assert.equal(await percent.getAttribute('aria-checked'),'false');
   assert.equal(await text(root,/Unit: Percent/).count(),0);
   await role(root,'radio',/^Count[.]/).click();
   await shown(root,/All 3 answered|3 \/ 3 답변 완료/);
-  for(const label of ['Shared','Count','Dashboard']){
+  await role(root,'textbox','수정할 부분 (선택)').fill('급증할 때도 알려 주세요.');
+  await role(root,'button','Delivery').click();
+  await text(t.page,'Add to message input').last().click();
+  await role(root,'button','Build mockup').click();
+  const composer=visible(t.page.locator('textarea[aria-label]')).last();
+  await until(t.page,async()=> (await composer.inputValue()).includes('급증할 때도 알려 주세요.'),'combined note');
+  assert.match(await composer.inputValue(),/Scope: Shared[\s\S]*Unit: Count[\s\S]*Order: Dashboard/);
+  assert.doesNotMatch(await composer.inputValue(),/Staging|Deployment/);
+  for(const [name,label] of [['Scope','Shared'],['Unit','Count'],['Order','Dashboard']]){
+    await tab(name);
     await role(root,'radio',new RegExp('^'+label+'[.]')).click();
   }
   await shown(root,/0 of 3 answered|0 \/ 3 답변됨/);

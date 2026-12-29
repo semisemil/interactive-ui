@@ -92,11 +92,18 @@ export const sources = {
       <button onClick={()=>({a:"",b:"",checked:false})}>Retry quiz</button>
       <text>{state.checked?(x+y===7&&x*y===12?"Correct":"Incorrect"):state.a===""&&state.b===""?"Empty factors":"Editing"}</text>
     </box>`),
-  MultiChoice:fence('answer',`<box>
-    <guidedchoice topic="Scope" options={[["a","Shared","One setup"],["b","Separate","Per page"]]}/>
-    <guidedchoice topic="Unit" options={[["a","Percent","Ratio"],["b","Count","Total"]]}/>
-    <guidedchoice topic="Order" options={[["a","Dashboard","First page"],["b","Overview","Second page"]]}/>
-    <button label="Build mockup"/>
+  MultiChoice:fence('answer',`const state={note:''};
+  <box>
+    <tabs labels={["Scope","Unit","Order"]}>
+      <guidedchoice id="scope" topic="Scope" options={[["a","Shared","One setup"],["b","Separate","Per page"]]}/>
+      <guidedchoice id="unit" topic="Unit" options={[["a","Percent","Ratio"],["b","Count","Total"]]}/>
+      <guidedchoice id="order" topic="Order" options={[["a","Dashboard","First page"],["b","Overview","Second page"]]}/>
+    </tabs>
+    <input id="note" label="수정할 부분 (선택)" type="textarea" value={state.note} onChange={note=>({note})}/>
+    <button label="Build mockup" fields={["scope","unit","order","note"]}/>
+  </box>`)+'\n\n'+fence('answer',`<box>
+    <guidedchoice id="release" topic="Deployment" options={[["a","Staging","Preview"],["b","Production","Live"]]}/>
+    <button label="Deploy separately" fields={["release"]}/>
   </box>`),
   FrameUpdates:fence('answer',`const state={flip:false};
 <box title="Live data">

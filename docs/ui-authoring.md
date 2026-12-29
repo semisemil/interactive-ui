@@ -31,10 +31,17 @@ Use `map`, `filter`, `reduce` and conditionals to express relationships instead 
 
 Use `input` for ordinary state. The types are `text`, `textarea`, `number`, `date`, `checkbox`, `select` and `multiselect`.
 Supply a string array in `options` for a selection. Use `lineLimit` on a `textarea` to set the maximum characters per line.
-A button with an `onClick` callback changes local state. An explicit submission button with `label` and `fields` refers to input IDs instead. Pass a string array to `label` (such as `<button label={["Rollback plan?","Metrics to watch?"]}/>`) to offer one-click follow-up prompt chips.
-Multiple choices, forms and follow-up chips inside one `answer` block can be gathered and submitted together.
+A button with an `onClick` callback changes local state. An explicit submission button with `label` and `fields` refers to question and input IDs instead. Pass a string array to `label` (such as `<button label={["Rollback plan?","Metrics to watch?"]}/>`) to offer one-click follow-up prompt chips.
+Ask related questions in one `answer` block, with one `guidedchoice` per tab and shared inputs below the tabs.
+List the question and input IDs in a single submit button's `fields`.
+Give each question a distinct topic that makes sense in the submitted message, such as “Seoul venue” and “Busan venue”. Keep tab labels short.
+For independent submissions, use separate boxes with their own tabs, inputs and button.
+Explicit question submissions stay separate even across multiple answer blocks in the same message.
+The renderer does not create tabs from adjacent choices.
+With auto-repair enabled, the agent can receive feedback about missing tab panels, ambiguous topics or omitted fields after generation.
 
-Use `<details title="...">` (with optional `open`) to keep secondary checklists, caveats or detailed notes collapsible until needed.
+Keep the main answer, findings and short explanations visible.
+Use `<details title="...">` (with optional `open`) only for lengthy supporting material readers can skip.
 Use `<steps title="..." items={[[title,detail,status]]}/>` for ordered flows, walkthroughs or progress (`pending`, `active`, `done`, `warn`, `bad`). Pass `current` to highlight an active step, and add `onChange={i=>({i})}` only when clicking a step should update shared state.
 `metric` supports optional `tone` (`neutral`, `info`, `good`, `warn`, `bad`) and `max` (progress meter).
 `diagram` supports `edges={[[from,to,open]]}` and `focus={{source}}`. The third edge element, `open`, is an optional boolean gate, not an edge label.

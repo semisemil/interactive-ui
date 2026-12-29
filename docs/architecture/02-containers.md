@@ -18,6 +18,10 @@ Paseo 0.20 이상이 필요하다.
 새 답변은 `answer` JSX다. 기존 OpenUI와 A2UI 대화 및 Pane은 진입점에서 저장된 프로토콜로 복원한다. `shared/engine.ts`는 세 형식을 `AnswerPlan`으로 변환한다. 데몬과 클라이언트는 계획에서 상태와 조작을 복원한다. 기존 선언 수정과 호환 입력에는 원문이 필요하지만 표시나 변환값 편집에는 재해석하지 않는다.
 
 `answer-script.ts`는 JSX를 변환하고 `answer-vm.ts`는 매번 새 QuickJS에서 동기 JavaScript를 실행한다. WebAssembly가 불가능하면 같은 엔진의 JavaScript 빌드를 쓴다. 호스트 함수 없이 상태 사본과 논리 시간을 제공하고 메모리, 스택, 실행량과 출력 크기를 제한한다. 결과와 이벤트 ID는 JSON으로 보낸다.
+
+첫 선언인 `state`가 문자열, 안전한 정수, 불리언, null과 이들을 담은 배열 및 일반 객체로만 구성되면 구문 트리에서 초기값을 읽고 동일한 상태 검증을 거친다. 앞선 코드나 계산이 필요하면 QuickJS에서 초기화한다.
+값이나 표의 행을 같은 상태 키에 그대로 쓰는 단일 `onChange`는 콜백을 복원하기 위해 답변을 재실행하지 않는다. 표의 행은 JSON 사본으로 전달한다. 값을 변환하거나 다른 키도 갱신하는 콜백은 QuickJS에서 실행한다.
+
 `Verify QuickJS bundle`은 잠금 파일대로 설치 후 `plugin/scripts/build-answer-vm.mjs`로 재생성한 번들과 Git 원본 `plugin/shared/vendor/quickjs.js`를 바이트 단위로 비교한다.
 
 `shared/calculations.ts`는 최초 컴파일 때 원본 구문 트리에서 수식 의존성과 콜백 재사용 가능성을 분석한다. `shared/answer-script.ts`는 재사용할 수식 범위와 의존성을 계획에 기록한다. 콜백 동작이 불명확하거나 구형 계획에 수식 정보가 없으면 재실행한다. 복원한 인스턴스별로 재사용 가능한 결과와 콜백 실행 횟수를 보관해 다음 실행에 넣고 재사용 호출도 한도에 산입한다.

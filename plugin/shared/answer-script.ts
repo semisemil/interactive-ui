@@ -1,6 +1,7 @@
 import {calculatedText} from "./number-format.ts";
 import {generate,GENERATOR,type State} from "./vendor/astring.js";
 import type {AnswerNode,AnswerState,Ast} from "./answer.ts";
+import type {Json} from "./surface.ts";
 import {runIsolated} from "./answer-vm.ts";
 import {planCalculations,calculations,type Formula} from "./calculations.ts";
 
@@ -27,11 +28,12 @@ function element(node:Ast,out:State,expression=(value:Ast)=>out.write(emit(value
   const field=handler?.body?.properties?.[0];
   // A direct value binding has no closure to recreate. A spread, computed
   // key, default parameter or extra write still needs the original callback.
-  const direct=typeof node.targets?.value==="string" && changes.length===1 &&
+  const target=tag==="table"?node.targets?.rows:node.targets?.value;
+  const direct=typeof target==="string" && changes.length===1 &&
     !attrs.some(attr=>attr.type==="JSXSpreadAttribute") &&
     handler?.type==="ArrowFunctionExpression" && handler.params.length===1 && handler.params[0].type==="Identifier" &&
     handler.body.type==="ObjectExpression" && handler.body.properties.length===1 &&
-    field.type==="Property" && !field.computed && field.key.name===node.targets.value &&
+    field.type==="Property" && !field.computed && field.key.name===target &&
     field.value.type==="Identifier" && field.value.name===handler.params[0].name;
   out.write("__element("+quote(tag)+",{");
   for(const [index,attr] of attrs.entries()){
@@ -124,7 +126,7 @@ function __element(tag,props,values,id,targets,direct){
   if(values.length)for(const v of values)__add(node.children,v);
   if(id!==null)node.id=id;
   if(targets)node.targets=targets;
-  if(direct)node.direct=targets.value;
+  if(direct)node.direct=tag==="table"?targets.rows:targets.value;
   for(const k in props){
     const v=props[k];
     // JSON drops undefined keys. Never turn an invalid source into a plain drawing.
@@ -179,6 +181,36 @@ function calculationHelpers(source:string) {
     (source.includes("__formula") ? formulaHelper : "");
 }
 
+// Only the first declaration can be initialized without running preceding code.
+// Leave expressions, spreads, computed keys and non-JSON literals to QuickJS.
+function literalState(node:Ast):Json|undefined {
+  if(node.type==="Literal"){
+    const v=node.value;
+    return v===null || typeof v==="boolean" || typeof v==="string" || Number.isSafeInteger(v) ? v : undefined;
+  }
+  if(node.type==="ArrayExpression"){
+    const values=[];
+    for(const element of node.elements){
+      const value=element ? literalState(element) : undefined;
+      if(value===undefined)return;
+      values.push(value);
+    }
+    return values;
+  }
+  if(node.type==="ObjectExpression"){
+    const values:AnswerState={};
+    for(const prop of node.properties){
+      if(prop.type!=="Property" || prop.computed || prop.kind!=="init")return;
+      const name=prop.key.type==="Identifier"?prop.key.name:prop.key.value;
+      if(typeof name!=="string" || name==="__proto__")return;
+      const value=literalState(prop.value);
+      if(value===undefined)return;
+      values[name]=value;
+    }
+    return values;
+  }
+}
+
 export function compileScript(statements:Ast[],root:Ast){
   const declarations=statements.flatMap(statement=>statement.type==="VariableDeclaration"
     ? statement.declarations.map((decl:Ast)=>({...statement,declarations:[decl]})) : [statement]);
@@ -205,8 +237,9 @@ export function compileScript(statements:Ast[],root:Ast){
     }else code+=emit(statement);
     lines.push(code.slice(start));
   }
-  let initializer="";
-  if(stateIndex>=0){
+  const init=stateIndex===0 ? declarations[0].declarations[0].init : undefined;
+  let initializer=init?.type==="ObjectExpression" ? literalState(init) : undefined;
+  if(stateIndex>=0 && initializer===undefined){
     // Keep later declarations in scope for hoisting, without executing them.
     lines.splice(stateIndex,0,emit(declarations[stateIndex]),"return state;");
     initializer="__patch((()=>{"+lines.join("\n")+"})());";
@@ -223,8 +256,9 @@ export function bindScript(source:{setup:string;view:string;formulas?:Formula[]}
   return {setup,view,calculate:calculations(setup,view,formulas)};
 }
 
-export function initialize(initializer:string):unknown {
-  return initializer?JSON.parse(runIsolated(bootstrap+calculationHelpers(initializer)+patchHelper+initializer)):{};
+export function initialize(initializer:Json|undefined):unknown {
+  if(typeof initializer!=="string")return initializer??{};
+  return JSON.parse(runIsolated(bootstrap+calculationHelpers(initializer)+patchHelper+initializer));
 }
 
 export function javascript(script:ReturnType<typeof bindScript>,state:AnswerState,serial:number,clock:object|undefined,dt?:number){
@@ -254,10 +288,15 @@ export function javascript(script:ReturnType<typeof bindScript>,state:AnswerStat
       if(name==="onChange" && tag==="inputform")props[name]=(draft:unknown)=>({[targets.answers]:draft});
       else props[name]=(...args:unknown[])=>{
         const input=args[0];
-        if(name==="onChange" && typeof direct==="string" && direct===targets?.value && Object.hasOwn(state,direct) &&
-          (typeof input==="boolean" || typeof input==="number" && Number.isFinite(input) ||
-           typeof input==="string" && input.length<=65536)){
-          return {[direct]:Object.is(input,-0)?0:input};
+        if(name==="onChange" && typeof direct==="string" && Object.hasOwn(state,direct)){
+          if(tag==="table" && direct===targets?.rows && Array.isArray(input)){
+            // Preserve the JSON boundary: a caller may still hold and mutate the edited rows.
+            const rows=quote(input);
+            if(rows.length<=65536)return {[direct]:JSON.parse(rows)};
+          }else if(direct===targets?.value && (typeof input==="boolean" ||
+            typeof input==="number" && Number.isFinite(input) || typeof input==="string" && input.length<=65536)){
+            return {[direct]:Object.is(input,-0)?0:input};
+          }
         }
         return JSON.parse(runIsolated(render+patchHelper+"__patch(__callbacks["+slot+"](...JSON.parse("+quote(quote(args))+")));"));
       };

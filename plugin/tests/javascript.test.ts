@@ -57,6 +57,36 @@ test("direct bindings, closures and overwritten handlers preserve their distinct
   change(3);assert.deepEqual(h.current.state,{n:8,count:1});
 });
 
+test("direct table writes detach rows and leave computed or multi-field callbacks intact",()=>{
+  const h=restored(`const state={rows:[["a","Task",false]],count:0};
+    <box>
+      <table columns={["Name","Done"]} fields="done" rows={state.rows} onChange={next=>({rows:next})}/>
+      <table columns={["Name","Done"]} fields="done" rows={state.rows} onChange={rows=>({rows,count:state.count+1})}/>
+      <table columns={["Name","Done"]} fields="done" rows={state.rows} onChange={rows=>({rows:rows.slice(1)})}/>
+    </box>`);
+  function edit(index:number){
+    const handler=nodes(h.view).filter(node=>node.tag==="table")[index].props.onChange;
+    if(typeof handler!=="function")assert.fail("Missing table handler");
+    const rows=[["a","Task",true]];
+    const patch=handler(rows);
+    rows[0][1]="Changed after edit";
+    h.update(patch);
+  }
+  edit(0);
+  assert.deepEqual(h.current.state,{rows:[["a","Task",true]],count:0});
+  edit(1);
+  assert.deepEqual(h.current.state,{rows:[["a","Task",true]],count:1});
+  edit(2);
+  assert.deepEqual(h.current.state,{rows:[],count:1});
+});
+
+test("literal initialization preserves nested data and falls back for executable declarations",()=>{
+  const h=restored(`const state={a:[null,true,{name:"test"}],b:1,b:2};<text>{state.b}</text>`);
+  assert.deepEqual(h.current.state,{a:[null,true,{name:"test"}],b:2});
+  assert.deepEqual(restored(`const state={a:[1+2,...[4]],["b"]:5};<text>ok</text>`).current.state,{a:[3,4],b:5});
+  assert.throws(()=>restored(`const fail=JSON.parse("!");const state={n:1};<text>ok</text>`));
+});
+
 test("indirect callbacks cannot skip mutations when rendering the next input",()=>{
   for(const expression of ['[0].map(items.pop,items).join("")','[0].map(remove,items).join("")',
     '[0].map(items["pop"],items).join("")','[0].map(choose(),items).join("")']){

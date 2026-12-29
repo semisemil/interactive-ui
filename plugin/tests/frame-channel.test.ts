@@ -2,6 +2,25 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {frameChannel} from "../client/frame-channel.ts";
 
+test("a retained frame ignores hidden and delayed selections and resumes with the latest data",()=>{
+  const sent:object[]=[],events:unknown[]=[];
+  const channel=frameChannel(message=>sent.push(message));
+  const select=(revision:number)=>channel.receive({revision,value:revision},v=>events.push(v));
+  const data={id:"A"};
+  channel.update("diagram",data);
+  channel.update("diagram",data,undefined,true);
+  select(1);
+  channel.receive("ready");
+  assert.equal(sent.length,1);
+  channel.update("diagram",data);
+  select(1);
+  select(2);
+  channel.update("diagram",{id:"B"},undefined,true);
+  channel.update("diagram",{id:"C"},{selected:"C"});
+  assert.deepEqual(sent.at(-1),{revision:3,content:{id:"C"},selection:{selected:"C"}});
+  assert.deepEqual(events,[2]);
+});
+
 test("a frame replays the latest content on ready and rejects events from an earlier page",()=>{
   const sent:object[]=[],events:unknown[]=[];
   const channel=frameChannel(message=>sent.push(message));

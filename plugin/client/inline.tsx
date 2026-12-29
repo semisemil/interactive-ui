@@ -65,11 +65,11 @@ export const InlineSegment = memo(function InlineSegment(props: InlineData & {
 } & TimelineAgent) {
   const {before, after, hostId, agentId, protocol, workspaceId, colors, segmentId, timestamp} = props;
   const delivery = useFormDelivery(agentId);
-  // Keep the last preview mounted until the closed block renders or the message ends.
+  // The final chunk can close the block and end the turn before projection returns.
   const isPending = !("source" in props) && props.status === "pending";
   const segmentKey = JSON.stringify([hostId, agentId, protocol, segmentId]);
   const latchedRef = useRef<{ key: string; source: string } | undefined>(undefined);
-  if (!props.provisional || latchedRef.current?.key !== segmentKey) latchedRef.current = undefined;
+  if (latchedRef.current?.key !== segmentKey || (!props.provisional && !("source" in props))) latchedRef.current = undefined;
   if (isPending && props.streamingSource) latchedRef.current = { key: segmentKey, source: props.streamingSource };
   const [readyKey, setReadyKey] = useState<string>();
 
@@ -95,7 +95,10 @@ export const InlineSegment = memo(function InlineSegment(props: InlineData & {
     </View> : null}
     {props.loading ? <InlineStatus colors={colors}/> : "source" in props
       ? <ProgramWithPreferences key={key} timestamp={timestamp} cardKey={key} protocol={protocol} source={props.source}
-          provisional={props.provisional} onPreviewReady={activeStreaming ? () => setReadyKey(key) : undefined}
+          provisional={props.provisional} onPreviewReady={activeStreaming ? () => {
+            latchedRef.current = undefined;
+            setReadyKey(key);
+          } : undefined}
           colors={colors} hostId={hostId} agentId={agentId} workspaceId={workspaceId} delivery={delivery} segmentId={segmentId} compact/>
       : activeStreaming ? null : <InlineStatus colors={colors} incomplete={!props.provisional && props.status==="incomplete"}/>}
     {prose ? <Markdown>{prose}</Markdown> : props.continuing || pinned ?
@@ -175,7 +178,9 @@ const TransientProgram = memo(function TransientProgram(props: ProgramProps) {
   const activeSecondary = secondaryAccentOverride ?? saved?.secondaryAccent;
   const colors = chromeColors(hostColors,saved,themeOverride,activeSecondary);
   const { surface, context, blocked, sceneBlocked, copyToPane, loadError, retry, failure, message } = useInlineSurface(props, ko);
-  useLayoutEffect(() => { if (surface) props.onPreviewReady?.(); }, [surface, props.onPreviewReady]);
+  useLayoutEffect(() => {
+    if (surface || (!props.provisional && (loadError || failure))) props.onPreviewReady?.();
+  }, [surface, loadError, failure, props.provisional, props.onPreviewReady]);
   const blockNumber = (segmentId ?? 0) + 1;
   const { preview, pending, ask } = context;
   if (workspaceId && agentId && !preview && sceneBlocked)

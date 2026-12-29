@@ -90,6 +90,28 @@ sources.DiagramContinuity=fence('answer',`<diagram title="기한 안에 도착�
   B:"영업일 기준 이틀이 걸려 내일 오전까지 도착하지 않습니다.",
   C:"오후 2시 전에 접수하면 오늘 저녁 도착합니다. 추가 요금은 3,000원입니다."
 }}}/>`);
+sources.DiagramTabs=fence('answer',`<tabs labels={["Flow","Info"]}>
+  <diagram mermaid="flowchart LR; A[Start] --> B[Finish]" details={{nodes:{A:"Start detail"}}}/>
+  <text>About route</text>
+</tabs>`);
+async function diagramTabs(t){
+  await open(t,'DiagramTabs');
+  const root=surface(t.page).first(),frame=root.locator('iframe');
+  const start=root.frameLocator('iframe').getByText('Start',{exact:true});
+  await start.click();
+  await shown(root,'Start detail');
+  const original=await frame.elementHandle();
+  await role(root,'tab',/^Info/).click();
+  await shown(root,'About route');
+  await frame.waitFor({state:'hidden'});
+  assert(await original.evaluate(el=>el.isConnected),'tab change detached the diagram');
+  await role(root,'tab',/^Flow/).click();
+  await shown(root,'Start detail');
+  assert(await frame.evaluate((el,old)=>el===old,original));
+  await start.click();
+  await absent(t.page,root,'Start detail');
+}
+
 async function diagramContinuity(t){
   const {page}=t;
   await open(t,'DiagramContinuity');
@@ -142,7 +164,7 @@ async function diagramContinuity(t){
   await absent(page,pane,first);
 }
 sources.DiagramDecisions=fence('answer',decisionSource);
-const cases={PeleLinks:peleLinks,SixNodes:sixNodes,PeleDetails:peleDetails,MermaidTypes:mermaidTypes,MermaidErrors:mermaidErrors,MermaidPayment:mermaidPayment,MermaidThemes:t=>mermaidThemes(t,{theme,open,allThemes,visible,until,role}),Image:workspaceImage,TopSpacing:topSpacing,BlankNumber:blankNumber,MultiChoice:multiChoice,FrameUpdates:frameUpdates,LiveDiagram:liveDiagram,Tangent:tangent,PlotControls:plotControls,Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Buttons:buttons,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs,Structured:structured,EditableTable:editableTable,TableHeader:tableHeader,FollowUps:followUps,Themes:themes,AnswerStream:answerStream,SettingsAndSlash:settingsAndSlash};
+const cases={DiagramTabs:diagramTabs,PeleLinks:peleLinks,SixNodes:sixNodes,PeleDetails:peleDetails,MermaidTypes:mermaidTypes,MermaidErrors:mermaidErrors,MermaidPayment:mermaidPayment,MermaidThemes:t=>mermaidThemes(t,{theme,open,allThemes,visible,until,role}),Image:workspaceImage,TopSpacing:topSpacing,BlankNumber:blankNumber,MultiChoice:multiChoice,FrameUpdates:frameUpdates,LiveDiagram:liveDiagram,Tangent:tangent,PlotControls:plotControls,Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Buttons:buttons,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs,Structured:structured,EditableTable:editableTable,TableHeader:tableHeader,FollowUps:followUps,Themes:themes,AnswerStream:answerStream,SettingsAndSlash:settingsAndSlash};
 cases.DiagramDecisions=t=>diagramDecisions(t,{open,theme,allThemes,visible,role,until,types:mermaidSources});
 cases.DiagramContinuity=diagramContinuity;
 assert(requested.every(name=>Object.hasOwn(cases,name)), 'Cases: '+Object.keys(cases).join(', '));
@@ -1646,12 +1668,24 @@ async function answerStream(t){
   // Chunk 0 arrives at 250ms: inert preview appears with first completed children.
   await until(t.page,async()=>await t.page.locator('[inert]').filter({hasText:'First ready'}).count()>=1,'inert streaming preview appears',4000);
   assert.equal(await text(t.page,/could not be displayed|표시할 수 없습니다/).count(),0,'error flickered during chunk 0');
+  await t.page.evaluate(()=>{
+    window.previewGaps=0;
+    function sample(){
+      const visible=[...document.querySelectorAll('[data-testid="iui-light"],[data-testid="iui-dark"]')]
+        .some(el=>el.getBoundingClientRect().height>0 && el.innerText.includes('First ready'));
+      if(!visible)window.previewGaps++;
+      window.previewFrame=requestAnimationFrame(sample);
+    }
+    sample();
+  });
   // Chunk 1 arrives at 2050ms with incomplete <details>: prior preview stays latched with no error flicker.
   await t.page.waitForTimeout(1900);
   assert.equal(await t.page.locator('[inert]').filter({hasText:'First ready'}).count()>=1,true,'streaming preview unmounted during incomplete chunk 1');
   assert.equal(await text(t.page,/could not be displayed|표시할 수 없습니다/).count(),0,'error flickered during chunk 1');
   // Chunk 2 closes the fence around 3850ms: inert clears and slider becomes interactive.
   await shown(t.page,'All done.');
+  await role(t.page,'slider','Level').last().waitFor();
+  assert.equal(await t.page.evaluate(()=>{cancelAnimationFrame(window.previewFrame);return window.previewGaps}),0,'preview disappeared before final render');
   assert.equal(await t.page.locator('[inert]').count(),0,'inert remained after closing fence');
   const slider=role(t.page,'slider','Level').last();
   await slider.waitFor();

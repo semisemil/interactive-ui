@@ -125,7 +125,7 @@ export function Diagram({component,context,cursor}:DiagramProps) {
         {prior && prior!==selected?nodes.find(node=>node.id===prior)?.text+" → ":""}{active?.text}
       </Text>:nodes.length?<StatusPill colors={colors} label={ko?"노드 "+nodes.length+"개 / 연결 "+edges.length+"개":nodes.length+" nodes / "+edges.length+" links"}/>:null}
     </HeaderRow>:null}
-    <View onLayout={event=>setWidth(Math.max(0,event.nativeEvent.layout.width-2))}
+    <View onLayout={event=>{if(event.nativeEvent.layout.width>2)setWidth(event.nativeEvent.layout.width-2);}}
       style={{...border(colors),backgroundColor:hasMaterial(colors)?"transparent":colors.surface0,flexShrink:0,overflow:"hidden"}}>
       {error?<View style={{padding:16,gap:8}}>
         <Text accessibilityRole="alert" style={{color:colors.statusDanger}}>
@@ -134,14 +134,14 @@ export function Diagram({component,context,cursor}:DiagramProps) {
         {nodes.map(node=><Pressable key={node.id} accessibilityRole="button" disabled={linked&&!destinations?.has(node.id)} onPress={()=>pick(node.id)} style={inset(colors)}><DisplayText style={body(colors)}>{node.text}</DisplayText></Pressable>)}
         {mermaid?<Text selectable style={caption(colors)}>{mermaid.slice(0,10000)}{mermaid.length>10000||diagramError==="limit"?"…":""}</Text>:null}
       </View>:null}
-      {image&&!hidden&&!error?<ScrollView horizontal tabIndex={ready&&frameWidth>width?0:-1} contentContainerStyle={{flexGrow:1,justifyContent:"center"}}
+      {image&&(!hidden||Platform.OS==="web")&&!error?<ScrollView horizontal tabIndex={ready&&frameWidth>width?0:-1} contentContainerStyle={{flexGrow:1,justifyContent:"center"}}
         aria-busy={!value}>
         <View accessible={false} role="group" accessibilityLabel={label}
           pointerEvents={ready?"auto":"none"}
           {...(Platform.OS==="web"?{"aria-describedby":sourceId}:{accessibilityHint:mermaid})}
           style={{width:frameWidth}}>
           {Platform.OS==="web"&&<Text nativeID={sourceId} style={{display:"none"}}>{mermaid}</Text>}
-          <DataFrame content={image} html={diagramDocument(hasMaterial(colors))} height={diagramHeight(image,frameWidth)}
+          <DataFrame hidden={hidden} content={image} html={diagramDocument(hasMaterial(colors))} height={diagramHeight(image,frameWidth)}
             selection={selection} onSelect={event=>{
               if(!ready||!Array.isArray(event))return;
               const [key,label]=event;

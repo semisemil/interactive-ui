@@ -3,11 +3,14 @@
 export function frameChannel(post:(message:object)=>void) {
   let revision=0;
   let html:string, content:object, selection:object|undefined;
+  let suspended=false;
   return {
-    update(document:string,next:object,cursor?:object) {
-      const changed=content!==next || html!==document;
+    update(document:string,next:object,cursor?:object,hidden=false) {
+      if(hidden){suspended=true;return;}
+      const changed=suspended || content!==next || html!==document;
+      suspended=false;
       // Projections recreate JSON-only cursor arrays even on unrelated input.
-      // Keep content identity as the revision boundary for pending events.
+      // Resuming also starts a new revision so queued clicks cannot cross a hidden interval.
       if(!changed && (selection===cursor || JSON.stringify(selection)===JSON.stringify(cursor)))return;
       html=document;
       content=next;
@@ -16,7 +19,7 @@ export function frameChannel(post:(message:object)=>void) {
       post(changed ? {revision,content,selection} : {revision,selection});
     },
     receive(message:unknown,handle?:(value:unknown)=>void) {
-      if(!revision)return;
+      if(!revision||suspended)return;
       if(message==="ready")post({revision,content,selection});
       else if(message && typeof message==="object" && "revision" in message &&
         message.revision===revision && "value" in message)handle?.(message.value);

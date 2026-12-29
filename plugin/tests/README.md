@@ -51,6 +51,8 @@ It does not install dependencies or a browser.
 | Case | Public outcome |
 | --- | --- |
 | DiagramDecisions | At 360 px, each of 33 diagram types in ten light and ten dark themes has a question, target and expected evidence. Selection reveals the missing evidence without clipping; deselection restores the original text. These are authored scenarios, not model generation or human comprehension tests. |
+| AnswerStream | A partial answer stays visible until the final controls or diagnostic replace it. |
+| DiagramTabs | Returning to a diagram keeps the same frame and selected explanation. |
 | DiagramContinuity | A delivery comparison keeps the selected explanation through a resize to 320 px and theme changes. Chat and the copied pane can inspect different options independently. |
 | Lens | Drag the original unedited gravitational lens answer to alignment and back. |
 | Interference | Invert phase, copy to a pane and drag the listener without changing the original chat. |

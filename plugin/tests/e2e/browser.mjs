@@ -169,6 +169,21 @@ const cases={DiagramTabs:diagramTabs,PeleLinks:peleLinks,SixNodes:sixNodes,PeleD
 cases.DiagramDecisions=t=>diagramDecisions(t,{open,theme,allThemes,visible,role,until,types:mermaidSources});
 cases.DiagramContinuity=diagramContinuity;
 cases.PaneSync=t=>paneSync(t,{open,role,shown,until,copyName});
+sources.TableCopy=fence('answer','<table title="월별 실적" columns={["항목","수량"]} rows={'+JSON.stringify(
+  Array.from({length:11},(_,i)=>[i?"**실적**":'합계\t"잠정"',1010-i]))+'}/>');
+cases.TableCopy=async t=>{
+  const {page}=t;
+  await open(t,'TableCopy');
+  await page.setViewportSize({width:360,height:820});
+  const root=surface(page).first();
+  await role(root,'button','Sort by 수량').click();
+  await role(root,'button','Next page').click();
+  await shown(root,'1,010');
+  await page.evaluate(()=>{navigator.clipboard.writeText=async()=>{throw Error('Denied');};});
+  await role(root,'button','Copy table').click();
+  const expected=Array.from({length:10},(_,i)=>'실적\t'+(1000+i));
+  await checkTableCopy(page,root,['항목\t수량',...expected,'"합계\t""잠정"""\t1010'].join('\n'),'Copy failed. Retry');
+};
 sources.AfterClose='Copy closed locally.';
 sources.SharedPane=fence('openui-pane','["live","Shared"]\n<text>Remote content</text>');
 sources.DeletePane=fence('openui-pane','["live",1,"-"]');
@@ -813,6 +828,15 @@ async function topSpacing({page,host}){
   }
 }
 
+async function checkTableCopy(page,root,expected,label='Copy table'){
+  await page.evaluate(()=>{
+    navigator.clipboard.writeText=async value=>{window.copiedTable=value;};
+  });
+  await role(root,'button',label).click();
+  await role(root,'button','Table copied').waitFor();
+  assert.equal(await page.evaluate(()=>window.copiedTable),expected);
+}
+
 async function editableTable(t){
   const {page}=t;
   await open(t,'EditableTable');
@@ -823,6 +847,7 @@ async function editableTable(t){
   await check.click();
   await text(root,'2/2').waitFor();
   assert(await check.isChecked());
+  await checkTableCopy(page,root,'Task\tNotes\tDone\nDeploy\tReady\ttrue\nReview\tNeeds evidence\ttrue');
   await page.setViewportSize({width:390,height:840});
   await check.click();
   await text(root,'1/2').waitFor();
@@ -865,6 +890,7 @@ async function tableHeader(t){
   assert.equal(await search.inputValue(),'specific');
   const narrowSearch=await search.boundingBox(), narrowCopy=await copy.boundingBox();
   assert(narrowSearch.y+narrowSearch.height<=narrowCopy.y && narrowCopy.x+narrowCopy.width<=390);
+  await checkTableCopy(page,root,'Previous approach\tUpdated approach\nGeneric claims\tSpecific evidence');
 }
 
 async function followUps(t){

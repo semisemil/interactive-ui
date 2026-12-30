@@ -8,7 +8,7 @@ import { useCommitted, useDirtyFields } from "./edit-state";
 import { operationId } from "./requests";
 import { values, record, titleText } from "./component-values";
 import { Table } from "./table";
-import { useExplore, type Scalar } from "./explore-table";
+import { CopyTable, useExplore, type Scalar } from "./explore-table";
 import type { RecordColumns } from "../shared/records";
 import type { RenderNode } from "../shared/answer-tree";
 import type { Json } from "../shared/surface";
@@ -181,7 +181,10 @@ function EditableTable({component,context,headers,edit}:EditorProps & {headers:s
     sort={sort} onSort={toggleSort} colors={colors} ko={ko} literal={false}/>,
     [data,rows,editCell,sort,toggleSort,colors,ko]);
   return <View style={controlStackFor(colors)}>
-    <HeaderRow trailing={context.trailingAction}><Title value={component.props.title} colors={colors}/></HeaderRow>
+    <HeaderRow trailing={<View style={{flexDirection:"row",alignItems:"center"}}>
+      <CopyTable columns={data.columns} rows={rows} colors={colors} ko={ko}/>
+      {context.trailingAction}
+    </View>}><Title value={component.props.title} colors={colors}/></HeaderRow>
     <TableEditor.Provider value={editor}>{table}</TableEditor.Provider>
   </View>;
 }

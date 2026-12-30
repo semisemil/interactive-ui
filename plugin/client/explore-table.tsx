@@ -4,7 +4,7 @@ import type { RenderNode } from "../shared/answer-tree";
 import type { Dataset } from "../shared/dataset";
 import { DisplayText } from "./display-text";
 import { compareDecimalText } from "../shared/decimal";
-import { Icon, Select } from "@getpaseo/plugin/client/ui";
+import { copyText, Icon, Select } from "@getpaseo/plugin/client/ui";
 import { MotionPressable } from "./motion";
 import { Action, WindowCaption, controlBoxFor } from "./presentation";
 import type { Context, TableFilters } from "./surface-context";
@@ -49,6 +49,37 @@ export function useExplore(data:Dataset, linkedFilter="", initial?: TableFilters
     setSort(previous=>previous?.column===index?(previous.descending?undefined:{column:index,descending:true}):{column:index,descending:false});
   },[]);
   return {columns:data.columns,rows,linkedFilter,query,setQuery,column,setColumn,filter,setFilter,sort,setSort,toggleSort};
+}
+
+export function CopyTable({columns,rows,colors,ko,ink=colors.foreground}:Pick<ReturnType<typeof useExplore>,"columns"|"rows"> &
+  Pick<Context,"colors"|"ko"> & {ink?:string}) {
+  const [status,setStatus]=useState<"idle"|"busy"|"copied"|"failed">("idle");
+  useEffect(()=>{
+    if(status==="idle" || status==="busy")return;
+    const timer=setTimeout(()=>setStatus("idle"),2000);
+    return ()=>clearTimeout(timer);
+  },[status]);
+  function cell(value:Scalar) {
+    const text=String(value??"");
+    return /[\t\r\n"]/.test(text)?'"'+text.replaceAll('"','""')+'"':text;
+  }
+  async function copy() {
+    setStatus("busy");
+    try {
+      const lines=[columns.map(cell).join("\t")];
+      for(const {values} of rows)lines.push(values.map(cell).join("\t"));
+      await copyText(lines.join("\n"));
+      setStatus("copied");
+    } catch {
+      setStatus("failed");
+    }
+  }
+  const label=status==="copied"?(ko?"표 복사 완료":"Table copied"):status==="failed"?(ko?"표 복사 실패. 다시 시도":"Copy failed. Retry"):(ko?"표 복사":"Copy table");
+  const control=controlBoxFor(colors);
+  return <MotionPressable accessibilityRole="button" accessibilityLabel={label} accessibilityLiveRegion="polite"
+    disabled={status==="busy"} onPress={copy} style={[control,{minWidth:control.minHeight,alignItems:"center",justifyContent:"center"}]}>
+    <Icon name={status==="copied"?"Check":status==="failed"?"TriangleAlert":"Copy"} size={16} color={ink}/>
+  </MotionPressable>;
 }
 
 export function ExploreTable({component,data,explore,context,plot}:{
@@ -138,7 +169,8 @@ export function ExploreTable({component,data,explore,context,plot}:{
         backgroundColor:filtered?colors.accentSoft??colors.surface2:undefined}]}>
       <Text style={[caption(colors),{color:filtered?colors.accentInk??colors.accent:ink}]}>{disclosure}</Text>
     </MotionPressable>
-  </View>,[colors,count,disclosure,filtered,ink,open,windowTitle]);
+    {!displayChart && <CopyTable columns={explore.columns} rows={explore.rows} colors={colors} ko={ko} ink={ink}/>}
+  </View>,[colors,count,disclosure,filtered,ink,open,windowTitle,displayChart,explore.columns,explore.rows,ko]);
   const compact=!title && component.tag==="table" && !plot && columnPages===1;
   const headerActions=useMemo(()=>compact ?
     <View style={inline}>{tools}{context.trailingAction}</View> : null,

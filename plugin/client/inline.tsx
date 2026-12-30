@@ -11,7 +11,7 @@ import { captionFaceSize, controlBox } from "./presentation";
 import { Icon, Markdown } from "@getpaseo/plugin/client/ui";
 import { useAgent, useWorkspaceLayout, type PluginTimelineItemProps } from "@getpaseo/plugin/client";
 import type { z } from "zod";
-import { openSurface } from "./auto-open";
+import { openCopy, type SaveCopy } from "./auto-open";
 import { isInlineOnly, sessionProtocol } from "../shared/session-mode";
 import { inlineViewSchema } from "../shared/inline";
 import { AnswerRenderer, type SurfaceOverrides } from "./answer-renderer";
@@ -116,7 +116,7 @@ function InlineStatus({ colors: host, incomplete }: { colors: Colors; incomplete
 
 function PromoteAction({workspaceId,agentId,colors,blocked,sceneHint,pending,save}:{
   workspaceId:string;agentId:string;colors:Colors;blocked:boolean;sceneHint?:string;pending:boolean;
-  save:(open:(id:string)=>void)=>void;
+  save:SaveCopy;
 }){
   const layout=useWorkspaceLayout(workspaceId);
   const {ko,paneLocation}=useUiPreferences();
@@ -140,7 +140,7 @@ function PromoteAction({workspaceId,agentId,colors,blocked,sceneHint,pending,sav
     <MotionPressable accessibilityRole="button" accessibilityLabel={label}
       disabled={disabled} accessibilityState={{disabled}} accessibilityHint={hint}
       onFocus={()=>setFocus(true)} onBlur={()=>setFocus(false)}
-      onPress={()=>save(id=>openSurface(layout,agentId,id,paneLocation))}
+      onPress={()=>{void openCopy(layout,agentId,paneLocation,save);}}
       pressedStyle={pressed}
       style={{width:controlBox.minHeight,height:controlBox.minHeight,alignItems:"center",justifyContent:"center"}}>
       {/* Replace only the painted face: Android can retain the previous theme's edge insets. */}

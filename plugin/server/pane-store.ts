@@ -1,7 +1,7 @@
 import {join} from "node:path";
 import {unlink} from "node:fs/promises";
 import {z} from "zod";
-import {agentIdSchema,summarySchema,type SurfaceSummary} from "../shared/surface.ts";
+import {agentIdSchema,summarySchema,type PaneEvent,type SurfaceSummary} from "../shared/surface.ts";
 import {sha256} from "./identity.ts";
 import {OperationLedger} from "./operation-ledger.ts";
 import {recordSchema,summary,type SurfaceRecord} from "./surface-record.ts";
@@ -16,6 +16,7 @@ type Index=z.infer<typeof indexSchema>;
 export type PaneChange={
   agentId:string;
   record?:SurfaceRecord;
+  nextPosition:number;
   ledger:OperationLedger;
   save:(record:SurfaceRecord)=>Promise<void>;
 };
@@ -43,6 +44,18 @@ export class PaneStore {
     return index.surfaces.filter(s=>!s.deleted).map(summary);
   }
 
+  async paneSnapshot(agentId:string):Promise<PaneEvent>{
+    const {index}=await this.load(agentId);
+    const event:PaneEvent={deleted:[]};
+    // Index slots are append-only, including tombstones. Editing an older pane
+    // must not make it newer than a pane the device has already seen.
+    index.surfaces.forEach(({surfaceId,presentation,deleted},i)=>{
+      if(deleted)event.deleted.push(surfaceId);
+      else if(presentation==="pane")event.open={surfaceId,position:i+1};
+    });
+    return event;
+  }
+
   private async select(index:Index,surfaceId:string){
     const entry=index.surfaces.find(item=>item.surfaceId===surfaceId);
     if(!entry)return;
@@ -66,7 +79,7 @@ export class PaneStore {
     if("ledger" in loaded)await loaded.ledger.verifyCached();
     const ledger="ledger" in loaded ? loaded.ledger : await OperationLedger.open(this.root,agentId,index.schemaVersion,loaded.raw);
     const record=await this.select(index,surfaceId);
-    return {agentId,record,ledger,save:changed=>this.save(index,ledger,changed)};
+    return {agentId,record,ledger,nextPosition:index.surfaces.length+1,save:changed=>this.save(index,ledger,changed)};
   }
 
   private async save(index:Index,ledger:OperationLedger,changed:SurfaceRecord){

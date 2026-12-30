@@ -1,32 +1,27 @@
 import { plainText } from "../shared/markdown";
 import { DisplayText } from "./display-text";
 import type { PluginAgentPanelProps, PluginComposerPillItemProps, PluginTimelineItemProps, PluginWorkspaceLayout } from "@getpaseo/plugin/client";
-import { useAgent, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
-import type { PluginTheme } from "@getpaseo/plugin";
+import { useAgent, useSettings, useSubscription, useWorkspaceLayout } from "@getpaseo/plugin/client";
+import { defineSettings, type PluginTheme } from "@getpaseo/plugin";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { timelineSchema, watchRpc } from "../shared/surface";
-import type { z } from "zod";
+import { timelineSchema, paneWatchRpc, type PaneEvent } from "../shared/surface";
+import { z } from "zod";
 import { AnswerRenderer } from "./answer-renderer";
 import type { Context, ViewAnchor } from "./surface-context";
 import { errorText } from "./requests";
 import { useDirtyFields } from "./edit-state";
 import { useSurface } from "./surface-controller";
-import { canAutoOpen, openSurface, qualifiedSurfacePanelId, surfacePanelId } from "./auto-open";
+import { canAutoOpen, closeDeleted, existingSurface, openSurface, paneDelivery, surfacePanelId } from "./auto-open";
 import { body, card, caption, heading, row, sectionTitle, sizeSpace } from "./design";
 import { Action, StatusPill } from "./presentation";
-import { chromeColors, type PaneLocation } from "./theme";
+import { chromeColors } from "./theme";
 
 import { useUiPreferences, PluginPreferencesProvider } from "./preferences";
 
 export { surfacePanelId };
 const handoffs = new Map<string, ViewAnchor>();
-const handledOpenRequests = new Set<string>();
 const keyFor = (hostId: string, agentId: string, surfaceId: string) => JSON.stringify([hostId,agentId,surfaceId]);
-
-function existingSurface(layout: PluginWorkspaceLayout, agentId: string, surfaceId: string) {
-  return layout.get().tabs.find(tab => tab.panelId === qualifiedSurfacePanelId && tab.params.agentId === agentId && tab.params.surfaceId === surfaceId);
-}
 
 type SurfacePanelProps = PluginAgentPanelProps<{surfaceId:string}>;
 type ViewerProps = {
@@ -53,6 +48,11 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
   const {setModified,setTitle} = tab ?? {};
   useEffect(() => { setModified?.(dirty); return () => setModified?.(false); }, [dirty,setModified]);
   useEffect(() => { if (surface) setTitle?.(plainText(surface.title)); }, [surface?.title,setTitle]);
+  // The Explorer can outlive the conversation's composer (and its pane watch).
+  useEffect(()=>{
+    if(surface?.deleted && tab && workspaceLayout && workspaceLayout.get().tabs.some(item=>item.id===tab.id))
+      workspaceLayout.close(tab.id);
+  },[surface?.deleted,tab?.id,workspaceLayout]);
   const showPane = () => {
     if (!workspaceLayout || dirty) return;
     try {
@@ -98,10 +98,10 @@ function ViewerBody({ theme, hostId, agentId, surfaceId, retired, reference, wor
         {/* Preserve the width of a wrapped title and the row height across saves. */}
         {editable?<View style={{width:80,alignItems:"flex-end"}}>{indicator}</View>:indicator}
       </View>
-      {workspaceLayout && !surface.deleted ? <Action colors={colors} label={ko?"패널 열기":"Open pane"} disabled={dirty} onPress={showPane}/> : null}
+      {!tab && workspaceLayout && !surface.deleted ? <Action colors={colors} label={ko?"패널 열기":"Open pane"} disabled={dirty} onPress={showPane}/> : null}
     </View>
     {layoutFailure ? <Notice text={layoutFailure} colors={colors}/> : null}
-    {dirtyFields.size > 0 && workspaceLayout ? <Text style={{color:colors.foregroundMuted,fontSize:12}}>Save or reset the edited fields before opening the pane.</Text> : null}
+    {!tab && dirtyFields.size > 0 && workspaceLayout ? <Text style={{color:colors.foregroundMuted,fontSize:12}}>Save or reset the edited fields before opening the pane.</Text> : null}
     {failure ? <><Notice text={failure} colors={colors}/><Action colors={colors} label="Refresh" onPress={() => { void controller.refresh(); }}/></> : null}
     {disconnected ? <><Notice text={controller.subscription.status === "error" ? controller.subscription.error.message : "Live updates disconnected"} colors={colors}/>
       <Action colors={colors} label="Reconnect" disabled={dirty} onPress={reconnect}/></> : null}
@@ -156,7 +156,8 @@ export function SurfaceTimeline(props: PluginTimelineItemProps<TimelineData>) {
   return <PluginPreferencesProvider><TimelineBody {...props}/></PluginPreferencesProvider>;
 }
 
-function PanelContent({theme,host,params,tab,layout}: SurfacePanelProps) {
+function PanelContent({theme,host,params,tab,layout,workspaceId}: SurfacePanelProps) {
+  const workspaceLayout=useWorkspaceLayout(workspaceId);
   const surfaceKey=keyFor(host.id,params.agentId,params.surfaceId);
   const [initialAnchor] = useState(() => { const anchor=handoffs.get(surfaceKey); handoffs.delete(surfaceKey); return anchor; });
   const scrollRef = useRef<ScrollView>(null);
@@ -191,7 +192,7 @@ function PanelContent({theme,host,params,tab,layout}: SurfacePanelProps) {
       scrollTimer.current=setTimeout(()=>setState({scrollOffset:scrollOffset.current}),180);
     }} scrollEventThrottle={60}>
     <SurfaceViewer theme={theme} hostId={host.id} agentId={params.agentId} surfaceId={params.surfaceId}
-      tab={tab} onMeasure={initialAnchor&&!anchorRestored?onMeasure:undefined} initialAnchor={initialAnchor}/>
+      tab={tab} workspaceLayout={workspaceLayout} onMeasure={initialAnchor&&!anchorRestored?onMeasure:undefined} initialAnchor={initialAnchor}/>
   </ScrollView>;
 }
 
@@ -199,22 +200,82 @@ export function SurfacePanel(props:SurfacePanelProps) {
   return <PluginPreferencesProvider><PanelContent key={keyFor(props.host.id,props.params.agentId,props.params.surfaceId)} {...props}/></PluginPreferencesProvider>;
 }
 
-export function PaneAutoOpen({agentId,workspaceId,host}:PluginComposerPillItemProps) {
+export function PaneAutoOpen(props:PluginComposerPillItemProps) {
+  return <PaneFollower key={keyFor(props.host.id,props.agentId,props.workspaceId)} {...props}/>;
+}
+
+type PaneRequest=NonNullable<PaneEvent["open"]>;
+
+function PaneFollower({agentId,workspaceId,host}:PluginComposerPillItemProps) {
   const layout=useWorkspaceLayout(workspaceId);
-  const {paneLocation}=useUiPreferences();
-  const locationRef=useRef<PaneLocation>(paneLocation);
-  locationRef.current=paneLocation;
-  useSubscription(watchRpc,{agentId,eventsOnly:true},event=>{
-    if(event.type!=="open"||!event.requestId||event.surface.deleted) return;
-    const requestKey=JSON.stringify([host.id,agentId,event.requestId]);
-    if(handledOpenRequests.has(requestKey)) return;
-    handledOpenRequests.add(requestKey);
-    if(handledOpenRequests.size>1024) {
-      const oldest=handledOpenRequests.values().next().value;
-      if(oldest) handledOpenRequests.delete(oldest);
+  const [pending,setPending]=useState<PaneRequest[]>();
+  useSubscription(paneWatchRpc,{agentId},({open,deleted})=>{
+    // The server already limits recovery to the newest pane. Do not coalesce
+    // individual live opens while React batches callbacks or preferences load.
+    setPending(previous=>{
+      const queue=deleted.length ? previous?.filter(item=>!deleted.includes(item.surfaceId)) : previous;
+      if(!open || queue?.some(item=>item.position===open.position))return queue;
+      return [...(queue??[]),open];
+    });
+    closeDeleted(layout,agentId,deleted);
+  });
+  return pending ? <OpenPending hostId={host.id} layout={layout} agentId={agentId} pending={pending} setPending={setPending}/> : null;
+}
+
+// Device settings are shared across hosts. Keep independent cursors so simultaneous
+// workspace restores cannot overwrite another conversation's acknowledgement.
+function OpenPending({hostId,layout,agentId,pending,setPending}:{
+  hostId:string;layout:PluginWorkspaceLayout;agentId:string;pending:PaneRequest[];
+  setPending:(update:(queue:PaneRequest[]|undefined)=>PaneRequest[]|undefined)=>void;
+}) {
+  const [cursor]=useState(()=>defineSettings({
+    id:"pane_"+Array.from(JSON.stringify([hostId,agentId]),c=>c.codePointAt(0)!.toString(36)).join("_"),
+    scope:"device",version:1,schema:z.object({position:z.number().int().nonnegative().default(0)}),
+  }));
+  const seen=useSettings(cursor);
+  const {preferences,paneLocation}=useUiPreferences();
+  const focused=useWorkspaceLayout(layout.workspaceId,state=>canAutoOpen(state,agentId));
+  const delivery=paneDelivery(layout,agentId);
+  useEffect(()=>{
+    if(!pending.length || seen.status==="loading" || preferences.status==="loading")return;
+    if(seen.status==="ready")delivery.handled=Math.max(delivery.handled,seen.values.position);
+    for(const {position,surfaceId} of pending){
+      const copied=delivery.earlyCopies.delete(surfaceId);
+      if(position<=delivery.handled)continue;
+      if(!copied && !existingSurface(layout,agentId,surfaceId)){
+        if(!focused || !canAutoOpen(layout.get(),agentId))break;
+        try { openSurface(layout,agentId,surfaceId,paneLocation); }
+        catch(error){ console.warn("Interactive UI: could not auto-open work pane",errorText(error)); break; }
+      }
+      delivery.handled=position;
     }
-    if(!canAutoOpen(layout.get(),agentId)) return;
-    try {openSurface(layout,agentId,event.surface.surfaceId,locationRef.current);} catch(error) { console.warn("Interactive UI: could not auto-open work pane",errorText(error)); }
+    const through=delivery.handled;
+    if(pending[0].position<=through)setPending(queue=>queue?.filter(item=>item.position>through));
+  },[pending,focused,delivery,seen.status,seen.status==="ready" && seen.values.position,preferences.status,paneLocation,layout,agentId,setPending]);
+
+  // Persist only the highest delivered position. A failed write must not reset
+  // local delivery, and waiting for storage must not delay the next live pane.
+  const saving=useRef(false);
+  const retried=useRef(0);
+  const settled=useRef(0);
+  const [,wake]=useState(0);
+  useEffect(()=>{
+    const position=delivery.handled;
+    if(seen.status!=="ready" || seen.saving || saving.current || position<=seen.values.position ||
+       position<=settled.current)return;
+    saving.current=true;
+    void seen.save({position},seen.revision).then(async saved=>{
+      if(saved || retried.current===position){
+        settled.current=position;
+        if(!saved)console.warn("Interactive UI: pane position was not saved on this device");
+      } else {
+        retried.current=position;
+        await seen.reload();
+      }
+    }).catch(error=>console.warn("Interactive UI: pane settings unavailable",errorText(error))).finally(()=>{
+      saving.current=false;
+      if(delivery.handled>settled.current)wake(n=>n+1);
+    });
   });
   return null;
 }

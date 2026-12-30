@@ -4,6 +4,7 @@ import {join} from 'node:path';
 import {PNG} from 'pngjs';
 import {chromium} from '../../node_modules/playwright/index.mjs';
 import {withHost} from './host.mjs';
+import {paneSync} from './pane-sync.mjs';
 import {fence,sources} from './fixtures.mjs';
 import {generatedLogSources,generatedLogs} from './generated-logs.mjs';
 
@@ -167,6 +168,12 @@ sources.DiagramDecisions=fence('answer',decisionSource);
 const cases={DiagramTabs:diagramTabs,PeleLinks:peleLinks,SixNodes:sixNodes,PeleDetails:peleDetails,MermaidTypes:mermaidTypes,MermaidErrors:mermaidErrors,MermaidPayment:mermaidPayment,MermaidThemes:t=>mermaidThemes(t,{theme,open,allThemes,visible,until,role}),Image:workspaceImage,TopSpacing:topSpacing,BlankNumber:blankNumber,MultiChoice:multiChoice,FrameUpdates:frameUpdates,LiveDiagram:liveDiagram,Tangent:tangent,PlotControls:plotControls,Lens:lens,Interference:interference,Parity:parity,Desktop:desktop,Buttons:buttons,Math:math,Controls:controls,Motion:motion,Streaming:streaming,Persistence:persistence,RejectedEdit:rejectedEdit,GeneratedLogs:generatedLogs,Structured:structured,EditableTable:editableTable,TableHeader:tableHeader,FollowUps:followUps,Themes:themes,AnswerStream:answerStream,SettingsAndSlash:settingsAndSlash};
 cases.DiagramDecisions=t=>diagramDecisions(t,{open,theme,allThemes,visible,role,until,types:mermaidSources});
 cases.DiagramContinuity=diagramContinuity;
+cases.PaneSync=t=>paneSync(t,{open,role,shown,until,copyName});
+sources.AfterClose='Copy closed locally.';
+sources.SharedPane=fence('openui-pane','["live","Shared"]\n<text>Remote content</text>');
+sources.DeletePane=fence('openui-pane','["live",1,"-"]');
+sources.MissedPane=fence('openui-pane','["missed","Offline"]\n<text>After reconnect</text>');
+sources.DeleteMissed=fence('openui-pane','["missed",1,"-"]');
 cases.RiskLevel=async t=>{
   await open(t,'RiskLevel');
   const root=surface(t.page).first();

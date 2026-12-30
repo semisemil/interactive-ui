@@ -7,7 +7,7 @@ import { applyProgram, project } from "../shared/engine.ts";
 import { gallery } from "../shared/gallery.ts";
 import { inlineProjectRpc, promoteRpc } from "../shared/inline.ts";
 import { isInlineOnly, sessionProtocol } from "../shared/session-mode.ts";
-import { editRpc, galleryRpc, getRpc, submitRpc, watchRpc, type SurfaceEvent } from "../shared/surface.ts";
+import { editRpc, galleryRpc, getRpc, submitRpc, watchRpc, paneWatchRpc } from "../shared/surface.ts";
 import { readDataset } from "./data.ts";
 import { renderDiagram } from "./diagram-renderer.ts";
 import { projectInline } from "./inline.ts";
@@ -76,38 +76,43 @@ export function registerClientRpc(server: PluginServerContext, repository: Surfa
     return repository.submit(input, text => paseo.agents.ref(input.agentId).send(text));
   });
 
-  server.handle(watchRpc, async ({ agentId, surfaceId, eventsOnly }, { paseo, push, signal }) => {
+  async function untilClosed(signal:AbortSignal) {
+    if(signal.aborted || shutdown.signal.aborted)return;
+    await new Promise<void>(resolve=>{
+      const finish=()=>{
+        signal.removeEventListener("abort",finish);
+        shutdown.signal.removeEventListener("abort",finish);
+        resolve();
+      };
+      signal.addEventListener("abort",finish);
+      shutdown.signal.addEventListener("abort",finish);
+    });
+  }
+
+  server.handle(paneWatchRpc, async ({agentId},{paseo,push,signal})=>{
+    await activeAgent(paseo,agentId);
+    if(signal.aborted || shutdown.signal.aborted)return;
+    const stop=await repository.watchPanes(agentId,event=>{
+      if(!signal.aborted && !shutdown.signal.aborted)
+        void push(event).catch(error=>console.error("Pane event:",error));
+    });
+    try { await untilClosed(signal); } finally { stop(); }
+  });
+
+  server.handle(watchRpc, async ({ agentId, surfaceId }, { paseo, push, signal }) => {
     await activeAgent(paseo, agentId);
     const closed = () => signal.aborted || shutdown.signal.aborted;
     if (closed()) return;
-    const deliver = (event: SurfaceEvent) => {
-      if (closed() || (eventsOnly && event.type !== "open") || (surfaceId && event.surface.surfaceId !== surfaceId)) return;
-      void push(event).catch(error => console.error("Surface event:", error));
-    };
-
     // Subscribe before loading snapshots so that edits during the read are not lost.
-    const stop = repository.subscribe(agentId, deliver);
+    const stop = repository.subscribe(agentId, surface=>{
+      if (closed() || surface.surfaceId !== surfaceId) return;
+      void push({type:"changed",surface}).catch(error => console.error("Surface event:", error));
+    });
     try {
-      if (!eventsOnly && surfaceId) {
-        const result = await repository.get(agentId, surfaceId);
-        if (!result.ok || !result.surface) throw Error(result.error ?? "Work surface not found");
-        if (!closed()) await push({ type: "snapshot", surface: result.surface });
-      } else if (!eventsOnly) {
-        for (const record of await repository.list(agentId)) {
-          if (closed()) break;
-          const result = await repository.get(agentId, record.surfaceId);
-          if (!closed() && result.ok && result.surface) await push({ type: "snapshot", surface: result.surface });
-        }
-      }
-      if (!closed()) await new Promise<void>(resolve => {
-        const finish = () => {
-          signal.removeEventListener("abort", finish);
-          shutdown.signal.removeEventListener("abort", finish);
-          resolve();
-        };
-        signal.addEventListener("abort", finish);
-        shutdown.signal.addEventListener("abort", finish);
-      });
+      const result = await repository.get(agentId, surfaceId);
+      if (!result.ok || !result.surface) throw Error(result.error ?? "Work surface not found");
+      if (!closed()) await push({ type: "snapshot", surface: result.surface });
+      await untilClosed(signal);
     } finally {
       stop();
     }

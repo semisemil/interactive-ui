@@ -1,7 +1,7 @@
 import {
   agentIdSchema, editInput, renderInput, submitInput, surfaceIdSchema,
   type EditInput, type RenderInput, type Result, type SubmitInput,
-  type SurfaceEvent, type SurfaceSummary, type SurfaceView,
+  type PaneEvent, type SurfaceSummary, type SurfaceView,
 } from "../shared/surface.ts";
 import { promoteInput, type PromoteInput } from "../shared/inline.ts";
 import type { Backend } from "../shared/program.ts";
@@ -14,7 +14,7 @@ import {
 } from "./surface-record.ts";
 import { acknowledgeDelivery, applyAgentChange, editSurface, prepareDelivery } from "./surface-changes.ts";
 
-type Listener = (event: SurfaceEvent) => void;
+type Listener = (surface: SurfaceView, createdAtPosition?: number) => void;
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -59,11 +59,24 @@ export class SurfaceRepository {
 
   constructor(root:string){this.store=new PaneStore(root);}
 
-  private publish(agentId: string, event: SurfaceEvent) {
-    for (const listener of this.listeners.get(agentId) ?? []) {
-      try { listener(event); }
+  private publish(surface: SurfaceView, createdAtPosition?: number) {
+    for (const listener of this.listeners.get(surface.agentId) ?? []) {
+      try { listener(surface, createdAtPosition); }
       catch { /* A subscriber cannot roll back committed storage. */ }
     }
+  }
+
+  watchPanes(agentId:string, deliver:(event:PaneEvent)=>void) {
+    // Install the listener in the same queue slot as the read. No write can
+    // overtake the initial snapshot, and network delivery never holds the queue.
+    return writes.run(agentId,async()=>{
+      const snapshot=await this.store.paneSnapshot(agentId);
+      if(snapshot.open || snapshot.deleted.length)deliver(snapshot);
+      return this.subscribe(agentId,({surfaceId,presentation,deleted},position)=>{
+        if(deleted)deliver({deleted:[surfaceId]});
+        else if(position && presentation==="pane")deliver({open:{surfaceId,position},deleted:[]});
+      });
+    });
   }
 
   subscribe(agentId: string, listener: Listener): () => void {
@@ -99,13 +112,12 @@ export class SurfaceRepository {
   }
 
   private async commit(book: PaneChange, record: SurfaceRecord, operationId: string, signature: string,
-    open = false, frame?: ReturnType<typeof evaluate>): Promise<Result> {
+    frame?: ReturnType<typeof evaluate>): Promise<Result> {
     checkSize(record);
     const surface = view(record, frame);
     book.ledger.record(operationId,record.surfaceId,signature,"applied");
     await book.save(record);
-    this.publish(book.agentId, { type: "changed", surface });
-    if (open) this.publish(book.agentId, { type: "open", surface, requestId: operationId });
+    this.publish(surface, book.record ? undefined : book.nextPosition);
     return { ok: true, surface };
   }
 
@@ -121,7 +133,7 @@ export class SurfaceRepository {
         if (prior) return prior;
         const {record,frame} = copySurface(parsed, surfaceId, protocol);
         if (book.record) throw Error("Surface ID already exists");
-        return await this.commit(book, record, operationId, signature, false, frame);
+        return await this.commit(book, record, operationId, signature, frame);
       } catch (error) { return fail(error); }
     });
   }
@@ -138,13 +150,13 @@ export class SurfaceRepository {
         if (input.operation === "create") {
           if (book.record) throw Error("Surface ID already exists");
           const {record,frame} = prepareSurface(agentId, input, protocol);
-          return await this.commit(book, record, input.operationId, signature, record.presentation === "pane", frame);
+          return await this.commit(book, record, input.operationId, signature, frame);
         }
         const record = activeRecord(book, input.surfaceId);
         if (record.revision !== input.expectedRevision)
           return { ...fail("Revision conflict; reapply intent to current state"), snapshot: readSnapshot(record) };
         const frame = applyAgentChange(record, input);
-        return await this.commit(book, record, input.operationId, signature, false, frame);
+        return await this.commit(book, record, input.operationId, signature, frame);
       } catch (error) { return fail(error); }
     });
   }
@@ -164,7 +176,7 @@ export class SurfaceRepository {
         checkRevision(record, request.expectedRevision);
         const changed = editSurface(record, frame, request);
         if (!changed) return { ok: true, surface: current };
-        return await this.commit(book, record, request.operationId, signature, false, changed.frame);
+        return await this.commit(book, record, request.operationId, signature, changed.frame);
       } catch (error) { return fail(error, current); }
     });
   }
@@ -213,7 +225,7 @@ export class SurfaceRepository {
         checkSize(record);
         const surface = view(record);
         await book.save(record);
-        if (changed) this.publish(agentId, { type: "changed", surface });
+        if (changed) this.publish(surface);
         return { ok: true, surface };
       } catch (error) { return fail(error); }
     });

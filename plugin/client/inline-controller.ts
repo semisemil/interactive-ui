@@ -11,7 +11,7 @@ import { itemEdit } from "../shared/records";
 import type { AnswerPlan, AnswerState } from "../shared/answer";
 import type { AnswerHistory } from "../shared/answer-history";
 import type { Backend } from "../shared/program";
-import type { Json } from "../shared/surface";
+import { getRpc, type Json } from "../shared/surface";
 import type { Colors } from "./design";
 import { editingBasis, rememberView, useDirtyFields, useEditQueue } from "./edit-state";
 import type { Destination, useFormDelivery } from "./form-delivery";
@@ -71,6 +71,7 @@ export function useInlineSurface({ source, draft, protocol = "openui", hostId, a
   const enqueue = useEditQueue();
   const project = useRpc(inlineProjectRpc);
   const promote = useRpc(promoteRpc);
+  const getSurface = useRpc(getRpc);
   const [initial] = useState(() => draft?.current);
   const picks = useRef(initial?.picks);
   const transfer = useRef<Draft["transfer"]>(initial?.transfer);
@@ -190,9 +191,9 @@ export function useInlineSurface({ source, draft, protocol = "openui", hostId, a
   }
   const sceneBlocked = !!view.scenes?.size || [...live.nodes?.values() ?? []].some(c => c.preview && c.props.actions && dirtyFields.has(c.id));
   const blocked = sceneBlocked || dirtyFields.size > 0 || inputs.size > 0;
-  function copyToPane(open: (id: string) => void) {
+  function copyToPane(open: (id: string, created: boolean) => void) {
     if (!agentId || !workspaceId || preview || blocked || busy.current) return;
-    void enqueue(() => run(async () => {
+    return enqueue(() => run(async () => {
       // An earlier queued edit may already have replaced the questions before
       // React publishes the corresponding selection state.
       const history = activeHistory.current!;
@@ -200,13 +201,22 @@ export function useInlineSurface({ source, draft, protocol = "openui", hostId, a
       const selected = picks.current ? reconcileSelections(answerNodes(history.view), picks.current).selections : {};
       const key = JSON.stringify([dataModel, selected]);
       if (transfer.current?.key !== key) transfer.current = { key, operationId: operationId() };
-      const request = transfer.current;
-      if (!request.surfaceId) {
-        const result = await promote({ agentId, operationId: request.operationId, source, dataModel, ...(Object.keys(selected).length ? { selections: selected } : {}) });
-        if (!result.ok || !result.surface || result.surface.deleted) throw Error(result.error ?? (ko ? "패널을 만들 수 없습니다." : "Could not create pane."));
-        request.surfaceId = result.surface.surfaceId;
+      const copy=(operationId:string)=>promote({agentId,operationId,source,dataModel,
+        ...(Object.keys(selected).length ? {selections:selected} : {})});
+      let request=transfer.current;
+      // With no reply, replay the same operation. Both replay and lookup can
+      // confirm deletion; a transport failure never authorizes another copy.
+      let result=request.surfaceId
+        ? await getSurface({agentId,surfaceId:request.surfaceId})
+        : await copy(request.operationId);
+      if(result.ok && result.surface?.deleted){
+        request=transfer.current={key,operationId:operationId()};
+        result=await copy(request.operationId);
       }
-      open(request.surfaceId);
+      if (!result.ok || !result.surface || result.surface.deleted) throw Error(result.error ?? (ko ? "패널을 만들 수 없습니다." : "Could not create pane."));
+      const created=!request.surfaceId;
+      request.surfaceId = result.surface.surfaceId;
+      open(request.surfaceId,created);
     }));
   }
   function deliver(destination: Destination, prepare: () => string) {

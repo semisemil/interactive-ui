@@ -80,7 +80,15 @@ export const galleryRpc=defineRpc({name:"gallery.preview",input:z.object({id:z.s
 export const getRpc=defineRpc({name:"surface.get",input:surfaceKey,output:resultSchema});
 export const editRpc=defineRpc({name:"surface.edit",input:editInput,output:resultSchema});
 export const submitRpc=defineRpc({name:"surface.submit",input:submitInput,output:resultSchema});
-export const watchRpc=defineSubscription({name:"surface.watch",input:z.object({agentId:agentIdSchema,surfaceId:surfaceIdSchema.optional(),eventsOnly:z.boolean().optional()}),event:z.object({type:z.enum(["snapshot","changed","open"]),surface:surfaceSchema,requestId:z.string().optional()})});
+export const watchRpc=defineSubscription({name:"surface.watch",input:surfaceKey,event:z.object({type:z.enum(["snapshot","changed"]),surface:surfaceSchema})});
+// The composer only needs tab identities, never the document or its drafts.
+export const paneWatchRpc=defineSubscription({
+  name:"pane.watch",input:z.object({agentId:agentIdSchema}),
+  event:z.object({
+    open:z.object({surfaceId:surfaceIdSchema,position:z.number().int().positive()}).optional(),
+    deleted:z.array(surfaceIdSchema),
+  }),
+});
 export const timelineSchema=z.object({surfaceId:surfaceIdSchema,title:z.string(),revision:z.number().int(),presentation:z.enum(["inline","pane"]),retired:z.boolean().optional()});
 export type SurfaceView=z.infer<typeof surfaceSchema>;
 export type SurfaceSummary=z.infer<typeof summarySchema>;
@@ -88,5 +96,5 @@ export type RenderInput=z.infer<typeof renderInput>;
 export type EditInput=z.infer<typeof editInput>;
 export type SubmitInput=z.infer<typeof submitInput>;
 export type Result=z.infer<typeof resultSchema>;
-export type SurfaceEvent=z.infer<typeof watchRpc.event>;
+export type PaneEvent=z.infer<typeof paneWatchRpc.event>;
 

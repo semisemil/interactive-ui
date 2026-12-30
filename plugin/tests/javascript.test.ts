@@ -37,6 +37,19 @@ function nodes(node:AnswerNode):AnswerNode[] {
   return [node,...node.children.flatMap(child=>typeof child==="string"?[]:nodes(child))];
 }
 
+test("grouped-bar renders the same series as bar without stacking or dropping sibling metrics",()=>{
+  const source=(kind:string)=>`<box>
+    <plot kind="${kind}" labels={["복합 추론","시간적 추론"]} series={[["전체 대화 제공",[25.02,18.41]],["MemGPT",[26.65,25.52]],["A-MEM",[27.02,45.85]]]} unit="F1"/>
+    <metric title="토큰 감소" value="85.1%" tone="good"/>
+  </box>`;
+  const [plot,metric]=restored(source("grouped-bar")).view.children as AnswerNode[];
+  assert.equal(plot.props.kind,"bar");
+  assert.deepEqual(plot.props,(restored(source("bar")).view.children[0] as AnswerNode).props);
+  assert.equal(metric.props.value,"85.1%");
+  assert.equal((restored(source("stacked")).view.children[0] as AnswerNode).props.kind,"stacked");
+  assert.throws(()=>restored(source("unknown")),/kind/);
+});
+
 test("direct bindings, closures and overwritten handlers preserve their distinct writes",()=>{
   const h=restored(`
     const state={n:1,count:0};

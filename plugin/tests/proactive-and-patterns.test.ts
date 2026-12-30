@@ -99,7 +99,10 @@ test("proactiveUi 3-level enum, legacy coercion, and settings schema strip retir
 });
 
 test("catalog, authoring and gallery examples compile", () => {
-  assert.equal(catalogVersion, 13);
+  assert.equal(catalogVersion, 14);
+  for (const hints of [authoring(false), compactAuthoringReminder(true), catalogHelp("data")]) {
+    assert.match(hints, /plot\([^)]*\bbar\b[^)]*\bstacked\b/);
+  }
   // catalogHelp returns examples for every group, and experienceGallery uses <steps> / <details>.
   for (const group of ["basics", "controls", "data", "motion"]) {
     assert.match(catalogHelp(group), /```answer\n/, `Missing answer example in catalogHelp("${group}")`);

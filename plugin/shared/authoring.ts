@@ -2,6 +2,7 @@ import { gallery } from "./gallery.ts";
 import { defaultProactiveUi, type ProactiveLevel } from "./session-mode.ts";
 
 const imageRule = "Use Markdown ![alt](path) for standalone images.";
+const charts = "bar(label,value,max); chart(title,labels,values,unit); plot(title,kind,labels,series={[[name,values]]},unit; line/bar/stacked/scatter/heatmap)";
 const calcExample = `\`\`\`answer
 const state={n:2};
 const cost=state.n*10;
@@ -39,8 +40,8 @@ const lines = {
   form: 'inputform(id,title,fields={[[id,label,type,required,options]]},answers={state.a},onChange={a=>({a})}); a:{} private.',
   guidedCore: "guidedchoice(id,topic,options={[[id,title,nonemptyDetail]]},fields,recommendedId?).",
   guidedFull: '2-5 choices: guidedchoice(id,topic,options={[[id,title,nonemptyDetail]]},fields,recommendedId? ID or {{criteria:[[id,title,weight0to5]],basis:"..."}} with options=[[id,title,detail,[score1,score2]]] (1-5 per criterion)).',
-  dataCore: 'table(title,columns,rows,filter; read-only 1 cell/col; editable fields="done"|"date status": [id,label,...cells,...fields], omit id from columns, editable last, rows+onChange); bar(label,value,max); chart(title,labels,values,unit); plot(title,kind,labels,series={[[name,values]]},unit; line/stacked/scatter/heatmap)',
-  dataFull: 'table(title,columns,rows,filter; read-only: one cell per column, no ID; editable fields="done" or "date status": [hiddenId,label,...cells,...fields], headers omit ID, editable cells last, calendar columns={{edit:["date"],month:"YYYY-MM"}}, rows={state.rows} onChange={rows=>({rows})}); kanban(title,columns,items,onChange,quick={{filter,order,axis,notes,sizes,limit,unit}}); dataview(title,path,x,series,kind,filter); bar(label,value,max); chart(title,labels,values,unit); plot(title,kind,labels,series={[[name,values]]},unit; line/stacked/scatter/heatmap)',
+  dataCore: 'table(title,columns,rows,filter; read-only 1 cell/col; editable fields="done"|"date status": [id,label,...cells,...fields], omit id from columns, editable last, rows+onChange); ' + charts,
+  dataFull: 'table(title,columns,rows,filter; read-only: one cell per column, no ID; editable fields="done" or "date status": [hiddenId,label,...cells,...fields], headers omit ID, editable cells last, calendar columns={{edit:["date"],month:"YYYY-MM"}}, rows={state.rows} onChange={rows=>({rows})}); kanban(title,columns,items,onChange,quick={{filter,order,axis,notes,sizes,limit,unit}}); dataview(title,path,x,series,kind,filter); ' + charts,
   visualCore: 'diagram(title,mermaid={`sequenceDiagram\\nA->>B: Hi`},details={{nodes:{A:"..."},messages:["..."]}})',
   visualFull: 'diagram(title,mermaid={`sequenceDiagram\\nA->>B: Hi`},details={{nodes:{A:"..."},messages:["..."]}} (extra facts by item ID or visible label / arrow order) OR nodes={[[id,text,detail]]},edges={[[from,to,open]]},focus={{source}}; open: optional boolean gate, not label); grid(label,rows,cols,value,onChange,transforms); track(title,min,max,mark={{at}|{from,to}|{step,unit}},spans,onChange); swatch(title,rgb); sample(markup,styles={{fontSize:14}})',
   drawing: imageRule + " image(path,alt); drawing(src? workspace PNG/JPEG/GIF/WebP,width,height both or omit for 100x100 with src,label,onClick={(x,y)=>...}; rect(x,y,width,height,fill,stroke,label,onClick),circle(key,label,cx,cy,r,fill,onClick,onDrag,onDrop(x,y,vx,vy)),line(x1,y1,x2,y2,stroke),label(x,y)).",

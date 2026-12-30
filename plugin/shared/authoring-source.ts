@@ -1,5 +1,5 @@
 export const catalogKey="interactive-ui.catalog";
-export const catalogVersion=13;
+export const catalogVersion=14;
 
 // Bare JSX is allowed. A stored standalone HTML document is never an answer.
 export function isAnswerSource(source:string) {

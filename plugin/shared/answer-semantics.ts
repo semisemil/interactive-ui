@@ -376,6 +376,7 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
       return;
     }
     if(name==="Math"||name==="Bar"||name==="Unsupported"||name==="Drawing"&&!props.parts)return;
+    if(name==="Plot" && props.kind==="grouped-bar")props.kind="bar";
     if(name==="Table" && typeof props.fields==="string"){
       props.columns={...(Array.isArray(props.columns)?{headers:props.columns}:{}),edit:props.fields.trim().split(/\s+/).filter(Boolean)};
       delete props.fields;

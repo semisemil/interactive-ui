@@ -8,12 +8,12 @@ type OpenRequest = PluginSessionOpenRequest & {
 };
 
 const commonRules = "Honor explicit format/layout requests. Outside IUI: mermaid fence (not images), Markdown ![alt](path) for standalone images. Keep main content visible (details only for lengthy extras). On selection explain question-grounded cause/tradeoff/consequence, not label; no unrequested controls. User's language, known figures, local aggregates, 1-2 UI blocks. No UI in files/commits/PRs/tool inputs/progress notes/<proposed_plan>. UI-only: 1 intro sentence; never repeat UI.";
-const prose = "Markdown for prose (reports/findings/explanations/lists/steps); closed answer UI (even over skill templates) for:";
+const prose = "Markdown for prose (reports/findings/explanations/lists/steps) and simple label-value pairs; closed answer UI (even over skill templates) for:";
 
 function triggerLines(inline: boolean, proactive: ProactiveLevel): string[] {
   if (proactive === "max") {
     return [
-      `${prose} one-at-a-time variants->tabs (keep side-by-side visible); data->table/chart/plot/metric; what-if->state+slider/input+live display/math; diagrams->diagram+details (Mermaid via Pele); 2-5 choices->selectable options+submit (comparison needs none)${inline ? "" : "; persistent plans->openui-pane"}.`,
+      `${prose} one-at-a-time variants->tabs (keep side-by-side visible); comparisons/trends->table/chart/plot; what-if->state+slider/input+live display/math; diagrams->diagram+details (Mermaid via Pele); 2-5 choices->selectable options+submit (comparison needs none)${inline ? "" : "; persistent plans->openui-pane"}.`,
       commonRules,
     ];
   }

@@ -68,7 +68,11 @@ function element(node:Ast,out:State,expression=(value:Ast)=>out.write(emit(value
       out.write("(");expression(child.expression);out.write(")");
     }else element(child,out,expression);
   }
-  out.write("],"+quote(node.viewId??null)+","+quote(node.targets??null)+(direct?",true":"")+")");
+  const lastRows=tag.toLowerCase()==="table" && attrs.findLast(attr=>attr.type==="JSXSpreadAttribute" || attr.name?.name==="rows");
+  const override=lastRows && lastRows.type==="JSXSpreadAttribute" ? literalState(lastRows.argument) : undefined;
+  const literalRows=override && typeof override==="object" && "rows" in override && Array.isArray(override.rows);
+  const flags=lastRows && node.targets?.rows ? ","+!!direct+","+!!literalRows : direct?",true":"";
+  out.write("],"+quote(node.viewId??null)+","+quote(node.targets??null)+flags+")");
 }
 function metered(node:Ast,out:State){
   const statements=node.body.type==="BlockStatement"?node.body.body:[{type:"ReturnStatement",argument:node.body}];
@@ -121,10 +125,23 @@ function __display(value,node,key){
   if(value&&typeof value==="object")return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,__display(v,node,key)]));
   return value;
 }
-function __element(tag,props,values,id,targets,direct){
+function __element(tag,props,values,id,targets,direct,literalRows){
   const node={tag,props,children:values.length?[]:values};
   if(values.length)for(const v of values)__add(node.children,v);
   if(id!==null)node.id=id;
+  // A spread can replace rows after JSX recorded the target. Resolve the final array before serialization.
+  if(tag.toLowerCase()==="table" && Array.isArray(props.rows)){
+    const declared=targets?.rows;
+    if(!declared || state[declared]!==props.rows){
+      const actual=Object.keys(state).find(key=>state[key]===props.rows);
+      // Older saved plans omitted the flag. Their stored rows already include any initial override.
+      if(literalRows!==false && declared && typeof props.onChange==="function" && !actual)node.literalRows=true;
+      else{
+        const conflict=declared && typeof props.onChange==="function";
+        targets={...targets,rows:!conflict && actual && /^[\w$-]+$/.test(actual) ? actual : undefined};
+      }
+    }
+  }
   if(targets)node.targets=targets;
   if(direct)node.direct=tag==="table"?targets.rows:targets.value;
   for(const k in props){
@@ -279,6 +296,10 @@ export function javascript(script:ReturnType<typeof bindScript>,state:AnswerStat
     const {tag,props,children,id,targets,missing,events,direct}=value;
     if(typeof tag!=="string"||!props||typeof props!=="object"||Array.isArray(props)||!Array.isArray(children))throw Error("Invalid answer element");
     const node:AnswerNode={tag,props,children:children.map((child:any)=>typeof child==="number"?calculatedText(child):typeof child==="string"?child:restore(child,depth+1))};
+    if(value.literalRows && targets?.rows && (typeof props.fields==="string" || props.columns?.edit)){
+      node.initialRows=props.rows;
+      props.rows=state[targets.rows];
+    }
     if(id)node.id=id;
     if(targets)node.targets=targets;
     if(missing)node.missing=new Set(missing);

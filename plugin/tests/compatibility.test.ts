@@ -94,7 +94,7 @@ test("conflicting shared column positions reject the entire pane update in eithe
 test("a positional table that overrides its binding must render the stored rows",async t=>{
   const {repo}=await workspace(t);
   const source=`const state={rows:[["a","Before",false]]};
-    <box><text>{state.rows[0][1]}</text>
+    <box><text>{state.rows[0]?.[1]??"Empty"}</text>
     <table columns={["Task","Done"]} fields="done" rows={state.rows}
       {...{rows:[["a","After",false]]}} onChange={rows=>({rows})}/></box>`;
   const projected=projectInline({source});
@@ -104,6 +104,16 @@ test("a positional table that overrides its binding must render the stored rows"
   const copied=surface(await repo.promote({agentId:"owner",operationId:"copy",source,dataModel:projected.dataModel}));
   assert.equal(control(copied,"Text").props.text,"After");
   assert.deepEqual(copied.plan!.initial.rows,[["a","After",false]]);
+  const changed=surface(await repo.mutate("owner",{operation:"update",surfaceId:"tasks",operationId:"edit",expectedRevision:1,
+    stateEdits:[{state:"rows",itemId:"a",field:"done",value:true},{state:"rows",itemId:"a",field:"text",value:"Saved"}]}));
+  assert.deepEqual(changed.plan!.initial.rows,[["a","Saved",true]]);
+  const layout=surface(await repo.mutate("owner",{operation:"update",surfaceId:"tasks",operationId:"layout",expectedRevision:2,source}));
+  assert.deepEqual(layout.plan!.initial.rows,[["a","Saved",true]]);
+  surface(await repo.mutate("owner",{operation:"update",surfaceId:"tasks",operationId:"remove",expectedRevision:3,
+    stateEdits:[{state:"rows",op:"remove",itemId:"a"}]}));
+  const empty=surface(await repo.mutate("owner",{operation:"update",surfaceId:"tasks",operationId:"restore",expectedRevision:4,
+    source}));
+  assert.deepEqual(empty.plan!.initial.rows,[]);
 });
 
 test("editable table maps trailing fields without changing display cells",()=>{
@@ -288,4 +298,70 @@ test("real agent-open hooks teach only the new syntax in fresh, old and pane ses
       }
     }finally{if(typeof stop==="function")stop();}
   }
+});
+test("pane relayout resolves legacy stored table values without replaying the old override",()=>{
+  const source='const state={tasks:[["a","Review",false]]};<table columns={["Task","Done"]} fields="done" rows={state.tasks} {...{rows:[["a","New",true]]}} onChange={tasks=>({tasks})}/>';
+  const old=createSurface("owner",{operation:"create",surfaceId:"old",title:"Old",operationId:"old",
+    source:'root = Text("Test")\n$tasks = [["a","Saved",false]]'});
+  applyAgentChange(old,{operation:"update",surfaceId:"old",operationId:"upgrade",expectedRevision:1,source});
+  assert.deepEqual(project(old).dataModel.tasks,[["a","Saved",false]]);
+  const pane=createSurface("owner",{operation:"create",surfaceId:"list",title:"List",operationId:"start",source});
+  pane.plan!.root.view='__element("table",{"columns":["Task","Done"],"fields":"done","rows":state.tasks,...({rows:[["a","New",true]]}),"onChange":tasks=>({tasks})},[],null,{"rows":"tasks"})';
+  applyAgentChange(pane,{operation:"update",surfaceId:"list",operationId:"edit",expectedRevision:1,
+    stateEdits:[{state:"tasks",itemId:"a",field:"done",value:false}]});
+  assert.deepEqual(project(pane).dataModel.tasks,[["a","New",false]]);
+});
+
+test("pane relayout resolves final rows before saving or editing",async t=>{
+  const {root,repo}=await workspace(t);
+  const source='const state={tasks:[["a","Review",false],["b","Publish",false]],other:[["a","Other",false]]};';
+  const table='<table id="list" columns={["Task","Done"]} fields="done" rows={state.tasks}';
+  const base={surfaceId:"list",title:"Tasks"};
+  const partial=source+table+' {...{rows:[["a","Other",true]]}} onChange={tasks=>({tasks})}/>';
+  assert.equal((await repo.mutate("owner",{...base,operation:"create",operationId:"partial",source:partial})).ok,false);
+  surface(await repo.mutate("owner",{...base,operation:"create",operationId:"start",source:source+table+"/>"}));
+  for(const [i,layout] of [
+    ' {...{rows:state.tasks.slice(0,1)}}/>',
+    ' {...{rows:state.tasks.slice(0,1)}} onChange={tasks=>({tasks})}/>',
+    ' {...{rows:state.other}} onChange={tasks=>({tasks})}/>',
+    ' {...{rows:state.tasks.slice()}}/>',
+    ' {...{rows:state.tasks.map(([id])=>[id,"Other",true])}} onChange={tasks=>({tasks})}/>',
+  ].entries()){
+    const result=await repo.mutate("owner",{...base,operation:"update",operationId:"reject"+i,expectedRevision:1,source:source+table+layout});
+    assert.equal(result.ok,false,layout);
+    assert.doesNotMatch(result.error??"",/resource limit/i);
+    assert.equal(surface(await repo.get("owner","list")).revision,1);
+  }
+  surface(await repo.mutate("owner",{...base,operation:"update",operationId:"switch",expectedRevision:1,
+    source:source+table+' {...{rows:state.other}}/>'}));
+  surface(await repo.edit({agentId:"owner",surfaceId:"list",operationId:"toggle",expectedRevision:2,
+    componentId:"list",prop:"items",field:"done",itemId:"a",value:true}));
+  const saved=surface(await new SurfaceRepository(root).get("owner","list"));
+  assert.deepEqual(saved.plan!.initial,{tasks:[["a","Review",false],["b","Publish",false]],other:[["a","Other",true]]});
+});
+
+test("editable pane tables keep their backing list across relayout, agent changes and client edits",async t=>{
+  const {root,repo}=await workspace(t);
+  const source='const state={tasks:[["a","Review",false],["b","Publish",false]]};';
+  const table='<table id="tasks" fields="done" rows={state.tasks}/>';
+  const base={surfaceId:"tasks",title:"Tasks"};
+  surface(await repo.mutate("owner",{...base,operation:"create",operationId:"start",source:source+table.replace("/>", " onChange={tasks=>({tasks})}/>")}));
+  let revision=1;
+  for(const layout of [table,table.replace("state.tasks",'state["tasks"]'),"const list=state.tasks;"+table.replace("<table","<Table").replace("state.tasks","list")]){
+    const result=surface(await repo.mutate("owner",{...base,operation:"update",operationId:"layout"+revision,expectedRevision:revision,source:source+layout}));
+    revision=result.revision;
+  }
+  surface(await repo.mutate("owner",{operation:"update",operationId:"agent",surfaceId:"tasks",expectedRevision:revision,
+    stateEdits:[{state:"tasks",itemId:"a",field:"done",value:true}]}));
+  surface(await repo.edit({agentId:"owner",surfaceId:"tasks",operationId:"client",expectedRevision:revision+1,
+    componentId:"tasks",prop:"items",field:"done",itemId:"b",value:true}));
+  for(const rows of ["state.tasks.slice(0,1)",'[["a","Review",false]]']){
+    const rejected=await repo.mutate("owner",{...base,operation:"update",operationId:"invalid"+rows.length,expectedRevision:revision+2,
+      source:source+table.replace("state.tasks",rows).replace("/>", " onChange={tasks=>({tasks})}/>")});
+    assert.equal(rejected.ok,false);
+    assert.ok(rejected.error);
+  }
+  const saved=surface(await new SurfaceRepository(root).get("owner","tasks"));
+  assert.equal(saved.revision,revision+2);
+  assert.deepEqual(saved.plan!.initial.tasks,[{id:"a",text:"Review",done:true},{id:"b",text:"Publish",done:true}]);
 });

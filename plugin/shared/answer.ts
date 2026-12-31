@@ -27,6 +27,7 @@ export type AnswerNode = {
   dispatch?:(index:number,fields:AnswerState)=>Record<string,number>;
   inputs?:string[];
   targets?:Record<string,string>;
+  initialRows?:Json[][];
   cells?:Record<number,string>;
   tag: string; props: Record<string, unknown>; children: (AnswerNode | string)[] };
 export type {AnswerState} from "./answer-state.ts";

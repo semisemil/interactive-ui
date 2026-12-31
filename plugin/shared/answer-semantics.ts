@@ -385,7 +385,12 @@ export function normalizeAnswer(root:AnswerNode,model:Record<string,Json>,formPa
     const schema=readerSchemas[type];
     if(!Object.hasOwn(readerSchemas,type))throw Error("Unsupported component "+name);
     const mutable=editableProp(type,props);
-    const change=props.onChange;
+    let change=props.onChange;
+    if(type==="Table" && mutable){
+      const target=node.targets?.rows;
+      if(!target)throw Error("Editable table needs rows={state.rows} referencing the original list, not a literal or computed copy");
+      if(change===undefined)change=(rows:Json)=>({[target]:rows});
+    }
     delete props.onChange;
     const binding=mutable && typeof change==="function" ? node.targets?.[mutable]??"#"+id : undefined;
     if(mutable && mutable!=="value" && (!binding || binding.startsWith("#")))throw Error(type+"."+mutable+" must bind a mutable variable");

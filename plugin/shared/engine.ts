@@ -222,6 +222,7 @@ export function applyProgram(previous:SavedProgram|undefined,raw:string,a2uiId?:
 
 function applyPatch(previous:SavedProgram|undefined,patch:string,a2uiId?:string,overlay?:readonly BoundEdit[],inlineState?:State){
   let program:Program;
+  const retained=new Set<string>();
   if(isAnswerSource(patch)){
     // Historical standalone documents began with "<". Persist an explicit
     // empty state for bare JSX so those documents can remain archived.
@@ -230,7 +231,10 @@ function applyPatch(previous:SavedProgram|undefined,patch:string,a2uiId?:string,
     const dataModel={...initial};
     if(previous)for(const key of Object.keys(initial)){
       const prior=isAnswerSource(previous.source)?key:normalizeStateName(key);
-      if(Object.hasOwn(previous.dataModel,prior))dataModel[key]=previous.dataModel[prior];
+      if(Object.hasOwn(previous.dataModel,prior)){
+        dataModel[key]=previous.dataModel[prior];
+        retained.add(key);
+      }
     }
     program={source:patch,dataModel,plan};
   }else{
@@ -244,7 +248,18 @@ function applyPatch(previous:SavedProgram|undefined,patch:string,a2uiId?:string,
     program.plan=compiled.plan;
     program.dataModel=compiled.initial;
   }
-  const view=projectPatch(program,overlay);
+  let view=projectPatch(program,overlay);
+  // A literal positional override seeds a new list once. Re-rendering must never undo a saved edit.
+  let seeded=false;
+  for(const {initialRows,binding,props} of view.nodes.values()){
+    if(!initialRows || !binding || retained.has(binding))continue;
+    const rows=props.items;
+    if(!props.columns.headers || initialRows.length!==rows.length ||
+       !initialRows.every((row,i)=>Array.isArray(row) && row[0]===rows[i][0]))throw Error("Table override must preserve row IDs");
+    program.dataModel[binding]=recordItems(props.columns,initialRows);
+    seeded=true;
+  }
+  if(seeded)view=projectPatch(program,overlay);
   program.dataModel=view.dataModel;
   program.inputLists=inputLists(program,view.nodes.values());
   return {program,view};
